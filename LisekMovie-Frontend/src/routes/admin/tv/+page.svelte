@@ -5,29 +5,48 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { getLocale, t } from '$lib/i18n';
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import {
 		QUALITIES,
+		blankBumpers,
+		blankWatermark,
+		bumpersProblem,
+		fetchAllFiles,
+		nextUpText,
+		setBumpers,
 		browserTimezone,
 		createChannel,
 		deleteChannel,
 		deleteLogo,
 		errorCode,
+		exportChannel,
+		exportFileName,
+		importChannel,
+		parseExport,
+		setTimeshift,
 		fetchChannels,
 		fetchPresets,
 		logoUrl,
 		moveItem,
 		reorderChannels,
+		setWatermark,
 		timezones,
 		updateChannel,
 		uploadLogo,
+		watermarkProblem,
 		type AdminChannel,
+		type Bumpers,
 		type ChannelBody,
-		type FillerPreset
+		type FillerFile,
+		type FillerPreset,
+		type Watermark
 	} from '$lib/tv/api';
 	import Icon from '$lib/components/Icon.svelte';
+	import WatermarkEditor from '$lib/tv/WatermarkEditor.svelte';
+	import ChannelWizard from '$lib/tv/ChannelWizard.svelte';
 
 	let token = $state('');
 	let channels = $state<AdminChannel[]>([]);
@@ -43,6 +62,35 @@
 	let confirmingId = $state<string | null>(null);
 	let dragFrom = $state<number | null>(null);
 	let logoVersion = $state(0);
+	let watermark = $state<Watermark>(blankWatermark());
+	let bumpers = $state<Bumpers>(blankBumpers());
+	let wizard = $state(false);
+	let importWarnings = $state<string[]>([]);
+	let notice = $state<string | null>(null);
+	let shiftSource = $state<string | null>(null);
+	let shiftMinutes = $state(60);
+	/** Channels a copy may follow: normal ones other than this one. */
+	const shiftable = $derived(
+		channels.filter((c) => !c.timeshift_of && (editing === 'new' || !editing || c.id !== editing.id))
+	);
+	let fillerFiles = $state<FillerFile[]>([]);
+	const bumpProblem = $derived(bumpersProblem(bumpers));
+	const identPresets = $derived(presets.filter((p) => p.kind === 'ident'));
+	let logoPreview = $state<string | null>(null);
+
+	const wmProblem = $derived(watermarkProblem(watermark));
+	/** The logo the mock-up shows: a newly chosen file, else the stored one. */
+	const logoSrc = $derived(
+		logoPreview ??
+			(editing && editing !== 'new' && editing.has_logo && !removeLogo ? logoUrl(editing.id, token, logoVersion) : null)
+	);
+
+	function setLogoFile(file: File | null) {
+		if (logoPreview) URL.revokeObjectURL(logoPreview);
+		logoFile = file;
+		logoPreview = file ? URL.createObjectURL(file) : null;
+		if (file) removeLogo = false;
+	}
 
 	const zones = timezones();
 	const fallbackPresets = $derived(presets.filter((p) => p.kind === 'fallback'));
@@ -77,6 +125,9 @@
 		fetchPresets(token)
 			.then((list) => (presets = list))
 			.catch(() => {});
+		fetchAllFiles(token)
+			.then((list) => (fillerFiles = list))
+			.catch(() => {});
 		const timer = setInterval(() => void load(), 15_000);
 		return () => clearInterval(timer);
 	});
@@ -84,8 +135,12 @@
 	function startEdit(channel: AdminChannel | 'new') {
 		editing = channel;
 		errorKey = null;
-		logoFile = null;
+		setLogoFile(null);
 		removeLogo = false;
+		watermark = channel === 'new' ? blankWatermark() : { ...channel.watermark };
+		bumpers = channel === 'new' ? blankBumpers() : { ...channel.bumpers };
+		shiftSource = channel === 'new' ? null : (channel.timeshift_of ?? null);
+		shiftMinutes = channel === 'new' ? 60 : channel.timeshift_minutes;
 		form =
 			channel === 'new'
 				? blank()
@@ -129,14 +184,62 @@
 					: await updateChannel(token, editing.id, body);
 			if (logoFile) await uploadLogo(token, saved.id, logoFile);
 			else if (removeLogo && saved.has_logo) await deleteLogo(token, saved.id);
+			await setWatermark(token, saved.id, watermark);
+			await setBumpers(token, saved.id, { ...bumpers, next_up_template: bumpers.next_up_template.trim() });
+			await setTimeshift(token, saved.id, shiftSource, Math.round(shiftMinutes));
 			logoVersion++;
 			editing = null;
+			setLogoFile(null);
 			await load();
 		} catch (error) {
 			const code = errorCode(error);
-			errorKey = code && errorMessages.includes(code) ? `tv_admin.errors.${code}` : 'tv_admin.errors.save_failed';
+			errorKey =
+				code === 'invalid_watermark'
+					? 'tv_admin.wm_problem'
+					: code === 'invalid_bumpers'
+						? 'tv_admin.bumpers_problem'
+						: code === 'invalid_timeshift'
+							? 'tv_admin.errors.invalid_timeshift'
+					: code && errorMessages.includes(code)
+						? `tv_admin.errors.${code}`
+						: 'tv_admin.errors.save_failed';
 		} finally {
 			saving = false;
+		}
+	}
+
+	async function download(channel: AdminChannel) {
+		errorKey = null;
+		try {
+			const data = await exportChannel(token, channel.id);
+			const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+			const link = document.createElement('a');
+			link.href = url;
+			link.download = exportFileName(channel.number, channel.name);
+			link.click();
+			setTimeout(() => URL.revokeObjectURL(url), 10_000);
+		} catch {
+			errorKey = 'tv_admin.errors.export_failed';
+		}
+	}
+
+	async function upload(file: File | null | undefined) {
+		if (!file) return;
+		errorKey = null;
+		notice = null;
+		importWarnings = [];
+		const data = parseExport(await file.text());
+		if (!data) {
+			errorKey = 'tv_admin.errors.import_invalid';
+			return;
+		}
+		try {
+			const result = await importChannel(token, data);
+			importWarnings = result.warnings;
+			notice = 'tv_admin.imported';
+			await load();
+		} catch (error) {
+			errorKey = errorCode(error) === 'invalid_export' ? 'tv_admin.errors.import_invalid' : 'tv_admin.errors.import_failed';
 		}
 	}
 
@@ -190,17 +293,49 @@
 				<h1 class="text-2xl font-semibold text-neutral-100">{t('tv_admin.title')}</h1>
 				<p class="mt-1 text-sm text-neutral-400">{t('tv_admin.subtitle')}</p>
 			</div>
-			<button
-				type="button"
-				class="flex items-center gap-1.5 rounded-md bg-gold px-4 py-2 text-sm font-medium text-black hover:bg-gold-dim"
-				onclick={() => startEdit('new')}
-			>
-				<Icon name="plus" class="size-4" />
-				{t('tv_admin.add_channel')}
-			</button>
+			<div class="flex flex-wrap gap-2">
+				<label class="{button} cursor-pointer">
+					{t('tv_admin.import')}
+					<input
+						type="file"
+						accept="application/json,.json"
+						class="sr-only"
+						onchange={(event) => {
+							void upload(event.currentTarget.files?.[0]);
+							event.currentTarget.value = '';
+						}}
+					/>
+				</label>
+				<button type="button" class={button} onclick={() => (wizard = true)}>{t('tv_admin.wizard_open')}</button>
+				<button
+					type="button"
+					class="flex items-center gap-1.5 rounded-md bg-gold px-4 py-2 text-sm font-medium text-black hover:bg-gold-dim"
+					onclick={() => startEdit('new')}
+				>
+					<Icon name="plus" class="size-4" />
+					{t('tv_admin.add_channel')}
+				</button>
+			</div>
 		</div>
 
 		{#if errorKey}<p role="alert" class="mt-3 text-sm text-red-400">{t(errorKey)}</p>{/if}
+		{#if notice}<p role="status" class="mt-3 text-sm text-green-400">{t(notice)}</p>{/if}
+		{#if importWarnings.length > 0}
+			<ul class="mt-2 list-disc pl-5 text-xs text-amber-400">
+				{#each importWarnings as warning (warning)}<li>{warning}</li>{/each}
+			</ul>
+		{/if}
+		{#if wizard}
+			<ChannelWizard
+				{token}
+				{presets}
+				onclose={() => (wizard = false)}
+				oncreated={(id) => {
+					wizard = false;
+					void goto(resolve('/admin/tv/channel/[id]', { id }));
+				}}
+			/>
+		{/if}
 
 		{#if editing}
 			<form
@@ -276,17 +411,85 @@
 							type="file"
 							accept="image/png,image/jpeg,image/webp,image/gif"
 							aria-label={t('tv_admin.logo_choose')}
-							onchange={(event) => {
-								logoFile = event.currentTarget.files?.[0] ?? null;
-								if (logoFile) removeLogo = false;
-							}}
+							onchange={(event) => setLogoFile(event.currentTarget.files?.[0] ?? null)}
 						/>
 					</div>
 				</div>
+				<div class="sm:col-span-2">
+					<WatermarkEditor bind:value={watermark} {logoSrc} />
+					{#if wmProblem}<p class="mt-1 text-xs text-red-400">{t(wmProblem)}</p>{/if}
+				</div>
+				<fieldset class="grid gap-3 rounded-lg border border-white/10 p-3 sm:col-span-2 sm:grid-cols-2">
+					<legend class="px-1 text-sm text-neutral-300">{t('tv_admin.bumpers_title')}</legend>
+					<p class="text-xs text-neutral-500 sm:col-span-2">{t('tv_admin.bumpers_hint')}</p>
+					<label class="flex flex-col gap-1 text-sm text-neutral-300">
+						{t('tv_admin.next_up_seconds')}
+						<input type="number" min="0" max="30" step="1" class={field} bind:value={bumpers.next_up_seconds} />
+					</label>
+					<label class="flex flex-col gap-1 text-sm text-neutral-300">
+						{t('tv_admin.next_up_template')}
+						<input class={field} maxlength="120" bind:value={bumpers.next_up_template} />
+						<span class="text-xs text-neutral-500">{t('tv_admin.next_up_template_hint')}</span>
+					</label>
+					<div class="grid grid-cols-2 gap-3">
+						<label class="flex flex-col gap-1 text-sm text-neutral-300">
+							{t('tv_admin.next_up_background')}
+							<input type="color" class="h-9 w-full cursor-pointer rounded-md border border-neutral-700 bg-black" bind:value={bumpers.next_up_background} />
+						</label>
+						<label class="flex flex-col gap-1 text-sm text-neutral-300">
+							{t('tv_admin.next_up_color')}
+							<input type="color" class="h-9 w-full cursor-pointer rounded-md border border-neutral-700 bg-black" bind:value={bumpers.next_up_color} />
+						</label>
+					</div>
+					<label class="flex flex-col gap-1 text-sm text-neutral-300">
+						{t('tv_admin.next_up_video')}
+						<select class={field} bind:value={bumpers.next_up_video_id}>
+							<option value={null}>{t('tv_admin.next_up_video_none')}</option>
+							{#each fillerFiles as file (file.id)}<option value={file.id}>{file.path}</option>{/each}
+						</select>
+					</label>
+					<div
+						class="flex aspect-[16/5] items-center justify-center rounded-md px-3 text-center text-sm font-medium sm:col-span-2"
+						style:background-color={bumpers.next_up_background}
+						style:color={bumpers.next_up_color}
+						aria-label={t('tv_admin.next_up_preview')}
+					>
+						{nextUpText(bumpers.next_up_template, t('tv_admin.next_up_sample'))}
+					</div>
+					<label class="flex flex-col gap-1 text-sm text-neutral-300">
+						{t('tv_admin.ident_preset')}
+						<select class={field} bind:value={bumpers.ident_preset_id}>
+							<option value={null}>{t('tv_admin.ident_none')}</option>
+							{#each identPresets as preset (preset.id)}<option value={preset.id}>{preset.name}</option>{/each}
+						</select>
+					</label>
+					<label class="flex flex-col gap-1 text-sm text-neutral-300">
+						{t('tv_admin.ident_every')}
+						<input type="number" min="5" max="720" step="1" class={field} bind:value={bumpers.ident_every_minutes} />
+					</label>
+					{#if bumpProblem}<p class="text-xs text-red-400 sm:col-span-2">{t(bumpProblem)}</p>{/if}
+				</fieldset>
+				<fieldset class="grid gap-3 rounded-lg border border-white/10 p-3 sm:col-span-2 sm:grid-cols-2">
+					<legend class="px-1 text-sm text-neutral-300">{t('tv_admin.timeshift_title')}</legend>
+					<label class="flex flex-col gap-1 text-sm text-neutral-300">
+						{t('tv_admin.timeshift_source')}
+						<select class={field} bind:value={shiftSource}>
+							<option value={null}>{t('tv_admin.timeshift_none')}</option>
+							{#each shiftable as other (other.id)}<option value={other.id}>{other.number} {other.name}</option>{/each}
+						</select>
+					</label>
+					{#if shiftSource}
+						<label class="flex flex-col gap-1 text-sm text-neutral-300">
+							{t('tv_admin.timeshift_minutes')}
+							<input type="number" min="5" max="1440" step="5" class={field} bind:value={shiftMinutes} />
+						</label>
+					{/if}
+					<p class="text-xs text-neutral-500 sm:col-span-2">{t('tv_admin.timeshift_hint')}</p>
+				</fieldset>
 				<div class="flex gap-2 sm:col-span-2">
 					<button
 						type="submit"
-						disabled={saving || form.name.trim() === ''}
+						disabled={saving || form.name.trim() === '' || !!wmProblem || !!bumpProblem}
 						class="rounded-md bg-gold px-4 py-2 text-sm font-medium text-black hover:bg-gold-dim disabled:opacity-50"
 					>
 						{saving ? t('tv_admin.saving') : t('tv_admin.save')}
@@ -387,6 +590,9 @@
 								</a>
 								<button type="button" class={button} onclick={() => startEdit(channel)}>
 									{t('tv_admin.edit')}
+								</button>
+								<button type="button" class={button} onclick={() => download(channel)}>
+									{t('tv_admin.export')}
 								</button>
 								<button
 									type="button"

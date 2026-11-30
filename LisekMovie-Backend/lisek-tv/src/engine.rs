@@ -7,6 +7,7 @@ use chrono_tz::Tz;
 use uuid::Uuid;
 
 use crate::enumerator::{EnumState, Enumerator, enumerator_seed};
+use crate::rng::{mix, mix2};
 use crate::time::{day_allowed, next_boundary, next_fixed, next_midnight, next_occurrence, prev_occurrence};
 use crate::types::*;
 
@@ -15,9 +16,19 @@ const MAX_ITEMS: usize = 20_000;
 const MAX_ITERATIONS: usize = 100_000;
 /// A filler gap shorter than this is not worth an entry.
 const MIN_TRIM_MS: i64 = 1_000;
+/// No break in the first and the last minute of a programme.
+const BREAK_EDGE_MS: i64 = 60_000;
+/// Breaks inside a programme are at least this far apart.
+const BREAK_SPACING_MS: i64 = 5 * 60_000;
+const MAX_BREAKS: usize = 20;
+/// How many latest picks of a preset are remembered.
+const RECENT_PICKS: usize = 20;
 
 struct Builder<'a> {
     input: &'a BuildInput<'a>,
+    /// A schedule change: no new programme starts at or after this (the one
+    /// playing is finished; see [`crate::build_channel`]).
+    stop_at: Option<DateTime<Utc>>,
     st: EngineState,
     items: Vec<PlannedItem>,
     warnings: Vec<String>,
@@ -30,6 +41,9 @@ struct Checkpoint {
     items: usize,
     guide_group: i32,
     fillers: Vec<(Uuid, EnumState)>,
+    ads: HashMap<Uuid, AdState>,
+    post_count: Option<u64>,
+    last_ident: Option<DateTime<Utc>>,
 }
 
 fn ms(duration_ms: i64) -> Duration {
@@ -75,6 +89,7 @@ impl<'a> Builder<'a> {
                     year: None,
                     title: f.title.clone(),
                     subtitle: None,
+                    chapters_ms: Vec::new(),
                 })
                 .collect();
             Enumerator::new(&files, PlayOrder::Shuffle, enumerator_seed(seed, preset.id), state.get(&preset.id).cloned().unwrap_or_default())
@@ -83,19 +98,33 @@ impl<'a> Builder<'a> {
 
     fn checkpoint(&mut self, slot: &SlotSpec) -> Checkpoint {
         let mut fillers = Vec::new();
-        for id in [slot.pre_filler, slot.post_filler].into_iter().flatten() {
+        let ident = self.input.extras.ident.map(|(id, _)| id);
+        for id in [slot.pre_filler, slot.mid_filler, slot.post_filler, ident].into_iter().flatten() {
             if let Some(e) = self.filler_enums.get(&id) {
                 fillers.push((id, e.state().clone()));
             } else if let Some(state) = self.st.fillers.get(&id) {
                 fillers.push((id, state.clone()));
             }
         }
-        Checkpoint { items: self.items.len(), guide_group: self.st.guide_group, fillers }
+        Checkpoint {
+            items: self.items.len(),
+            guide_group: self.st.guide_group,
+            fillers,
+            ads: self.st.ads.clone(),
+            post_count: self.st.post_counts.get(&slot.id).copied(),
+            last_ident: self.st.last_ident,
+        }
     }
 
-    fn rollback(&mut self, checkpoint: Checkpoint) {
+    fn rollback(&mut self, checkpoint: Checkpoint, slot: &SlotSpec) {
         self.items.truncate(checkpoint.items);
         self.st.guide_group = checkpoint.guide_group;
+        self.st.ads = checkpoint.ads;
+        self.st.last_ident = checkpoint.last_ident;
+        match checkpoint.post_count {
+            Some(count) => self.st.post_counts.insert(slot.id, count),
+            None => self.st.post_counts.remove(&slot.id),
+        };
         for (id, state) in checkpoint.fillers {
             self.filler_enums.remove(&id);
             self.st.fillers.insert(id, state);
@@ -134,6 +163,63 @@ impl<'a> Builder<'a> {
         end
     }
 
+    /// Whether a filler file may air at `at` (its campaign, if any).
+    fn eligible(&self, file: &FillerFile, at: DateTime<Utc>) -> bool {
+        file.campaign.as_ref().is_none_or(|c| c.active(at.with_timezone(&self.tz()).naive_local()))
+    }
+
+    /// The next file of a preset to air at `at`, no longer than `fits`
+    /// when given. A shuffled preset walks its order (skipping files whose
+    /// campaign is off then); a weighted one (and any `fits` pick) draws by
+    /// weight, never one of the last `min_gap` picks while another fits.
+    fn pick(&mut self, preset: &FillerPreset, at: DateTime<Utc>, fits: Option<i64>) -> Option<FillerFile> {
+        if preset.pick == PickMode::Shuffle && fits.is_none() {
+            for _ in 0..preset.files.len() {
+                let next = self.filler_enum(preset).advance()?;
+                let file = preset.files.iter().find(|f| f.id == next.id)?;
+                if self.eligible(file, at) {
+                    return Some(file.clone());
+                }
+            }
+            return None;
+        }
+        let state = self.st.ads.get(&preset.id).cloned().unwrap_or_default();
+        let mut pool: Vec<&FillerFile> =
+            preset.files.iter().filter(|f| self.eligible(f, at) && fits.is_none_or(|room| f.duration_ms <= room)).collect();
+        if pool.is_empty() {
+            return None;
+        }
+        let gap = (preset.min_gap as usize).min(pool.len() - 1);
+        let recent: Vec<Uuid> = state.recent.iter().rev().take(gap).copied().collect();
+        let fresh: Vec<&FillerFile> = pool.iter().copied().filter(|f| !recent.contains(&f.id)).collect();
+        if !fresh.is_empty() {
+            pool = fresh;
+        }
+        pool.sort_by_key(|f| f.id);
+        let total: u64 = pool.iter().map(|f| u64::from(f.weight.max(1))).sum();
+        let mut roll = mix(mix2(enumerator_seed(self.input.channel_seed, preset.id), state.counter)) % total;
+        let chosen = pool
+            .iter()
+            .find(|f| {
+                let weight = u64::from(f.weight.max(1));
+                if roll < weight {
+                    true
+                } else {
+                    roll -= weight;
+                    false
+                }
+            })
+            .map(|f| (*f).clone())?;
+        let entry = self.st.ads.entry(preset.id).or_default();
+        entry.counter += 1;
+        entry.recent.push(chosen.id);
+        if entry.recent.len() > RECENT_PICKS {
+            let cut = entry.recent.len() - RECENT_PICKS;
+            entry.recent.drain(..cut);
+        }
+        Some(chosen)
+    }
+
     /// Fills time with a filler preset, from `start`. With a `target`, up to
     /// that time (the last file is cut to end exactly there); without one,
     /// as the preset's mode says. Returns where the filler ends.
@@ -149,11 +235,12 @@ impl<'a> Builder<'a> {
             (None, FillerMode::Count) => None,
             (None, FillerMode::Duration) => Some(preset.duration_ms),
             (None, FillerMode::Pad) => Some((next_boundary(start, preset.pad_minutes, tz) - start).num_milliseconds()),
+            (None, FillerMode::Block) => return self.block(preset, kind, slot, start, group),
         };
         let mut time = start;
         let Some(mut remaining) = span_ms else {
             for _ in 0..preset.count {
-                let Some(file) = self.filler_enum(preset).advance() else { break };
+                let Some(file) = self.pick(preset, time, None) else { break };
                 time = self.push(kind, slot, time, 0, file.duration_ms, None, Some(file.id), file.title, None, group);
             }
             return time;
@@ -161,7 +248,7 @@ impl<'a> Builder<'a> {
         let mut guard = 0;
         while remaining >= MIN_TRIM_MS && guard < 5_000 && self.items.len() < MAX_ITEMS {
             guard += 1;
-            let Some(file) = self.filler_enum(preset).advance() else { break };
+            let Some(file) = self.pick(preset, time, None) else { break };
             let play = file.duration_ms.min(remaining);
             time = self.push(kind, slot, time, 0, play, None, Some(file.id), file.title, None, group);
             remaining -= play;
@@ -169,17 +256,91 @@ impl<'a> Builder<'a> {
         time
     }
 
+    /// An ad break of about the preset's length: whole files, drawn by
+    /// weight among those that still fit, until none does. Never longer
+    /// than the target.
+    fn block(&mut self, preset: &FillerPreset, kind: ItemKind, slot: &SlotSpec, start: DateTime<Utc>, group: i32) -> DateTime<Utc> {
+        let mut time = start;
+        let mut remaining = preset.duration_ms;
+        let mut guard = 0;
+        while remaining >= MIN_TRIM_MS && guard < 200 && self.items.len() < MAX_ITEMS {
+            guard += 1;
+            let Some(file) = self.pick(preset, time, Some(remaining)) else { break };
+            time = self.push(kind, slot, time, 0, file.duration_ms, None, Some(file.id), file.title, None, group);
+            remaining -= file.duration_ms;
+        }
+        time
+    }
+
+    /// Where a programme is interrupted by its slot's mid-roll (ms into it).
+    fn break_points(&self, slot: &SlotSpec, candidate: &Candidate) -> Vec<i64> {
+        let Some(mid) = slot.mid_filler else { return Vec::new() };
+        if !self.input.fillers.get(&mid).is_some_and(|p| !p.files.is_empty()) {
+            return Vec::new();
+        }
+        let length = candidate.duration_ms;
+        let mut raw: Vec<i64> = match slot.mid_breaks {
+            MidBreaks::None => Vec::new(),
+            MidBreaks::Every(minutes) => {
+                let step = i64::from(minutes.max(1)) * 60_000;
+                (1..=MAX_BREAKS as i64 * 4).map(|k| k * step).take_while(|p| *p < length).collect()
+            }
+            MidBreaks::Chapters => candidate.chapters_ms.clone(),
+        };
+        raw.sort_unstable();
+        let mut out = Vec::new();
+        let mut last = 0;
+        for point in raw {
+            if point >= BREAK_EDGE_MS && point <= length - BREAK_EDGE_MS && point - last >= BREAK_SPACING_MS {
+                out.push(point);
+                last = point;
+                if out.len() >= MAX_BREAKS {
+                    break;
+                }
+            }
+        }
+        out
+    }
+
     /// One programme: its pre filler, the item, its post filler.
     fn bundle(&mut self, slot: &SlotSpec, candidate: &Candidate, start: DateTime<Utc>) -> DateTime<Utc> {
         let group = self.st.guide_group;
         let mut time = start;
+        // The station ident, when it is due.
+        if let Some((ident, every_ms)) = self.input.extras.ident
+            && self.st.last_ident.is_none_or(|last| (time - last).num_milliseconds() >= every_ms)
+        {
+            let after = self.fill(ident, ItemKind::Ident, slot, time, None, group);
+            if after > time {
+                self.st.last_ident = Some(time);
+            }
+            time = after;
+        }
         if let Some(pre) = slot.pre_filler {
             time = self.fill(pre, ItemKind::Pre, slot, time, None, group);
         }
         let title = slot.title_override.clone().filter(|t| !t.trim().is_empty()).unwrap_or_else(|| candidate.title.clone());
-        time = self.push(ItemKind::Content, slot, time, 0, candidate.duration_ms, Some(candidate.id), None, title, candidate.subtitle.clone(), group);
+        // "Coming up: <title>", right before the programme.
+        let next_up = self.input.extras.next_up_ms;
+        if next_up >= MIN_TRIM_MS && slot.in_guide {
+            time = self.push(ItemKind::Next, slot, time, 0, next_up, None, None, title.clone(), candidate.subtitle.clone(), group);
+        }
+        // The programme, cut by its breaks (all parts share the guide group).
+        let mut from = 0;
+        for point in self.break_points(slot, candidate) {
+            time = self.push(ItemKind::Content, slot, time, from, point, Some(candidate.id), None, title.clone(), candidate.subtitle.clone(), group);
+            if let Some(mid) = slot.mid_filler {
+                time = self.fill(mid, ItemKind::Mid, slot, time, None, group);
+            }
+            from = point;
+        }
+        time = self.push(ItemKind::Content, slot, time, from, candidate.duration_ms, Some(candidate.id), None, title, candidate.subtitle.clone(), group);
         if let Some(post) = slot.post_filler {
-            time = self.fill(post, ItemKind::Post, slot, time, None, group);
+            let count = self.st.post_counts.entry(slot.id).or_insert(0);
+            *count += 1;
+            if (*count).is_multiple_of(u64::from(slot.post_every.max(1))) {
+                time = self.fill(post, ItemKind::Post, slot, time, None, group);
+            }
         }
         self.st.guide_group += 1;
         time
@@ -195,6 +356,10 @@ impl<'a> Builder<'a> {
         }
         let fixed = slots[next].start_time?;
         Some(next_occurrence(start + Duration::milliseconds(1), fixed, slots[next].days_of_week, self.tz()))
+    }
+
+    fn stopped(&self, time: DateTime<Utc>) -> bool {
+        self.stop_at.is_some_and(|stop| time >= stop)
     }
 
     fn advance_cursor(&mut self) {
@@ -215,6 +380,9 @@ impl<'a> Builder<'a> {
             SlotMode::One | SlotMode::Multiple => {
                 let times = if slot.mode == SlotMode::One { 1 } else { slot.count.max(1) };
                 for _ in 0..times {
+                    if self.stopped(time) {
+                        break;
+                    }
                     let Some(candidate) = self.slot_enum(slot).peek(0).cloned() else { break };
                     time = self.bundle(slot, &candidate, time);
                     self.slot_enum(slot).advance();
@@ -234,12 +402,15 @@ impl<'a> Builder<'a> {
                 if let Some(d) = deadline {
                     end = end.min(d);
                 }
+                if let Some(stop) = self.stop_at {
+                    end = end.min(stop.max(start));
+                }
                 while time < end && self.items.len() < MAX_ITEMS {
                     let Some(candidate) = self.slot_enum(slot).peek(0).cloned() else { break };
                     let checkpoint = self.checkpoint(slot);
                     let bundle_end = self.bundle(slot, &candidate, time);
                     if bundle_end > end && slot.tail_mode != TailMode::Overrun {
-                        self.rollback(checkpoint);
+                        self.rollback(checkpoint, slot);
                         break;
                     }
                     self.slot_enum(slot).advance();
@@ -255,7 +426,7 @@ impl<'a> Builder<'a> {
                     let checkpoint = self.checkpoint(slot);
                     let bundle_end = self.bundle(slot, &candidate, time);
                     if deadline.is_some_and(|d| bundle_end > d) && slot.tail_mode != TailMode::Overrun {
-                        self.rollback(checkpoint);
+                        self.rollback(checkpoint, slot);
                         unfit = true;
                         break;
                     }
@@ -292,8 +463,17 @@ impl<'a> Builder<'a> {
 
 /// Plans the timeline from `input.state` up to `input.until`.
 pub fn build(input: &BuildInput) -> BuildOutput {
+    build_part(input, None, true)
+}
+
+/// [`build`] for one stretch of a channel's timeline. `stop_at`: the
+/// stretch ends at a schedule change there. `retain`: forget enumerator
+/// state of slots not in `input.slots` (off when other schedules of the
+/// channel own them).
+pub(crate) fn build_part(input: &BuildInput, stop_at: Option<DateTime<Utc>>, retain: bool) -> BuildOutput {
     let mut b = Builder {
         input,
+        stop_at,
         st: input.state.clone(),
         items: Vec::new(),
         warnings: Vec::new(),
@@ -373,8 +553,10 @@ pub fn build(input: &BuildInput) -> BuildOutput {
     for (id, e) in &b.filler_enums {
         b.st.fillers.insert(*id, e.state().clone());
     }
-    let keep: Vec<Uuid> = input.slots.iter().map(|s| s.id).collect();
-    b.st.slots.retain(|id, _| keep.contains(id));
+    if retain {
+        let keep: Vec<Uuid> = input.slots.iter().map(|s| s.id).collect();
+        b.st.slots.retain(|id, _| keep.contains(id));
+    }
     // When the next slot starts beyond the horizon, `time` is where the wait
     // began and the next build computes that start again.
     b.st.next_start = Some(time);

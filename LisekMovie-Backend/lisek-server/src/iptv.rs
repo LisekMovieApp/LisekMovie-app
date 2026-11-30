@@ -153,6 +153,35 @@ pub struct Slot {
     pub title: String,
     pub subtitle: Option<String>,
     pub description: Option<String>,
+    /// Faza 27: the extended guide (own channels).
+    pub season: Option<i32>,
+    pub episode: Option<i32>,
+    pub year: Option<i32>,
+    pub categories: Vec<String>,
+    /// The item, for its poster.
+    pub poster_of: Option<Uuid>,
+}
+
+impl Slot {
+    fn basic(channel: Uuid, starts_at: DateTime<Utc>, ends_at: DateTime<Utc>, title: String, subtitle: Option<String>, description: Option<String>) -> Slot {
+        Slot { channel, starts_at, ends_at, title, subtitle, description, season: None, episode: None, year: None, categories: Vec::new(), poster_of: None }
+    }
+
+    fn from_programme(channel: Uuid, p: db::Programme) -> Slot {
+        Slot {
+            channel,
+            starts_at: p.starts_at,
+            ends_at: p.ends_at,
+            title: p.title,
+            subtitle: p.subtitle,
+            description: p.description,
+            season: p.season,
+            episode: p.episode,
+            year: p.year,
+            categories: p.genres,
+            poster_of: p.media_item_id,
+        }
+    }
 }
 
 fn xmltv_time(at: DateTime<Utc>) -> String {
@@ -186,6 +215,26 @@ pub fn render_xmltv(entries: &[Entry], slots: &[Slot], base: &str, key: Option<&
         }
         if let Some(desc) = &s.description {
             let _ = write!(out, "<desc>{}</desc>", xml(desc));
+        }
+        if let Some(year) = s.year {
+            let _ = write!(out, "<date>{year}</date>");
+        }
+        for category in &s.categories {
+            let _ = write!(out, "<category>{}</category>", xml(category));
+        }
+        if let Some(id) = s.poster_of {
+            let _ = write!(out, "<icon src=\"{}\"/>", xml(&with_key(&format!("{base}/iptv/poster/{id}"), key)));
+        }
+        if let (Some(season), Some(episode)) = (s.season, s.episode)
+            && season > 0
+            && episode > 0
+        {
+            let _ = write!(
+                out,
+                "<episode-num system=\"xmltv_ns\">{}.{}.</episode-num><episode-num system=\"onscreen\">S{season:02}E{episode:02}</episode-num>",
+                season - 1,
+                episode - 1
+            );
         }
         out.push_str("</programme>\n");
     }
@@ -255,21 +304,30 @@ pub async fn epg_xml(State(state): State<SharedState>, headers: HeaderMap, Query
     let own: Vec<Uuid> = db::list_channels(&pool).await.map(|c| c.into_iter().filter(|c| c.enabled).map(|c| c.id).collect()).unwrap_or_default();
     for id in own {
         let Ok(programmes) = db::guide(&pool, id, from, to).await else { continue };
-        slots.extend(programmes.into_iter().map(|p| Slot { channel: id, starts_at: p.starts_at, ends_at: p.ends_at, title: p.title, subtitle: p.subtitle, description: p.description }));
+        slots.extend(programmes.into_iter().map(|p| Slot::from_programme(id, p)));
     }
     if let Ok(programs) = live_db::programs(&pool, None, from, to).await {
         let listed: std::collections::HashSet<Uuid> = entries.iter().map(|e| e.id).collect();
-        slots.extend(programs.into_iter().filter(|p| listed.contains(&p.channel_id)).map(|p| Slot {
-            channel: p.channel_id,
-            starts_at: p.starts_at,
-            ends_at: p.ends_at,
-            title: p.title,
-            subtitle: p.subtitle,
-            description: p.description,
-        }));
+        slots.extend(
+            programs
+                .into_iter()
+                .filter(|p| listed.contains(&p.channel_id))
+                .map(|p| Slot::basic(p.channel_id, p.starts_at, p.ends_at, p.title, p.subtitle, p.description)),
+        );
     }
     let body = render_xmltv(&entries, &slots, &base_url(&headers), q.key.as_deref());
     ([(header::CONTENT_TYPE, "application/xml; charset=utf-8"), (header::CACHE_CONTROL, "no-store")], body).into_response()
+}
+
+/// The poster of a programme of an own channel (Faza 27, the extended
+/// guide). Only items some channel plays are served.
+#[utoipa::path(get,path="/iptv/poster/{item_id}",tag="iptv",params(("item_id"=Uuid,Path),KeyQuery),responses((status=200,description="Image"),(status=401),(status=403),(status=404)))]
+pub async fn poster(State(state): State<SharedState>, Path(item_id): Path<Uuid>) -> Response {
+    let Some(pool) = state.pool() else { return problem("server_not_ready", StatusCode::SERVICE_UNAVAILABLE) };
+    if !db::on_air(&pool, item_id).await.unwrap_or(false) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    crate::media::serve_item_image(&state, item_id, "poster.jpg", lisek_metadata::image_cache::poster_cache_path, "image/jpeg").await
 }
 
 /// An own channel's logo.
@@ -377,13 +435,31 @@ mod tests {
     #[test]
     fn the_guide_is_valid_xmltv() {
         let at = DateTime::<Utc>::from_timestamp(1_800_000_000, 0).unwrap();
-        let slot = Slot { channel: Uuid::from_u128(7), starts_at: at, ends_at: at + Duration::minutes(90), title: "A < B".into(), subtitle: Some("S01E02".into()), description: None };
+        let slot = Slot::basic(Uuid::from_u128(7), at, at + Duration::minutes(90), "A < B".into(), Some("S01E02".into()), None);
         let xml = render_xmltv(&[entry(false)], &[slot], "", None);
         assert!(xml.starts_with("<?xml"));
         assert!(xml.contains("<display-name>Kino &quot;Lisek&quot; &amp; Co</display-name>"));
         assert!(xml.contains("<programme start=\"20270115080000 +0000\" stop=\"20270115093000 +0000\" channel=\"00000000-0000-0000-0000-000000000007\">"));
         assert!(xml.contains("<title>A &lt; B</title><sub-title>S01E02</sub-title>"));
         assert!(xml.trim_end().ends_with("</tv>"));
+    }
+
+    #[test]
+    fn the_extended_guide_has_episodes_categories_and_posters() {
+        let at = DateTime::<Utc>::from_timestamp(1_800_000_000, 0).unwrap();
+        let mut slot = Slot::basic(Uuid::from_u128(7), at, at + Duration::minutes(45), "Ranczo".into(), Some("S02E05 Wesele".into()), Some("Opis".into()));
+        slot.season = Some(2);
+        slot.episode = Some(5);
+        slot.year = Some(2007);
+        slot.categories = vec!["Komedia".into(), "Obyczajowy".into()];
+        slot.poster_of = Some(Uuid::from_u128(9));
+        let xml = render_xmltv(&[entry(true)], &[slot], "http://lisek:8096", Some("lsk_k"));
+        assert!(xml.contains("<desc>Opis</desc><date>2007</date><category>Komedia</category><category>Obyczajowy</category>"), "{xml}");
+        assert!(xml.contains("<icon src=\"http://lisek:8096/iptv/poster/00000000-0000-0000-0000-000000000009?key=lsk_k\"/>"));
+        assert!(xml.contains("<episode-num system=\"xmltv_ns\">1.4.</episode-num><episode-num system=\"onscreen\">S02E05</episode-num>"));
+        // A film: no episode numbers.
+        let film = Slot::basic(Uuid::from_u128(7), at, at + Duration::minutes(90), "Film".into(), None, None);
+        assert!(!render_xmltv(&[], &[film], "", None).contains("episode-num"));
     }
 
     #[test]

@@ -39,6 +39,20 @@
 	let listOpen = $state(false);
 	let controls = $state(true);
 	let now = $state(Date.now());
+	// Faza 27: "Now / Next" shows by itself for a few seconds when a
+	// programme starts (and when the channel is tuned), controls or not.
+	let banner = $state(false);
+	let bannerFor = '';
+	let bannerTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		const key = channel?.now ? `${channel.id}|${channel.now.title}|${channel.now.starts_at}` : '';
+		if (key && key !== bannerFor && status === 'playing') {
+			bannerFor = key;
+			banner = true;
+			clearTimeout(bannerTimer);
+			bannerTimer = setTimeout(() => (banner = false), 7000);
+		}
+	});
 	let hls: Hls | null = null;
 	let attempt = 0;
 	let hideTimer: ReturnType<typeof setTimeout> | undefined;
@@ -184,6 +198,7 @@
 			clearInterval(clockTimer);
 			clearInterval(refresh);
 			clearTimeout(hideTimer);
+			clearTimeout(bannerTimer);
 			window.removeEventListener('pagehide', onLeave);
 			teardown();
 		};
@@ -238,6 +253,22 @@
 					>
 				</div>
 			</div>
+		</div>
+	{/if}
+
+	{#if banner && !controls && channel?.now}
+		<div
+			class="pointer-events-none absolute bottom-6 left-4 max-w-[min(32rem,calc(100%-2rem))] rounded-lg bg-black/75 px-4 py-3 ring-1 ring-white/10 backdrop-blur md:left-8"
+			role="status"
+		>
+			<p class="text-xs font-semibold tracking-wider text-gold uppercase">{t('livetv.now_label')}</p>
+			<p class="truncate text-lg font-semibold">{channel.now.title}</p>
+			<p class="text-xs text-neutral-400 tabular-nums">{clock(channel.now.starts_at)}–{clock(channel.now.ends_at)}</p>
+			{#if channel.next}
+				<p class="mt-2 truncate text-sm text-neutral-300">
+					{t('livetv.next_up', { time: clock(channel.next.starts_at), title: channel.next.title })}
+				</p>
+			{/if}
 		</div>
 	{/if}
 

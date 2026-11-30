@@ -13,6 +13,8 @@ export interface LiveProgram {
 	subtitle: string | null;
 	description: string | null;
 	category: string | null;
+	/** Faza 27: the colour of the own channel's schedule it comes from. */
+	color?: string | null;
 }
 
 export interface LiveChannel {
@@ -108,6 +110,8 @@ export interface OwnProgramme {
 	description?: string | null;
 	starts_at: string;
 	ends_at: string;
+	genres?: string[];
+	color?: string | null;
 }
 
 const OWN_CHANNELS = '/api/tv/channels';
@@ -129,7 +133,8 @@ function program(channelId: string, p: OwnProgramme | OwnNowNext, index: number)
 		title: p.title,
 		subtitle: p.subtitle ?? null,
 		description: 'description' in p ? (p.description ?? null) : null,
-		category: null
+		category: 'genres' in p && p.genres?.length ? p.genres.join(', ') : null,
+		color: 'color' in p ? (p.color ?? null) : null
 	};
 }
 

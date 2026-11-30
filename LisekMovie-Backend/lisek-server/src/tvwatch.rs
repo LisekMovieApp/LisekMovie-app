@@ -158,6 +158,11 @@ mod tests {
             subtitle: None,
             media_item_id: None,
             description: None,
+            season: None,
+            episode: None,
+            year: None,
+            genres: Vec::new(),
+            color: None,
         }
     }
 

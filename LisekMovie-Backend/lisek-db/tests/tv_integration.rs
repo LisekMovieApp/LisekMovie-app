@@ -75,6 +75,9 @@ fn slot(kind: &str, id: Uuid, mode: &str) -> SlotInput {
         tail_filler_id: None,
         title_override: None,
         in_guide: true,
+        mid_mode: "none".into(),
+        mid_every_minutes: None,
+        post_every: 1,
     }
 }
 
@@ -261,7 +264,7 @@ async fn fillers_come_from_folders_and_are_planned_around_films() {
 
     let preset = tv::save_preset(
         pool,
-        &FillerPresetRow { id: Uuid::nil(), name: "Do pół godziny".into(), kind: "post".into(), mode: "pad".into(), count: None, duration_seconds: None, pad_minutes: Some(30), folder_ids: vec![folder.id] },
+        &FillerPresetRow { id: Uuid::nil(), name: "Do pół godziny".into(), kind: "post".into(), mode: "pad".into(), count: None, duration_seconds: None, pad_minutes: Some(30), folder_ids: vec![folder.id], pick: "shuffle".into(), min_gap: 1, categories: vec![] },
     )
     .await
     .unwrap()
@@ -349,5 +352,226 @@ async fn a_removed_film_leaves_a_gap_not_a_broken_timeline() {
     let entry = tv::item_at(pool, channel.id, now + Duration::minutes(10)).await.unwrap().unwrap();
     assert_eq!(entry.title, "Alfa");
     assert!(entry.path.is_none(), "the entry stays for the guide; the stream sees no file and shows the fallback");
+    db.drop().await;
+}
+
+fn schedule_input(name: &str, days: i16) -> tv::ScheduleInput {
+    tv::ScheduleInput { name: name.into(), color: "#3366CC".into(), days_of_week: days, priority: 0, date_from: None, date_to: None, enabled: true }
+}
+
+#[tokio::test]
+async fn a_channel_switches_schedules_by_weekday() {
+    let Some(db) = TestDb::create().await else { return };
+    let pool = &db.pool;
+    let lib = library(pool, "Filmy", "movies").await;
+    let a = movie(pool, lib, "Alfa", 50.0).await;
+    let b = movie(pool, lib, "Beta", 45.0).await;
+    let channel = tv::create_channel(pool, &channel_input("6", "Szóstka")).await.unwrap();
+
+    // A new channel has its default schedule; the Faza 26 API edits it.
+    let schedules = tv::list_schedules(pool, channel.id).await.unwrap();
+    assert_eq!(schedules.len(), 1);
+    assert!(schedules[0].is_default && schedules[0].name == tv::DEFAULT_SCHEDULE_NAME);
+    tv::replace_slots(pool, channel.id, &[slot("movie", a, "flood")]).await.unwrap();
+    assert_eq!(tv::list_schedule_slots(pool, schedules[0].id).await.unwrap().len(), 1);
+
+    // Tuesday (bit 1) has its own schedule.
+    let tuesday = tv::create_schedule(pool, channel.id, &schedule_input("Wtorek", 1 << 1)).await.unwrap().unwrap();
+    tv::replace_schedule_slots(pool, tuesday.id, &[slot("movie", b, "flood")]).await.unwrap().unwrap();
+    assert!(matches!(tv::delete_schedule(pool, schedules[0].id).await.unwrap(), tv::DeleteSchedule::IsDefault));
+
+    // Monday 11:00 in Warsaw.
+    let now: DateTime<Utc> = "2026-11-16T10:00:00Z".parse().unwrap();
+    tv::rebuild(pool, channel.id, RebuildMode::Reset, now).await.unwrap().unwrap();
+    assert_no_overlap(&all_items(pool, channel.id).await);
+    let tuesday_start: DateTime<Utc> = "2026-11-16T23:00:00Z".parse().unwrap();
+    let wednesday_start: DateTime<Utc> = "2026-11-17T23:00:00Z".parse().unwrap();
+    let entries = tv::items_between(pool, channel.id, now, now + Duration::hours(60)).await.unwrap();
+    for e in &entries {
+        let in_tuesday = e.starts_at >= tuesday_start && e.starts_at < wednesday_start;
+        assert_eq!(e.title == "Beta", in_tuesday, "{} at {}", e.title, e.starts_at);
+        assert_eq!(e.schedule_id == Some(tuesday.id), in_tuesday);
+    }
+    let first_b = entries.iter().find(|e| e.title == "Beta").unwrap();
+    let last_a = entries.iter().rfind(|e| e.title == "Alfa" && e.starts_at < tuesday_start).unwrap();
+    assert_eq!(first_b.starts_at, last_a.ends_at.max(tuesday_start), "the film running at midnight is finished first");
+
+    // The week plan and its warnings.
+    let plan = tv::week_plan(pool, channel.id, "2026-11-16".parse().unwrap(), 7).await.unwrap().unwrap();
+    let ids: Vec<bool> = plan.days.iter().map(|d| d.schedule_id == Some(tuesday.id)).collect();
+    assert_eq!(ids, [false, true, false, false, false, false, false]);
+    assert!(matches!(plan.issues[..], [lisek_tv::ScheduleIssue::UncoveredDays { days_of_week: 0b1111101 }]), "{:?}", plan.issues);
+
+    // A day beyond the planned 72 hours is simulated, not stored.
+    let saturday: DateTime<Utc> = "2026-11-20T23:00:00Z".parse().unwrap();
+    let stored_before = all_items(pool, channel.id).await.len();
+    let simulated = tv::preview_between(pool, channel.id, saturday, saturday + Duration::hours(24)).await.unwrap().unwrap();
+    assert!(simulated.len() > 20 && simulated.iter().all(|e| e.title == "Alfa"));
+    assert_eq!(all_items(pool, channel.id).await.len(), stored_before, "a preview saves nothing");
+
+    // Copy one schedule to another channel, and all schedules.
+    let other = tv::create_channel(pool, &channel_input("7", "Siódemka")).await.unwrap();
+    let copy = tv::duplicate_schedule(pool, tuesday.id, other.id, "Wtorek (kopia)").await.unwrap().unwrap();
+    assert_eq!((copy.channel_id, copy.days_of_week, copy.slot_count, copy.is_default), (other.id, 1 << 1, 1, false));
+    let same = tv::duplicate_schedule(pool, tuesday.id, channel.id, "Wtorek 2").await.unwrap().unwrap();
+    assert_eq!(same.channel_id, channel.id);
+    assert!(tv::copy_schedule(pool, channel.id, other.id).await.unwrap());
+    let copied = tv::list_schedules(pool, other.id).await.unwrap();
+    assert_eq!(copied.iter().map(|s| (s.name.as_str(), s.slot_count)).collect::<Vec<_>>(), [("Domyślna", 1), ("Wtorek", 1), ("Wtorek 2", 1)]);
+
+    // Edits raise the version so the builder replans.
+    let version = tv::get_channel(pool, channel.id).await.unwrap().unwrap().schedule_version;
+    let mut input = schedule_input("Wtorek i czwartek", (1 << 1) | (1 << 3));
+    input.priority = 5;
+    let updated = tv::update_schedule(pool, tuesday.id, &input).await.unwrap().unwrap();
+    assert_eq!(updated.days_of_week, 0b1010);
+    assert!(tv::get_channel(pool, channel.id).await.unwrap().unwrap().schedule_version > version);
+    // The default stays the always-on fallback whatever is sent.
+    let mut off = schedule_input("Zapas", 1);
+    off.enabled = false;
+    let default = tv::update_schedule(pool, schedules[0].id, &off).await.unwrap().unwrap();
+    assert!(default.enabled && default.days_of_week == 127 && default.name == "Zapas");
+    assert!(matches!(tv::delete_schedule(pool, same.id).await.unwrap(), tv::DeleteSchedule::Deleted));
+    db.drop().await;
+}
+
+#[tokio::test]
+async fn filters_ads_breaks_and_cards_come_from_the_database() {
+    let Some(db) = TestDb::create().await else { return };
+    let pool = &db.pool;
+    let lib = library(pool, "Filmy", "movies").await;
+    let comedy = movie(pool, lib, "Kiler", 40.0).await;
+    let drama = movie(pool, lib, "Dekalog", 40.0).await;
+    sqlx::query("UPDATE media_items SET metadata = metadata || '{\"year\": 1997, \"provider_data\": {\"genres\": [\"Komedia\"], \"rating\": 7.5}}' WHERE id = $1")
+        .bind(comedy)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE media_items SET metadata = metadata || '{\"year\": 1989, \"provider_data\": {\"genres\": [\"Dramat\"], \"rating\": 8.9}}' WHERE id = $1")
+        .bind(drama)
+        .execute(pool)
+        .await
+        .unwrap();
+    // Chapters of the comedy: breaks there.
+    sqlx::query("INSERT INTO media_chapters (media_item_id, chapter_index, start_seconds) VALUES ($1, 0, 0), ($1, 1, 900), ($1, 2, 1800)")
+        .bind(comedy)
+        .execute(pool)
+        .await
+        .unwrap();
+
+    // A saved filter: comedies of the nineties (case does not matter).
+    let filter = tv::save_filter(
+        pool,
+        &tv::TvFilter {
+            id: Uuid::nil(),
+            name: "Komedie 90.".into(),
+            library_ids: vec![],
+            item_types: vec!["movie".into()],
+            genres: vec!["komedia".into()],
+            tags: vec![],
+            year_from: Some(1990),
+            year_to: Some(1999),
+            min_rating: Some(7.0),
+        },
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(tv::filter_preview(pool, filter.id).await.unwrap(), (1, vec!["Kiler".to_string()]));
+    assert!(tv::search_sources(pool, "komedie", 10).await.unwrap().iter().any(|h| h.kind == "filter"));
+
+    // Ads: a folder of the category "ad", a weighted block preset taking the category.
+    let folder = tv::add_folder(pool, "/media/reklamy").await.unwrap().unwrap();
+    tv::replace_folder_files(pool, folder.id, &[("/media/reklamy/a.mp4".into(), 30_000), ("/media/reklamy/b.mp4".into(), 20_000)], None).await.unwrap();
+    let files = tv::folder_files(pool, folder.id).await.unwrap();
+    let mut heavy = files[0].settings.clone();
+    heavy.weight = 9;
+    heavy.campaign_time_from = Some("06:00".into());
+    let saved = tv::update_filler_file(pool, files[0].id, &heavy).await.unwrap().unwrap();
+    assert_eq!((saved.settings.weight, saved.settings.campaign_time_from.as_deref()), (9, Some("06:00")));
+    // A rescan keeps the settings.
+    tv::replace_folder_files(pool, folder.id, &[("/media/reklamy/a.mp4".into(), 31_000), ("/media/reklamy/b.mp4".into(), 20_000)], None).await.unwrap();
+    assert_eq!(tv::folder_files(pool, folder.id).await.unwrap()[0].settings.weight, 9);
+    let block = tv::save_preset(
+        pool,
+        &FillerPresetRow {
+            id: Uuid::nil(),
+            name: "Blok 1 min".into(),
+            kind: "mid".into(),
+            mode: "block".into(),
+            count: None,
+            duration_seconds: Some(60),
+            pad_minutes: None,
+            folder_ids: vec![],
+            pick: "weighted".into(),
+            min_gap: 1,
+            categories: vec!["ad".into()],
+        },
+    )
+    .await
+    .unwrap()
+    .unwrap();
+
+    let channel = tv::create_channel(pool, &channel_input("8", "Ósemka")).await.unwrap();
+    let mut s = slot("filter", filter.id, "flood");
+    s.mid_filler_id = Some(block.id);
+    s.mid_mode = "chapters".into();
+    tv::replace_slots(pool, channel.id, &[s]).await.unwrap();
+    // A "Coming up" card of 8 s before each programme.
+    let mut bumpers = channel.bumpers.clone();
+    bumpers.next_up_seconds = 8;
+    assert!(tv::set_bumpers(pool, channel.id, &bumpers).await.unwrap());
+    let now: DateTime<Utc> = "2026-11-16T10:00:00Z".parse().unwrap();
+    tv::rebuild(pool, channel.id, RebuildMode::Reset, now).await.unwrap().unwrap();
+    let entries = tv::items_between(pool, channel.id, now, now + Duration::hours(3)).await.unwrap();
+    assert_no_overlap(&all_items(pool, channel.id).await);
+    let kinds: Vec<String> = entries.iter().take(6).map(|e| format!("{:?}", e.kind)).collect();
+    assert_eq!(kinds[0], "Next", "{kinds:?}");
+    assert_eq!(entries[1].title, "Kiler");
+    assert!(entries.iter().all(|e| e.title != "Dekalog"), "the filter keeps the drama out");
+    let content: Vec<(i32, i32)> = entries.iter().filter(|e| format!("{:?}", e.kind) == "Content").take(3).map(|e| (e.in_ms / 60_000, e.out_ms / 60_000)).collect();
+    assert_eq!(content, [(0, 15), (15, 30), (30, 40)], "broken at the chapters");
+    let mids: Vec<i32> = entries.iter().filter(|e| format!("{:?}", e.kind) == "Mid").map(|e| e.out_ms).collect();
+    assert!(!mids.is_empty() && mids.iter().all(|m| *m == 31_000 || *m == 20_000), "{mids:?}");
+
+    // Where the slot stopped, and starting it over.
+    let schedule = tv::default_schedule(pool, channel.id).await.unwrap().unwrap();
+    let progress = tv::slot_progress(pool, schedule).await.unwrap().unwrap();
+    assert_eq!(progress.len(), 1);
+    assert_eq!((progress[0].last_title.as_deref(), progress[0].total), (Some("Kiler"), 1));
+    assert!(progress[0].pass > 10, "a one-film flood went round many times");
+    tv::reset_slot_progress(pool, progress[0].slot_id).await.unwrap().unwrap();
+    let after = tv::slot_progress(pool, schedule).await.unwrap().unwrap();
+    assert_eq!((after[0].pass, after[0].last_title.clone()), (0, None));
+    assert_eq!(tv::builds_due(pool, now).await.unwrap(), vec![(channel.id, RebuildMode::Refresh)]);
+    db.drop().await;
+}
+
+#[tokio::test]
+async fn a_time_shifted_channel_plays_the_other_one_later() {
+    let Some(db) = TestDb::create().await else { return };
+    let pool = &db.pool;
+    let lib = library(pool, "Filmy", "movies").await;
+    let a = movie(pool, lib, "Alfa", 50.0).await;
+    let b = movie(pool, lib, "Beta", 70.0).await;
+    let source = tv::create_channel(pool, &channel_input("1", "Jedynka")).await.unwrap();
+    tv::replace_slots(pool, source.id, &[slot("movie", a, "one"), slot("movie", b, "one")]).await.unwrap();
+    let plus = tv::create_channel(pool, &channel_input("11", "Jedynka +1")).await.unwrap();
+    assert!(tv::set_timeshift(pool, plus.id, Some(source.id), 60).await.unwrap());
+    let now: DateTime<Utc> = "2026-11-16T10:00:00Z".parse().unwrap();
+    tv::rebuild(pool, source.id, RebuildMode::Reset, now).await.unwrap();
+    // Only the source is planned; the copy has no timeline of its own.
+    assert!(tv::builds_due(pool, now).await.unwrap().is_empty());
+    let skipped = tv::rebuild(pool, plus.id, RebuildMode::Reset, now).await.unwrap().unwrap();
+    assert_eq!(skipped.planned, 0);
+    let original = tv::item_at(pool, source.id, now + Duration::minutes(10)).await.unwrap().unwrap();
+    let later = tv::item_at(pool, plus.id, now + Duration::minutes(70)).await.unwrap().unwrap();
+    assert_eq!((later.title.as_str(), later.starts_at), (original.title.as_str(), original.starts_at + Duration::hours(1)));
+    let guide = tv::guide(pool, plus.id, now + Duration::hours(1), now + Duration::hours(4)).await.unwrap();
+    assert_eq!(guide[0].starts_at, now + Duration::hours(1));
+    assert!(tv::item_after(pool, plus.id, now + Duration::minutes(70)).await.unwrap().unwrap().starts_at > now + Duration::minutes(70));
+    // Back to a normal channel.
+    assert!(tv::set_timeshift(pool, plus.id, None, 60).await.unwrap());
+    assert!(tv::item_at(pool, plus.id, now + Duration::minutes(70)).await.unwrap().is_none());
     db.drop().await;
 }

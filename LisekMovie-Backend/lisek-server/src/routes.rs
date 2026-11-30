@@ -28,7 +28,7 @@ use crate::openapi::ApiDoc;
 use crate::state::SharedState;
 use crate::{
     admin, api_keys, auth, iptv, browser_notifications, collections, details, download, editor, games, hardware, identify, livetv, logging, media,
-    notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvwatch, users,
+    notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users,
 };
 
 #[derive(serde::Serialize, utoipa::ToSchema)]
@@ -83,6 +83,7 @@ fn iptv() -> OpenApiRouter<SharedState> {
         .routes(routes!(iptv::channels_m3u))
         .routes(routes!(iptv::epg_xml))
         .routes(routes!(iptv::logo))
+        .routes(routes!(iptv::poster))
         .routes(routes!(iptv::stream))
         .layer(middleware::from_fn(iptv::log_request))
 }
@@ -218,8 +219,27 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(tv::reorder))
         .routes(routes!(tv::update_channel, tv::delete_channel))
         .routes(routes!(tv::upload_logo, tv::delete_logo))
+        .routes(routes!(tv::set_watermark))
+        .routes(routes!(tv::set_bumpers))
+        .routes(routes!(tv::set_timeshift))
+        .routes(routes!(tvport::export_channel))
+        .routes(routes!(tvport::import_channel))
+        .routes(routes!(tv::slot_progress))
+        .routes(routes!(tv::reset_slot_progress))
+        .routes(routes!(tv::list_filters, tv::save_filter))
+        .routes(routes!(tv::delete_filter))
+        .routes(routes!(tv::filter_preview))
+        .routes(routes!(tv::all_files))
+        .routes(routes!(tv::update_file))
         .routes(routes!(tv::list_slots, tv::replace_slots))
         .routes(routes!(tv::copy_schedule))
+        .routes(routes!(tv::list_schedules, tv::create_schedule))
+        .routes(routes!(tv::update_schedule, tv::delete_schedule))
+        .routes(routes!(tv::reorder_schedules))
+        .routes(routes!(tv::list_schedule_slots, tv::replace_schedule_slots))
+        .routes(routes!(tv::duplicate_schedule))
+        .routes(routes!(tv::week_plan))
+        .routes(routes!(tv::day_preview))
         .routes(routes!(tv::rebuild))
         .routes(routes!(tv::preview))
         .routes(routes!(tv::search_sources))

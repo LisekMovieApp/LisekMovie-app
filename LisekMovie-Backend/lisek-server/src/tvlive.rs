@@ -350,6 +350,142 @@ pub struct Plan {
     pub video_index: Option<i32>,
     /// A one-line description for the logs.
     pub label: String,
+    /// Faza 27: the channel logo over this piece (programmes only).
+    pub watermark: Option<Overlay>,
+    /// Faza 27: a generated "Coming up" card instead of a file.
+    pub card: Option<Card>,
+}
+
+/// A generated card: text on a colour (or a muted background video), the
+/// channel logo above it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Card {
+    pub text: String,
+    /// `#RRGGBB`.
+    pub background: String,
+    pub color: String,
+    pub logo: Option<String>,
+    pub video: Option<String>,
+    /// No text (this FFmpeg cannot draw text): the colour and the logo only.
+    pub plain: bool,
+}
+
+/// A value for an FFmpeg filter option, safe whatever the text holds: the
+/// option level escapes `\ ' :`, the graph level quotes the whole.
+pub fn filter_text(text: &str) -> String {
+    let option = text.replace('\\', "\\\\").replace('\'', "\\'").replace(':', "\\:");
+    format!("'{}'", option.replace('\'', "'\\''"))
+}
+
+/// `#RRGGBB` as FFmpeg's `0xRRGGBB` (a safe default when it is not one).
+fn ffmpeg_color(hex: &str, default: &str) -> String {
+    let digits = hex.trim().trim_start_matches('#');
+    if digits.len() == 6 && digits.bytes().all(|b| b.is_ascii_hexdigit()) { format!("0x{digits}") } else { default.to_string() }
+}
+
+/// The filter graph of a card (inputs: 0 picture, 1 silence, 2 logo).
+pub fn card_graph(card: &Card, w: u32, h: u32) -> String {
+    let base = format!("[0:v]scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p");
+    let chars = card.text.chars().count().max(1) as u32;
+    let size = (w * 17 / 10 / chars).clamp(18, (h / 12).max(18));
+    let has_logo = card.logo.is_some();
+    let text_y = if has_logo { format!("(h-text_h)/2+{}", h / 10) } else { "(h-text_h)/2".to_string() };
+    let mut graph = base;
+    if !card.plain && !card.text.is_empty() {
+        graph.push_str(&format!(
+            ",drawtext=expansion=none:text={}:fontcolor={}:fontsize={size}:x=(w-text_w)/2:y={text_y}:shadowcolor=black@0.6:shadowx=2:shadowy=2",
+            filter_text(&card.text),
+            ffmpeg_color(&card.color, "0xCCA04D")
+        ));
+    }
+    if has_logo {
+        let logo_w = ((w / 5) / 2 * 2).max(2);
+        graph.push_str(&format!(
+            "[t];[2:v]scale={logo_w}:-1,format=rgba[lg];[t][lg]overlay=x=(main_w-overlay_w)/2:y=main_h/2-overlay_h-{}:shortest=1,format=yuv420p[v]",
+            h / 20
+        ));
+    } else {
+        graph.push_str("[v]");
+    }
+    graph
+}
+
+/// The logo drawn over one piece, with its timing in the piece's own
+/// seconds (0 = where the piece starts).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Overlay {
+    pub logo: String,
+    pub corner: String,
+    pub margin_pct: f64,
+    pub size_pct: f64,
+    pub opacity: f64,
+    /// When it appears; 0 or less: visible from the start (no fade in).
+    pub show_from: f64,
+    /// When it is gone; none: to the end of the piece.
+    pub show_until: Option<f64>,
+    pub fade: f64,
+}
+
+/// The overlay for a programme entry, or none when the logo would not be
+/// seen in this piece. `into`: seconds of the programme already played
+/// before the piece starts; `length`: the programme's length.
+pub fn overlay_for(w: &db::Watermark, logo: &str, into: f64, length: f64, piece: f64) -> Option<Overlay> {
+    if !w.enabled {
+        return None;
+    }
+    let show_from = f64::from(w.delay_seconds) - into;
+    let show_until = (w.hide_before_end_seconds > 0).then(|| length - f64::from(w.hide_before_end_seconds) - into);
+    if show_from >= piece || show_until.is_some_and(|until| until <= show_from.max(0.0)) {
+        return None;
+    }
+    Some(Overlay {
+        logo: logo.to_string(),
+        corner: w.corner.clone(),
+        margin_pct: w.margin_pct,
+        size_pct: w.size_pct,
+        opacity: w.opacity,
+        show_from,
+        show_until,
+        fade: w.fade_seconds,
+    })
+}
+
+/// The overlay of one timeline entry: programmes only, never ads, bumpers,
+/// trailers or anything else a filler preset inserts; none without a logo.
+pub fn entry_overlay(w: &db::Watermark, logo: Option<&str>, kind: lisek_tv::ItemKind, into: f64, length: f64, piece: f64) -> Option<Overlay> {
+    match (logo, kind) {
+        (Some(logo), lisek_tv::ItemKind::Content) => overlay_for(w, logo, into, length, piece),
+        _ => None,
+    }
+}
+
+/// The video filter graph of a piece: the uniform picture, and the logo on
+/// top when there is one (input `logo_input`). Output label `[v]`.
+pub fn video_graph(w: u32, h: u32, overlay: Option<&Overlay>, logo_input: usize) -> String {
+    let base = format!("scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p");
+    let Some(o) = overlay else { return format!("[0:v]{base}[v]") };
+    let width = f64::from(w);
+    // Even sizes keep the chroma planes aligned.
+    let logo_w = (((width * o.size_pct / 100.0) / 2.0).round() as u32 * 2).max(2);
+    let margin = (width * o.margin_pct / 100.0).round() as u32;
+    let x = if o.corner.ends_with("left") { margin.to_string() } else { format!("main_w-overlay_w-{margin}") };
+    let y = if o.corner.starts_with("top") { margin.to_string() } else { format!("main_h-overlay_h-{margin}") };
+    let mut logo = format!("[{logo_input}:v]scale={logo_w}:-1,format=rgba,colorchannelmixer=aa={:.3}", o.opacity.clamp(0.0, 1.0));
+    let from = o.show_from.max(0.0);
+    if o.fade > 0.0 && o.show_from > 0.0 {
+        logo.push_str(&format!(",fade=t=in:st={from:.3}:d={:.3}:alpha=1", o.fade));
+    }
+    if let Some(until) = o.show_until
+        && o.fade > 0.0
+    {
+        let start = (until - o.fade).max(from);
+        logo.push_str(&format!(",fade=t=out:st={start:.3}:d={:.3}:alpha=1", (until - start).max(0.001)));
+    }
+    let enable = match o.show_until {
+        Some(until) => format!("between(t,{from:.3},{until:.3})"),
+        None => format!("gte(t,{from:.3})"),
+    };
+    format!("[0:v]{base}[base];{logo}[wm];[base][wm]overlay=x={x}:y={y}:shortest=1:enable='{enable}',format=yuv420p[v]")
 }
 
 const SILENCE: &str = "anullsrc=r=48000:cl=stereo";
@@ -364,19 +500,56 @@ pub fn encoder_args(plan: &Plan, quality: &str, offset: f64) -> Vec<String> {
             if !plan.has_audio {
                 args.extend(["-re", "-f", "lavfi", "-i", SILENCE].map(String::from));
             }
-            let video = plan.video_index.map_or_else(|| "0:v:0".to_string(), |i| format!("0:{i}"));
-            args.extend(["-map".into(), video, "-map".into(), if plan.has_audio { "0:a:0".into() } else { "1:a:0".to_string() }]);
+            let audio = if plan.has_audio { "0:a:0" } else { "1:a:0" };
+            match &plan.watermark {
+                Some(overlay) => {
+                    let logo_input = if plan.has_audio { 1 } else { 2 };
+                    args.extend(["-loop", "1", "-framerate", "25", "-i"].map(String::from));
+                    args.push(overlay.logo.clone());
+                    // The picture with the logo; the video stream of the file
+                    // is the one ffprobe found (`video_index`).
+                    let graph = video_graph(w, h, Some(overlay), logo_input);
+                    let graph = match plan.video_index {
+                        Some(i) => graph.replacen("[0:v]", &format!("[0:{i}]"), 1),
+                        None => graph,
+                    };
+                    args.extend(["-filter_complex".into(), graph, "-map".into(), "[v]".into(), "-map".into(), audio.into()]);
+                }
+                None => {
+                    let video = plan.video_index.map_or_else(|| "0:v:0".to_string(), |i| format!("0:{i}"));
+                    args.extend(["-map".into(), video, "-map".into(), audio.into()]);
+                }
+            }
         }
         None => {
-            args.extend(["-re".into(), "-f".into(), "lavfi".into(), "-i".into(), format!("color=c=0x14110a:s={w}x{h}:r=25")]);
+            let color = plan.card.as_ref().map_or_else(|| "0x14110a".to_string(), |c| ffmpeg_color(&c.background, "0x14110a"));
+            match plan.card.as_ref().and_then(|c| c.video.clone()) {
+                // A muted background video, looped under the text.
+                Some(video) => args.extend(["-re".into(), "-stream_loop".into(), "-1".into(), "-i".into(), video]),
+                None => args.extend(["-re".into(), "-f".into(), "lavfi".into(), "-i".into(), format!("color=c={color}:s={w}x{h}:r=25")]),
+            }
             args.extend(["-re", "-f", "lavfi", "-i", SILENCE].map(String::from));
-            args.extend(["-map", "0:v:0", "-map", "1:a:0"].map(String::from));
+            match &plan.card {
+                Some(card) => {
+                    if let Some(logo) = &card.logo {
+                        args.extend(["-loop", "1", "-framerate", "25", "-i"].map(String::from));
+                        args.push(logo.clone());
+                    }
+                    args.extend(["-filter_complex".into(), card_graph(card, w, h), "-map".into(), "[v]".into(), "-map".into(), "1:a:0".into()]);
+                }
+                None => args.extend(["-map", "0:v:0", "-map", "1:a:0"].map(String::from)),
+            }
         }
     }
     args.extend(["-sn".into(), "-dn".into(), "-t".into(), format!("{:.3}", plan.duration)]);
+    let complex = (plan.path.is_some() && plan.watermark.is_some()) || (plan.path.is_none() && plan.card.is_some());
+    if !complex {
+        args.extend([
+            "-vf".into(),
+            format!("scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p"),
+        ]);
+    }
     args.extend([
-        "-vf".into(),
-        format!("scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p"),
         "-af".into(),
         "aresample=48000:async=1,aformat=channel_layouts=stereo".into(),
     ]);
@@ -486,6 +659,8 @@ async fn run_own(state: &SharedState, stream: &Arc<ChannelStream>, id: Uuid) -> 
     let started = Utc::now();
     let mut last_end = 0.0_f64;
     let mut failures = 0u32;
+    // Set once a card failed: this FFmpeg cannot draw text (no fonts).
+    let mut plain_cards = false;
     loop {
         if *stop.borrow() {
             return Ok(());
@@ -495,7 +670,7 @@ async fn run_own(state: &SharedState, stream: &Arc<ChannelStream>, id: Uuid) -> 
             return Ok(());
         }
         let now = Utc::now();
-        let plan = next_plan(&pool, &settings, id, now).await.map_err(|e| e.to_string())?;
+        let plan = next_plan(&pool, &settings, &channel, now, plain_cards).await.map_err(|e| e.to_string())?;
         let offset = ((now - started).num_milliseconds() as f64 / 1000.0).max(last_end);
         tracing::debug!(channel = %channel.name, what = %plan.label, seconds = plan.duration, "TV piece starts");
         let mut encoder = command(&ffmpeg, &encoder_args(&plan, &channel.quality, offset))
@@ -519,6 +694,10 @@ async fn run_own(state: &SharedState, stream: &Arc<ChannelStream>, id: Uuid) -> 
             Outcome::SegmenterDied => return Err(format!("the segmenter stopped: {}", stream.log_tail())),
             Outcome::Failed(message) => {
                 failures += 1;
+                if plan.card.as_ref().is_some_and(|c| !c.plain) {
+                    tracing::warn!(channel = %channel.name, "the coming-up card failed; cards go on without text");
+                    plain_cards = true;
+                }
                 tracing::warn!(channel = %channel.name, what = %plan.label, %message, "TV piece failed");
                 last_end = offset + played.min(plan.duration);
                 // A piece that cannot be played must not spin the loop.
@@ -568,8 +747,63 @@ async fn pump(encoder: &mut Child, sink: &mut ChildStdin, segmenter: &mut Child,
 
 /// What to play at `now`: the timeline entry (from where it is by now), or
 /// the fallback when there is nothing.
-async fn next_plan(pool: &lisek_db::PgPool, settings: &lisek_core::playback_settings::PlaybackSettings, channel: Uuid, now: DateTime<Utc>) -> Result<Plan, lisek_db::DbError> {
+/// The logo of a channel when its watermark is on and the file exists.
+async fn watermark_logo(pool: &lisek_db::PgPool, channel: &db::TvChannel) -> Option<String> {
+    if !channel.watermark.enabled || !channel.has_logo {
+        return None;
+    }
+    let path = db::logo_path(pool, channel.id).await.ok().flatten()?;
+    tokio::fs::metadata(&path).await.ok().filter(|m| m.is_file())?;
+    Some(path)
+}
+
+/// A file that exists, as a path FFmpeg can read.
+async fn existing(path: Option<String>) -> Option<String> {
+    let path = path?;
+    tokio::fs::metadata(&path).await.ok().filter(|m| m.is_file()).map(|_| path)
+}
+
+async fn next_plan(
+    pool: &lisek_db::PgPool,
+    settings: &lisek_core::playback_settings::PlaybackSettings,
+    channel: &db::TvChannel,
+    now: DateTime<Utc>,
+    plain_cards: bool,
+) -> Result<Plan, lisek_db::DbError> {
+    let logo = watermark_logo(pool, channel).await;
+    let watermark = channel.watermark.clone();
+    let bumpers = channel.bumpers.clone();
+    let has_logo = channel.has_logo;
+    let channel = channel.id;
     let entry = db::item_at(pool, channel, now).await?;
+    // A "Coming up" card: generated, no file.
+    if let Some(entry) = &entry
+        && entry.kind == lisek_tv::ItemKind::Next
+    {
+        let left = ((entry.ends_at - now).num_milliseconds() as f64 / 1000.0).max(MIN_PLAY_SECONDS);
+        let card_logo = if has_logo { existing(db::logo_path(pool, channel).await?).await } else { None };
+        let video = match bumpers.next_up_video_id {
+            Some(id) => existing(db::filler_file(pool, id).await?.map(|f| f.0)).await,
+            None => None,
+        };
+        return Ok(Plan {
+            path: None,
+            seek: 0.0,
+            duration: left,
+            has_audio: false,
+            video_index: None,
+            label: format!("coming up: {}", entry.title),
+            watermark: None,
+            card: Some(Card {
+                text: bumpers.next_up_text(&entry.title, entry.subtitle.as_deref()),
+                background: bumpers.next_up_background.clone(),
+                color: bumpers.next_up_color.clone(),
+                logo: card_logo,
+                video,
+                plain: plain_cards,
+            }),
+        });
+    }
     if let Some(entry) = &entry
         && let Some(path) = &entry.path
     {
@@ -589,6 +823,16 @@ async fn next_plan(pool: &lisek_db::PgPool, settings: &lisek_core::playback_sett
                     has_audio: info.audio_channels > 0,
                     video_index: info.video_index,
                     label: entry.title.clone(),
+                    // Programmes only: never over ads, bumpers or trailers.
+                    card: None,
+                    watermark: entry_overlay(
+                        &watermark,
+                        logo.as_deref(),
+                        entry.kind,
+                        into,
+                        (entry.ends_at - entry.starts_at).num_milliseconds() as f64 / 1000.0,
+                        duration,
+                    ),
                 },
                 // Unreadable: a slate for the length of the item keeps the stream going.
                 Err(e) => slate(duration.min(SLATE_SECONDS), format!("unreadable {path}: {e}")),
@@ -613,13 +857,15 @@ async fn next_plan(pool: &lisek_db::PgPool, settings: &lisek_core::playback_sett
             has_audio: info.audio_channels > 0,
             video_index: info.video_index,
             label: "fallback".into(),
+            watermark: None,
+            card: None,
         });
     }
     Ok(slate(gap.min(SLATE_SECONDS), "slate".into()))
 }
 
 fn slate(duration: f64, label: String) -> Plan {
-    Plan { path: None, seek: 0.0, duration, has_audio: false, video_index: None, label }
+    Plan { path: None, seek: 0.0, duration, has_audio: false, video_index: None, label, watermark: None, card: None }
 }
 
 #[cfg(test)]
@@ -627,7 +873,7 @@ mod tests {
     use super::*;
 
     fn plan(path: Option<&str>, has_audio: bool) -> Plan {
-        Plan { path: path.map(String::from), seek: 12.5, duration: 30.0, has_audio, video_index: Some(2), label: "x".into() }
+        Plan { path: path.map(String::from), seek: 12.5, duration: 30.0, has_audio, video_index: Some(2), label: "x".into(), watermark: None, card: None }
     }
 
     #[test]
@@ -671,6 +917,120 @@ mod tests {
         assert!(args.contains("-f mpegts -i pipe:0 -c copy"));
         assert!(args.contains("delete_segments") && args.contains("omit_endlist"));
         assert!(args.ends_with("index.m3u8"));
+    }
+
+    fn mark(corner: &str) -> db::Watermark {
+        db::Watermark { enabled: true, corner: corner.into(), margin_pct: 2.0, size_pct: 10.0, opacity: 0.5, ..db::Watermark::default() }
+    }
+
+    #[test]
+    fn the_logo_goes_to_the_chosen_corner() {
+        let o = |c: &str| overlay_for(&mark(c), "/cfg/logo.png", 100.0, 3600.0, 60.0).unwrap();
+        // 1280 wide: logo 128 px, margin 26 px (2 % rounded).
+        let tl = video_graph(1280, 720, Some(&o("top_left")), 1);
+        assert!(tl.contains("[1:v]scale=128:-1,format=rgba,colorchannelmixer=aa=0.500"), "{tl}");
+        assert!(tl.contains("overlay=x=26:y=26"));
+        assert!(video_graph(1280, 720, Some(&o("top_right")), 1).contains("overlay=x=main_w-overlay_w-26:y=26"));
+        assert!(video_graph(1280, 720, Some(&o("bottom_left")), 1).contains("overlay=x=26:y=main_h-overlay_h-26"));
+        let br = video_graph(1920, 1080, Some(&o("bottom_right")), 2);
+        assert!(br.contains("[2:v]scale=192:-1") && br.contains("overlay=x=main_w-overlay_w-38:y=main_h-overlay_h-38"), "{br}");
+        assert!(br.starts_with("[0:v]scale=1920:1080") && br.ends_with("format=yuv420p[v]"));
+        // Odd sizes are made even.
+        let mut odd = mark("top_left");
+        odd.size_pct = 7.3;
+        assert!(video_graph(854, 480, overlay_for(&odd, "l", 0.0, 60.0, 60.0).as_ref(), 1).contains("scale=62:-1"));
+    }
+
+    #[test]
+    fn the_logo_fades_in_after_the_delay_and_out_before_the_end() {
+        let mut w = mark("top_right");
+        w.delay_seconds = 8;
+        w.hide_before_end_seconds = 30;
+        w.fade_seconds = 2.0;
+        // A 600 s episode, the piece starts at its beginning.
+        let o = overlay_for(&w, "l.png", 0.0, 600.0, 600.0).unwrap();
+        assert_eq!((o.show_from, o.show_until), (8.0, Some(570.0)));
+        let g = video_graph(1280, 720, Some(&o), 1);
+        assert!(g.contains("fade=t=in:st=8.000:d=2.000:alpha=1"), "{g}");
+        assert!(g.contains("fade=t=out:st=568.000:d=2.000:alpha=1"));
+        assert!(g.contains("enable='between(t,8.000,570.000)'"));
+        // Joined 100 s into the episode: already visible, no fade in.
+        let late = overlay_for(&w, "l.png", 100.0, 600.0, 500.0).unwrap();
+        let g = video_graph(1280, 720, Some(&late), 1);
+        assert!(!g.contains("fade=t=in") && g.contains("enable='between(t,0.000,470.000)'"), "{g}");
+        // The last 20 s: the logo is already gone.
+        assert!(overlay_for(&w, "l.png", 580.0, 600.0, 20.0).is_none());
+        // The delay lies beyond this short piece.
+        assert!(overlay_for(&w, "l.png", 0.0, 600.0, 5.0).is_none());
+        // Without fade or end: visible from the delay to the end.
+        let plain = db::Watermark { fade_seconds: 0.0, hide_before_end_seconds: 0, ..w };
+        let g = video_graph(1280, 720, overlay_for(&plain, "l.png", 0.0, 600.0, 600.0).as_ref(), 1);
+        assert!(!g.contains("fade=") && g.contains("enable='gte(t,8.000)'"), "{g}");
+    }
+
+    #[test]
+    fn only_programmes_get_the_logo() {
+        let w = mark("top_right");
+        assert!(entry_overlay(&w, Some("l.png"), lisek_tv::ItemKind::Content, 0.0, 60.0, 60.0).is_some());
+        for kind in [lisek_tv::ItemKind::Pre, lisek_tv::ItemKind::Mid, lisek_tv::ItemKind::Post, lisek_tv::ItemKind::Tail, lisek_tv::ItemKind::Pad] {
+            assert!(entry_overlay(&w, Some("l.png"), kind, 0.0, 60.0, 60.0).is_none(), "{kind:?}");
+        }
+        assert!(entry_overlay(&w, None, lisek_tv::ItemKind::Content, 0.0, 60.0, 60.0).is_none(), "no logo: no overlay, no error");
+        let off = db::Watermark { enabled: false, ..w };
+        assert!(entry_overlay(&off, Some("l.png"), lisek_tv::ItemKind::Content, 0.0, 60.0, 60.0).is_none());
+    }
+
+    #[test]
+    fn a_piece_with_the_logo_uses_one_filter_graph() {
+        let mut p = plan(Some("/m/film.mkv"), true);
+        p.watermark = overlay_for(&mark("bottom_left"), "/cfg/tv/logos/c.png", 0.0, 60.0, 30.0);
+        let args = encoder_args(&p, "720p", 0.0);
+        let joined = args.join(" ");
+        assert!(joined.contains("-loop 1 -framerate 25 -i /cfg/tv/logos/c.png"), "{joined}");
+        assert!(joined.contains("-map [v] -map 0:a:0") && !joined.contains("-vf "));
+        let graph = &args[args.iter().position(|a| a == "-filter_complex").unwrap() + 1];
+        assert!(graph.starts_with("[0:2]scale=1280:720"), "the probed video stream: {graph}");
+        assert!(graph.contains("[1:v]scale="), "the logo is input 1 when the file has audio");
+        // Without audio the silence is input 1 and the logo input 2.
+        let mut silent = p.clone();
+        silent.has_audio = false;
+        let joined = encoder_args(&silent, "720p", 0.0).join(" ");
+        assert!(joined.contains("[2:v]scale=") && joined.contains("-map 1:a:0"), "{joined}");
+        // The slate never gets one.
+        assert!(!encoder_args(&slate(5.0, "s".into()), "720p", 0.0).join(" ").contains("overlay"));
+    }
+
+    fn card(logo: bool, video: bool) -> Plan {
+        Plan {
+            card: Some(Card {
+                text: "Zaraz: L'amour: 100% \\ [x]".into(),
+                background: "#102030".into(),
+                color: "#ffffff".into(),
+                logo: logo.then(|| "/cfg/logo.png".into()),
+                video: video.then(|| "/m/tlo.mp4".into()),
+                plain: false,
+            }),
+            ..slate(8.0, "card".into())
+        }
+    }
+
+    #[test]
+    fn a_coming_up_card_is_text_on_a_colour_with_the_logo() {
+        let args = encoder_args(&card(true, false), "720p", 0.0);
+        let joined = args.join(" ");
+        assert!(joined.contains("color=c=0x102030:s=1280x720:r=25") && joined.contains("anullsrc"), "{joined}");
+        assert!(joined.contains("-loop 1 -framerate 25 -i /cfg/logo.png") && joined.contains("-map [v] -map 1:a:0"));
+        assert!(!joined.contains("-vf "));
+        let graph = &args[args.iter().position(|a| a == "-filter_complex").unwrap() + 1];
+        assert!(graph.contains("drawtext=expansion=none:text='Zaraz\\: L\\'\\''amour\\: 100% \\\\ [x]'"), "{graph}");
+        assert!(graph.contains("fontcolor=0xffffff") && graph.contains("[2:v]scale=256:-1"));
+        // A background video, no logo; plain when text cannot be drawn.
+        let mut p = card(false, true);
+        let joined = encoder_args(&p, "480p", 0.0).join(" ");
+        assert!(joined.contains("-stream_loop -1 -i /m/tlo.mp4") && joined.contains("drawtext") && joined.ends_with("-f mpegts -"), "{joined}");
+        p.card.as_mut().unwrap().plain = true;
+        assert!(!encoder_args(&p, "480p", 0.0).join(" ").contains("drawtext"));
+        assert_eq!(ffmpeg_color("nope", "0x000000"), "0x000000");
     }
 
     #[test]

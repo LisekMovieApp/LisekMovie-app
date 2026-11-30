@@ -251,6 +251,7 @@
 												: 'bg-white/[0.07] hover:bg-white/15'}"
 										style:left={`${box.left + 1}px`}
 										style:width={`${Math.max(box.width - 2, 2)}px`}
+										style:box-shadow={program.color ? `inset 3px 0 0 ${program.color}` : undefined}
 										title={`${clock(program.starts_at)}–${clock(program.ends_at)} ${program.title}`}
 									>
 										<!-- Sticks to the channel column, so a programme that began

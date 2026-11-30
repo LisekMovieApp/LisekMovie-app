@@ -2863,6 +2863,50 @@
         ]
       }
     },
+    "/api/admin/tv/channels/import": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "import_channel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelExport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_export"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/tv/channels/order": {
       "put": {
         "tags": [
@@ -2994,6 +3038,64 @@
         ]
       }
     },
+    "/api/admin/tv/channels/{id}/bumpers": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "set_bumpers",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Bumpers"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TvChannel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_bumpers"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/tv/channels/{id}/copy-schedule": {
       "post": {
         "tags": [
@@ -3031,6 +3133,110 @@
                   "items": {
                     "$ref": "#/components/schemas/Slot"
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/channels/{id}/day": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "day_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlayoutEntry"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_date"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/channels/{id}/export": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "export_channel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelExport"
                 }
               }
             }
@@ -3259,6 +3465,161 @@
         ]
       }
     },
+    "/api/admin/tv/channels/{id}/schedules": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "list_schedules",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Schedule"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "create_schedule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": "too_many_schedules"
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/channels/{id}/schedules/order": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "reorder_schedules",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/tv/channels/{id}/slots": {
       "get": {
         "tags": [
@@ -3345,6 +3706,277 @@
                   "items": {
                     "$ref": "#/components/schemas/Slot"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/channels/{id}/timeshift": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "set_timeshift",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimeshiftBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TvChannel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_timeshift"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/channels/{id}/watermark": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "set_watermark",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Watermark"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TvChannel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_watermark"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/channels/{id}/week": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "week_plan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekPlan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/fillers/files": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "all_files",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FillerFileRow"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/fillers/files/{id}": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "update_file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FillerFileSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FillerFileRow"
                 }
               }
             }
@@ -3701,6 +4333,519 @@
           "admin"
         ],
         "operationId": "delete_preset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/filters": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "list_filters",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TvFilter"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "save_filter",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TvFilter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TvFilter"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "409": {
+            "description": "name_taken"
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/filters/{id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "delete_filter",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/filters/{id}/preview": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "filter_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/schedules/{id}": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "update_schedule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "delete_schedule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": "default_schedule"
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/schedules/{id}/copy": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "duplicate_schedule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": "too_many_schedules"
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/schedules/{id}/progress": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "slot_progress",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SlotProgress"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/schedules/{id}/slots": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "list_schedule_slots",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Slot"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "replace_schedule_slots",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SlotInput"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Slot"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/slots/{id}/reset-progress": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "reset_slot_progress",
         "parameters": [
           {
             "name": "id",
@@ -7967,6 +9112,52 @@
         }
       }
     },
+    "/iptv/poster/{item_id}": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "The poster of a programme of an own channel (Faza 27, the extended\nguide). Only items some channel plays are served.",
+        "operationId": "poster",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "description": "The API key, for players that can only open a URL.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Image"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        }
+      }
+    },
     "/iptv/stream/{channel_id}/{file}": {
       "get": {
         "tags": [
@@ -8438,6 +9629,56 @@
           }
         }
       },
+      "Bumpers": {
+        "type": "object",
+        "description": "A channel's generated \"Coming up: <title>\" card and its station ident.",
+        "required": [
+          "next_up_seconds",
+          "next_up_template",
+          "next_up_background",
+          "next_up_color",
+          "ident_every_minutes"
+        ],
+        "properties": {
+          "ident_every_minutes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "...once at least this many minutes passed since the last one."
+          },
+          "ident_preset_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A preset of station idents, played before a programme..."
+          },
+          "next_up_background": {
+            "type": "string",
+            "description": "`#RRGGBB`."
+          },
+          "next_up_color": {
+            "type": "string"
+          },
+          "next_up_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Seconds of the card before each programme; 0: none."
+          },
+          "next_up_template": {
+            "type": "string",
+            "description": "The text; `{title}` and `{subtitle}` are replaced."
+          },
+          "next_up_video_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A filler file under the text instead of the colour."
+          }
+        }
+      },
       "Capabilities": {
         "type": "object",
         "required": [
@@ -8559,6 +9800,47 @@
           },
           "timezone": {
             "type": "string"
+          }
+        }
+      },
+      "ChannelExport": {
+        "type": "object",
+        "required": [
+          "format",
+          "version",
+          "channel",
+          "schedules"
+        ],
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/ExportedChannel"
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TvFilter"
+            }
+          },
+          "format": {
+            "type": "string",
+            "description": "Always `lisek-tv-channel`."
+          },
+          "presets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportedPreset"
+            }
+          },
+          "schedules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportedSchedule"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -9443,6 +10725,23 @@
           "pro_logic_ii"
         ]
       },
+      "DuplicateBody": {
+        "type": "object",
+        "required": [
+          "channel_id",
+          "name"
+        ],
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The channel to copy to; the same channel is fine."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "EditScope": {
         "type": "string",
         "description": "What a save edits.",
@@ -9829,6 +11128,170 @@
           }
         }
       },
+      "ExportedChannel": {
+        "type": "object",
+        "required": [
+          "number",
+          "name",
+          "timezone",
+          "quality",
+          "keep_running",
+          "watermark",
+          "next_up_seconds",
+          "next_up_template",
+          "next_up_background",
+          "next_up_color",
+          "ident_every_minutes"
+        ],
+        "properties": {
+          "fallback_preset": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A preset name."
+          },
+          "group_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ident_every_minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ident_preset": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A preset name."
+          },
+          "keep_running": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "next_up_background": {
+            "type": "string"
+          },
+          "next_up_color": {
+            "type": "string"
+          },
+          "next_up_seconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "next_up_template": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "quality": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "watermark": {
+            "$ref": "#/components/schemas/Watermark"
+          }
+        }
+      },
+      "ExportedPreset": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/FillerPresetRow"
+          },
+          {
+            "type": "object",
+            "required": [
+              "folders"
+            ],
+            "properties": {
+              "folders": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The absolute paths of its folders."
+              }
+            }
+          }
+        ]
+      },
+      "ExportedSchedule": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ScheduleInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "is_default",
+              "slots"
+            ],
+            "properties": {
+              "is_default": {
+                "type": "boolean"
+              },
+              "slots": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ExportedSlot"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ExportedSlot": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SlotInput",
+            "description": "The slot; its filler ids are replaced by the names below."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "mid_preset": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "post_preset": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pre_preset": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source_label": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The name of the source when exported, to find it elsewhere."
+              },
+              "tail_preset": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "FallbackItem": {
         "type": "object",
         "description": "Every item currently flagged `metadata_fallback` — the Admin Panel's\nwarning view (see the Faza 5-completion roadmap item) lists these with\na \"move to the media folder\" action per row, so the admin doesn't have\nto `SELECT` the database by hand to find out which items only ever got\ntheir poster/backdrop into the local cache. `file_path` rides along so\nthe caller (`lisek-server`) can derive the exact media-folder\ndestination the same way `metadata_enrichment::media_folder_destination`\nalready does, without a second lookup.",
@@ -9889,28 +11352,82 @@
         }
       },
       "FillerFileRow": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/FillerFileSettings"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "folder_id",
+              "path",
+              "duration_ms"
+            ],
+            "properties": {
+              "duration_ms": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "folder_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "FillerFileSettings": {
         "type": "object",
+        "description": "What an administrator sets on one ad (Faza 27): its weight and campaign.",
         "required": [
-          "id",
-          "folder_id",
-          "path",
-          "duration_ms"
+          "weight",
+          "campaign_days"
         ],
         "properties": {
-          "duration_ms": {
+          "campaign_days": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "description": "Monday = bit 0 ... Sunday = bit 6."
           },
-          "folder_id": {
-            "type": "string",
-            "format": "uuid"
+          "campaign_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
           },
-          "id": {
-            "type": "string",
-            "format": "uuid"
+          "campaign_time_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`HH:MM`, the channel's local time; `to` before `from` runs over midnight."
           },
-          "path": {
-            "type": "string"
+          "campaign_time_to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "campaign_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "weight": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 to 100: how often it is picked relative to the others."
           }
         }
       },
@@ -9920,9 +11437,14 @@
           "id",
           "path",
           "enabled",
-          "file_count"
+          "file_count",
+          "category"
         ],
         "properties": {
+          "category": {
+            "type": "string",
+            "description": "Faza 27: `ad`, `promo`, `ident` or `signoff`."
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -9960,6 +11482,13 @@
           "mode"
         ],
         "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Files of every folder of these categories, besides `folder_ids`."
+          },
           "count": {
             "type": [
               "integer",
@@ -9987,11 +11516,16 @@
           },
           "kind": {
             "type": "string",
-            "description": "`pre`, `mid`, `post`, `tail` or `fallback`."
+            "description": "`pre`, `mid`, `post`, `tail`, `fallback` or `ident`."
+          },
+          "min_gap": {
+            "type": "integer",
+            "format": "int32",
+            "description": "No file again within this many picks (weighted and block)."
           },
           "mode": {
             "type": "string",
-            "description": "`count`, `duration` or `pad`."
+            "description": "`count`, `duration`, `pad` or `block`."
           },
           "name": {
             "type": "string"
@@ -10002,6 +11536,10 @@
               "null"
             ],
             "format": "int32"
+          },
+          "pick": {
+            "type": "string",
+            "description": "Faza 27: `shuffle` or `weighted`."
           }
         }
       },
@@ -10028,6 +11566,25 @@
               "type": "string"
             },
             "description": "What they did on it: `\"Actor\"`, `\"Director\"`, `\"Writer\"`."
+          }
+        }
+      },
+      "FilterPreview": {
+        "type": "object",
+        "required": [
+          "count",
+          "titles"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "titles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -10106,6 +11663,13 @@
           "enabled"
         ],
         "properties": {
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Faza 27: `ad`, `promo`, `ident` or `signoff`; unchanged when left out."
+          },
           "enabled": {
             "type": "boolean"
           }
@@ -10624,6 +12188,25 @@
           }
         }
       },
+      "ImportResult": {
+        "type": "object",
+        "required": [
+          "channel",
+          "warnings"
+        ],
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/TvChannel"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What was left out or changed, one line each."
+          }
+        }
+      },
       "ItemDetailsResponse": {
         "type": "object",
         "required": [
@@ -10757,7 +12340,9 @@
           "mid",
           "post",
           "tail",
-          "pad"
+          "pad",
+          "next",
+          "ident"
         ]
       },
       "ItemPeopleResponse": {
@@ -11860,6 +13445,25 @@
           }
         }
       },
+      "PlanDay": {
+        "type": "object",
+        "required": [
+          "date"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "schedule_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "PlayRequest": {
         "type": "object",
         "properties": {
@@ -12288,6 +13892,14 @@
             "type": "integer",
             "format": "int32"
           },
+          "schedule_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Faza 27: the schedule (ramówka) the entry comes from."
+          },
           "starts_at": {
             "type": "string",
             "format": "date-time"
@@ -12332,6 +13944,13 @@
           "title"
         ],
         "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The colour of the schedule (ramówka) it comes from."
+          },
           "description": {
             "type": [
               "string",
@@ -12342,12 +13961,33 @@
             "type": "string",
             "format": "date-time"
           },
+          "episode": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "media_item_id": {
             "type": [
               "string",
               "null"
             ],
             "format": "uuid"
+          },
+          "season": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Faza 27: for the extended guide."
           },
           "starts_at": {
             "type": "string",
@@ -12361,6 +14001,13 @@
           },
           "title": {
             "type": "string"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -12918,6 +14565,195 @@
           "completed",
           "failed"
         ]
+      },
+      "Schedule": {
+        "type": "object",
+        "description": "A schedule as stored.",
+        "required": [
+          "id",
+          "channel_id",
+          "name",
+          "color",
+          "days_of_week",
+          "priority",
+          "enabled",
+          "is_default",
+          "position",
+          "slot_count"
+        ],
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "color": {
+            "type": "string"
+          },
+          "date_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "date_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "days_of_week": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "slot_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ScheduleInput": {
+        "type": "object",
+        "description": "The editable fields of a schedule.",
+        "required": [
+          "name",
+          "color",
+          "days_of_week",
+          "priority",
+          "enabled"
+        ],
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "date_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "date_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "days_of_week": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ScheduleIssue": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Weekdays (Monday-first mask) no weekly schedule covers: the default\nplays then. Only reported when the channel has some weekly schedule.",
+            "required": [
+              "days_of_week",
+              "kind"
+            ],
+            "properties": {
+              "days_of_week": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "uncovered_days"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Two schedules of the same kind and priority share days: the one\nhigher in the list wins.",
+            "required": [
+              "first",
+              "second",
+              "days_of_week",
+              "kind"
+            ],
+            "properties": {
+              "days_of_week": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "first": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "overlap"
+                ]
+              },
+              "second": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A schedule (not the default) has no slots: its days stay empty.",
+            "required": [
+              "schedule",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "empty"
+                ]
+              },
+              "schedule": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "description": "A problem with the set of schedules, for the admin panel."
       },
       "Score": {
         "type": "object",
@@ -13546,6 +15382,13 @@
           "in_guide": {
             "type": "boolean"
           },
+          "mid_every_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
           "mid_filler_id": {
             "type": [
               "string",
@@ -13553,11 +15396,20 @@
             ],
             "format": "uuid"
           },
+          "mid_mode": {
+            "type": "string",
+            "description": "Faza 27: breaks inside each programme: `none`, `interval`\n(every `mid_every_minutes`) or `chapters`; filled by `mid_filler_id`."
+          },
           "mode": {
             "type": "string"
           },
           "play_order": {
             "type": "string"
+          },
+          "post_every": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The post filler after every N-th programme (1: after each)."
           },
           "post_filler_id": {
             "type": [
@@ -13605,6 +15457,57 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "SlotProgress": {
+        "type": "object",
+        "description": "A slot's place in its list, from the stored engine state.",
+        "required": [
+          "slot_id",
+          "pass",
+          "index",
+          "total"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "last_media_item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The item that played last; none before the first."
+          },
+          "last_subtitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pass": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Passes over the whole list so far, and the place in this one.",
+            "minimum": 0
+          },
+          "slot_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -14194,6 +16097,23 @@
           }
         }
       },
+      "TimeshiftBody": {
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The channel to play later; none: a normal channel again."
+          }
+        }
+      },
       "TitleRank": {
         "type": "object",
         "description": "A film or a series in a ranking.",
@@ -14523,9 +16443,16 @@
           "quality",
           "keep_running",
           "schedule_version",
-          "created_at"
+          "created_at",
+          "watermark",
+          "bumpers",
+          "timeshift_minutes"
         ],
         "properties": {
+          "bumpers": {
+            "$ref": "#/components/schemas/Bumpers",
+            "description": "Faza 27: the \"Coming up\" card and the station ident."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -14573,8 +16500,24 @@
             "type": "integer",
             "format": "int32"
           },
+          "timeshift_minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "timeshift_of": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Faza 27: a time-shifted copy of this channel (\"+1h\"), when set."
+          },
           "timezone": {
             "type": "string"
+          },
+          "watermark": {
+            "$ref": "#/components/schemas/Watermark",
+            "description": "Faza 27: the logo on screen."
           }
         }
       },
@@ -14625,6 +16568,71 @@
           },
           "number": {
             "type": "string"
+          }
+        }
+      },
+      "TvFilter": {
+        "type": "object",
+        "required": [
+          "name",
+          "item_types"
+        ],
+        "properties": {
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Any of them (case does not matter)."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "`movie` and/or `episode`."
+          },
+          "library_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Empty: every library of films and series."
+          },
+          "min_rating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "year_from": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "year_to": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -15078,6 +17086,81 @@
               "null"
             ],
             "description": "`\"4K\"`, `\"1080p\"`, `\"720p\"`, `\"SD\"`."
+          }
+        }
+      },
+      "Watermark": {
+        "type": "object",
+        "description": "The channel logo drawn over programmes (Faza 27).",
+        "required": [
+          "enabled",
+          "corner",
+          "margin_pct",
+          "size_pct",
+          "opacity",
+          "delay_seconds",
+          "hide_before_end_seconds",
+          "fade_seconds"
+        ],
+        "properties": {
+          "corner": {
+            "type": "string",
+            "description": "`top_left`, `top_right`, `bottom_left` or `bottom_right`."
+          },
+          "delay_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Seconds after the programme starts before the logo appears."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "fade_seconds": {
+            "type": "number",
+            "format": "double",
+            "description": "Fade in/out, seconds (0: none)."
+          },
+          "hide_before_end_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Seconds before the programme ends when the logo disappears (0: never)."
+          },
+          "margin_pct": {
+            "type": "number",
+            "format": "double",
+            "description": "Distance from the edges, % of the picture width."
+          },
+          "opacity": {
+            "type": "number",
+            "format": "double",
+            "description": "0.05 (barely visible) to 1 (opaque)."
+          },
+          "size_pct": {
+            "type": "number",
+            "format": "double",
+            "description": "Logo width, % of the picture width."
+          }
+        }
+      },
+      "WeekPlan": {
+        "type": "object",
+        "description": "Which schedule is in force on each day, and the warnings about them.",
+        "required": [
+          "days",
+          "issues"
+        ],
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanDay"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleIssue"
+            }
           }
         }
       }

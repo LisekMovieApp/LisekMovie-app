@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use chrono::{DateTime, NaiveTime, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, NaiveTime, Utc};
 use chrono_tz::Tz;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -20,6 +20,9 @@ pub struct Candidate {
     pub title: String,
     /// "S01E02 Episode title" for an episode.
     pub subtitle: Option<String>,
+    /// Faza 27: where the file's chapters start (ms), for breaks in them.
+    #[serde(default)]
+    pub chapters_ms: Vec<i64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -132,6 +135,9 @@ pub enum FillerMode {
     Duration,
     /// Files up to the next full `pad_minutes` of the local clock.
     Pad,
+    /// Faza 27: an ad break of about `duration_ms`: whole files only,
+    /// chosen to come as close to it as they can without going over.
+    Block,
 }
 
 impl FillerMode {
@@ -140,6 +146,7 @@ impl FillerMode {
             "count" => Self::Count,
             "duration" => Self::Duration,
             "pad" => Self::Pad,
+            "block" => Self::Block,
             _ => return None,
         })
     }
@@ -150,6 +157,75 @@ pub struct FillerFile {
     pub id: Uuid,
     pub duration_ms: i64,
     pub title: String,
+    /// Faza 27: how often it is picked relative to the others (1 to 100).
+    pub weight: u32,
+    /// When it may air at all; none: always.
+    pub campaign: Option<Campaign>,
+}
+
+/// An ad's campaign: the dates, weekdays and hours it may air (local
+/// time of the channel).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Campaign {
+    pub date_from: Option<NaiveDate>,
+    pub date_to: Option<NaiveDate>,
+    /// Monday = bit 0 ... Sunday = bit 6.
+    pub days_of_week: u8,
+    /// A window of the day; `time_to` before `time_from` runs over midnight.
+    pub time_from: Option<NaiveTime>,
+    pub time_to: Option<NaiveTime>,
+}
+
+impl Campaign {
+    pub fn active(&self, local: NaiveDateTime) -> bool {
+        let date = local.date();
+        if self.date_from.is_some_and(|from| date < from) || self.date_to.is_some_and(|to| date > to) {
+            return false;
+        }
+        if self.days_of_week & (1 << date.weekday().num_days_from_monday()) == 0 {
+            return false;
+        }
+        match (self.time_from, self.time_to) {
+            (Some(from), Some(to)) if from <= to => local.time() >= from && local.time() < to,
+            (Some(from), Some(to)) => local.time() >= from || local.time() < to,
+            (Some(from), None) => local.time() >= from,
+            (None, Some(to)) => local.time() < to,
+            (None, None) => true,
+        }
+    }
+}
+
+/// How a preset picks its next file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PickMode {
+    /// Every file once in a random order, then a new order (Faza 26).
+    #[default]
+    Shuffle,
+    /// A draw by weight; a file is not repeated within `min_gap` picks.
+    Weighted,
+}
+
+impl PickMode {
+    pub fn from_db(value: &str) -> Option<Self> {
+        Some(match value {
+            "shuffle" => Self::Shuffle,
+            "weighted" => Self::Weighted,
+            _ => return None,
+        })
+    }
+}
+
+/// Breaks inside a programme (mid-roll).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MidBreaks {
+    #[default]
+    None,
+    /// Every this many minutes of the programme.
+    Every(u32),
+    /// At the file's chapters (none when it has no chapters).
+    Chapters,
 }
 
 /// A filler preset with the files of its folders.
@@ -161,6 +237,10 @@ pub struct FillerPreset {
     pub duration_ms: i64,
     pub pad_minutes: u32,
     pub files: Vec<FillerFile>,
+    /// Faza 27.
+    pub pick: PickMode,
+    /// A file is not picked again within this many picks (weighted, block).
+    pub min_gap: u32,
 }
 
 /// One schedule slot, with its source already resolved to candidates.
@@ -183,6 +263,11 @@ pub struct SlotSpec {
     pub title_override: Option<String>,
     pub in_guide: bool,
     pub candidates: Vec<Candidate>,
+    /// Faza 27: breaks inside each programme, filled by `mid_filler`.
+    pub mid_filler: Option<Uuid>,
+    pub mid_breaks: MidBreaks,
+    /// The post filler plays after every this-many-th programme (1: each).
+    pub post_every: u32,
 }
 
 /// Where the engine stopped; stored with the channel and passed back in.
@@ -198,11 +283,53 @@ pub struct EngineState {
     pub guide_group: i32,
     pub slots: HashMap<Uuid, EnumState>,
     pub fillers: HashMap<Uuid, EnumState>,
+    /// Faza 27: the schedule (ramówka) `cursor` belongs to. None in a
+    /// state saved before schedules existed: the cursor is kept as it is.
+    #[serde(default)]
+    pub schedule: Option<Uuid>,
+    /// Where each schedule that is not running stopped.
+    #[serde(default)]
+    pub cursors: HashMap<Uuid, ScheduleCursor>,
+    /// Faza 27: the weighted picks of each filler preset.
+    #[serde(default)]
+    pub ads: HashMap<Uuid, AdState>,
+    /// Programmes played per slot (for "after every N-th").
+    #[serde(default)]
+    pub post_counts: HashMap<Uuid, u64>,
+    /// When the last station ident started.
+    #[serde(default)]
+    pub last_ident: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AdState {
+    /// Picks made so far: the seed of the next draw.
+    pub counter: u64,
+    /// The latest picks, newest last (no repeats within `min_gap`).
+    pub recent: Vec<Uuid>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScheduleCursor {
+    pub cursor: usize,
+    pub entered: bool,
+}
+
+/// Channel-wide additions to every programme (Faza 27).
+#[derive(Debug, Clone, Default)]
+pub struct Extras {
+    /// A generated "Coming up: <title>" card this long before each
+    /// programme shown in the guide; 0: none.
+    pub next_up_ms: i64,
+    /// A station ident (a preset) before a programme once at least this
+    /// long has passed since the last one.
+    pub ident: Option<(Uuid, i64)>,
 }
 
 pub struct BuildInput<'a> {
     pub channel_seed: i64,
     pub tz: Tz,
+    pub extras: &'a Extras,
     pub slots: &'a [SlotSpec],
     pub fillers: &'a HashMap<Uuid, FillerPreset>,
     pub state: EngineState,
@@ -221,6 +348,10 @@ pub enum ItemKind {
     Post,
     Tail,
     Pad,
+    /// Faza 27: a generated "Coming up" card (no file).
+    Next,
+    /// Faza 27: a station ident.
+    Ident,
 }
 
 impl ItemKind {
@@ -232,6 +363,8 @@ impl ItemKind {
             Self::Post => "post",
             Self::Tail => "tail",
             Self::Pad => "pad",
+            Self::Next => "next",
+            Self::Ident => "ident",
         }
     }
 
@@ -243,8 +376,15 @@ impl ItemKind {
             "post" => Self::Post,
             "tail" => Self::Tail,
             "pad" => Self::Pad,
+            "next" => Self::Next,
+            "ident" => Self::Ident,
             _ => return None,
         })
+    }
+
+    /// A programme (a film or an episode), not something around it.
+    pub fn is_programme(self) -> bool {
+        self == Self::Content
     }
 }
 

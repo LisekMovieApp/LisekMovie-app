@@ -13,6 +13,7 @@
 	const tabs = [
 		{ href: '/admin/tv', labelKey: 'tv_admin.tab_channels' },
 		{ href: '/admin/tv/fillers', labelKey: 'tv_admin.tab_fillers' },
+		{ href: '/admin/tv/filters', labelKey: 'tv_admin.tab_filters' },
 		{ href: '/admin/tv/iptv', labelKey: 'tv_admin.tab_iptv' },
 		{ href: '/admin/tv/guide', labelKey: 'tv_admin.tab_guide' }
 	] as const;

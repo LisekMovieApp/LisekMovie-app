@@ -16,9 +16,10 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
+use chrono::NaiveDate;
 use lisek_tv::{
     Candidate, EngineState, FillerFile as EngineFile, FillerMode, FillerPreset as EnginePreset, ItemKind, PlayOrder, PlannedItem,
-    SlotMode, SlotSpec, StartMode, TailMode,
+    ScheduleIssue, ScheduleSpec, SlotMode, SlotSpec, StartMode, TailMode,
 };
 
 use crate::{DbError, PgPool};
@@ -49,10 +50,99 @@ pub struct TvChannel {
     pub keep_running: bool,
     pub schedule_version: i32,
     pub created_at: DateTime<Utc>,
+    /// Faza 27: the logo on screen.
+    #[sqlx(flatten)]
+    pub watermark: Watermark,
+    /// Faza 27: the "Coming up" card and the station ident.
+    #[sqlx(flatten)]
+    pub bumpers: Bumpers,
+    /// Faza 27: a time-shifted copy of this channel ("+1h"), when set.
+    pub timeshift_of: Option<Uuid>,
+    pub timeshift_minutes: i32,
+}
+
+/// A channel's generated "Coming up: <title>" card and its station ident.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, sqlx::FromRow, utoipa::ToSchema)]
+pub struct Bumpers {
+    /// Seconds of the card before each programme; 0: none.
+    pub next_up_seconds: i32,
+    /// The text; `{title}` and `{subtitle}` are replaced.
+    pub next_up_template: String,
+    /// `#RRGGBB`.
+    pub next_up_background: String,
+    pub next_up_color: String,
+    /// A filler file under the text instead of the colour.
+    pub next_up_video_id: Option<Uuid>,
+    /// A preset of station idents, played before a programme...
+    pub ident_preset_id: Option<Uuid>,
+    /// ...once at least this many minutes passed since the last one.
+    pub ident_every_minutes: i32,
+}
+
+impl Bumpers {
+    /// What the engine adds around programmes.
+    pub fn extras(&self) -> lisek_tv::Extras {
+        lisek_tv::Extras {
+            next_up_ms: i64::from(self.next_up_seconds.max(0)) * 1000,
+            ident: self.ident_preset_id.map(|id| (id, i64::from(self.ident_every_minutes.max(1)) * 60_000)),
+        }
+    }
+
+    /// The card's text for a programme.
+    pub fn next_up_text(&self, title: &str, subtitle: Option<&str>) -> String {
+        self.next_up_template.replace("{title}", title).replace("{subtitle}", subtitle.unwrap_or("")).trim().to_string()
+    }
+}
+
+/// The channel logo drawn over programmes (Faza 27).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, sqlx::FromRow, utoipa::ToSchema)]
+pub struct Watermark {
+    #[sqlx(rename = "wm_enabled")]
+    pub enabled: bool,
+    /// `top_left`, `top_right`, `bottom_left` or `bottom_right`.
+    #[sqlx(rename = "wm_corner")]
+    pub corner: String,
+    /// Distance from the edges, % of the picture width.
+    #[sqlx(rename = "wm_margin_pct")]
+    pub margin_pct: f64,
+    /// Logo width, % of the picture width.
+    #[sqlx(rename = "wm_size_pct")]
+    pub size_pct: f64,
+    /// 0.05 (barely visible) to 1 (opaque).
+    #[sqlx(rename = "wm_opacity")]
+    pub opacity: f64,
+    /// Seconds after the programme starts before the logo appears.
+    #[sqlx(rename = "wm_delay_s")]
+    pub delay_seconds: i32,
+    /// Seconds before the programme ends when the logo disappears (0: never).
+    #[sqlx(rename = "wm_hide_end_s")]
+    pub hide_before_end_seconds: i32,
+    /// Fade in/out, seconds (0: none).
+    #[sqlx(rename = "wm_fade_s")]
+    pub fade_seconds: f64,
+}
+
+pub const WATERMARK_CORNERS: &[&str] = &["top_left", "top_right", "bottom_left", "bottom_right"];
+
+impl Default for Watermark {
+    fn default() -> Self {
+        Watermark {
+            enabled: false,
+            corner: "top_right".into(),
+            margin_pct: 3.0,
+            size_pct: 12.0,
+            opacity: 0.8,
+            delay_seconds: 0,
+            hide_before_end_seconds: 0,
+            fade_seconds: 1.0,
+        }
+    }
 }
 
 const CHANNEL_COLUMNS: &str = "id, number, name, group_title, (logo_path IS NOT NULL) AS has_logo, enabled, position, timezone, \
-     quality, fallback_filler_id, keep_running, schedule_version, created_at";
+     quality, fallback_filler_id, keep_running, schedule_version, created_at, wm_enabled, wm_corner, wm_margin_pct, wm_size_pct, \
+     wm_opacity, wm_delay_s, wm_hide_end_s, wm_fade_s, next_up_seconds, next_up_template, next_up_background, next_up_color, \
+     next_up_video_id, ident_preset_id, ident_every_minutes, timeshift_of, timeshift_minutes";
 
 /// The editable fields of a channel.
 #[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
@@ -113,6 +203,11 @@ pub async fn create_channel(pool: &PgPool, input: &ChannelInput) -> Result<TvCha
     .fetch_one(&mut *tx)
     .await?;
     sqlx::query("INSERT INTO tv_channel_state (channel_id) VALUES ($1)").bind(id).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO tv_schedules (channel_id, name, is_default, position) VALUES ($1, $2, true, 0)")
+        .bind(id)
+        .bind(DEFAULT_SCHEDULE_NAME)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     get_channel(pool, id).await?.ok_or_else(|| DbError::Other("channel vanished".into()))
 }
@@ -164,6 +259,92 @@ pub async fn reorder_channels(pool: &PgPool, ids: &[Uuid]) -> Result<(), DbError
     Ok(())
 }
 
+/// Stores a channel's watermark settings. `false`: no such channel.
+pub async fn set_watermark(pool: &PgPool, id: Uuid, w: &Watermark) -> Result<bool, DbError> {
+    Ok(sqlx::query(
+        "UPDATE tv_channels SET wm_enabled = $2, wm_corner = $3, wm_margin_pct = $4, wm_size_pct = $5, wm_opacity = $6, \
+             wm_delay_s = $7, wm_hide_end_s = $8, wm_fade_s = $9, updated_at = now() WHERE id = $1",
+    )
+    .bind(id)
+    .bind(w.enabled)
+    .bind(&w.corner)
+    .bind(w.margin_pct)
+    .bind(w.size_pct)
+    .bind(w.opacity)
+    .bind(w.delay_seconds)
+    .bind(w.hide_before_end_seconds)
+    .bind(w.fade_seconds)
+    .execute(pool)
+    .await?
+    .rows_affected()
+        > 0)
+}
+
+/// Stores a channel's card and ident settings (a schedule edit: the
+/// timeline changes). `false`: no such channel.
+pub async fn set_bumpers(pool: &PgPool, id: Uuid, b: &Bumpers) -> Result<bool, DbError> {
+    let done = sqlx::query(
+        "UPDATE tv_channels SET next_up_seconds = $2, next_up_template = $3, next_up_background = $4, next_up_color = $5, \
+             next_up_video_id = $6, ident_preset_id = $7, ident_every_minutes = $8, schedule_version = schedule_version + 1, \
+             updated_at = now() WHERE id = $1",
+    )
+    .bind(id)
+    .bind(b.next_up_seconds)
+    .bind(&b.next_up_template)
+    .bind(&b.next_up_background)
+    .bind(&b.next_up_color)
+    .bind(b.next_up_video_id)
+    .bind(b.ident_preset_id)
+    .bind(b.ident_every_minutes)
+    .execute(pool)
+    .await?
+    .rows_affected()
+        > 0;
+    Ok(done)
+}
+
+/// A filler file's path and length (the "Coming up" background).
+pub async fn filler_file(pool: &PgPool, id: Uuid) -> Result<Option<(String, i32)>, DbError> {
+    Ok(sqlx::query_as("SELECT path, duration_ms FROM tv_filler_files WHERE id = $1").bind(id).fetch_optional(pool).await?)
+}
+
+/// Makes a channel a time-shifted copy of another one (or a normal channel
+/// again with `None`). The caller checks that `source` is a normal channel.
+pub async fn set_timeshift(pool: &PgPool, id: Uuid, source: Option<Uuid>, minutes: i32) -> Result<bool, DbError> {
+    let mut tx = pool.begin().await?;
+    let done = sqlx::query(
+        "UPDATE tv_channels SET timeshift_of = $2, timeshift_minutes = $3, schedule_version = schedule_version + 1, updated_at = now() WHERE id = $1",
+    )
+    .bind(id)
+    .bind(source)
+    .bind(minutes)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected()
+        > 0;
+    if done && source.is_some() {
+        // Its own timeline is not used any more.
+        sqlx::query("DELETE FROM tv_playout_items WHERE channel_id = $1").bind(id).execute(&mut *tx).await?;
+    }
+    tx.commit().await?;
+    Ok(done)
+}
+
+/// The channel whose timeline `id` plays, and how much later.
+async fn timeline_of(pool: &PgPool, id: Uuid) -> Result<(Uuid, Duration), DbError> {
+    let row: Option<(Option<Uuid>, i32)> = sqlx::query_as("SELECT timeshift_of, timeshift_minutes FROM tv_channels WHERE id = $1").bind(id).fetch_optional(pool).await?;
+    Ok(match row {
+        Some((Some(source), minutes)) => (source, Duration::minutes(i64::from(minutes))),
+        _ => (id, Duration::zero()),
+    })
+}
+
+fn shifted(mut e: PlayoutEntry, by: Duration) -> PlayoutEntry {
+    e.starts_at += by;
+    e.ends_at += by;
+    e
+}
+
 pub async fn logo_path(pool: &PgPool, id: Uuid) -> Result<Option<String>, DbError> {
     Ok(sqlx::query_scalar("SELECT logo_path FROM tv_channels WHERE id = $1").bind(id).fetch_optional(pool).await?.flatten())
 }
@@ -203,6 +384,23 @@ pub struct SlotInput {
     pub tail_filler_id: Option<Uuid>,
     pub title_override: Option<String>,
     pub in_guide: bool,
+    /// Faza 27: breaks inside each programme: `none`, `interval`
+    /// (every `mid_every_minutes`) or `chapters`; filled by `mid_filler_id`.
+    #[serde(default = "mid_none")]
+    pub mid_mode: String,
+    #[serde(default)]
+    pub mid_every_minutes: Option<i32>,
+    /// The post filler after every N-th programme (1: after each).
+    #[serde(default = "one")]
+    pub post_every: i32,
+}
+
+fn mid_none() -> String {
+    "none".into()
+}
+
+fn one() -> i32 {
+    1
 }
 
 /// A stored slot, with the name of its source for display.
@@ -236,10 +434,14 @@ struct SlotRow {
     tail_filler_id: Option<Uuid>,
     title_override: Option<String>,
     in_guide: bool,
+    mid_mode: String,
+    mid_every_minutes: Option<i32>,
+    post_every: i32,
 }
 
 const SLOT_COLUMNS: &str = "id, position, start_time, start_mode, days_of_week, source_kind, source_id, play_order, mode, count, \
-     duration_minutes, tail_mode, pre_filler_id, mid_filler_id, post_filler_id, tail_filler_id, title_override, in_guide";
+     duration_minutes, tail_mode, pre_filler_id, mid_filler_id, post_filler_id, tail_filler_id, title_override, in_guide, mid_mode, \
+     mid_every_minutes, post_every";
 
 fn slot_from_row(r: SlotRow) -> (Uuid, i32, SlotInput) {
     (
@@ -262,23 +464,34 @@ fn slot_from_row(r: SlotRow) -> (Uuid, i32, SlotInput) {
             tail_filler_id: r.tail_filler_id,
             title_override: r.title_override,
             in_guide: r.in_guide,
+            mid_mode: r.mid_mode,
+            mid_every_minutes: r.mid_every_minutes,
+            post_every: r.post_every,
         },
     )
 }
 
-async fn slots_of(conn: &mut PgConnection, channel_id: Uuid) -> Result<Vec<(Uuid, i32, SlotInput)>, DbError> {
-    let rows: Vec<SlotRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {SLOT_COLUMNS} FROM tv_slots WHERE channel_id = $1 ORDER BY position")))
-        .bind(channel_id)
+async fn slots_of(conn: &mut PgConnection, schedule_id: Uuid) -> Result<Vec<(Uuid, i32, SlotInput)>, DbError> {
+    let rows: Vec<SlotRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {SLOT_COLUMNS} FROM tv_slots WHERE schedule_id = $1 ORDER BY position")))
+        .bind(schedule_id)
         .fetch_all(conn)
         .await?;
     Ok(rows.into_iter().map(slot_from_row).collect())
 }
 
-/// The slots of a channel in order, with their source names.
+/// The slots of a channel's default schedule (the Faza 26 API).
 pub async fn list_slots(pool: &PgPool, channel_id: Uuid) -> Result<Vec<Slot>, DbError> {
+    match default_schedule(pool, channel_id).await? {
+        Some(schedule) => list_schedule_slots(pool, schedule).await,
+        None => Ok(Vec::new()),
+    }
+}
+
+/// The slots of a schedule in order, with their source names.
+pub async fn list_schedule_slots(pool: &PgPool, schedule_id: Uuid) -> Result<Vec<Slot>, DbError> {
     let mut conn = pool.acquire().await?;
     let mut out = Vec::new();
-    for (id, position, slot) in slots_of(&mut conn, channel_id).await? {
+    for (id, position, slot) in slots_of(&mut conn, schedule_id).await? {
         let source_label = source_label(&mut conn, &slot.source_kind, slot.source_id).await?;
         out.push(Slot { id, position, slot, source_label });
     }
@@ -289,12 +502,13 @@ fn parse_start(value: &Option<String>) -> Option<NaiveTime> {
     value.as_deref().and_then(|v| NaiveTime::parse_from_str(v, "%H:%M").ok())
 }
 
-async fn insert_slots(tx: &mut PgConnection, channel_id: Uuid, slots: &[SlotInput]) -> Result<(), DbError> {
+async fn insert_slots(tx: &mut PgConnection, channel_id: Uuid, schedule_id: Uuid, slots: &[SlotInput]) -> Result<(), DbError> {
     for (position, s) in slots.iter().enumerate() {
         sqlx::query(
             "INSERT INTO tv_slots (channel_id, position, start_time, start_mode, days_of_week, source_kind, source_id, play_order, mode, \
-                 count, duration_minutes, tail_mode, pre_filler_id, mid_filler_id, post_filler_id, tail_filler_id, title_override, in_guide) \
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)",
+                 count, duration_minutes, tail_mode, pre_filler_id, mid_filler_id, post_filler_id, tail_filler_id, title_override, in_guide, schedule_id, \
+                 mid_mode, mid_every_minutes, post_every) \
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)",
         )
         .bind(channel_id)
         .bind(position as i32)
@@ -314,9 +528,18 @@ async fn insert_slots(tx: &mut PgConnection, channel_id: Uuid, slots: &[SlotInpu
         .bind(s.tail_filler_id)
         .bind(s.title_override.as_deref().map(str::trim).filter(|t| !t.is_empty()))
         .bind(s.in_guide)
+        .bind(schedule_id)
+        .bind(&s.mid_mode)
+        .bind(if s.mid_mode == "interval" { s.mid_every_minutes } else { None })
+        .bind(s.post_every)
         .execute(&mut *tx)
         .await?;
     }
+    schedule_edited(tx, channel_id).await
+}
+
+/// Any change to a channel's schedules: the builder plans it again.
+async fn schedule_edited(tx: &mut PgConnection, channel_id: Uuid) -> Result<(), DbError> {
     sqlx::query("UPDATE tv_channels SET schedule_version = schedule_version + 1, updated_at = now() WHERE id = $1")
         .bind(channel_id)
         .execute(&mut *tx)
@@ -325,33 +548,349 @@ async fn insert_slots(tx: &mut PgConnection, channel_id: Uuid, slots: &[SlotInpu
     Ok(())
 }
 
-/// Replaces a channel's whole schedule. `false`: no such channel.
+/// Replaces the slots of a channel's default schedule (the Faza 26 API).
+/// `false`: no such channel.
 pub async fn replace_slots(pool: &PgPool, channel_id: Uuid, slots: &[SlotInput]) -> Result<bool, DbError> {
-    let mut tx = pool.begin().await?;
-    let exists: Option<Uuid> = sqlx::query_scalar("SELECT id FROM tv_channels WHERE id = $1 FOR UPDATE").bind(channel_id).fetch_optional(&mut *tx).await?;
-    if exists.is_none() {
-        return Ok(false);
+    match default_schedule(pool, channel_id).await? {
+        Some(schedule) => Ok(replace_schedule_slots(pool, schedule, slots).await?.is_some()),
+        None => Ok(false),
     }
-    sqlx::query("DELETE FROM tv_slots WHERE channel_id = $1").bind(channel_id).execute(&mut *tx).await?;
-    insert_slots(&mut tx, channel_id, slots).await?;
+}
+
+/// Replaces the slots of one schedule. `None`: no such schedule.
+pub async fn replace_schedule_slots(pool: &PgPool, schedule_id: Uuid, slots: &[SlotInput]) -> Result<Option<Uuid>, DbError> {
+    let mut tx = pool.begin().await?;
+    let Some(channel_id) = lock_schedule(&mut tx, schedule_id).await? else { return Ok(None) };
+    sqlx::query("DELETE FROM tv_slots WHERE schedule_id = $1").bind(schedule_id).execute(&mut *tx).await?;
+    insert_slots(&mut tx, channel_id, schedule_id, slots).await?;
+    tx.commit().await?;
+    Ok(Some(channel_id))
+}
+
+/// Locks the channel of a schedule (every schedule edit and every rebuild
+/// of a channel queue up on its row). Returns the channel.
+async fn lock_schedule(tx: &mut PgConnection, schedule_id: Uuid) -> Result<Option<Uuid>, DbError> {
+    let channel: Option<Uuid> = sqlx::query_scalar("SELECT channel_id FROM tv_schedules WHERE id = $1").bind(schedule_id).fetch_optional(&mut *tx).await?;
+    let Some(channel) = channel else { return Ok(None) };
+    sqlx::query("SELECT id FROM tv_channels WHERE id = $1 FOR UPDATE").bind(channel).execute(&mut *tx).await?;
+    Ok(Some(channel))
+}
+
+/// Copies every schedule of `from` onto `to`, replacing what `to` had
+/// (the default's slots go into the default). `false`: one of the
+/// channels does not exist.
+pub async fn copy_schedule(pool: &PgPool, from: Uuid, to: Uuid) -> Result<bool, DbError> {
+    let mut tx = pool.begin().await?;
+    let both: i64 = sqlx::query_scalar("SELECT count(*) FROM tv_channels WHERE id = ANY($1)").bind(vec![from, to]).fetch_one(&mut *tx).await?;
+    if both < 2 || from == to {
+        return Ok(from == to && both == 1);
+    }
+    sqlx::query("SELECT id FROM tv_channels WHERE id = ANY($1) ORDER BY id FOR UPDATE").bind(vec![from, to]).execute(&mut *tx).await?;
+    let sources = schedules_of(&mut tx, from).await?;
+    sqlx::query("DELETE FROM tv_schedules WHERE channel_id = $1 AND NOT is_default").bind(to).execute(&mut *tx).await?;
+    sqlx::query("DELETE FROM tv_slots WHERE channel_id = $1").bind(to).execute(&mut *tx).await?;
+    let target_default: Uuid = sqlx::query_scalar("SELECT id FROM tv_schedules WHERE channel_id = $1 AND is_default").bind(to).fetch_one(&mut *tx).await?;
+    for schedule in sources {
+        let slots: Vec<SlotInput> = slots_of(&mut tx, schedule.id).await?.into_iter().map(|(_, _, s)| s).collect();
+        let target = if schedule.is_default { target_default } else { insert_schedule(&mut tx, to, &schedule.input(), schedule.position).await? };
+        insert_slots(&mut tx, to, target, &slots).await?;
+    }
+    schedule_edited(&mut tx, to).await?;
     tx.commit().await?;
     Ok(true)
 }
 
-/// Copies the schedule of `from` onto `to`, replacing what `to` had.
-/// `false`: one of the channels does not exist.
-pub async fn copy_schedule(pool: &PgPool, from: Uuid, to: Uuid) -> Result<bool, DbError> {
-    let mut tx = pool.begin().await?;
-    let both: i64 = sqlx::query_scalar("SELECT count(*) FROM tv_channels WHERE id = ANY($1)").bind(vec![from, to]).fetch_one(&mut *tx).await?;
-    if both < 2 && from != to {
-        return Ok(false);
+// ---------------------------------------------------------------------
+// Schedules (ramówki), Faza 27
+// ---------------------------------------------------------------------
+
+/// The name the default schedule gets (migration and new channels).
+pub const DEFAULT_SCHEDULE_NAME: &str = "Domyślna";
+
+/// A schedule as stored.
+#[derive(Debug, Clone, Serialize, sqlx::FromRow, utoipa::ToSchema)]
+pub struct Schedule {
+    pub id: Uuid,
+    pub channel_id: Uuid,
+    pub name: String,
+    pub color: String,
+    pub days_of_week: i16,
+    pub priority: i32,
+    pub date_from: Option<NaiveDate>,
+    pub date_to: Option<NaiveDate>,
+    pub enabled: bool,
+    pub is_default: bool,
+    pub position: i32,
+    pub slot_count: i64,
+}
+
+impl Schedule {
+    pub fn input(&self) -> ScheduleInput {
+        ScheduleInput {
+            name: self.name.clone(),
+            color: self.color.clone(),
+            days_of_week: self.days_of_week,
+            priority: self.priority,
+            date_from: self.date_from,
+            date_to: self.date_to,
+            enabled: self.enabled,
+        }
     }
-    let slots: Vec<SlotInput> = slots_of(&mut tx, from).await?.into_iter().map(|(_, _, s)| s).collect();
-    sqlx::query("SELECT id FROM tv_channels WHERE id = $1 FOR UPDATE").bind(to).fetch_one(&mut *tx).await?;
-    sqlx::query("DELETE FROM tv_slots WHERE channel_id = $1").bind(to).execute(&mut *tx).await?;
-    insert_slots(&mut tx, to, &slots).await?;
+}
+
+/// The editable fields of a schedule.
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct ScheduleInput {
+    pub name: String,
+    pub color: String,
+    pub days_of_week: i16,
+    pub priority: i32,
+    #[serde(default)]
+    pub date_from: Option<NaiveDate>,
+    #[serde(default)]
+    pub date_to: Option<NaiveDate>,
+    pub enabled: bool,
+}
+
+const SCHEDULE_COLUMNS: &str = "s.id, s.channel_id, s.name, s.color, s.days_of_week, s.priority, s.date_from, s.date_to, s.enabled, s.is_default, \
+     s.position, (SELECT count(*) FROM tv_slots t WHERE t.schedule_id = s.id) AS slot_count";
+
+async fn schedules_of(conn: &mut PgConnection, channel_id: Uuid) -> Result<Vec<Schedule>, DbError> {
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {SCHEDULE_COLUMNS} FROM tv_schedules s WHERE s.channel_id = $1 ORDER BY s.is_default DESC, s.position, s.created_at"
+    )))
+    .bind(channel_id)
+    .fetch_all(conn)
+    .await?)
+}
+
+/// The schedules of a channel: the default first, then in list order.
+pub async fn list_schedules(pool: &PgPool, channel_id: Uuid) -> Result<Vec<Schedule>, DbError> {
+    let mut conn = pool.acquire().await?;
+    schedules_of(&mut conn, channel_id).await
+}
+
+pub async fn get_schedule(pool: &PgPool, id: Uuid) -> Result<Option<Schedule>, DbError> {
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {SCHEDULE_COLUMNS} FROM tv_schedules s WHERE s.id = $1")))
+        .bind(id)
+        .fetch_optional(pool)
+        .await?)
+}
+
+pub async fn default_schedule(pool: &PgPool, channel_id: Uuid) -> Result<Option<Uuid>, DbError> {
+    Ok(sqlx::query_scalar("SELECT id FROM tv_schedules WHERE channel_id = $1 AND is_default").bind(channel_id).fetch_optional(pool).await?)
+}
+
+async fn insert_schedule(tx: &mut PgConnection, channel_id: Uuid, input: &ScheduleInput, position: i32) -> Result<Uuid, DbError> {
+    Ok(sqlx::query_scalar(
+        "INSERT INTO tv_schedules (channel_id, name, color, days_of_week, priority, date_from, date_to, enabled, position) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
+    )
+    .bind(channel_id)
+    .bind(&input.name)
+    .bind(&input.color)
+    .bind(input.days_of_week)
+    .bind(input.priority)
+    .bind(input.date_from)
+    .bind(input.date_to)
+    .bind(input.enabled)
+    .bind(position)
+    .fetch_one(&mut *tx)
+    .await?)
+}
+
+/// Adds a schedule at the end of a channel's list. `None`: no such channel.
+pub async fn create_schedule(pool: &PgPool, channel_id: Uuid, input: &ScheduleInput) -> Result<Option<Schedule>, DbError> {
+    let mut tx = pool.begin().await?;
+    let exists: Option<Uuid> = sqlx::query_scalar("SELECT id FROM tv_channels WHERE id = $1 FOR UPDATE").bind(channel_id).fetch_optional(&mut *tx).await?;
+    if exists.is_none() {
+        return Ok(None);
+    }
+    let position: i32 = sqlx::query_scalar("SELECT COALESCE(MAX(position) + 1, 1) FROM tv_schedules WHERE channel_id = $1").bind(channel_id).fetch_one(&mut *tx).await?;
+    let id = insert_schedule(&mut tx, channel_id, input, position).await?;
+    schedule_edited(&mut tx, channel_id).await?;
     tx.commit().await?;
-    Ok(true)
+    get_schedule(pool, id).await
+}
+
+/// Updates a schedule. The default keeps being on (it is the fallback)
+/// and its days do not matter. `None`: no such schedule.
+pub async fn update_schedule(pool: &PgPool, id: Uuid, input: &ScheduleInput) -> Result<Option<Schedule>, DbError> {
+    let mut tx = pool.begin().await?;
+    let Some(channel_id) = lock_schedule(&mut tx, id).await? else { return Ok(None) };
+    sqlx::query(
+        "UPDATE tv_schedules SET name = $2, color = $3, days_of_week = CASE WHEN is_default THEN 127 ELSE $4 END, priority = $5, \
+             date_from = CASE WHEN is_default THEN NULL ELSE $6 END, date_to = CASE WHEN is_default THEN NULL ELSE $7 END, \
+             enabled = is_default OR $8 WHERE id = $1",
+    )
+    .bind(id)
+    .bind(&input.name)
+    .bind(&input.color)
+    .bind(input.days_of_week)
+    .bind(input.priority)
+    .bind(input.date_from)
+    .bind(input.date_to)
+    .bind(input.enabled)
+    .execute(&mut *tx)
+    .await?;
+    schedule_edited(&mut tx, channel_id).await?;
+    tx.commit().await?;
+    get_schedule(pool, id).await
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeleteSchedule {
+    Deleted,
+    NotFound,
+    /// The default schedule cannot be deleted.
+    IsDefault,
+}
+
+pub async fn delete_schedule(pool: &PgPool, id: Uuid) -> Result<DeleteSchedule, DbError> {
+    let mut tx = pool.begin().await?;
+    let Some(channel_id) = lock_schedule(&mut tx, id).await? else { return Ok(DeleteSchedule::NotFound) };
+    let is_default: bool = sqlx::query_scalar("SELECT is_default FROM tv_schedules WHERE id = $1").bind(id).fetch_one(&mut *tx).await?;
+    if is_default {
+        return Ok(DeleteSchedule::IsDefault);
+    }
+    sqlx::query("DELETE FROM tv_schedules WHERE id = $1").bind(id).execute(&mut *tx).await?;
+    schedule_edited(&mut tx, channel_id).await?;
+    tx.commit().await?;
+    Ok(DeleteSchedule::Deleted)
+}
+
+/// Stores the order of a channel's non-default schedules (`ids` first).
+pub async fn reorder_schedules(pool: &PgPool, channel_id: Uuid, ids: &[Uuid]) -> Result<(), DbError> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("SELECT id FROM tv_channels WHERE id = $1 FOR UPDATE").bind(channel_id).execute(&mut *tx).await?;
+    for (position, id) in ids.iter().enumerate() {
+        sqlx::query("UPDATE tv_schedules SET position = $3 WHERE id = $1 AND channel_id = $2 AND NOT is_default")
+            .bind(id)
+            .bind(channel_id)
+            .bind(position as i32 + 1)
+            .execute(&mut *tx)
+            .await?;
+    }
+    schedule_edited(&mut tx, channel_id).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Copies one schedule with its slots to a channel (the same one or
+/// another) as a new, non-default schedule called `name`. `None`: the
+/// schedule or the channel does not exist.
+pub async fn duplicate_schedule(pool: &PgPool, id: Uuid, to_channel: Uuid, name: &str) -> Result<Option<Schedule>, DbError> {
+    let mut tx = pool.begin().await?;
+    let Some(source) = sqlx::query_as::<_, Schedule>(sqlx::AssertSqlSafe(format!("SELECT {SCHEDULE_COLUMNS} FROM tv_schedules s WHERE s.id = $1")))
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?
+    else {
+        return Ok(None);
+    };
+    let exists: Option<Uuid> = sqlx::query_scalar("SELECT id FROM tv_channels WHERE id = $1 FOR UPDATE").bind(to_channel).fetch_optional(&mut *tx).await?;
+    if exists.is_none() {
+        return Ok(None);
+    }
+    let slots: Vec<SlotInput> = slots_of(&mut tx, id).await?.into_iter().map(|(_, _, s)| s).collect();
+    let mut input = source.input();
+    input.name = name.to_string();
+    if source.is_default {
+        input.days_of_week = 127;
+    }
+    let position: i32 = sqlx::query_scalar("SELECT COALESCE(MAX(position) + 1, 1) FROM tv_schedules WHERE channel_id = $1").bind(to_channel).fetch_one(&mut *tx).await?;
+    let new_id = insert_schedule(&mut tx, to_channel, &input, position).await?;
+    insert_slots(&mut tx, to_channel, new_id, &slots).await?;
+    tx.commit().await?;
+    get_schedule(pool, new_id).await
+}
+
+/// The engine's view of a channel's schedules, with every slot resolved.
+async fn engine_schedules(conn: &mut PgConnection, channel_id: Uuid) -> Result<Vec<ScheduleSpec>, DbError> {
+    let mut out = Vec::new();
+    for schedule in schedules_of(&mut *conn, channel_id).await? {
+        let rows = slots_of(&mut *conn, schedule.id).await?;
+        let mut candidate_lists = Vec::with_capacity(rows.len());
+        for (_, _, slot) in &rows {
+            candidate_lists.push(candidates(&mut *conn, &slot.source_kind, slot.source_id).await?);
+        }
+        out.push(ScheduleSpec {
+            id: schedule.id,
+            is_default: schedule.is_default,
+            enabled: schedule.enabled,
+            days_of_week: (schedule.days_of_week & 127) as u8,
+            priority: schedule.priority,
+            position: schedule.position,
+            date_from: schedule.date_from,
+            date_to: schedule.date_to,
+            slots: engine_slots(rows, candidate_lists),
+        });
+    }
+    Ok(out)
+}
+
+/// Which schedule is in force on each day, and the warnings about them.
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
+pub struct WeekPlan {
+    pub days: Vec<PlanDay>,
+    pub issues: Vec<ScheduleIssue>,
+}
+
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
+pub struct PlanDay {
+    pub date: NaiveDate,
+    pub schedule_id: Option<Uuid>,
+}
+
+/// `days` local days from `from` (the schedule rules without the slots'
+/// contents). `None`: no such channel.
+pub async fn week_plan(pool: &PgPool, channel_id: Uuid, from: NaiveDate, days: u32) -> Result<Option<WeekPlan>, DbError> {
+    let mut conn = pool.acquire().await?;
+    let exists: Option<Uuid> = sqlx::query_scalar("SELECT id FROM tv_channels WHERE id = $1").bind(channel_id).fetch_optional(&mut *conn).await?;
+    if exists.is_none() {
+        return Ok(None);
+    }
+    // Only the rules matter here: slots are left empty except to tell
+    // which schedules have none.
+    let mut specs = Vec::new();
+    for s in schedules_of(&mut conn, channel_id).await? {
+        specs.push(ScheduleSpec {
+            id: s.id,
+            is_default: s.is_default,
+            enabled: s.enabled,
+            days_of_week: (s.days_of_week & 127) as u8,
+            priority: s.priority,
+            position: s.position,
+            date_from: s.date_from,
+            date_to: s.date_to,
+            slots: if s.slot_count > 0 { vec![placeholder_slot()] } else { Vec::new() },
+        });
+    }
+    let days = lisek_tv::day_plan(&specs, from, days).into_iter().map(|(date, schedule_id)| PlanDay { date, schedule_id }).collect();
+    Ok(Some(WeekPlan { days, issues: lisek_tv::schedule_issues(&specs) }))
+}
+
+fn placeholder_slot() -> SlotSpec {
+    SlotSpec {
+        id: Uuid::nil(),
+        start_time: None,
+        start_mode: StartMode::Strict,
+        days_of_week: 127,
+        play_order: PlayOrder::Chronological,
+        mode: SlotMode::One,
+        count: 1,
+        duration_minutes: 30,
+        tail_mode: TailMode::Offline,
+        pre_filler: None,
+        post_filler: None,
+        tail_filler: None,
+        title_override: None,
+        in_guide: true,
+        candidates: Vec::new(),
+        mid_filler: None,
+        mid_breaks: lisek_tv::MidBreaks::None,
+        post_every: 1,
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -381,6 +920,8 @@ pub async fn search_sources(pool: &PgPool, query: &str, limit: i64) -> Result<Ve
             UNION ALL \
             SELECT 'collection', id, name, NULL, 2 FROM collections WHERE name ILIKE $1 \
             UNION ALL \
+            SELECT 'filter', id, name, NULL, 2 FROM tv_filters WHERE name ILIKE $1 \
+            UNION ALL \
             SELECT 'movie', id, title, year::text, 3 FROM media_items WHERE item_type = 'movie' AND title ILIKE $1 \
          ) hits ORDER BY rank, title LIMIT $2",
     )
@@ -390,22 +931,59 @@ pub async fn search_sources(pool: &PgPool, query: &str, limit: i64) -> Result<Ve
     .await?)
 }
 
+/// The id of a slot source in this installation: `id` when it exists,
+/// else the source of that kind whose name is `label` (ignoring case) — a
+/// channel imported from another installation keeps what it can.
+pub async fn resolve_source(pool: &PgPool, kind: &str, id: Uuid, label: Option<&str>) -> Result<Option<Uuid>, DbError> {
+    let mut conn = pool.acquire().await?;
+    if source_label(&mut conn, kind, id).await?.is_some() {
+        return Ok(Some(id));
+    }
+    let Some(label) = label.map(str::trim).filter(|l| !l.is_empty()) else { return Ok(None) };
+    let sql = match kind {
+        "library" => "SELECT id FROM libraries WHERE lower(name) = lower($1) AND library_type IN ('movies', 'tv_shows') ORDER BY id LIMIT 1",
+        "series" => "SELECT id FROM series WHERE lower(title) = lower($1) ORDER BY id LIMIT 1",
+        "movie" => "SELECT id FROM media_items WHERE item_type = 'movie' AND lower(title) = lower($1) ORDER BY id LIMIT 1",
+        "collection" => "SELECT id FROM collections WHERE lower(name) = lower($1) ORDER BY id LIMIT 1",
+        "filter" => "SELECT id FROM tv_filters WHERE lower(name) = lower($1) ORDER BY id LIMIT 1",
+        _ => return Ok(None),
+    };
+    Ok(sqlx::query_scalar(sql).bind(label).fetch_optional(&mut *conn).await?)
+}
+
 async fn source_label(conn: &mut PgConnection, kind: &str, id: Uuid) -> Result<Option<String>, DbError> {
     let sql = match kind {
         "library" => "SELECT name FROM libraries WHERE id = $1",
         "series" => "SELECT title FROM series WHERE id = $1",
         "movie" => "SELECT title FROM media_items WHERE id = $1",
         "collection" => "SELECT name FROM collections WHERE id = $1",
+        "filter" => "SELECT name FROM tv_filters WHERE id = $1",
         _ => return Ok(None),
     };
     Ok(sqlx::query_scalar(sql).bind(id).fetch_optional(conn).await?)
 }
 
-type CandidateRow = (Uuid, Option<f64>, Option<i32>, Option<i32>, Option<i32>, String, Option<String>);
+type CandidateRow = (Uuid, Option<f64>, Option<i32>, Option<i32>, Option<i32>, String, Option<String>, Vec<i64>);
 
 const CANDIDATE_SELECT: &str = "SELECT m.id, m.duration_seconds, m.season_number, m.episode_number, m.year, m.title, \
-         m.metadata->'provider_data'->'episode'->>'title' \
+         m.metadata->'provider_data'->'episode'->>'title', \
+         ARRAY(SELECT round(c.start_seconds * 1000)::bigint FROM media_chapters c WHERE c.media_item_id = m.id ORDER BY c.chapter_index) \
      FROM media_items m";
+
+/// Items matching a saved filter (`tv_filters`), as SQL conditions on `m`.
+const FILTER_CONDITIONS: &str = "JOIN tv_filters f ON f.id = $1 \
+     JOIN libraries l ON l.id = m.library_id AND l.library_type IN ('movies', 'tv_shows') \
+     WHERE m.item_type = ANY(f.item_types) \
+       AND (cardinality(f.library_ids) = 0 OR m.library_id = ANY(f.library_ids)) \
+       AND (f.year_from IS NULL OR m.year >= f.year_from) AND (f.year_to IS NULL OR m.year <= f.year_to) \
+       AND (f.min_rating IS NULL OR (CASE WHEN jsonb_typeof(m.metadata->'provider_data'->'rating') = 'number' \
+            THEN (m.metadata->'provider_data'->>'rating')::float8 END) >= f.min_rating) \
+       AND (cardinality(f.genres) = 0 OR EXISTS (SELECT 1 FROM jsonb_array_elements_text( \
+            CASE WHEN jsonb_typeof(m.metadata->'provider_data'->'genres') = 'array' THEN m.metadata->'provider_data'->'genres' ELSE '[]'::jsonb END) g \
+            WHERE lower(g) = ANY(SELECT lower(x) FROM unnest(f.genres) x))) \
+       AND (cardinality(f.tags) = 0 OR EXISTS (SELECT 1 FROM jsonb_array_elements_text( \
+            CASE WHEN jsonb_typeof(m.metadata->'provider_data'->'tags') = 'array' THEN m.metadata->'provider_data'->'tags' ELSE '[]'::jsonb END) g \
+            WHERE lower(g) = ANY(SELECT lower(x) FROM unnest(f.tags) x)))";
 
 fn candidate_from_row(r: CandidateRow) -> Option<Candidate> {
     let seconds = r.1.filter(|s| s.is_finite() && *s > 1.0)?;
@@ -427,6 +1005,7 @@ fn candidate_from_row(r: CandidateRow) -> Option<Candidate> {
         year: r.4,
         title: r.5,
         subtitle,
+        chapters_ms: r.7,
     })
 }
 
@@ -438,6 +1017,7 @@ pub async fn candidates(conn: &mut PgConnection, kind: &str, id: Uuid) -> Result
         "series" => format!("{CANDIDATE_SELECT} JOIN episodes e ON e.media_item_id = m.id WHERE e.series_id = $1"),
         "movie" => format!("{CANDIDATE_SELECT} WHERE m.id = $1"),
         "collection" => format!("{CANDIDATE_SELECT} JOIN collection_items ci ON ci.media_item_id = m.id WHERE ci.collection_id = $1"),
+        "filter" => format!("{CANDIDATE_SELECT} {FILTER_CONDITIONS}"),
         _ => return Ok(Vec::new()),
     };
     let rows: Vec<CandidateRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql)).bind(id).fetch_all(conn).await?;
@@ -456,7 +1036,11 @@ pub struct FillerFolder {
     pub scanned_at: Option<DateTime<Utc>>,
     pub file_count: i32,
     pub last_error: Option<String>,
+    /// Faza 27: `ad`, `promo`, `ident` or `signoff`.
+    pub category: String,
 }
+
+pub const FILLER_CATEGORIES: &[&str] = &["ad", "promo", "ident", "signoff"];
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow, utoipa::ToSchema)]
 pub struct FillerFileRow {
@@ -464,6 +1048,27 @@ pub struct FillerFileRow {
     pub folder_id: Uuid,
     pub path: String,
     pub duration_ms: i32,
+    #[sqlx(flatten)]
+    #[serde(flatten)]
+    pub settings: FillerFileSettings,
+}
+
+/// What an administrator sets on one ad (Faza 27): its weight and campaign.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, sqlx::FromRow, utoipa::ToSchema)]
+pub struct FillerFileSettings {
+    /// 1 to 100: how often it is picked relative to the others.
+    pub weight: i32,
+    pub campaign_from: Option<NaiveDate>,
+    pub campaign_to: Option<NaiveDate>,
+    /// Monday = bit 0 ... Sunday = bit 6.
+    pub campaign_days: i16,
+    /// `HH:MM`, the channel's local time; `to` before `from` runs over midnight.
+    #[sqlx(skip)]
+    #[serde(default)]
+    pub campaign_time_from: Option<String>,
+    #[sqlx(skip)]
+    #[serde(default)]
+    pub campaign_time_to: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, utoipa::ToSchema)]
@@ -471,23 +1076,36 @@ pub struct FillerPresetRow {
     #[serde(default)]
     pub id: Uuid,
     pub name: String,
-    /// `pre`, `mid`, `post`, `tail` or `fallback`.
+    /// `pre`, `mid`, `post`, `tail`, `fallback` or `ident`.
     pub kind: String,
-    /// `count`, `duration` or `pad`.
+    /// `count`, `duration`, `pad` or `block`.
     pub mode: String,
     pub count: Option<i32>,
     pub duration_seconds: Option<i32>,
     pub pad_minutes: Option<i32>,
     #[serde(default)]
     pub folder_ids: Vec<Uuid>,
+    /// Faza 27: `shuffle` or `weighted`.
+    #[serde(default = "shuffle")]
+    pub pick: String,
+    /// No file again within this many picks (weighted and block).
+    #[serde(default = "one")]
+    pub min_gap: i32,
+    /// Files of every folder of these categories, besides `folder_ids`.
+    #[serde(default)]
+    pub categories: Vec<String>,
+}
+
+fn shuffle() -> String {
+    "shuffle".into()
 }
 
 pub async fn list_folders(pool: &PgPool) -> Result<Vec<FillerFolder>, DbError> {
-    Ok(sqlx::query_as("SELECT id, path, enabled, scanned_at, file_count, last_error FROM tv_filler_folders ORDER BY path").fetch_all(pool).await?)
+    Ok(sqlx::query_as("SELECT id, path, enabled, scanned_at, file_count, last_error, category FROM tv_filler_folders ORDER BY path").fetch_all(pool).await?)
 }
 
 pub async fn get_folder(pool: &PgPool, id: Uuid) -> Result<Option<FillerFolder>, DbError> {
-    Ok(sqlx::query_as("SELECT id, path, enabled, scanned_at, file_count, last_error FROM tv_filler_folders WHERE id = $1")
+    Ok(sqlx::query_as("SELECT id, path, enabled, scanned_at, file_count, last_error, category FROM tv_filler_folders WHERE id = $1")
         .bind(id)
         .fetch_optional(pool)
         .await?)
@@ -497,15 +1115,22 @@ pub async fn get_folder(pool: &PgPool, id: Uuid) -> Result<Option<FillerFolder>,
 pub async fn add_folder(pool: &PgPool, path: &str) -> Result<Option<FillerFolder>, DbError> {
     Ok(sqlx::query_as(
         "INSERT INTO tv_filler_folders (path) VALUES ($1) ON CONFLICT (path) DO NOTHING \
-         RETURNING id, path, enabled, scanned_at, file_count, last_error",
+         RETURNING id, path, enabled, scanned_at, file_count, last_error, category",
     )
     .bind(path)
     .fetch_optional(pool)
     .await?)
 }
 
-pub async fn set_folder_enabled(pool: &PgPool, id: Uuid, enabled: bool) -> Result<bool, DbError> {
-    let done = sqlx::query("UPDATE tv_filler_folders SET enabled = $2 WHERE id = $1").bind(id).bind(enabled).execute(pool).await?.rows_affected() > 0;
+pub async fn set_folder_enabled(pool: &PgPool, id: Uuid, enabled: bool, category: Option<&str>) -> Result<bool, DbError> {
+    let done = sqlx::query("UPDATE tv_filler_folders SET enabled = $2, category = COALESCE($3, category) WHERE id = $1")
+        .bind(id)
+        .bind(enabled)
+        .bind(category)
+        .execute(pool)
+        .await?
+        .rows_affected()
+        > 0;
     if done {
         mark_all_dirty(pool).await?;
     }
@@ -552,12 +1177,66 @@ pub async fn replace_folder_files(pool: &PgPool, folder_id: Uuid, files: &[(Stri
     Ok(())
 }
 
+type FileRow = (Uuid, Uuid, String, i32, i32, Option<NaiveDate>, Option<NaiveDate>, i16, Option<NaiveTime>, Option<NaiveTime>);
+
+const FILE_COLUMNS: &str =
+    "id, folder_id, path, duration_ms, weight, campaign_from, campaign_to, campaign_days, campaign_time_from, campaign_time_to";
+
+fn file_from_row(r: FileRow) -> FillerFileRow {
+    FillerFileRow {
+        id: r.0,
+        folder_id: r.1,
+        path: r.2,
+        duration_ms: r.3,
+        settings: FillerFileSettings {
+            weight: r.4,
+            campaign_from: r.5,
+            campaign_to: r.6,
+            campaign_days: r.7,
+            campaign_time_from: r.8.map(|t| t.format("%H:%M").to_string()),
+            campaign_time_to: r.9.map(|t| t.format("%H:%M").to_string()),
+        },
+    }
+}
+
 pub async fn folder_files(pool: &PgPool, folder_id: Uuid) -> Result<Vec<FillerFileRow>, DbError> {
-    Ok(sqlx::query_as("SELECT id, folder_id, path, duration_ms FROM tv_filler_files WHERE folder_id = $1 ORDER BY path").bind(folder_id).fetch_all(pool).await?)
+    let rows: Vec<FileRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {FILE_COLUMNS} FROM tv_filler_files WHERE folder_id = $1 ORDER BY path")))
+        .bind(folder_id)
+        .fetch_all(pool)
+        .await?;
+    Ok(rows.into_iter().map(file_from_row).collect())
+}
+
+/// Every filler file (for pickers: the "Coming up" background).
+pub async fn all_filler_files(pool: &PgPool) -> Result<Vec<FillerFileRow>, DbError> {
+    let rows: Vec<FileRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {FILE_COLUMNS} FROM tv_filler_files ORDER BY path"))).fetch_all(pool).await?;
+    Ok(rows.into_iter().map(file_from_row).collect())
+}
+
+/// Stores one ad's weight and campaign. `None`: no such file.
+pub async fn update_filler_file(pool: &PgPool, id: Uuid, s: &FillerFileSettings) -> Result<Option<FillerFileRow>, DbError> {
+    let time = |v: &Option<String>| v.as_deref().and_then(|t| NaiveTime::parse_from_str(t, "%H:%M").ok());
+    let row: Option<FileRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "UPDATE tv_filler_files SET weight = $2, campaign_from = $3, campaign_to = $4, campaign_days = $5, campaign_time_from = $6, \
+             campaign_time_to = $7 WHERE id = $1 RETURNING {FILE_COLUMNS}"
+    )))
+    .bind(id)
+    .bind(s.weight)
+    .bind(s.campaign_from)
+    .bind(s.campaign_to)
+    .bind(s.campaign_days)
+    .bind(time(&s.campaign_time_from))
+    .bind(time(&s.campaign_time_to))
+    .fetch_optional(pool)
+    .await?;
+    if row.is_some() {
+        mark_all_dirty(pool).await?;
+    }
+    Ok(row.map(file_from_row))
 }
 
 pub async fn list_presets(pool: &PgPool) -> Result<Vec<FillerPresetRow>, DbError> {
-    Ok(sqlx::query_as("SELECT id, name, kind, mode, count, duration_seconds, pad_minutes, folder_ids FROM tv_filler_presets ORDER BY name")
+    Ok(sqlx::query_as("SELECT id, name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories FROM tv_filler_presets ORDER BY name")
         .fetch_all(pool)
         .await?)
 }
@@ -575,8 +1254,9 @@ pub async fn save_preset(pool: &PgPool, preset: &FillerPresetRow) -> Result<Opti
     }
     let row = if preset.id.is_nil() {
         sqlx::query_as(
-            "INSERT INTO tv_filler_presets (name, kind, mode, count, duration_seconds, pad_minutes, folder_ids) VALUES ($1,$2,$3,$4,$5,$6,$7) \
-             RETURNING id, name, kind, mode, count, duration_seconds, pad_minutes, folder_ids",
+            "INSERT INTO tv_filler_presets (name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories) \
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) \
+             RETURNING id, name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories",
         )
         .bind(&preset.name)
         .bind(&preset.kind)
@@ -585,13 +1265,17 @@ pub async fn save_preset(pool: &PgPool, preset: &FillerPresetRow) -> Result<Opti
         .bind(preset.duration_seconds)
         .bind(preset.pad_minutes)
         .bind(&preset.folder_ids)
+        .bind(&preset.pick)
+        .bind(preset.min_gap)
+        .bind(&preset.categories)
         .fetch_one(pool)
         .await
         .map(Some)?
     } else {
         sqlx::query_as(
-            "UPDATE tv_filler_presets SET name=$2, kind=$3, mode=$4, count=$5, duration_seconds=$6, pad_minutes=$7, folder_ids=$8 WHERE id=$1 \
-             RETURNING id, name, kind, mode, count, duration_seconds, pad_minutes, folder_ids",
+            "UPDATE tv_filler_presets SET name=$2, kind=$3, mode=$4, count=$5, duration_seconds=$6, pad_minutes=$7, folder_ids=$8, pick=$9, \
+                 min_gap=$10, categories=$11 WHERE id=$1 \
+             RETURNING id, name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories",
         )
         .bind(preset.id)
         .bind(&preset.name)
@@ -601,6 +1285,9 @@ pub async fn save_preset(pool: &PgPool, preset: &FillerPresetRow) -> Result<Opti
         .bind(preset.duration_seconds)
         .bind(preset.pad_minutes)
         .bind(&preset.folder_ids)
+        .bind(&preset.pick)
+        .bind(preset.min_gap)
+        .bind(&preset.categories)
         .fetch_optional(pool)
         .await?
     };
@@ -618,27 +1305,44 @@ pub async fn delete_preset(pool: &PgPool, id: Uuid) -> Result<bool, DbError> {
     Ok(done)
 }
 
-/// The presets the engine plans with: each with the files of its enabled folders.
+/// The presets the engine plans with: each with the files of its enabled
+/// folders (named, or of its categories), weights and campaigns.
 async fn engine_fillers(conn: &mut PgConnection) -> Result<HashMap<Uuid, EnginePreset>, DbError> {
     #[allow(clippy::type_complexity)]
-    let presets: Vec<(Uuid, String, Option<i32>, Option<i32>, Option<i32>, Vec<Uuid>)> =
-        sqlx::query_as("SELECT id, mode, count, duration_seconds, pad_minutes, folder_ids FROM tv_filler_presets").fetch_all(&mut *conn).await?;
-    let files: Vec<(Uuid, Uuid, String, i32)> = sqlx::query_as(
-        "SELECT f.id, f.folder_id, f.path, f.duration_ms FROM tv_filler_files f JOIN tv_filler_folders d ON d.id = f.folder_id WHERE d.enabled \
-         ORDER BY f.path",
+    let presets: Vec<(Uuid, String, Option<i32>, Option<i32>, Option<i32>, Vec<Uuid>, String, i32, Vec<String>)> = sqlx::query_as(
+        "SELECT id, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories FROM tv_filler_presets",
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    #[allow(clippy::type_complexity)]
+    let files: Vec<(Uuid, Uuid, String, i32, String, i32, Option<NaiveDate>, Option<NaiveDate>, i16, Option<NaiveTime>, Option<NaiveTime>)> = sqlx::query_as(
+        "SELECT f.id, f.folder_id, f.path, f.duration_ms, d.category, f.weight, f.campaign_from, f.campaign_to, f.campaign_days, \
+             f.campaign_time_from, f.campaign_time_to \
+         FROM tv_filler_files f JOIN tv_filler_folders d ON d.id = f.folder_id WHERE d.enabled ORDER BY f.path",
     )
     .fetch_all(&mut *conn)
     .await?;
     let mut out = HashMap::new();
-    for (id, mode, count, duration, pad, folders) in presets {
+    for (id, mode, count, duration, pad, folders, pick, min_gap, categories) in presets {
         let Some(mode) = FillerMode::from_db(&mode) else { continue };
         let files = files
             .iter()
-            .filter(|f| folders.contains(&f.1))
-            .map(|f| EngineFile {
-                id: f.0,
-                duration_ms: i64::from(f.3),
-                title: std::path::Path::new(&f.2).file_stem().map_or_else(|| f.2.clone(), |s| s.to_string_lossy().into_owned()),
+            .filter(|f| folders.contains(&f.1) || categories.contains(&f.4))
+            .map(|f| {
+                let has_campaign = f.6.is_some() || f.7.is_some() || f.8 != 127 || f.9.is_some() || f.10.is_some();
+                EngineFile {
+                    id: f.0,
+                    duration_ms: i64::from(f.3),
+                    title: std::path::Path::new(&f.2).file_stem().map_or_else(|| f.2.clone(), |s| s.to_string_lossy().into_owned()),
+                    weight: f.5.clamp(1, 100) as u32,
+                    campaign: has_campaign.then_some(lisek_tv::Campaign {
+                        date_from: f.6,
+                        date_to: f.7,
+                        days_of_week: (f.8 & 127) as u8,
+                        time_from: f.9,
+                        time_to: f.10,
+                    }),
+                }
             })
             .collect();
         out.insert(
@@ -650,10 +1354,170 @@ async fn engine_fillers(conn: &mut PgConnection) -> Result<HashMap<Uuid, EngineP
                 duration_ms: i64::from(duration.unwrap_or(30)) * 1000,
                 pad_minutes: pad.unwrap_or(30).max(1) as u32,
                 files,
+                pick: lisek_tv::PickMode::from_db(&pick).unwrap_or_default(),
+                min_gap: min_gap.clamp(0, 20) as u32,
             },
         );
     }
     Ok(out)
+}
+
+// ---------------------------------------------------------------------
+// Saved filters (Faza 27): a slot source
+// ---------------------------------------------------------------------
+
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, utoipa::ToSchema)]
+pub struct TvFilter {
+    #[serde(default)]
+    pub id: Uuid,
+    pub name: String,
+    /// Empty: every library of films and series.
+    #[serde(default)]
+    pub library_ids: Vec<Uuid>,
+    /// `movie` and/or `episode`.
+    pub item_types: Vec<String>,
+    /// Any of them (case does not matter).
+    #[serde(default)]
+    pub genres: Vec<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub year_from: Option<i32>,
+    #[serde(default)]
+    pub year_to: Option<i32>,
+    #[serde(default)]
+    pub min_rating: Option<f64>,
+}
+
+const FILTER_COLUMNS: &str = "id, name, library_ids, item_types, genres, tags, year_from, year_to, min_rating";
+
+pub async fn list_filters(pool: &PgPool) -> Result<Vec<TvFilter>, DbError> {
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {FILTER_COLUMNS} FROM tv_filters ORDER BY name"))).fetch_all(pool).await?)
+}
+
+/// Creates (`id` nil) or updates a filter. `None`: no such filter, or the
+/// name is taken.
+pub async fn save_filter(pool: &PgPool, f: &TvFilter) -> Result<Option<TvFilter>, DbError> {
+    let taken: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM tv_filters WHERE lower(name) = lower($1) AND id <> $2)")
+        .bind(&f.name)
+        .bind(f.id)
+        .fetch_one(pool)
+        .await?;
+    if taken {
+        return Ok(None);
+    }
+    let sql = if f.id.is_nil() {
+        format!(
+            "INSERT INTO tv_filters (name, library_ids, item_types, genres, tags, year_from, year_to, min_rating) \
+             VALUES ($2,$3,$4,$5,$6,$7,$8,$9) RETURNING {FILTER_COLUMNS}"
+        )
+    } else {
+        format!(
+            "UPDATE tv_filters SET name=$2, library_ids=$3, item_types=$4, genres=$5, tags=$6, year_from=$7, year_to=$8, min_rating=$9 \
+             WHERE id=$1 RETURNING {FILTER_COLUMNS}"
+        )
+    };
+    let row: Option<TvFilter> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(f.id)
+        .bind(&f.name)
+        .bind(&f.library_ids)
+        .bind(&f.item_types)
+        .bind(&f.genres)
+        .bind(&f.tags)
+        .bind(f.year_from)
+        .bind(f.year_to)
+        .bind(f.min_rating)
+        .fetch_optional(pool)
+        .await?;
+    if row.is_some() {
+        mark_all_dirty(pool).await?;
+    }
+    Ok(row)
+}
+
+pub async fn delete_filter(pool: &PgPool, id: Uuid) -> Result<bool, DbError> {
+    let done = sqlx::query("DELETE FROM tv_filters WHERE id = $1").bind(id).execute(pool).await?.rows_affected() > 0;
+    if done {
+        mark_all_dirty(pool).await?;
+    }
+    Ok(done)
+}
+
+/// How many items a filter matches now, and the first few titles.
+pub async fn filter_preview(pool: &PgPool, id: Uuid) -> Result<(i64, Vec<String>), DbError> {
+    let mut conn = pool.acquire().await?;
+    let items = candidates(&mut conn, "filter", id).await?;
+    let titles = items.iter().take(8).map(|c| c.subtitle.as_ref().map_or_else(|| c.title.clone(), |s| format!("{} {s}", c.title))).collect();
+    Ok((items.len() as i64, titles))
+}
+
+// ---------------------------------------------------------------------
+// Where each slot stopped (Faza 27)
+// ---------------------------------------------------------------------
+
+/// A slot's place in its list, from the stored engine state.
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
+pub struct SlotProgress {
+    pub slot_id: Uuid,
+    /// The item that played last; none before the first.
+    pub last_media_item_id: Option<Uuid>,
+    pub last_title: Option<String>,
+    pub last_subtitle: Option<String>,
+    /// Passes over the whole list so far, and the place in this one.
+    pub pass: u32,
+    pub index: u32,
+    pub total: i64,
+}
+
+/// The progress of every slot of a schedule. `None`: no such schedule.
+pub async fn slot_progress(pool: &PgPool, schedule_id: Uuid) -> Result<Option<Vec<SlotProgress>>, DbError> {
+    let mut conn = pool.acquire().await?;
+    let channel: Option<Uuid> = sqlx::query_scalar("SELECT channel_id FROM tv_schedules WHERE id = $1").bind(schedule_id).fetch_optional(&mut *conn).await?;
+    let Some(channel) = channel else { return Ok(None) };
+    let state_json: Option<serde_json::Value> =
+        sqlx::query_scalar("SELECT state FROM tv_channel_state WHERE channel_id = $1").bind(channel).fetch_optional(&mut *conn).await?;
+    let state: EngineState = state_json.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
+    let mut out = Vec::new();
+    for (slot_id, _, slot) in slots_of(&mut conn, schedule_id).await? {
+        let total = candidates(&mut conn, &slot.source_kind, slot.source_id).await?.len() as i64;
+        let place = state.slots.get(&slot_id).cloned().unwrap_or_default();
+        let last: Option<(String, Option<String>)> = match place.last_id {
+            Some(id) => {
+                let row: Option<CandidateRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!("{CANDIDATE_SELECT} WHERE m.id = $1")))
+                    .bind(id)
+                    .fetch_optional(&mut *conn)
+                    .await?;
+                row.and_then(candidate_from_row).map(|c| (c.title, c.subtitle))
+            }
+            None => None,
+        };
+        out.push(SlotProgress {
+            slot_id,
+            last_media_item_id: place.last_id,
+            last_title: last.as_ref().map(|l| l.0.clone()),
+            last_subtitle: last.and_then(|l| l.1),
+            pass: place.pass,
+            index: place.index,
+            total,
+        });
+    }
+    Ok(Some(out))
+}
+
+/// Starts a slot's list over (the next build plans it from the first item).
+/// Returns the channel. `None`: no such slot.
+pub async fn reset_slot_progress(pool: &PgPool, slot_id: Uuid) -> Result<Option<Uuid>, DbError> {
+    let mut tx = pool.begin().await?;
+    let channel: Option<Uuid> = sqlx::query_scalar("SELECT channel_id FROM tv_slots WHERE id = $1").bind(slot_id).fetch_optional(&mut *tx).await?;
+    let Some(channel) = channel else { return Ok(None) };
+    sqlx::query("SELECT id FROM tv_channels WHERE id = $1 FOR UPDATE").bind(channel).execute(&mut *tx).await?;
+    sqlx::query("UPDATE tv_channel_state SET state = state #- ARRAY['slots', $2::text], dirty = true WHERE channel_id = $1")
+        .bind(channel)
+        .bind(slot_id.to_string())
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Some(channel))
 }
 
 // ---------------------------------------------------------------------
@@ -698,6 +1562,13 @@ fn engine_slots(rows: Vec<(Uuid, i32, SlotInput)>, candidates: Vec<Vec<Candidate
             title_override: s.title_override,
             in_guide: s.in_guide,
             candidates,
+            mid_filler: s.mid_filler_id,
+            mid_breaks: match s.mid_mode.as_str() {
+                "interval" => lisek_tv::MidBreaks::Every(s.mid_every_minutes.unwrap_or(30).max(1) as u32),
+                "chapters" => lisek_tv::MidBreaks::Chapters,
+                _ => lisek_tv::MidBreaks::None,
+            },
+            post_every: s.post_every.max(1) as u32,
         })
         .collect()
 }
@@ -710,18 +1581,20 @@ pub async fn rebuild(pool: &PgPool, channel_id: Uuid, mode: RebuildMode, now: Da
     let channel: Option<(String, i64, i32)> =
         sqlx::query_as("SELECT timezone, seed, schedule_version FROM tv_channels WHERE id = $1 FOR UPDATE").bind(channel_id).fetch_optional(&mut *tx).await?;
     let Some((zone, seed, version)) = channel else { return Ok(None) };
+    let shifted_from: Option<Uuid> = sqlx::query_scalar("SELECT timeshift_of FROM tv_channels WHERE id = $1").bind(channel_id).fetch_one(&mut *tx).await?;
+    if shifted_from.is_some() {
+        // A time-shifted channel plays another one's timeline: nothing to plan.
+        tx.commit().await?;
+        return Ok(Some(RebuildResult { planned: 0, built_until: now, warnings: vec!["a time-shifted channel has no timeline of its own".into()] }));
+    }
+    let extras = channel_extras(&mut tx, channel_id).await?;
     let tz = lisek_tv::parse_zone(&zone).unwrap_or(lisek_tv::Tz::UTC);
 
     let state_json: Option<serde_json::Value> =
         sqlx::query_scalar("SELECT state FROM tv_channel_state WHERE channel_id = $1").bind(channel_id).fetch_optional(&mut *tx).await?;
     let mut state: EngineState = state_json.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
 
-    let rows = slots_of(&mut tx, channel_id).await?;
-    let mut candidate_lists = Vec::with_capacity(rows.len());
-    for (_, _, slot) in &rows {
-        candidate_lists.push(candidates(&mut tx, &slot.source_kind, slot.source_id).await?);
-    }
-    let slots = engine_slots(rows, candidate_lists);
+    let schedules = engine_schedules(&mut tx, channel_id).await?;
     let fillers = engine_fillers(&mut tx).await?;
 
     let last_end: Option<DateTime<Utc>> = sqlx::query_scalar("SELECT max(ends_at) FROM tv_playout_items WHERE channel_id = $1").bind(channel_id).fetch_one(&mut *tx).await?;
@@ -741,9 +1614,7 @@ pub async fn rebuild(pool: &PgPool, channel_id: Uuid, mode: RebuildMode, now: Da
             if mode == RebuildMode::Reset {
                 state = EngineState::default();
             }
-            let (cursor, entered) = lisek_tv::restart_state(&slots, tz, cut);
-            state.cursor = cursor;
-            state.entered = entered;
+            lisek_tv::restart_channel(&schedules, tz, cut, &mut state);
             state.next_start = Some(cut);
             cut
         }
@@ -751,7 +1622,16 @@ pub async fn rebuild(pool: &PgPool, channel_id: Uuid, mode: RebuildMode, now: Da
     state.guide_group = state.guide_group.max(max_group.map_or(0, |g| g + 1));
 
     let until = now + Duration::hours(HORIZON_HOURS);
-    let out = lisek_tv::build(&lisek_tv::BuildInput { channel_seed: seed, tz, slots: &slots, fillers: &fillers, state, from, until });
+    let out = lisek_tv::build_channel(&lisek_tv::ChannelBuildInput {
+        channel_seed: seed,
+        tz,
+        extras: &extras,
+        schedules: &schedules,
+        fillers: &fillers,
+        state,
+        from,
+        until,
+    });
 
     insert_items(&mut tx, channel_id, &out.items).await?;
     sqlx::query("DELETE FROM tv_playout_items WHERE channel_id = $1 AND ends_at < $2")
@@ -777,6 +1657,74 @@ pub async fn rebuild(pool: &PgPool, channel_id: Uuid, mode: RebuildMode, now: Da
     .await?;
     tx.commit().await?;
     Ok(Some(RebuildResult { planned: out.items.len(), built_until, warnings: out.warnings }))
+}
+
+async fn channel_extras(conn: &mut PgConnection, channel_id: Uuid) -> Result<lisek_tv::Extras, DbError> {
+    let bumpers: Option<Bumpers> = sqlx::query_as(
+        "SELECT next_up_seconds, next_up_template, next_up_background, next_up_color, next_up_video_id, ident_preset_id, ident_every_minutes \
+         FROM tv_channels WHERE id = $1",
+    )
+    .bind(channel_id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    Ok(bumpers.map(|b| b.extras()).unwrap_or_default())
+}
+
+/// How far ahead [`preview_between`] simulates the timeline.
+pub const PREVIEW_DAYS: i64 = 8;
+
+/// What a channel plays between `from` and `to`: the stored timeline, and
+/// beyond its end a simulation from the stored engine state (what the
+/// builder will plan, as far as the library stays the same). Nothing is
+/// saved. `None`: no such channel.
+pub async fn preview_between(pool: &PgPool, channel_id: Uuid, from: DateTime<Utc>, to: DateTime<Utc>) -> Result<Option<Vec<PlayoutEntry>>, DbError> {
+    let (source, by) = timeline_of(pool, channel_id).await?;
+    if !by.is_zero() {
+        return Ok(Box::pin(preview_between(pool, source, from - by, to - by)).await?.map(|list| list.into_iter().map(|e| shifted(e, by)).collect()));
+    }
+    let mut conn = pool.acquire().await?;
+    let channel: Option<(String, i64)> = sqlx::query_as("SELECT timezone, seed FROM tv_channels WHERE id = $1").bind(channel_id).fetch_optional(&mut *conn).await?;
+    let Some((zone, seed)) = channel else { return Ok(None) };
+    let tz = lisek_tv::parse_zone(&zone).unwrap_or(lisek_tv::Tz::UTC);
+    let mut out = items_between(pool, channel_id, from, to).await?;
+    let stored_end = out.last().map(|e| e.ends_at);
+    let state_json: Option<serde_json::Value> =
+        sqlx::query_scalar("SELECT state FROM tv_channel_state WHERE channel_id = $1").bind(channel_id).fetch_optional(&mut *conn).await?;
+    let state: EngineState = state_json.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
+    let planned_end = state.next_start.or(stored_end).unwrap_or(from);
+    if planned_end >= to {
+        return Ok(Some(out));
+    }
+    let schedules = engine_schedules(&mut conn, channel_id).await?;
+    let fillers = engine_fillers(&mut conn).await?;
+    let extras = channel_extras(&mut conn, channel_id).await?;
+    let simulated = lisek_tv::build_channel(&lisek_tv::ChannelBuildInput {
+        channel_seed: seed,
+        tz,
+        extras: &extras,
+        schedules: &schedules,
+        fillers: &fillers,
+        state,
+        from: planned_end,
+        until: to,
+    });
+    let owner: HashMap<Uuid, Uuid> = schedules.iter().flat_map(|s| s.slots.iter().map(move |slot| (slot.id, s.id))).collect();
+    out.extend(simulated.items.into_iter().filter(|i| i.ends_at > from && i.starts_at < to).map(|i| PlayoutEntry {
+        starts_at: i.starts_at,
+        ends_at: i.ends_at,
+        kind: i.kind,
+        title: i.title,
+        subtitle: i.subtitle,
+        media_item_id: i.media_item_id,
+        in_ms: i.in_ms as i32,
+        out_ms: i.out_ms as i32,
+        guide_group: i.guide_group,
+        in_guide: i.in_guide,
+        schedule_id: owner.get(&i.slot_id).copied(),
+        path: None,
+        origin_seconds: 0.0,
+    }));
+    Ok(Some(out))
 }
 
 async fn insert_items(tx: &mut PgConnection, channel_id: Uuid, items: &[PlannedItem]) -> Result<(), DbError> {
@@ -811,7 +1759,8 @@ type StatusRow = (Uuid, Option<DateTime<Utc>>, Option<DateTime<Utc>>, Option<Str
 pub async fn builds_due(pool: &PgPool, now: DateTime<Utc>) -> Result<Vec<(Uuid, RebuildMode)>, DbError> {
     let rows: Vec<DueRow> = sqlx::query_as(
         "SELECT c.id, s.built_until, s.built_version, c.schedule_version, COALESCE(s.dirty, true), s.last_build_at \
-         FROM tv_channels c LEFT JOIN tv_channel_state s ON s.channel_id = c.id WHERE c.enabled ORDER BY c.position, c.sort_number",
+         FROM tv_channels c LEFT JOIN tv_channel_state s ON s.channel_id = c.id WHERE c.enabled AND c.timeshift_of IS NULL \
+         ORDER BY c.position, c.sort_number",
     )
     .fetch_all(pool)
     .await?;
@@ -870,6 +1819,8 @@ pub struct PlayoutEntry {
     pub out_ms: i32,
     pub guide_group: i32,
     pub in_guide: bool,
+    /// Faza 27: the schedule (ramówka) the entry comes from.
+    pub schedule_id: Option<Uuid>,
     /// The file to play; none when the film or ad is gone.
     #[serde(skip)]
     pub path: Option<String>,
@@ -878,13 +1829,14 @@ pub struct PlayoutEntry {
     pub origin_seconds: f64,
 }
 
-type EntryRow = (DateTime<Utc>, DateTime<Utc>, String, String, Option<String>, Option<Uuid>, i32, i32, i32, bool, Option<String>, Option<f64>);
+type EntryRow = (DateTime<Utc>, DateTime<Utc>, String, String, Option<String>, Option<Uuid>, i32, i32, i32, bool, Option<String>, Option<f64>, Option<Uuid>);
 
 const ENTRY_SELECT: &str = "SELECT i.starts_at, i.ends_at, i.kind, i.title, i.subtitle, i.media_item_id, i.in_ms, i.out_ms, i.guide_group, i.in_guide, \
-         COALESCE(m.file_path, f.path), m.start_time_seconds \
+         COALESCE(m.file_path, f.path), m.start_time_seconds, sl.schedule_id \
      FROM tv_playout_items i \
      LEFT JOIN media_items m ON m.id = i.media_item_id \
-     LEFT JOIN tv_filler_files f ON f.id = i.filler_file_id";
+     LEFT JOIN tv_filler_files f ON f.id = i.filler_file_id \
+     LEFT JOIN tv_slots sl ON sl.id = i.slot_id";
 
 fn entry_from_row(r: EntryRow) -> PlayoutEntry {
     PlayoutEntry {
@@ -898,6 +1850,7 @@ fn entry_from_row(r: EntryRow) -> PlayoutEntry {
         out_ms: r.7,
         guide_group: r.8,
         in_guide: r.9,
+        schedule_id: r.12,
         path: r.10,
         origin_seconds: r.11.unwrap_or(0.0),
     }
@@ -905,6 +1858,10 @@ fn entry_from_row(r: EntryRow) -> PlayoutEntry {
 
 /// The entry playing at `at`, if any (none in a gap).
 pub async fn item_at(pool: &PgPool, channel_id: Uuid, at: DateTime<Utc>) -> Result<Option<PlayoutEntry>, DbError> {
+    let (channel_id, by) = timeline_of(pool, channel_id).await?;
+    if !by.is_zero() {
+        return Ok(Box::pin(item_at(pool, channel_id, at - by)).await?.map(|e| shifted(e, by)));
+    }
     let row: Option<EntryRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{ENTRY_SELECT} WHERE i.channel_id = $1 AND i.starts_at <= $2 AND i.ends_at > $2 ORDER BY i.starts_at DESC LIMIT 1"
     )))
@@ -917,6 +1874,10 @@ pub async fn item_at(pool: &PgPool, channel_id: Uuid, at: DateTime<Utc>) -> Resu
 
 /// The first entry starting after `at`.
 pub async fn item_after(pool: &PgPool, channel_id: Uuid, at: DateTime<Utc>) -> Result<Option<PlayoutEntry>, DbError> {
+    let (channel_id, by) = timeline_of(pool, channel_id).await?;
+    if !by.is_zero() {
+        return Ok(Box::pin(item_after(pool, channel_id, at - by)).await?.map(|e| shifted(e, by)));
+    }
     let row: Option<EntryRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{ENTRY_SELECT} WHERE i.channel_id = $1 AND i.starts_at > $2 ORDER BY i.starts_at LIMIT 1"
     )))
@@ -944,6 +1905,10 @@ pub async fn fallback_file(pool: &PgPool, channel_id: Uuid) -> Result<Option<(St
 
 /// Entries overlapping `[from, to)`, in order.
 pub async fn items_between(pool: &PgPool, channel_id: Uuid, from: DateTime<Utc>, to: DateTime<Utc>) -> Result<Vec<PlayoutEntry>, DbError> {
+    let (channel_id, by) = timeline_of(pool, channel_id).await?;
+    if !by.is_zero() {
+        return Ok(Box::pin(items_between(pool, channel_id, from - by, to - by)).await?.into_iter().map(|e| shifted(e, by)).collect());
+    }
     let rows: Vec<EntryRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{ENTRY_SELECT} WHERE i.channel_id = $1 AND i.ends_at > $2 AND i.starts_at < $3 ORDER BY i.starts_at"
     )))
@@ -955,6 +1920,12 @@ pub async fn items_between(pool: &PgPool, channel_id: Uuid, from: DateTime<Utc>,
     Ok(rows.into_iter().map(entry_from_row).collect())
 }
 
+/// Whether an item plays on some own channel (the IPTV poster route
+/// serves only those).
+pub async fn on_air(pool: &PgPool, media_item_id: Uuid) -> Result<bool, DbError> {
+    Ok(sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM tv_playout_items WHERE media_item_id = $1)").bind(media_item_id).fetch_one(pool).await?)
+}
+
 /// One programme of the guide: a film or episode with its ads.
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 pub struct Programme {
@@ -964,11 +1935,33 @@ pub struct Programme {
     pub subtitle: Option<String>,
     pub media_item_id: Option<Uuid>,
     pub description: Option<String>,
+    /// Faza 27: for the extended guide.
+    #[serde(default)]
+    pub season: Option<i32>,
+    #[serde(default)]
+    pub episode: Option<i32>,
+    #[serde(default)]
+    pub year: Option<i32>,
+    #[serde(default)]
+    pub genres: Vec<String>,
+    /// The colour of the schedule (ramówka) it comes from.
+    #[serde(default)]
+    pub color: Option<String>,
+}
+
+/// What the guide shows about an item besides its title.
+#[derive(Debug, Clone, Default)]
+pub struct ItemInfo {
+    pub description: Option<String>,
+    pub season: Option<i32>,
+    pub episode: Option<i32>,
+    pub year: Option<i32>,
+    pub genres: Vec<String>,
 }
 
 /// Groups timeline entries into guide programmes: consecutive entries of one
 /// guide group that include a content entry shown in the guide.
-pub fn programmes_from(entries: &[PlayoutEntry], descriptions: &HashMap<Uuid, String>) -> Vec<Programme> {
+pub fn programmes_from(entries: &[PlayoutEntry], info: &HashMap<Uuid, ItemInfo>, colors: &HashMap<Uuid, String>) -> Vec<Programme> {
     let mut out: Vec<Programme> = Vec::new();
     let mut i = 0;
     while i < entries.len() {
@@ -978,13 +1971,19 @@ pub fn programmes_from(entries: &[PlayoutEntry], descriptions: &HashMap<Uuid, St
             j += 1;
         }
         if let Some(content) = entries[i..j].iter().find(|e| e.kind == ItemKind::Content && e.in_guide) {
+            let item = content.media_item_id.and_then(|id| info.get(&id)).cloned().unwrap_or_default();
             out.push(Programme {
                 starts_at: entries[i].starts_at,
                 ends_at: entries[j - 1].ends_at,
                 title: content.title.clone(),
                 subtitle: content.subtitle.clone(),
                 media_item_id: content.media_item_id,
-                description: content.media_item_id.and_then(|id| descriptions.get(&id).cloned()),
+                description: item.description,
+                season: item.season,
+                episode: item.episode,
+                year: item.year,
+                genres: item.genres,
+                color: content.schedule_id.and_then(|id| colors.get(&id).cloned()),
             });
         }
         i = j;
@@ -996,13 +1995,27 @@ pub fn programmes_from(entries: &[PlayoutEntry], descriptions: &HashMap<Uuid, St
 pub async fn guide(pool: &PgPool, channel_id: Uuid, from: DateTime<Utc>, to: DateTime<Utc>) -> Result<Vec<Programme>, DbError> {
     let entries = items_between(pool, channel_id, from, to).await?;
     let ids: Vec<Uuid> = entries.iter().filter_map(|e| e.media_item_id).collect();
-    let described: Vec<(Uuid, Option<String>)> = if ids.is_empty() {
+    #[allow(clippy::type_complexity)]
+    let described: Vec<(Uuid, Option<String>, Option<i32>, Option<i32>, Option<i32>, Vec<String>)> = if ids.is_empty() {
         Vec::new()
     } else {
-        sqlx::query_as("SELECT id, overview FROM media_items WHERE id = ANY($1)").bind(&ids).fetch_all(pool).await?
+        sqlx::query_as(
+            "SELECT id, overview, season_number, episode_number, year, \
+                 ARRAY(SELECT jsonb_array_elements_text(CASE WHEN jsonb_typeof(metadata->'provider_data'->'genres') = 'array' \
+                     THEN metadata->'provider_data'->'genres' ELSE '[]'::jsonb END)) \
+             FROM media_items WHERE id = ANY($1)",
+        )
+        .bind(&ids)
+        .fetch_all(pool)
+        .await?
     };
-    let descriptions = described.into_iter().filter_map(|(id, text)| Some((id, text?))).collect();
-    Ok(programmes_from(&entries, &descriptions))
+    let info = described
+        .into_iter()
+        .map(|(id, description, season, episode, year, genres)| (id, ItemInfo { description, season, episode, year, genres }))
+        .collect();
+    let (timeline, _) = timeline_of(pool, channel_id).await?;
+    let colors: Vec<(Uuid, String)> = sqlx::query_as("SELECT id, color FROM tv_schedules WHERE channel_id = $1").bind(timeline).fetch_all(pool).await?;
+    Ok(programmes_from(&entries, &info, &colors.into_iter().collect()))
 }
 
 #[cfg(test)]
@@ -1022,6 +2035,7 @@ mod tests {
             out_ms: (len * 60_000) as i32,
             guide_group: group,
             in_guide: true,
+            schedule_id: None,
             path: None,
             origin_seconds: 0.0,
         }
@@ -1036,7 +2050,7 @@ mod tests {
             entry(2, ItemKind::Tail, 45, 15, "Przerwa"),
             entry(3, ItemKind::Content, 60, 30, "Film B"),
         ];
-        let programmes = programmes_from(&entries, &HashMap::new());
+        let programmes = programmes_from(&entries, &HashMap::new(), &HashMap::new());
         assert_eq!(programmes.len(), 2, "a group without content is not a programme");
         assert_eq!((programmes[0].title.as_str(), programmes[0].starts_at, programmes[0].ends_at), ("Film A", entries[0].starts_at, entries[2].ends_at));
         assert_eq!(programmes[1].title, "Film B");
@@ -1046,15 +2060,15 @@ mod tests {
     fn content_hidden_from_the_guide_is_left_out() {
         let mut hidden = entry(1, ItemKind::Content, 0, 30, "Ukryte");
         hidden.in_guide = false;
-        assert!(programmes_from(&[hidden], &HashMap::new()).is_empty());
+        assert!(programmes_from(&[hidden], &HashMap::new(), &HashMap::new()).is_empty());
     }
 
     #[test]
     fn candidates_need_a_known_duration() {
         let id = Uuid::new_v4();
-        assert!(candidate_from_row((id, None, None, None, None, "x".into(), None)).is_none());
-        assert!(candidate_from_row((id, Some(0.0), None, None, None, "x".into(), None)).is_none());
-        let episode = candidate_from_row((id, Some(1500.4), Some(2), Some(5), Some(2019), "Show".into(), Some("Pilot".into()))).unwrap();
+        assert!(candidate_from_row((id, None, None, None, None, "x".into(), None, vec![])).is_none());
+        assert!(candidate_from_row((id, Some(0.0), None, None, None, "x".into(), None, vec![])).is_none());
+        let episode = candidate_from_row((id, Some(1500.4), Some(2), Some(5), Some(2019), "Show".into(), Some("Pilot".into()), vec![60_000])).unwrap();
         assert_eq!((episode.duration_ms, episode.subtitle.as_deref()), (1_500_400, Some("S02E05 Pilot")));
     }
 }

@@ -23,6 +23,7 @@ fn cand(n: u128, minutes: i64) -> Candidate {
         year: None,
         title: format!("Item {n}"),
         subtitle: None,
+        chapters_ms: Vec::new(),
     }
 }
 
@@ -43,6 +44,9 @@ fn slot(n: u128, mode: SlotMode, candidates: Vec<Candidate>) -> SlotSpec {
         title_override: None,
         in_guide: true,
         candidates,
+        mid_filler: None,
+        mid_breaks: MidBreaks::None,
+        post_every: 1,
     }
 }
 
@@ -60,8 +64,16 @@ fn preset(n: u128, mode: FillerMode, files: &[i64]) -> FillerPreset {
         files: files
             .iter()
             .enumerate()
-            .map(|(i, secs)| FillerFile { id: Uuid::from_u128(3000 + n * 100 + i as u128), duration_ms: secs * 1000, title: format!("Ad {n}.{i}") })
+            .map(|(i, secs)| FillerFile {
+                id: Uuid::from_u128(3000 + n * 100 + i as u128),
+                duration_ms: secs * 1000,
+                title: format!("Ad {n}.{i}"),
+                weight: 1,
+                campaign: None,
+            })
             .collect(),
+        pick: PickMode::Shuffle,
+        min_gap: 1,
     }
 }
 
@@ -69,11 +81,12 @@ struct Setup {
     slots: Vec<SlotSpec>,
     fillers: HashMap<Uuid, FillerPreset>,
     tz: Tz,
+    extras: Extras,
 }
 
 impl Setup {
     fn new(slots: Vec<SlotSpec>) -> Self {
-        Setup { slots, fillers: HashMap::new(), tz: Tz::UTC }
+        Setup { slots, fillers: HashMap::new(), tz: Tz::UTC, extras: Extras::default() }
     }
 
     fn with(mut self, p: FillerPreset) -> Self {
@@ -85,6 +98,7 @@ impl Setup {
         build(&BuildInput {
             channel_seed: 42,
             tz: self.tz,
+            extras: &self.extras,
             slots: &self.slots,
             fillers: &self.fillers,
             state,
@@ -419,4 +433,445 @@ fn many_random_schedules_stay_sane() {
             assert!(end <= out.state.next_start.unwrap() + Duration::minutes(1) || out.state.next_start.unwrap() >= end - Duration::days(1), "seed {seed}");
         }
     }
+}
+
+// ---------------------------------------------------------------------
+// Faza 27: several schedules (ramówki) per channel
+// ---------------------------------------------------------------------
+
+const MON: u8 = 1;
+const TUE: u8 = 1 << 1;
+const WED: u8 = 1 << 2;
+const THU: u8 = 1 << 3;
+const FRI: u8 = 1 << 4;
+const SAT: u8 = 1 << 5;
+const SUN: u8 = 1 << 6;
+
+fn sched(n: u128, days: u8, slots: Vec<SlotSpec>) -> ScheduleSpec {
+    ScheduleSpec {
+        id: Uuid::from_u128(5000 + n),
+        is_default: false,
+        enabled: true,
+        days_of_week: days,
+        priority: 0,
+        position: n as i32,
+        date_from: None,
+        date_to: None,
+        slots,
+    }
+}
+
+fn default_sched(slots: Vec<SlotSpec>) -> ScheduleSpec {
+    ScheduleSpec { is_default: true, days_of_week: 127, position: 0, ..sched(0, 127, slots) }
+}
+
+fn date(s: &str) -> chrono::NaiveDate {
+    chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()
+}
+
+fn run_channel(schedules: &[ScheduleSpec], tz: Tz, state: EngineState, from: &str, until: &str) -> BuildOutput {
+    build_channel(&ChannelBuildInput {
+        channel_seed: 42,
+        tz,
+        extras: &Extras::default(),
+        schedules,
+        fillers: &HashMap::new(),
+        state,
+        from: utc(from),
+        until: utc(until),
+    })
+}
+
+/// Items 100.. belong to schedule A, 200.. to B, 300.. to the default.
+fn flood_of(base: u128, minutes: i64) -> SlotSpec {
+    slot(base, SlotMode::Flood, (0..20).map(|i| cand(base + i, minutes)).collect())
+}
+
+fn owner(item: &PlannedItem) -> u128 {
+    item.media_item_id.unwrap().as_u128() / 100
+}
+
+#[test]
+fn schedules_switch_by_weekday_a_then_b() {
+    // A: Mon, Wed, Fri, Sun. B: Tue, Thu, Sat. 2026-11-16 is a Monday.
+    let schedules = vec![
+        default_sched(vec![flood_of(300, 30)]),
+        sched(1, MON | WED | FRI | SUN, vec![flood_of(100, 30)]),
+        sched(2, TUE | THU | SAT, vec![flood_of(200, 30)]),
+    ];
+    let out = run_channel(&schedules, Tz::UTC, EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-19T00:00:00Z");
+    assert_sane(&out);
+    for item in &out.items {
+        let day = item.starts_at.format("%d").to_string();
+        let expected = match day.as_str() {
+            "16" | "18" => 1,
+            "17" => 2,
+            other => panic!("unexpected day {other}"),
+        };
+        assert_eq!(owner(item), expected, "{item:?}");
+    }
+    let first_b = out.items.iter().find(|i| owner(i) == 2).unwrap();
+    assert_eq!(first_b.starts_at, utc("2026-11-17T00:00:00Z"), "B starts at midnight");
+    // A continues on Wednesday where it stopped on Monday (no fixed times).
+    let monday_last = out.items.iter().filter(|i| owner(i) == 1 && i.starts_at < utc("2026-11-17T00:00:00Z")).count() as u128;
+    let wednesday_first = out.items.iter().find(|i| i.starts_at >= utc("2026-11-18T00:00:00Z")).unwrap();
+    assert_eq!(wednesday_first.media_item_id.unwrap().as_u128(), 100 + monday_last % 20);
+}
+
+#[test]
+fn a_programme_running_past_midnight_is_finished_then_the_new_schedule_starts() {
+    // 50 minute items do not end at midnight: the last one of Monday ends at 00:10.
+    let schedules = vec![
+        default_sched(vec![flood_of(300, 30)]),
+        sched(1, MON, vec![flood_of(100, 50)]),
+        sched(2, TUE, vec![flood_of(200, 30)]),
+    ];
+    let out = run_channel(&schedules, Tz::UTC, EngineState::default(), "2026-11-16T20:00:00Z", "2026-11-17T03:00:00Z");
+    assert_sane(&out);
+    let midnight = utc("2026-11-17T00:00:00Z");
+    let last_a = out.items.iter().rfind(|i| owner(i) == 1).unwrap();
+    assert!(last_a.starts_at < midnight && last_a.ends_at > midnight, "the film is finished: {last_a:?}");
+    assert!(out.items.iter().filter(|i| owner(i) == 1).all(|i| i.starts_at < midnight), "nothing of A starts after midnight");
+    let first_b = out.items.iter().find(|i| owner(i) == 2).unwrap();
+    assert_eq!(first_b.starts_at, last_a.ends_at, "B starts when the film ends");
+}
+
+#[test]
+fn a_date_range_overrides_the_weekly_schedule() {
+    let mut holiday = sched(2, 127, vec![flood_of(200, 60)]);
+    holiday.date_from = Some(date("2026-12-24"));
+    holiday.date_to = Some(date("2026-12-26"));
+    holiday.priority = -10; // even with a lower priority
+    let mut weekly = sched(1, 127, vec![flood_of(100, 60)]);
+    weekly.priority = 50;
+    let schedules = vec![default_sched(vec![flood_of(300, 60)]), weekly, holiday];
+    for (day, expected) in [("2026-12-23", 1), ("2026-12-24", 2), ("2026-12-26", 2), ("2026-12-27", 1)] {
+        assert_eq!(schedules[active_schedule(&schedules, date(day)).unwrap()].id, Uuid::from_u128(5000 + expected), "{day}");
+    }
+    let out = run_channel(&schedules, Tz::UTC, EngineState::default(), "2026-12-23T22:00:00Z", "2026-12-24T02:00:00Z");
+    assert_eq!(out.items.iter().map(owner).collect::<Vec<_>>(), [1, 1, 2, 2]);
+}
+
+#[test]
+fn the_higher_priority_wins_and_equal_priorities_are_reported() {
+    let a = sched(1, 127, vec![flood_of(100, 60)]);
+    let mut b = sched(2, SAT | SUN, vec![flood_of(200, 60)]);
+    b.priority = 5;
+    let schedules = vec![default_sched(vec![]), a.clone(), b.clone()];
+    assert_eq!(active_schedule(&schedules, date("2026-11-21")), Some(2), "Saturday: B");
+    assert_eq!(active_schedule(&schedules, date("2026-11-20")), Some(1), "Friday: A");
+    assert!(schedule_issues(&schedules).is_empty());
+    b.priority = 0;
+    let schedules = vec![default_sched(vec![]), a, b];
+    assert_eq!(active_schedule(&schedules, date("2026-11-21")), Some(1), "a tie: the one higher in the list");
+    assert_eq!(
+        schedule_issues(&schedules),
+        [ScheduleIssue::Overlap { first: Uuid::from_u128(5001), second: Uuid::from_u128(5002), days_of_week: SAT | SUN }]
+    );
+}
+
+#[test]
+fn the_default_schedule_covers_days_no_other_schedule_has() {
+    let schedules = vec![default_sched(vec![flood_of(300, 60)]), sched(1, MON, vec![flood_of(100, 60)])];
+    let out = run_channel(&schedules, Tz::UTC, EngineState::default(), "2026-11-16T22:00:00Z", "2026-11-17T02:00:00Z");
+    assert_eq!(out.items.iter().map(owner).collect::<Vec<_>>(), [1, 1, 3, 3]);
+    assert_eq!(schedule_issues(&schedules), [ScheduleIssue::UncoveredDays { days_of_week: 127 & !MON }]);
+    // A disabled schedule never plays.
+    let mut off = schedules.clone();
+    off[1].enabled = false;
+    assert_eq!(active_schedule(&off, date("2026-11-16")), Some(0));
+    // Only the default (a channel after the migration): no warnings at all.
+    assert!(schedule_issues(&schedules[..1]).is_empty());
+}
+
+#[test]
+fn days_follow_the_local_clock_across_a_clock_change() {
+    // Europe/Warsaw goes back from UTC+2 to UTC+1 on Sunday 2026-10-25.
+    let tz: Tz = "Europe/Warsaw".parse().unwrap();
+    let schedules = vec![
+        default_sched(vec![flood_of(300, 30)]),
+        sched(1, SAT, vec![flood_of(100, 30)]),
+        sched(2, SUN, vec![flood_of(200, 30)]),
+    ];
+    let out = run_channel(&schedules, tz, EngineState::default(), "2026-10-24T20:00:00Z", "2026-10-26T01:00:00Z");
+    assert_sane(&out);
+    let first = |o: u128| out.items.iter().find(|i| owner(i) == o).unwrap().starts_at;
+    assert_eq!(first(2), utc("2026-10-24T22:00:00Z"), "Sunday 00:00 at UTC+2");
+    assert_eq!(first(3), utc("2026-10-25T23:00:00Z"), "Monday 00:00 at UTC+1: the Sunday had 25 hours");
+    let sunday = out.items.iter().filter(|i| owner(i) == 2).count();
+    assert_eq!(sunday, 50, "25 hours of 30 minute items");
+}
+
+#[test]
+fn a_new_schedule_starts_at_its_fixed_time() {
+    let mut morning = slot(201, SlotMode::One, vec![cand(201, 60)]);
+    morning.start_time = Some(at(6, 0));
+    let mut evening = slot(101, SlotMode::One, vec![cand(101, 60)]);
+    evening.start_time = Some(at(20, 0));
+    let schedules = vec![default_sched(vec![]), sched(1, MON, vec![evening]), sched(2, TUE, vec![morning])];
+    let out = run_channel(&schedules, Tz::UTC, EngineState::default(), "2026-11-16T19:00:00Z", "2026-11-17T12:00:00Z");
+    assert_eq!(content(&out), [(101, "20:00".into()), (201, "06:00".into())], "Monday's gap ends at midnight; Tuesday waits for 06:00");
+    assert_eq!(out.items[1].starts_at, utc("2026-11-17T06:00:00Z"));
+}
+
+#[test]
+fn a_channel_built_in_steps_equals_one_build() {
+    let schedules = vec![
+        default_sched(vec![flood_of(300, 35)]),
+        sched(1, MON | WED, vec![flood_of(100, 50)]),
+        sched(2, TUE, vec![slot(201, SlotMode::Duration, (0..9).map(|i| cand(201 + i, 25)).collect())]),
+    ];
+    let whole = run_channel(&schedules, Tz::UTC, EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-20T00:00:00Z");
+    let mut items = Vec::new();
+    let mut state = EngineState::default();
+    for (from, until) in [("2026-11-16T00:00:00Z", "2026-11-17T05:00:00Z"), ("2026-11-17T05:00:00Z", "2026-11-18T23:30:00Z"), ("2026-11-18T23:30:00Z", "2026-11-20T00:00:00Z")] {
+        let part = run_channel(&schedules, Tz::UTC, state, from, until);
+        items.extend(part.items);
+        state = part.state;
+    }
+    assert_sane(&whole);
+    assert_eq!(items, whole.items);
+}
+
+#[test]
+fn a_state_from_before_schedules_keeps_its_place() {
+    let slots = vec![slot(1, SlotMode::One, vec![cand(1, 30)]), slot(2, SlotMode::One, vec![cand(2, 30)])];
+    let legacy = EngineState { next_start: Some(utc("2026-11-16T10:00:00Z")), cursor: 1, ..EngineState::default() };
+    let schedules = vec![default_sched(slots)];
+    let out = run_channel(&schedules, Tz::UTC, legacy, "2026-11-16T10:00:00Z", "2026-11-16T11:00:00Z");
+    assert_eq!(content(&out)[0], (2, "10:00".into()), "the cursor of the old single schedule is the default's");
+    assert_eq!(out.state.schedule, Some(Uuid::from_u128(5000)));
+}
+
+#[test]
+fn a_rebuild_starts_in_the_schedule_in_force() {
+    let mut news = slot(201, SlotMode::Flood, vec![cand(201, 30)]);
+    news.start_time = Some(at(8, 0));
+    let schedules = vec![default_sched(vec![flood_of(300, 30)]), sched(2, TUE, vec![slot(202, SlotMode::One, vec![cand(202, 30)]), news])];
+    let mut state = EngineState::default();
+    restart_channel(&schedules, Tz::UTC, utc("2026-11-17T09:00:00Z"), &mut state);
+    assert_eq!((state.schedule, state.cursor, state.entered), (Some(Uuid::from_u128(5002)), 1, true), "Tuesday 09:00: the 08:00 flood is running");
+    restart_channel(&schedules, Tz::UTC, utc("2026-11-18T09:00:00Z"), &mut state);
+    assert_eq!(state.schedule, Some(Uuid::from_u128(5000)));
+    assert!(state.cursors.contains_key(&Uuid::from_u128(5002)));
+}
+
+#[test]
+fn the_week_plan_names_the_schedule_of_each_day() {
+    let schedules = vec![default_sched(vec![]), sched(1, MON | WED | FRI | SUN, vec![]), sched(2, TUE | THU | SAT, vec![])];
+    let plan = day_plan(&schedules, date("2026-11-16"), 7);
+    let ids: Vec<u128> = plan.iter().map(|(_, id)| id.unwrap().as_u128() - 5000).collect();
+    assert_eq!(ids, [1, 2, 1, 2, 1, 2, 1]);
+    assert_eq!(schedule_issues(&schedules).len(), 2, "both empty");
+}
+
+#[test]
+fn a_duration_block_stops_at_a_schedule_change() {
+    let mut block = slot(101, SlotMode::Duration, (0..9).map(|i| cand(101 + i, 25)).collect());
+    block.duration_minutes = 180;
+    block.start_time = Some(at(23, 0));
+    let schedules = vec![default_sched(vec![]), sched(1, MON, vec![block]), sched(2, TUE, vec![flood_of(200, 30)])];
+    let out = run_channel(&schedules, Tz::UTC, EngineState::default(), "2026-11-16T22:00:00Z", "2026-11-17T02:00:00Z");
+    assert_sane(&out);
+    let a: Vec<_> = out.items.iter().filter(|i| owner(i) == 1).collect();
+    assert_eq!(a.len(), 2, "23:00 and 23:25; 23:50 would end after midnight");
+    assert_eq!(out.items.iter().find(|i| owner(i) == 2).unwrap().starts_at, utc("2026-11-17T00:00:00Z"));
+}
+
+// ---------------------------------------------------------------------
+// Faza 27: ad breaks (weights, blocks, campaigns, mid-roll, every N-th)
+// ---------------------------------------------------------------------
+
+fn ad_ids(out: &BuildOutput, kind: ItemKind) -> Vec<u128> {
+    out.items.iter().filter(|i| i.kind == kind).map(|i| i.filler_file_id.unwrap().as_u128()).collect()
+}
+
+#[test]
+fn a_weighted_preset_never_repeats_an_ad_in_a_row_and_follows_the_weights() {
+    let mut p = preset(1, FillerMode::Count, &[10, 10, 10]);
+    p.pick = PickMode::Weighted;
+    p.count = 1;
+    p.files[0].weight = 8;
+    let mut a = slot(1, SlotMode::Flood, (0..5).map(|i| cand(i + 1, 1)).collect());
+    a.post_filler = Some(p.id);
+    let setup = Setup::new(vec![a]).with(p);
+    let out = setup.run(EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-17T00:00:00Z");
+    assert_sane(&out);
+    let ads = ad_ids(&out, ItemKind::Post);
+    assert!(ads.len() > 500);
+    assert!(ads.windows(2).all(|w| w[0] != w[1]), "never the same ad twice in a row");
+    let heavy = ads.iter().filter(|id| **id == 3100).count() as f64 / ads.len() as f64;
+    // Weight 8 of 10, but never twice in a row: it plays every other break.
+    assert!((0.45..=0.55).contains(&heavy), "{heavy}");
+    // The same input, the same picks.
+    assert_eq!(setup.run(EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-17T00:00:00Z").items, out.items);
+}
+
+#[test]
+fn a_min_gap_spreads_the_repeats() {
+    let mut p = preset(1, FillerMode::Count, &[10, 10, 10, 10]);
+    p.pick = PickMode::Weighted;
+    p.count = 1;
+    p.min_gap = 3;
+    let mut a = slot(1, SlotMode::Flood, vec![cand(1, 2)]);
+    a.post_filler = Some(p.id);
+    let out = Setup::new(vec![a]).with(p).run(EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-16T06:00:00Z");
+    let ads = ad_ids(&out, ItemKind::Post);
+    for w in ads.windows(4) {
+        let mut seen = w.to_vec();
+        seen.sort_unstable();
+        seen.dedup();
+        assert_eq!(seen.len(), 4, "four in a row are all different: {w:?}");
+    }
+}
+
+#[test]
+fn an_ad_block_comes_close_to_its_length_without_going_over() {
+    let mut p = preset(1, FillerMode::Block, &[45, 30, 20, 15, 10, 7]);
+    p.duration_ms = 180_000;
+    p.min_gap = 0;
+    let mut a = slot(1, SlotMode::Flood, (0..4).map(|i| cand(i + 1, 25)).collect());
+    a.post_filler = Some(p.id);
+    let out = Setup::new(vec![a]).with(p).run(EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-16T12:00:00Z");
+    assert_sane(&out);
+    let mut breaks: HashMap<i32, i64> = HashMap::new();
+    for i in out.items.iter().filter(|i| i.kind == ItemKind::Post) {
+        assert_eq!(i.out_ms - i.in_ms, i.out_ms, "whole files only");
+        *breaks.entry(i.guide_group).or_default() += i.out_ms;
+    }
+    assert!(breaks.len() > 10);
+    for total in breaks.values() {
+        assert!(*total <= 180_000 && *total >= 180_000 - 7_000, "{total}");
+    }
+}
+
+#[test]
+fn a_campaign_airs_only_in_its_dates_and_hours() {
+    let mut p = preset(1, FillerMode::Count, &[10, 10]);
+    p.count = 1;
+    p.files[0].campaign = Some(Campaign {
+        date_from: Some(chrono::NaiveDate::from_ymd_opt(2026, 11, 16).unwrap()),
+        date_to: Some(chrono::NaiveDate::from_ymd_opt(2026, 11, 16).unwrap()),
+        days_of_week: 127,
+        time_from: Some(at(18, 0)),
+        time_to: Some(at(20, 0)),
+    });
+    let mut a = slot(1, SlotMode::Flood, vec![cand(1, 10)]);
+    a.post_filler = Some(p.id);
+    let out = Setup::new(vec![a]).with(p).run(EngineState::default(), "2026-11-16T12:00:00Z", "2026-11-17T22:00:00Z");
+    for item in out.items.iter().filter(|i| i.kind == ItemKind::Post) {
+        if item.filler_file_id == Some(Uuid::from_u128(3100)) {
+            let hour = item.starts_at.format("%d %H").to_string();
+            assert!(hour.starts_with("16 18") || hour.starts_with("16 19"), "outside its campaign: {hour}");
+        }
+    }
+    assert!(ad_ids(&out, ItemKind::Post).contains(&3100), "it does air in its window");
+    // Overnight windows wrap.
+    let night = Campaign { date_from: None, date_to: None, days_of_week: 127, time_from: Some(at(22, 0)), time_to: Some(at(2, 0)) };
+    let local = |s: &str| chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M").unwrap();
+    assert!(night.active(local("2026-11-16 23:30")) && night.active(local("2026-11-17 01:00")));
+    assert!(!night.active(local("2026-11-17 12:00")));
+    let weekend = Campaign { days_of_week: SAT | SUN, ..night.clone() };
+    assert!(!weekend.active(local("2026-11-16 23:30")), "a Monday");
+}
+
+#[test]
+fn breaks_cut_a_programme_every_few_minutes() {
+    let mut ad = preset(1, FillerMode::Count, &[30]);
+    ad.count = 1;
+    let mut a = slot(1, SlotMode::One, vec![cand(1, 50)]);
+    a.mid_filler = Some(ad.id);
+    a.mid_breaks = MidBreaks::Every(15);
+    let out = Setup::new(vec![a]).with(ad).run(EngineState::default(), "2026-11-16T10:00:00Z", "2026-11-16T10:30:00Z");
+    assert_sane(&out);
+    let parts: Vec<(i64, i64)> = out.items.iter().filter(|i| i.kind == ItemKind::Content).map(|i| (i.in_ms / MIN, i.out_ms / MIN)).collect();
+    assert_eq!(parts, [(0, 15), (15, 30), (30, 45), (45, 50)], "50 minutes: breaks at 15, 30 and 45");
+    assert_eq!(out.items.iter().filter(|i| i.kind == ItemKind::Mid).count(), 3);
+    assert!(out.items.iter().all(|i| i.guide_group == out.items[0].guide_group), "one programme in the guide");
+    // Without a mid preset there are no breaks.
+    let mut plain = slot(1, SlotMode::One, vec![cand(1, 50)]);
+    plain.mid_breaks = MidBreaks::Every(15);
+    let out = Setup::new(vec![plain]).run(EngineState::default(), "2026-11-16T10:00:00Z", "2026-11-16T10:30:00Z");
+    assert_eq!(out.items.iter().filter(|i| i.kind == ItemKind::Content).count(), 1);
+}
+
+#[test]
+fn breaks_at_chapters_skip_the_edges_and_close_ones() {
+    let ad = preset(1, FillerMode::Count, &[20]);
+    let mut film = cand(1, 60);
+    // Chapters at 0:30 (too early), 10, 12 (too close), 30, 59:30 (too late).
+    film.chapters_ms = vec![30_000, 10 * MIN, 12 * MIN, 30 * MIN, 59 * MIN + 30_000];
+    let mut a = slot(1, SlotMode::One, vec![film, cand(2, 40)]);
+    a.mid_filler = Some(ad.id);
+    a.mid_breaks = MidBreaks::Chapters;
+    let out = Setup::new(vec![a]).with(ad).run(EngineState::default(), "2026-11-16T10:00:00Z", "2026-11-16T10:30:00Z");
+    let cuts: Vec<i64> = out.items.iter().filter(|i| i.kind == ItemKind::Content && i.in_ms > 0).map(|i| i.in_ms / MIN).collect();
+    assert_eq!(cuts, [10, 30]);
+}
+
+#[test]
+fn the_post_filler_can_play_after_every_nth_programme() {
+    let mut ad = preset(1, FillerMode::Count, &[30]);
+    ad.count = 1;
+    let mut a = slot(1, SlotMode::Flood, (0..6).map(|i| cand(i + 1, 10)).collect());
+    a.post_filler = Some(ad.id);
+    a.post_every = 3;
+    let out = Setup::new(vec![a]).with(ad).run(EngineState::default(), "2026-11-16T10:00:00Z", "2026-11-16T11:30:00Z");
+    let kinds: String = out.items.iter().map(|i| if i.kind == ItemKind::Content { 'C' } else { 'A' }).collect();
+    assert!(kinds.starts_with("CCCACCCACCCA"), "{kinds}");
+}
+
+#[test]
+fn a_rolled_back_programme_gives_its_ads_back() {
+    // A duration slot whose last film does not fit: its ads (drawn by
+    // weight) and its count are rolled back, so the next pass draws the same.
+    let mut p = preset(1, FillerMode::Count, &[20, 25, 30]);
+    p.pick = PickMode::Weighted;
+    p.count = 1;
+    let mut a = slot(1, SlotMode::Duration, vec![cand(1, 25), cand(2, 25), cand(3, 25)]);
+    a.duration_minutes = 60;
+    a.post_filler = Some(p.id);
+    a.post_every = 1;
+    let setup = Setup::new(vec![a]).with(p);
+    let whole = setup.run(EngineState::default(), "2026-11-16T10:00:00Z", "2026-11-16T14:00:00Z");
+    let mut items = Vec::new();
+    let mut state = EngineState::default();
+    for (from, until) in [("2026-11-16T10:00:00Z", "2026-11-16T10:59:00Z"), ("2026-11-16T10:59:00Z", "2026-11-16T14:00:00Z")] {
+        let part = setup.run(state, from, until);
+        items.extend(part.items);
+        state = part.state;
+    }
+    assert_sane(&whole);
+    assert_eq!(items, whole.items);
+}
+
+#[test]
+fn a_coming_up_card_precedes_each_programme_and_idents_come_regularly() {
+    let mut ident = preset(9, FillerMode::Count, &[5]);
+    ident.count = 1;
+    let mut setup = Setup::new(vec![slot(1, SlotMode::Flood, (0..4).map(|i| cand(i + 1, 20)).collect())]).with(ident);
+    setup.extras = Extras { next_up_ms: 8_000, ident: Some((Uuid::from_u128(2009), 60 * MIN)) };
+    let out = setup.run(EngineState::default(), "2026-11-16T10:00:00Z", "2026-11-16T14:00:00Z");
+    assert_sane(&out);
+    for pair in out.items.windows(2) {
+        if pair[1].kind == ItemKind::Content {
+            assert_eq!(pair[0].kind, ItemKind::Next, "a card right before every programme");
+            assert_eq!(pair[0].title, pair[1].title);
+            assert_eq!(pair[0].out_ms, 8_000);
+            assert!(pair[0].media_item_id.is_none() && pair[0].filler_file_id.is_none());
+        }
+    }
+    let idents: Vec<DateTime<Utc>> = out.items.iter().filter(|i| i.kind == ItemKind::Ident).map(|i| i.starts_at).collect();
+    assert!(idents.len() >= 4, "{idents:?}");
+    assert!(idents.windows(2).all(|w| (w[1] - w[0]).num_minutes() >= 60), "at most one ident an hour");
+    assert!(!ItemKind::Next.is_programme() && !ItemKind::Ident.is_programme() && ItemKind::Content.is_programme());
+    // Hidden from the guide: no card.
+    let mut quiet = Setup::new(vec![{
+        let mut s = slot(1, SlotMode::Flood, vec![cand(1, 20)]);
+        s.in_guide = false;
+        s
+    }]);
+    quiet.extras.next_up_ms = 8_000;
+    let out = quiet.run(EngineState::default(), "2026-11-16T10:00:00Z", "2026-11-16T11:00:00Z");
+    assert!(out.items.iter().all(|i| i.kind == ItemKind::Content));
 }

@@ -29,6 +29,7 @@ mod livetv_parse;
 mod iptv;
 mod tv;
 mod tvlive;
+mod tvport;
 mod tvwatch;
 mod logging;
 mod http_cache;

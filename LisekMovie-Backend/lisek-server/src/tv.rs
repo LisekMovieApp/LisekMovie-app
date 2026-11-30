@@ -25,7 +25,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use lisek_db::tv::{self as db, ChannelInput, FillerPresetRow, RebuildMode, SlotInput};
+use lisek_db::tv::{self as db, ChannelInput, DeleteSchedule, FillerPresetRow, RebuildMode, ScheduleInput, SlotInput};
 
 use crate::auth::AdminUser;
 use crate::state::SharedState;
@@ -49,7 +49,7 @@ impl TvError {
         TvError { status, code, detail: None }
     }
 
-    fn invalid(code: &'static str, detail: impl Into<String>) -> Self {
+    pub(crate) fn invalid(code: &'static str, detail: impl Into<String>) -> Self {
         TvError { status: StatusCode::BAD_REQUEST, code, detail: Some(detail.into()) }
     }
 }
@@ -162,8 +162,16 @@ pub fn clean_slots(slots: Vec<SlotInput>) -> Result<Vec<SlotInput>, TvError> {
         if !(1..=127).contains(&s.days_of_week) {
             return Err(bad("days_of_week"));
         }
-        if !matches!(s.source_kind.as_str(), "library" | "series" | "movie" | "collection") {
+        if !matches!(s.source_kind.as_str(), "library" | "series" | "movie" | "collection" | "filter") {
             return Err(bad("source_kind"));
+        }
+        match s.mid_mode.as_str() {
+            "none" | "chapters" => s.mid_every_minutes = None,
+            "interval" if s.mid_every_minutes.is_some_and(|m| (5..=240).contains(&m)) => {}
+            _ => return Err(bad("mid_mode")),
+        }
+        if !(1..=20).contains(&s.post_every) {
+            return Err(bad("post_every"));
         }
         if lisek_tv::PlayOrder::from_db(&s.play_order).is_none() {
             return Err(bad("play_order"));
@@ -198,6 +206,31 @@ pub fn clean_slots(slots: Vec<SlotInput>) -> Result<Vec<SlotInput>, TvError> {
     Ok(out)
 }
 
+/// A schedule (ramówka) checked and trimmed.
+pub fn clean_schedule(mut input: ScheduleInput) -> Result<ScheduleInput, TvError> {
+    input.name = input.name.trim().to_string();
+    if input.name.is_empty() || input.name.chars().count() > 60 {
+        return Err(TvError::invalid("invalid_schedule_name", "1-60 characters"));
+    }
+    let color = input.color.trim();
+    if !(color.len() == 7 && color.starts_with('#') && color[1..].bytes().all(|b| b.is_ascii_hexdigit())) {
+        return Err(TvError::invalid("invalid_color", input.color.clone()));
+    }
+    input.color = color.to_ascii_uppercase();
+    if !(1..=127).contains(&input.days_of_week) {
+        return Err(TvError::invalid("invalid_days", input.days_of_week.to_string()));
+    }
+    if !(-100..=100).contains(&input.priority) {
+        return Err(TvError::invalid("invalid_priority", input.priority.to_string()));
+    }
+    match (input.date_from, input.date_to) {
+        (None, None) => {}
+        (Some(from), Some(to)) if from <= to && (to - from).num_days() <= 366 => {}
+        _ => return Err(TvError::invalid("invalid_dates", "both dates, from <= to, at most a year")),
+    }
+    Ok(input)
+}
+
 /// A filler folder path as the libraries take them: absolute, normalized.
 pub fn clean_folder(path: &str) -> Result<String, TvError> {
     lisek_db::normalize_root(path).ok_or_else(|| TvError::invalid("invalid_path", path.trim()))
@@ -208,15 +241,31 @@ pub fn clean_preset(mut preset: FillerPresetRow) -> Result<FillerPresetRow, TvEr
     if preset.name.is_empty() || preset.name.chars().count() > 100 {
         return Err(TvError::invalid("invalid_name", "1-100 characters"));
     }
-    if !matches!(preset.kind.as_str(), "pre" | "mid" | "post" | "tail" | "fallback") {
+    if !matches!(preset.kind.as_str(), "pre" | "mid" | "post" | "tail" | "fallback" | "ident") {
         return Err(TvError::invalid("invalid_preset", "kind"));
     }
+    if lisek_tv::PickMode::from_db(&preset.pick).is_none() {
+        return Err(TvError::invalid("invalid_preset", "pick"));
+    }
+    if !(0..=20).contains(&preset.min_gap) {
+        return Err(TvError::invalid("invalid_preset", "min_gap"));
+    }
+    if preset.categories.iter().any(|c| !db::FILLER_CATEGORIES.contains(&c.as_str())) {
+        return Err(TvError::invalid("invalid_preset", "categories"));
+    }
+    preset.categories.sort_unstable();
+    preset.categories.dedup();
     match preset.mode.as_str() {
         "count" if preset.count.is_some_and(|c| (1..=50).contains(&c)) => {
             preset.duration_seconds = None;
             preset.pad_minutes = None;
         }
         "duration" if preset.duration_seconds.is_some_and(|d| (1..=86_400).contains(&d)) => {
+            preset.count = None;
+            preset.pad_minutes = None;
+        }
+        // An ad break: up to an hour.
+        "block" if preset.duration_seconds.is_some_and(|d| (5..=3_600).contains(&d)) => {
             preset.count = None;
             preset.pad_minutes = None;
         }
@@ -430,6 +479,139 @@ pub async fn delete_logo(_admin: AdminUser, State(state): State<SharedState>, Pa
     Ok(StatusCode::NO_CONTENT)
 }
 
+// ---- Logo on screen (watermark), Faza 27 -------------------------------------------
+
+pub fn clean_watermark(mut w: db::Watermark) -> Result<db::Watermark, TvError> {
+    if !db::WATERMARK_CORNERS.contains(&w.corner.as_str()) {
+        return Err(TvError::invalid("invalid_watermark", "corner"));
+    }
+    let checks = [
+        ("margin_pct", (0.0..=20.0).contains(&w.margin_pct)),
+        ("size_pct", (2.0..=40.0).contains(&w.size_pct)),
+        ("opacity", (0.05..=1.0).contains(&w.opacity)),
+        ("delay_seconds", (0..=600).contains(&w.delay_seconds)),
+        ("hide_before_end_seconds", (0..=600).contains(&w.hide_before_end_seconds)),
+        ("fade_seconds", (0.0..=10.0).contains(&w.fade_seconds)),
+    ];
+    if let Some((field, _)) = checks.iter().find(|(_, ok)| !ok) {
+        return Err(TvError::invalid("invalid_watermark", *field));
+    }
+    // One decimal is plenty for percentages and seconds.
+    let tenth = |v: f64| (v * 10.0).round() / 10.0;
+    w.margin_pct = tenth(w.margin_pct);
+    w.size_pct = tenth(w.size_pct);
+    w.fade_seconds = tenth(w.fade_seconds);
+    w.opacity = (w.opacity * 100.0).round() / 100.0;
+    Ok(w)
+}
+
+#[utoipa::path(put,path="/api/admin/tv/channels/{id}/watermark",tag="admin",params(("id"=Uuid,Path)),request_body=db::Watermark,responses((status=200,body=db::TvChannel),(status=400,description="invalid_watermark"),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn set_watermark(
+    _admin: AdminUser,
+    State(state): State<SharedState>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<db::Watermark>,
+) -> Result<Json<db::TvChannel>, TvError> {
+    let pool = pool(&state)?;
+    let watermark = clean_watermark(body)?;
+    if !db::set_watermark(&pool, id, &watermark).await? {
+        return Err(not_found());
+    }
+    // The piece being encoded is redone with (or without) the logo.
+    state.tv.restart_channel(id);
+    Ok(Json(db::get_channel(&pool, id).await?.ok_or_else(not_found)?))
+}
+
+// ---- Time-shifted channel ("+1h"), Faza 27 ------------------------------------------
+
+#[derive(Deserialize, utoipa::ToSchema)]
+pub struct TimeshiftBody {
+    /// The channel to play later; none: a normal channel again.
+    pub source: Option<Uuid>,
+    #[serde(default = "sixty")]
+    pub minutes: i32,
+}
+
+fn sixty() -> i32 {
+    60
+}
+
+#[utoipa::path(put,path="/api/admin/tv/channels/{id}/timeshift",tag="admin",params(("id"=Uuid,Path)),request_body=TimeshiftBody,responses((status=200,body=db::TvChannel),(status=400,description="invalid_timeshift"),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn set_timeshift(
+    _admin: AdminUser,
+    State(state): State<SharedState>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<TimeshiftBody>,
+) -> Result<Json<db::TvChannel>, TvError> {
+    let pool = pool(&state)?;
+    db::get_channel(&pool, id).await?.ok_or_else(not_found)?;
+    if !(5..=1440).contains(&body.minutes) {
+        return Err(TvError::invalid("invalid_timeshift", "minutes"));
+    }
+    if let Some(source) = body.source {
+        let Some(origin) = db::get_channel(&pool, source).await? else { return Err(TvError::invalid("invalid_timeshift", "source")) };
+        // One level only: the source plays its own timeline, and nothing
+        // is shifted from this channel.
+        let shifted_from_this = db::list_channels(&pool).await?.iter().any(|c| c.timeshift_of == Some(id));
+        if source == id || origin.timeshift_of.is_some() || shifted_from_this {
+            return Err(TvError::invalid("invalid_timeshift", "source"));
+        }
+    }
+    db::set_timeshift(&pool, id, body.source, body.minutes).await?;
+    state.tv.restart_channel(id);
+    state.tv_wakeup.notify_one();
+    Ok(Json(db::get_channel(&pool, id).await?.ok_or_else(not_found)?))
+}
+
+// ---- "Coming up" card and station ident, Faza 27 -----------------------------------
+
+fn hex_color(value: &str) -> Option<String> {
+    let v = value.trim();
+    (v.len() == 7 && v.starts_with('#') && v[1..].bytes().all(|b| b.is_ascii_hexdigit())).then(|| v.to_ascii_uppercase())
+}
+
+pub fn clean_bumpers(mut b: db::Bumpers) -> Result<db::Bumpers, TvError> {
+    if !(0..=30).contains(&b.next_up_seconds) {
+        return Err(TvError::invalid("invalid_bumpers", "next_up_seconds"));
+    }
+    b.next_up_template = b.next_up_template.trim().to_string();
+    if b.next_up_template.is_empty() || b.next_up_template.chars().count() > 120 {
+        return Err(TvError::invalid("invalid_bumpers", "next_up_template"));
+    }
+    b.next_up_background = hex_color(&b.next_up_background).ok_or_else(|| TvError::invalid("invalid_bumpers", "next_up_background"))?;
+    b.next_up_color = hex_color(&b.next_up_color).ok_or_else(|| TvError::invalid("invalid_bumpers", "next_up_color"))?;
+    if !(5..=720).contains(&b.ident_every_minutes) {
+        return Err(TvError::invalid("invalid_bumpers", "ident_every_minutes"));
+    }
+    Ok(b)
+}
+
+#[utoipa::path(put,path="/api/admin/tv/channels/{id}/bumpers",tag="admin",params(("id"=Uuid,Path)),request_body=db::Bumpers,responses((status=200,body=db::TvChannel),(status=400,description="invalid_bumpers"),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn set_bumpers(
+    _admin: AdminUser,
+    State(state): State<SharedState>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<db::Bumpers>,
+) -> Result<Json<db::TvChannel>, TvError> {
+    let pool = pool(&state)?;
+    let bumpers = clean_bumpers(body)?;
+    if let Some(preset) = bumpers.ident_preset_id
+        && !db::list_presets(&pool).await?.iter().any(|p| p.id == preset)
+    {
+        return Err(TvError::invalid("filler_not_found", preset.to_string()));
+    }
+    if let Some(file) = bumpers.next_up_video_id
+        && db::filler_file(&pool, file).await?.is_none()
+    {
+        return Err(TvError::invalid("filler_not_found", file.to_string()));
+    }
+    if !db::set_bumpers(&pool, id, &bumpers).await? {
+        return Err(not_found());
+    }
+    state.tv_wakeup.notify_one();
+    Ok(Json(db::get_channel(&pool, id).await?.ok_or_else(not_found)?))
+}
+
 // ---- Schedule ------------------------------------------------------------------
 
 #[utoipa::path(get,path="/api/admin/tv/channels/{id}/slots",tag="admin",params(("id"=Uuid,Path)),responses((status=200,body=Vec<db::Slot>),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
@@ -447,8 +629,18 @@ pub async fn replace_slots(
     Json(slots): Json<Vec<SlotInput>>,
 ) -> Result<Json<Vec<db::Slot>>, TvError> {
     let pool = pool(&state)?;
+    let slots = checked_slots(&pool, slots).await?;
+    if !db::replace_slots(&pool, id, &slots).await? {
+        return Err(not_found());
+    }
+    state.tv_wakeup.notify_one();
+    Ok(Json(db::list_slots(&pool, id).await?))
+}
+
+/// Slots validated, with every filler they name existing.
+async fn checked_slots(pool: &lisek_db::PgPool, slots: Vec<SlotInput>) -> Result<Vec<SlotInput>, TvError> {
     let slots = clean_slots(slots)?;
-    let presets = db::list_presets(&pool).await?;
+    let presets = db::list_presets(pool).await?;
     for (i, s) in slots.iter().enumerate() {
         for filler in [s.pre_filler_id, s.mid_filler_id, s.post_filler_id, s.tail_filler_id].into_iter().flatten() {
             if !presets.iter().any(|p| p.id == filler) {
@@ -456,11 +648,255 @@ pub async fn replace_slots(
             }
         }
     }
-    if !db::replace_slots(&pool, id, &slots).await? {
-        return Err(not_found());
+    Ok(slots)
+}
+
+// ---- Schedules (ramówki), Faza 27 ----------------------------------------------
+
+fn schedule_not_found() -> TvError {
+    TvError::new(StatusCode::NOT_FOUND, "schedule_not_found")
+}
+
+/// At most this many schedules per channel.
+const MAX_SCHEDULES: usize = 30;
+
+#[utoipa::path(get,path="/api/admin/tv/channels/{id}/schedules",tag="admin",params(("id"=Uuid,Path)),responses((status=200,body=Vec<db::Schedule>),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn list_schedules(_admin: AdminUser, State(state): State<SharedState>, Path(id): Path<Uuid>) -> Result<Json<Vec<db::Schedule>>, TvError> {
+    let pool = pool(&state)?;
+    db::get_channel(&pool, id).await?.ok_or_else(not_found)?;
+    Ok(Json(db::list_schedules(&pool, id).await?))
+}
+
+#[utoipa::path(post,path="/api/admin/tv/channels/{id}/schedules",tag="admin",params(("id"=Uuid,Path)),request_body=ScheduleInput,responses((status=200,body=db::Schedule),(status=400),(status=401),(status=403),(status=404),(status=409,description="too_many_schedules")),security(("lisek_auth"=[])))]
+pub async fn create_schedule(
+    _admin: AdminUser,
+    State(state): State<SharedState>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<ScheduleInput>,
+) -> Result<Json<db::Schedule>, TvError> {
+    let pool = pool(&state)?;
+    let input = clean_schedule(body)?;
+    db::get_channel(&pool, id).await?.ok_or_else(not_found)?;
+    if db::list_schedules(&pool, id).await?.len() >= MAX_SCHEDULES {
+        return Err(TvError::new(StatusCode::CONFLICT, "too_many_schedules"));
+    }
+    let schedule = db::create_schedule(&pool, id, &input).await?.ok_or_else(not_found)?;
+    state.tv_wakeup.notify_one();
+    Ok(Json(schedule))
+}
+
+#[utoipa::path(put,path="/api/admin/tv/schedules/{id}",tag="admin",params(("id"=Uuid,Path)),request_body=ScheduleInput,responses((status=200,body=db::Schedule),(status=400),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn update_schedule(
+    _admin: AdminUser,
+    State(state): State<SharedState>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<ScheduleInput>,
+) -> Result<Json<db::Schedule>, TvError> {
+    let pool = pool(&state)?;
+    let input = clean_schedule(body)?;
+    let schedule = db::update_schedule(&pool, id, &input).await?.ok_or_else(schedule_not_found)?;
+    state.tv_wakeup.notify_one();
+    Ok(Json(schedule))
+}
+
+#[utoipa::path(delete,path="/api/admin/tv/schedules/{id}",tag="admin",params(("id"=Uuid,Path)),responses((status=204),(status=401),(status=403),(status=404),(status=409,description="default_schedule")),security(("lisek_auth"=[])))]
+pub async fn delete_schedule(_admin: AdminUser, State(state): State<SharedState>, Path(id): Path<Uuid>) -> Result<StatusCode, TvError> {
+    match db::delete_schedule(&pool(&state)?, id).await? {
+        DeleteSchedule::Deleted => {
+            state.tv_wakeup.notify_one();
+            Ok(StatusCode::NO_CONTENT)
+        }
+        DeleteSchedule::NotFound => Err(schedule_not_found()),
+        DeleteSchedule::IsDefault => Err(TvError::new(StatusCode::CONFLICT, "default_schedule")),
+    }
+}
+
+#[utoipa::path(put,path="/api/admin/tv/channels/{id}/schedules/order",tag="admin",params(("id"=Uuid,Path)),request_body=OrderBody,responses((status=204),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn reorder_schedules(_admin: AdminUser, State(state): State<SharedState>, Path(id): Path<Uuid>, Json(body): Json<OrderBody>) -> Result<StatusCode, TvError> {
+    let pool = pool(&state)?;
+    db::get_channel(&pool, id).await?.ok_or_else(not_found)?;
+    db::reorder_schedules(&pool, id, &body.ids).await?;
+    state.tv_wakeup.notify_one();
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(get,path="/api/admin/tv/schedules/{id}/slots",tag="admin",params(("id"=Uuid,Path)),responses((status=200,body=Vec<db::Slot>),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn list_schedule_slots(_admin: AdminUser, State(state): State<SharedState>, Path(id): Path<Uuid>) -> Result<Json<Vec<db::Slot>>, TvError> {
+    let pool = pool(&state)?;
+    db::get_schedule(&pool, id).await?.ok_or_else(schedule_not_found)?;
+    Ok(Json(db::list_schedule_slots(&pool, id).await?))
+}
+
+#[utoipa::path(put,path="/api/admin/tv/schedules/{id}/slots",tag="admin",params(("id"=Uuid,Path)),request_body=Vec<SlotInput>,responses((status=200,body=Vec<db::Slot>),(status=400),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn replace_schedule_slots(
+    _admin: AdminUser,
+    State(state): State<SharedState>,
+    Path(id): Path<Uuid>,
+    Json(slots): Json<Vec<SlotInput>>,
+) -> Result<Json<Vec<db::Slot>>, TvError> {
+    let pool = pool(&state)?;
+    let slots = checked_slots(&pool, slots).await?;
+    db::replace_schedule_slots(&pool, id, &slots).await?.ok_or_else(schedule_not_found)?;
+    state.tv_wakeup.notify_one();
+    Ok(Json(db::list_schedule_slots(&pool, id).await?))
+}
+
+#[derive(Deserialize, utoipa::ToSchema)]
+pub struct DuplicateBody {
+    /// The channel to copy to; the same channel is fine.
+    pub channel_id: Uuid,
+    pub name: String,
+}
+
+#[utoipa::path(post,path="/api/admin/tv/schedules/{id}/copy",tag="admin",params(("id"=Uuid,Path)),request_body=DuplicateBody,responses((status=200,body=db::Schedule),(status=400),(status=401),(status=403),(status=404),(status=409,description="too_many_schedules")),security(("lisek_auth"=[])))]
+pub async fn duplicate_schedule(
+    _admin: AdminUser,
+    State(state): State<SharedState>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<DuplicateBody>,
+) -> Result<Json<db::Schedule>, TvError> {
+    let pool = pool(&state)?;
+    let name = body.name.trim();
+    if name.is_empty() || name.chars().count() > 60 {
+        return Err(TvError::invalid("invalid_schedule_name", "1-60 characters"));
+    }
+    if db::list_schedules(&pool, body.channel_id).await?.len() >= MAX_SCHEDULES {
+        return Err(TvError::new(StatusCode::CONFLICT, "too_many_schedules"));
+    }
+    let copy = db::duplicate_schedule(&pool, id, body.channel_id, name).await?.ok_or_else(schedule_not_found)?;
+    state.tv_wakeup.notify_one();
+    Ok(Json(copy))
+}
+
+#[derive(Deserialize, utoipa::ToSchema)]
+pub struct WeekQuery {
+    /// First local day, `YYYY-MM-DD`; today in the channel's zone by default.
+    #[serde(default)]
+    pub from: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    pub days: Option<u32>,
+}
+
+fn channel_today(channel: &db::TvChannel) -> (lisek_tv::Tz, chrono::NaiveDate) {
+    let tz = lisek_tv::parse_zone(&channel.timezone).unwrap_or(lisek_tv::Tz::UTC);
+    (tz, Utc::now().with_timezone(&tz).date_naive())
+}
+
+#[utoipa::path(get,path="/api/admin/tv/channels/{id}/week",tag="admin",params(("id"=Uuid,Path),("from"=Option<String>,Query),("days"=Option<u32>,Query)),responses((status=200,body=db::WeekPlan),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn week_plan(_admin: AdminUser, State(state): State<SharedState>, Path(id): Path<Uuid>, Query(q): Query<WeekQuery>) -> Result<Json<db::WeekPlan>, TvError> {
+    let pool = pool(&state)?;
+    let channel = db::get_channel(&pool, id).await?.ok_or_else(not_found)?;
+    let (_, today) = channel_today(&channel);
+    let plan = db::week_plan(&pool, id, q.from.unwrap_or(today), q.days.unwrap_or(14).clamp(1, 62)).await?.ok_or_else(not_found)?;
+    Ok(Json(plan))
+}
+
+#[derive(Deserialize, utoipa::ToSchema)]
+pub struct DayQuery {
+    /// Local day of the channel, `YYYY-MM-DD`.
+    pub date: chrono::NaiveDate,
+}
+
+/// Local midnight of `date` in `tz` (the first instant of the day).
+fn day_start(tz: lisek_tv::Tz, date: chrono::NaiveDate) -> DateTime<Utc> {
+    use chrono::TimeZone;
+    let midnight = date.and_hms_opt(0, 0, 0).unwrap_or_default();
+    (0..4)
+        .find_map(|half_hours| tz.from_local_datetime(&(midnight + chrono::Duration::minutes(30 * half_hours))).earliest())
+        .map_or_else(|| Utc.from_utc_datetime(&midnight), |t| t.with_timezone(&Utc))
+}
+
+#[utoipa::path(get,path="/api/admin/tv/channels/{id}/day",tag="admin",params(("id"=Uuid,Path),("date"=String,Query)),responses((status=200,body=Vec<db::PlayoutEntry>),(status=400,description="invalid_date"),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn day_preview(_admin: AdminUser, State(state): State<SharedState>, Path(id): Path<Uuid>, Query(q): Query<DayQuery>) -> Result<Json<Vec<db::PlayoutEntry>>, TvError> {
+    let pool = pool(&state)?;
+    let channel = db::get_channel(&pool, id).await?.ok_or_else(not_found)?;
+    let (tz, today) = channel_today(&channel);
+    let offset = (q.date - today).num_days();
+    if !(-1..=db::PREVIEW_DAYS).contains(&offset) {
+        return Err(TvError::invalid("invalid_date", q.date.to_string()));
+    }
+    let from = day_start(tz, q.date);
+    let to = day_start(tz, q.date + chrono::Duration::days(1));
+    Ok(Json(db::preview_between(&pool, id, from, to).await?.ok_or_else(not_found)?))
+}
+
+#[utoipa::path(get,path="/api/admin/tv/schedules/{id}/progress",tag="admin",params(("id"=Uuid,Path)),responses((status=200,body=Vec<db::SlotProgress>),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn slot_progress(_admin: AdminUser, State(state): State<SharedState>, Path(id): Path<Uuid>) -> Result<Json<Vec<db::SlotProgress>>, TvError> {
+    Ok(Json(db::slot_progress(&pool(&state)?, id).await?.ok_or_else(schedule_not_found)?))
+}
+
+#[utoipa::path(post,path="/api/admin/tv/slots/{id}/reset-progress",tag="admin",params(("id"=Uuid,Path)),responses((status=204),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn reset_slot_progress(_admin: AdminUser, State(state): State<SharedState>, Path(id): Path<Uuid>) -> Result<StatusCode, TvError> {
+    db::reset_slot_progress(&pool(&state)?, id).await?.ok_or(TvError::new(StatusCode::NOT_FOUND, "slot_not_found"))?;
+    state.tv_wakeup.notify_one();
+    Ok(StatusCode::NO_CONTENT)
+}
+
+// ---- Saved filters, Faza 27 -----------------------------------------------------
+
+pub fn clean_filter(mut f: db::TvFilter) -> Result<db::TvFilter, TvError> {
+    f.name = f.name.trim().to_string();
+    if f.name.is_empty() || f.name.chars().count() > 100 {
+        return Err(TvError::invalid("invalid_name", "1-100 characters"));
+    }
+    f.item_types.sort_unstable();
+    f.item_types.dedup();
+    if f.item_types.is_empty() || f.item_types.iter().any(|t| t != "movie" && t != "episode") {
+        return Err(TvError::invalid("invalid_filter", "item_types"));
+    }
+    let words = |list: Vec<String>| -> Vec<String> {
+        let mut out: Vec<String> = list.into_iter().map(|w| w.trim().to_string()).filter(|w| !w.is_empty() && w.chars().count() <= 60).collect();
+        out.sort_unstable_by_key(|w| w.to_lowercase());
+        out.dedup_by_key(|w| w.to_lowercase());
+        out.truncate(30);
+        out
+    };
+    f.genres = words(f.genres);
+    f.tags = words(f.tags);
+    f.library_ids.sort_unstable();
+    f.library_ids.dedup();
+    let year = |y: Option<i32>| y.is_none_or(|y| (1800..=2200).contains(&y));
+    if !year(f.year_from) || !year(f.year_to) || f.year_from.zip(f.year_to).is_some_and(|(a, b)| a > b) {
+        return Err(TvError::invalid("invalid_filter", "years"));
+    }
+    if f.min_rating.is_some_and(|r| !(0.0..=10.0).contains(&r)) {
+        return Err(TvError::invalid("invalid_filter", "min_rating"));
+    }
+    Ok(f)
+}
+
+#[utoipa::path(get,path="/api/admin/tv/filters",tag="admin",responses((status=200,body=Vec<db::TvFilter>),(status=401),(status=403)),security(("lisek_auth"=[])))]
+pub async fn list_filters(_admin: AdminUser, State(state): State<SharedState>) -> Result<Json<Vec<db::TvFilter>>, TvError> {
+    Ok(Json(db::list_filters(&pool(&state)?).await?))
+}
+
+#[utoipa::path(post,path="/api/admin/tv/filters",tag="admin",request_body=db::TvFilter,responses((status=200,body=db::TvFilter),(status=400),(status=401),(status=403),(status=409,description="name_taken")),security(("lisek_auth"=[])))]
+pub async fn save_filter(_admin: AdminUser, State(state): State<SharedState>, Json(body): Json<db::TvFilter>) -> Result<Json<db::TvFilter>, TvError> {
+    let filter = clean_filter(body)?;
+    let saved = db::save_filter(&pool(&state)?, &filter).await?.ok_or(TvError::new(StatusCode::CONFLICT, "name_taken"))?;
+    state.tv_wakeup.notify_one();
+    Ok(Json(saved))
+}
+
+#[utoipa::path(delete,path="/api/admin/tv/filters/{id}",tag="admin",params(("id"=Uuid,Path)),responses((status=204),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn delete_filter(_admin: AdminUser, State(state): State<SharedState>, Path(id): Path<Uuid>) -> Result<StatusCode, TvError> {
+    if !db::delete_filter(&pool(&state)?, id).await? {
+        return Err(TvError::new(StatusCode::NOT_FOUND, "filter_not_found"));
     }
     state.tv_wakeup.notify_one();
-    Ok(Json(db::list_slots(&pool, id).await?))
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct FilterPreview {
+    pub count: i64,
+    pub titles: Vec<String>,
+}
+
+#[utoipa::path(get,path="/api/admin/tv/filters/{id}/preview",tag="admin",params(("id"=Uuid,Path)),responses((status=200,body=FilterPreview),(status=401),(status=403)),security(("lisek_auth"=[])))]
+pub async fn filter_preview(_admin: AdminUser, State(state): State<SharedState>, Path(id): Path<Uuid>) -> Result<Json<FilterPreview>, TvError> {
+    let (count, titles) = db::filter_preview(&pool(&state)?, id).await?;
+    Ok(Json(FilterPreview { count, titles }))
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -543,11 +979,17 @@ pub async fn add_folder(_admin: AdminUser, State(state): State<SharedState>, Jso
 #[derive(Deserialize, utoipa::ToSchema)]
 pub struct FolderEnabled {
     pub enabled: bool,
+    /// Faza 27: `ad`, `promo`, `ident` or `signoff`; unchanged when left out.
+    #[serde(default)]
+    pub category: Option<String>,
 }
 
 #[utoipa::path(put,path="/api/admin/tv/fillers/folders/{id}",tag="admin",params(("id"=Uuid,Path)),request_body=FolderEnabled,responses((status=204),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
 pub async fn set_folder_enabled(_admin: AdminUser, State(state): State<SharedState>, Path(id): Path<Uuid>, Json(body): Json<FolderEnabled>) -> Result<StatusCode, TvError> {
-    if !db::set_folder_enabled(&pool(&state)?, id, body.enabled).await? {
+    if body.category.as_deref().is_some_and(|c| !db::FILLER_CATEGORIES.contains(&c)) {
+        return Err(TvError::invalid("invalid_category", body.category.unwrap_or_default()));
+    }
+    if !db::set_folder_enabled(&pool(&state)?, id, body.enabled, body.category.as_deref()).await? {
         return Err(TvError::new(StatusCode::NOT_FOUND, "folder_not_found"));
     }
     state.tv_wakeup.notify_one();
@@ -573,6 +1015,43 @@ pub async fn scan_folder(_admin: AdminUser, State(state): State<SharedState>, Pa
 #[utoipa::path(get,path="/api/admin/tv/fillers/folders/{id}/files",tag="admin",params(("id"=Uuid,Path)),responses((status=200,body=Vec<db::FillerFileRow>),(status=401),(status=403)),security(("lisek_auth"=[])))]
 pub async fn folder_files(_admin: AdminUser, State(state): State<SharedState>, Path(id): Path<Uuid>) -> Result<Json<Vec<db::FillerFileRow>>, TvError> {
     Ok(Json(db::folder_files(&pool(&state)?, id).await?))
+}
+
+pub fn clean_file_settings(mut s: db::FillerFileSettings) -> Result<db::FillerFileSettings, TvError> {
+    if !(1..=100).contains(&s.weight) {
+        return Err(TvError::invalid("invalid_file", "weight"));
+    }
+    if !(1..=127).contains(&s.campaign_days) {
+        return Err(TvError::invalid("invalid_file", "campaign_days"));
+    }
+    if s.campaign_from.zip(s.campaign_to).is_some_and(|(a, b)| a > b) {
+        return Err(TvError::invalid("invalid_file", "campaign dates"));
+    }
+    for time in [&mut s.campaign_time_from, &mut s.campaign_time_to] {
+        *time = time.take().map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
+        if time.as_deref().is_some_and(|t| chrono::NaiveTime::parse_from_str(t, "%H:%M").is_err()) {
+            return Err(TvError::invalid("invalid_file", "campaign hours"));
+        }
+    }
+    Ok(s)
+}
+
+#[utoipa::path(get,path="/api/admin/tv/fillers/files",tag="admin",responses((status=200,body=Vec<db::FillerFileRow>),(status=401),(status=403)),security(("lisek_auth"=[])))]
+pub async fn all_files(_admin: AdminUser, State(state): State<SharedState>) -> Result<Json<Vec<db::FillerFileRow>>, TvError> {
+    Ok(Json(db::all_filler_files(&pool(&state)?).await?))
+}
+
+#[utoipa::path(put,path="/api/admin/tv/fillers/files/{id}",tag="admin",params(("id"=Uuid,Path)),request_body=db::FillerFileSettings,responses((status=200,body=db::FillerFileRow),(status=400),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn update_file(
+    _admin: AdminUser,
+    State(state): State<SharedState>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<db::FillerFileSettings>,
+) -> Result<Json<db::FillerFileRow>, TvError> {
+    let settings = clean_file_settings(body)?;
+    let row = db::update_filler_file(&pool(&state)?, id, &settings).await?.ok_or(TvError::new(StatusCode::NOT_FOUND, "file_not_found"))?;
+    state.tv_wakeup.notify_one();
+    Ok(Json(row))
 }
 
 #[utoipa::path(get,path="/api/admin/tv/fillers/presets",tag="admin",responses((status=200,body=Vec<FillerPresetRow>),(status=401),(status=403)),security(("lisek_auth"=[])))]
@@ -628,7 +1107,7 @@ pub fn video_files(root: &FsPath) -> std::io::Result<Vec<PathBuf>> {
     Ok(found)
 }
 
-fn spawn_scan(state: SharedState, folder_id: Uuid, path: String) {
+pub(crate) fn spawn_scan(state: SharedState, folder_id: Uuid, path: String) {
     tokio::spawn(async move {
         if let Err(e) = scan(&state, folder_id, &path).await {
             tracing::warn!(error = %e, folder = %path, "scanning a TV filler folder failed");
@@ -678,6 +1157,7 @@ async fn scan(state: &SharedState, folder_id: Uuid, path: &str) -> Result<(), St
 /// and straight away when an edit wakes it.
 pub async fn run_builder(state: SharedState) {
     tokio::time::sleep(Duration::from_secs(5)).await;
+    let mut events = state.events.subscribe();
     loop {
         if let Some(pool) = state.pool() {
             build_due(&pool, &state).await;
@@ -687,6 +1167,18 @@ pub async fn run_builder(state: SharedState) {
             () = state.tv_wakeup.notified() => {
                 // Several edits in a row become one pass.
                 tokio::time::sleep(Duration::from_millis(400)).await;
+            }
+            event = events.recv() => {
+                // Faza 27: a finished scan changes what libraries, series
+                // and saved filters hold; every channel is planned again
+                // (what plays now stays, each slot keeps its place).
+                if let Ok(crate::state::ServerEvent::ScanProgress { job }) = event
+                    && job.status == "completed"
+                    && let Some(pool) = state.pool()
+                    && let Err(e) = db::mark_all_dirty(&pool).await
+                {
+                    tracing::warn!(error = %e, "marking TV channels for a replan failed");
+                }
             }
         }
     }
@@ -780,6 +1272,9 @@ mod tests {
             tail_filler_id: None,
             title_override: None,
             in_guide: true,
+            mid_mode: "none".into(),
+            mid_every_minutes: Some(10),
+            post_every: 1,
         }
     }
 
@@ -825,6 +1320,76 @@ mod tests {
     }
 
     #[test]
+    fn breaks_and_every_nth_are_checked() {
+        let cleaned = clean_slots(vec![slot()]).unwrap();
+        assert_eq!(cleaned[0].mid_every_minutes, None, "no breaks: no interval kept");
+        let mut every = slot();
+        every.mid_mode = "interval".into();
+        every.mid_every_minutes = Some(15);
+        assert_eq!(clean_slots(vec![every.clone()]).unwrap()[0].mid_every_minutes, Some(15));
+        for bad in [
+            SlotInput { mid_every_minutes: Some(2), ..every.clone() },
+            SlotInput { mid_mode: "sometimes".into(), ..slot() },
+            SlotInput { post_every: 0, ..slot() },
+            SlotInput { source_kind: "playlist".into(), ..slot() },
+        ] {
+            assert!(clean_slots(vec![bad]).is_err());
+        }
+        assert!(clean_slots(vec![SlotInput { source_kind: "filter".into(), mid_mode: "chapters".into(), post_every: 3, ..slot() }]).is_ok());
+    }
+
+    #[test]
+    fn ad_files_filters_and_bumpers_are_checked() {
+        let file = db::FillerFileSettings {
+            weight: 5,
+            campaign_from: None,
+            campaign_to: None,
+            campaign_days: 127,
+            campaign_time_from: Some(" 22:00 ".into()),
+            campaign_time_to: Some("".into()),
+        };
+        let ok = clean_file_settings(file.clone()).unwrap();
+        assert_eq!((ok.campaign_time_from.as_deref(), ok.campaign_time_to), (Some("22:00"), None));
+        assert!(clean_file_settings(db::FillerFileSettings { weight: 0, ..file.clone() }).is_err());
+        assert!(clean_file_settings(db::FillerFileSettings { campaign_time_from: Some("25:00".into()), ..file.clone() }).is_err());
+        let day = |d: u32| chrono::NaiveDate::from_ymd_opt(2026, 12, d);
+        assert!(clean_file_settings(db::FillerFileSettings { campaign_from: day(24), campaign_to: day(20), ..file }).is_err());
+
+        let filter = db::TvFilter {
+            id: Uuid::nil(),
+            name: " Komedie ".into(),
+            library_ids: vec![],
+            item_types: vec!["movie".into(), "movie".into()],
+            genres: vec!["Komedia".into(), "komedia ".into(), " ".into()],
+            tags: vec![],
+            year_from: Some(1990),
+            year_to: Some(1999),
+            min_rating: Some(6.5),
+        };
+        let cleaned = clean_filter(filter.clone()).unwrap();
+        assert_eq!((cleaned.name.as_str(), cleaned.item_types.len(), cleaned.genres.len()), ("Komedie", 1, 1));
+        assert!(clean_filter(db::TvFilter { item_types: vec!["book".into()], ..filter.clone() }).is_err());
+        assert!(clean_filter(db::TvFilter { year_from: Some(2000), ..filter.clone() }).is_err());
+        assert!(clean_filter(db::TvFilter { min_rating: Some(11.0), ..filter }).is_err());
+
+        let bumpers = db::Bumpers {
+            next_up_seconds: 8,
+            next_up_template: " Zaraz: {title} ".into(),
+            next_up_background: "#14110a".into(),
+            next_up_color: "#cca04d".into(),
+            next_up_video_id: None,
+            ident_preset_id: None,
+            ident_every_minutes: 60,
+        };
+        let b = clean_bumpers(bumpers.clone()).unwrap();
+        assert_eq!((b.next_up_template.as_str(), b.next_up_background.as_str()), ("Zaraz: {title}", "#14110A"));
+        assert_eq!(b.next_up_text("Pan Tadeusz", None), "Zaraz: Pan Tadeusz");
+        assert!(clean_bumpers(db::Bumpers { next_up_seconds: 31, ..bumpers.clone() }).is_err());
+        assert!(clean_bumpers(db::Bumpers { next_up_color: "gold".into(), ..bumpers.clone() }).is_err());
+        assert!(clean_bumpers(db::Bumpers { ident_every_minutes: 1, ..bumpers }).is_err());
+    }
+
+    #[test]
     fn presets_keep_only_the_fields_of_their_mode() {
         let preset = |mode: &str| FillerPresetRow {
             id: Uuid::nil(),
@@ -835,6 +1400,9 @@ mod tests {
             duration_seconds: Some(60),
             pad_minutes: Some(30),
             folder_ids: vec![],
+            pick: "shuffle".into(),
+            min_gap: 1,
+            categories: vec![],
         };
         let pad = clean_preset(preset("pad")).unwrap();
         assert_eq!((pad.name.as_str(), pad.count, pad.duration_seconds, pad.pad_minutes), ("Ads", None, None, Some(30)));

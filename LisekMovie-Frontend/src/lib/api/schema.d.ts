@@ -797,6 +797,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/tv/channels/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["import_channel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/tv/channels/order": {
         parameters: {
             query?: never;
@@ -829,6 +845,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/tv/channels/{id}/bumpers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_bumpers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/tv/channels/{id}/copy-schedule": {
         parameters: {
             query?: never;
@@ -839,6 +871,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["copy_schedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/channels/{id}/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["day_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/channels/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export_channel"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -893,6 +957,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/tv/channels/{id}/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_schedules"];
+        put?: never;
+        post: operations["create_schedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/channels/{id}/schedules/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["reorder_schedules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/tv/channels/{id}/slots": {
         parameters: {
             query?: never;
@@ -902,6 +998,86 @@ export interface paths {
         };
         get: operations["list_slots"];
         put: operations["replace_slots"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/channels/{id}/timeshift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_timeshift"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/channels/{id}/watermark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_watermark"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/channels/{id}/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["week_plan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/fillers/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["all_files"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/fillers/files/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_file"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1001,6 +1177,134 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["delete_preset"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_filters"];
+        put?: never;
+        post: operations["save_filter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/filters/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_filter"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/filters/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["filter_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_schedule"];
+        post?: never;
+        delete: operations["delete_schedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/schedules/{id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["duplicate_schedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/schedules/{id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["slot_progress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/schedules/{id}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_schedule_slots"];
+        put: operations["replace_schedule_slots"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/slots/{id}/reset-progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reset_slot_progress"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2652,6 +2956,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/iptv/poster/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The poster of a programme of an own channel (Faza 27, the extended
+         *     guide). Only items some channel plays are served.
+         */
+        get: operations["poster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/iptv/stream/{channel_id}/{file}": {
         parameters: {
             query?: never;
@@ -2802,6 +3126,34 @@ export interface components {
             /** @description The `hardware_acceleration` setting: `none`, `nvenc`, `qsv`, `vaapi` or `pool`. */
             mode: string;
         };
+        /** @description A channel's generated "Coming up: <title>" card and its station ident. */
+        Bumpers: {
+            /**
+             * Format: int32
+             * @description ...once at least this many minutes passed since the last one.
+             */
+            ident_every_minutes: number;
+            /**
+             * Format: uuid
+             * @description A preset of station idents, played before a programme...
+             */
+            ident_preset_id?: string | null;
+            /** @description `#RRGGBB`. */
+            next_up_background: string;
+            next_up_color: string;
+            /**
+             * Format: int32
+             * @description Seconds of the card before each programme; 0: none.
+             */
+            next_up_seconds: number;
+            /** @description The text; `{title}` and `{subtitle}` are replaced. */
+            next_up_template: string;
+            /**
+             * Format: uuid
+             * @description A filler file under the text instead of the colour.
+             */
+            next_up_video_id?: string | null;
+        };
         Capabilities: {
             encoders: string[];
             ffmpeg_path: string;
@@ -2836,6 +3188,16 @@ export interface components {
             number?: string;
             quality?: string;
             timezone: string;
+        };
+        ChannelExport: {
+            channel: components["schemas"]["ExportedChannel"];
+            filters?: components["schemas"]["TvFilter"][];
+            /** @description Always `lisek-tv-channel`. */
+            format: string;
+            presets?: components["schemas"]["ExportedPreset"][];
+            schedules: components["schemas"]["ExportedSchedule"][];
+            /** Format: int32 */
+            version: number;
         };
         ChannelResponse: components["schemas"]["LiveChannel"] & {
             /** @description `/api/livetv/channels/{id}/logo`, or null. */
@@ -3144,6 +3506,14 @@ export interface components {
          * @enum {string}
          */
         DownmixPreference: "auto" | "standard" | "dialogue" | "night" | "pro_logic_ii";
+        DuplicateBody: {
+            /**
+             * Format: uuid
+             * @description The channel to copy to; the same channel is fine.
+             */
+            channel_id: string;
+            name: string;
+        };
         /**
          * @description What a save edits.
          * @enum {string}
@@ -3267,6 +3637,42 @@ export interface components {
             thumb_url: string;
             title: string;
         };
+        ExportedChannel: {
+            /** @description A preset name. */
+            fallback_preset?: string | null;
+            group_title?: string | null;
+            /** Format: int32 */
+            ident_every_minutes: number;
+            /** @description A preset name. */
+            ident_preset?: string | null;
+            keep_running: boolean;
+            name: string;
+            next_up_background: string;
+            next_up_color: string;
+            /** Format: int32 */
+            next_up_seconds: number;
+            next_up_template: string;
+            number: string;
+            quality: string;
+            timezone: string;
+            watermark: components["schemas"]["Watermark"];
+        };
+        ExportedPreset: components["schemas"]["FillerPresetRow"] & {
+            /** @description The absolute paths of its folders. */
+            folders: string[];
+        };
+        ExportedSchedule: components["schemas"]["ScheduleInput"] & {
+            is_default: boolean;
+            slots: components["schemas"]["ExportedSlot"][];
+        };
+        ExportedSlot: components["schemas"]["SlotInput"] & {
+            mid_preset?: string | null;
+            post_preset?: string | null;
+            pre_preset?: string | null;
+            /** @description The name of the source when exported, to find it elsewhere. */
+            source_label?: string | null;
+            tail_preset?: string | null;
+        };
         /**
          * @description Every item currently flagged `metadata_fallback` — the Admin Panel's
          *     warning view (see the Faza 5-completion roadmap item) lists these with
@@ -3293,7 +3699,7 @@ export interface components {
             path: string;
             version?: string | null;
         };
-        FillerFileRow: {
+        FillerFileRow: components["schemas"]["FillerFileSettings"] & {
             /** Format: int32 */
             duration_ms: number;
             /** Format: uuid */
@@ -3302,7 +3708,29 @@ export interface components {
             id: string;
             path: string;
         };
+        /** @description What an administrator sets on one ad (Faza 27): its weight and campaign. */
+        FillerFileSettings: {
+            /**
+             * Format: int32
+             * @description Monday = bit 0 ... Sunday = bit 6.
+             */
+            campaign_days: number;
+            /** Format: date */
+            campaign_from?: string | null;
+            /** @description `HH:MM`, the channel's local time; `to` before `from` runs over midnight. */
+            campaign_time_from?: string | null;
+            campaign_time_to?: string | null;
+            /** Format: date */
+            campaign_to?: string | null;
+            /**
+             * Format: int32
+             * @description 1 to 100: how often it is picked relative to the others.
+             */
+            weight: number;
+        };
         FillerFolder: {
+            /** @description Faza 27: `ad`, `promo`, `ident` or `signoff`. */
+            category: string;
             enabled: boolean;
             /** Format: int32 */
             file_count: number;
@@ -3314,6 +3742,8 @@ export interface components {
             scanned_at?: string | null;
         };
         FillerPresetRow: {
+            /** @description Files of every folder of these categories, besides `folder_ids`. */
+            categories?: string[];
             /** Format: int32 */
             count?: number | null;
             /** Format: int32 */
@@ -3321,13 +3751,20 @@ export interface components {
             folder_ids?: string[];
             /** Format: uuid */
             id?: string;
-            /** @description `pre`, `mid`, `post`, `tail` or `fallback`. */
+            /** @description `pre`, `mid`, `post`, `tail`, `fallback` or `ident`. */
             kind: string;
-            /** @description `count`, `duration` or `pad`. */
+            /**
+             * Format: int32
+             * @description No file again within this many picks (weighted and block).
+             */
+            min_gap?: number;
+            /** @description `count`, `duration`, `pad` or `block`. */
             mode: string;
             name: string;
             /** Format: int32 */
             pad_minutes?: number | null;
+            /** @description Faza 27: `shuffle` or `weighted`. */
+            pick?: string;
         };
         /** @description One title of a person's filmography. */
         FilmographyItemResponse: {
@@ -3335,6 +3772,11 @@ export interface components {
             item: components["schemas"]["MediaItemResponse"];
             /** @description What they did on it: `"Actor"`, `"Director"`, `"Writer"`. */
             roles: string[];
+        };
+        FilterPreview: {
+            /** Format: int64 */
+            count: number;
+            titles: string[];
         };
         FinishRequest: {
             admin_password: string;
@@ -3353,6 +3795,8 @@ export interface components {
             path: string;
         };
         FolderEnabled: {
+            /** @description Faza 27: `ad`, `promo`, `ident` or `signoff`; unchanged when left out. */
+            category?: string | null;
             enabled: boolean;
         };
         Game: {
@@ -3550,6 +3994,11 @@ export interface components {
             /** Format: int32 */
             year?: number | null;
         };
+        ImportResult: {
+            channel: components["schemas"]["TvChannel"];
+            /** @description What was left out or changed, one line each. */
+            warnings: string[];
+        };
         ItemDetailsResponse: {
             audio_tracks: components["schemas"]["AudioOption"][];
             chapters: components["schemas"]["ChapterResponse"][];
@@ -3587,7 +4036,7 @@ export interface components {
             writers: components["schemas"]["CrewMember"][];
         };
         /** @enum {string} */
-        ItemKind: "content" | "pre" | "mid" | "post" | "tail" | "pad";
+        ItemKind: "content" | "pre" | "mid" | "post" | "tail" | "pad" | "next" | "ident";
         ItemPeopleResponse: {
             /** @description Directors, writers, then the cast in billing order. */
             items: components["schemas"]["CreditResponse"][];
@@ -4001,6 +4450,12 @@ export interface components {
              */
             role: string;
         };
+        PlanDay: {
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            schedule_id?: string | null;
+        };
         PlayRequest: {
             /** @description Re-encode the video to H.264 (for streams the browser cannot decode). */
             transcode?: boolean;
@@ -4291,6 +4746,11 @@ export interface components {
             media_item_id?: string | null;
             /** Format: int32 */
             out_ms: number;
+            /**
+             * Format: uuid
+             * @description Faza 27: the schedule (ramówka) the entry comes from.
+             */
+            schedule_id?: string | null;
             /** Format: date-time */
             starts_at: string;
             subtitle?: string | null;
@@ -4307,15 +4767,27 @@ export interface components {
         };
         /** @description One programme of the guide: a film or episode with its ads. */
         Programme: {
+            /** @description The colour of the schedule (ramówka) it comes from. */
+            color?: string | null;
             description?: string | null;
             /** Format: date-time */
             ends_at: string;
+            /** Format: int32 */
+            episode?: number | null;
+            genres?: string[];
             /** Format: uuid */
             media_item_id?: string | null;
+            /**
+             * Format: int32
+             * @description Faza 27: for the extended guide.
+             */
+            season?: number | null;
             /** Format: date-time */
             starts_at: string;
             subtitle?: string | null;
             title: string;
+            /** Format: int32 */
+            year?: number | null;
         };
         /** @description What the server answers a report with. */
         ProgressAck: {
@@ -4524,6 +4996,64 @@ export interface components {
          * @enum {string}
          */
         ScanStatus: "queued" | "running" | "completed" | "failed";
+        /** @description A schedule as stored. */
+        Schedule: {
+            /** Format: uuid */
+            channel_id: string;
+            color: string;
+            /** Format: date */
+            date_from?: string | null;
+            /** Format: date */
+            date_to?: string | null;
+            /** Format: int32 */
+            days_of_week: number;
+            enabled: boolean;
+            /** Format: uuid */
+            id: string;
+            is_default: boolean;
+            name: string;
+            /** Format: int32 */
+            position: number;
+            /** Format: int32 */
+            priority: number;
+            /** Format: int64 */
+            slot_count: number;
+        };
+        /** @description The editable fields of a schedule. */
+        ScheduleInput: {
+            color: string;
+            /** Format: date */
+            date_from?: string | null;
+            /** Format: date */
+            date_to?: string | null;
+            /** Format: int32 */
+            days_of_week: number;
+            enabled: boolean;
+            name: string;
+            /** Format: int32 */
+            priority: number;
+        };
+        /** @description A problem with the set of schedules, for the admin panel. */
+        ScheduleIssue: {
+            /** Format: int32 */
+            days_of_week: number;
+            /** @enum {string} */
+            kind: "uncovered_days";
+        } | {
+            /** Format: int32 */
+            days_of_week: number;
+            /** Format: uuid */
+            first: string;
+            /** @enum {string} */
+            kind: "overlap";
+            /** Format: uuid */
+            second: string;
+        } | {
+            /** @enum {string} */
+            kind: "empty";
+            /** Format: uuid */
+            schedule: string;
+        };
         Score: {
             /** Format: int32 */
             score: number;
@@ -4736,10 +5266,22 @@ export interface components {
             /** Format: int32 */
             duration_minutes?: number | null;
             in_guide: boolean;
+            /** Format: int32 */
+            mid_every_minutes?: number | null;
             /** Format: uuid */
             mid_filler_id?: string | null;
+            /**
+             * @description Faza 27: breaks inside each programme: `none`, `interval`
+             *     (every `mid_every_minutes`) or `chapters`; filled by `mid_filler_id`.
+             */
+            mid_mode?: string;
             mode: string;
             play_order: string;
+            /**
+             * Format: int32
+             * @description The post filler after every N-th programme (1: after each).
+             */
+            post_every?: number;
             /** Format: uuid */
             post_filler_id?: string | null;
             /** Format: uuid */
@@ -4754,6 +5296,27 @@ export interface components {
             tail_filler_id?: string | null;
             tail_mode: string;
             title_override?: string | null;
+        };
+        /** @description A slot's place in its list, from the stored engine state. */
+        SlotProgress: {
+            /** Format: int32 */
+            index: number;
+            /**
+             * Format: uuid
+             * @description The item that played last; none before the first.
+             */
+            last_media_item_id?: string | null;
+            last_subtitle?: string | null;
+            last_title?: string | null;
+            /**
+             * Format: int32
+             * @description Passes over the whole list so far, and the place in this one.
+             */
+            pass: number;
+            /** Format: uuid */
+            slot_id: string;
+            /** Format: int64 */
+            total: number;
         };
         /**
          * @description Where a verdict came from.
@@ -4966,6 +5529,15 @@ export interface components {
         TestConnectionResponse: {
             ok: boolean;
         };
+        TimeshiftBody: {
+            /** Format: int32 */
+            minutes?: number;
+            /**
+             * Format: uuid
+             * @description The channel to play later; none: a normal channel again.
+             */
+            source?: string | null;
+        };
         /** @description A film or a series in a ranking. */
         TitleRank: {
             /**
@@ -5106,6 +5678,8 @@ export interface components {
             paused_for_playback: boolean;
         };
         TvChannel: {
+            /** @description Faza 27: the "Coming up" card and the station ident. */
+            bumpers: components["schemas"]["Bumpers"];
             /** Format: date-time */
             created_at: string;
             enabled: boolean;
@@ -5123,7 +5697,16 @@ export interface components {
             quality: string;
             /** Format: int32 */
             schedule_version: number;
+            /** Format: int32 */
+            timeshift_minutes: number;
+            /**
+             * Format: uuid
+             * @description Faza 27: a time-shifted copy of this channel ("+1h"), when set.
+             */
+            timeshift_of?: string | null;
             timezone: string;
+            /** @description Faza 27: the logo on screen. */
+            watermark: components["schemas"]["Watermark"];
         };
         TvChannelView: {
             group_title?: string | null;
@@ -5134,6 +5717,24 @@ export interface components {
             next?: null | components["schemas"]["NowNext"];
             now?: null | components["schemas"]["NowNext"];
             number: string;
+        };
+        TvFilter: {
+            /** @description Any of them (case does not matter). */
+            genres?: string[];
+            /** Format: uuid */
+            id?: string;
+            /** @description `movie` and/or `episode`. */
+            item_types: string[];
+            /** @description Empty: every library of films and series. */
+            library_ids?: string[];
+            /** Format: double */
+            min_rating?: number | null;
+            name: string;
+            tags?: string[];
+            /** Format: int32 */
+            year_from?: number | null;
+            /** Format: int32 */
+            year_to?: number | null;
         };
         TvPlayResponse: {
             /** Format: uuid */
@@ -5297,6 +5898,47 @@ export interface components {
             label: string;
             /** @description `"4K"`, `"1080p"`, `"720p"`, `"SD"`. */
             resolution?: string | null;
+        };
+        /** @description The channel logo drawn over programmes (Faza 27). */
+        Watermark: {
+            /** @description `top_left`, `top_right`, `bottom_left` or `bottom_right`. */
+            corner: string;
+            /**
+             * Format: int32
+             * @description Seconds after the programme starts before the logo appears.
+             */
+            delay_seconds: number;
+            enabled: boolean;
+            /**
+             * Format: double
+             * @description Fade in/out, seconds (0: none).
+             */
+            fade_seconds: number;
+            /**
+             * Format: int32
+             * @description Seconds before the programme ends when the logo disappears (0: never).
+             */
+            hide_before_end_seconds: number;
+            /**
+             * Format: double
+             * @description Distance from the edges, % of the picture width.
+             */
+            margin_pct: number;
+            /**
+             * Format: double
+             * @description 0.05 (barely visible) to 1 (opaque).
+             */
+            opacity: number;
+            /**
+             * Format: double
+             * @description Logo width, % of the picture width.
+             */
+            size_pct: number;
+        };
+        /** @description Which schedule is in force on each day, and the warnings about them. */
+        WeekPlan: {
+            days: components["schemas"]["PlanDay"][];
+            issues: components["schemas"]["ScheduleIssue"][];
         };
     };
     responses: never;
@@ -7855,6 +8497,48 @@ export interface operations {
             };
         };
     };
+    import_channel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelExport"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description invalid_export */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     reorder: {
         parameters: {
             query?: never;
@@ -7981,6 +8665,56 @@ export interface operations {
             };
         };
     };
+    set_bumpers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Bumpers"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TvChannel"];
+                };
+            };
+            /** @description invalid_bumpers */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     copy_schedule: {
         parameters: {
             query?: never;
@@ -8002,6 +8736,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Slot"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    day_preview: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayoutEntry"][];
+                };
+            };
+            /** @description invalid_date */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    export_channel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelExport"];
                 };
             };
             401: {
@@ -8199,6 +9020,142 @@ export interface operations {
             };
         };
     };
+    list_schedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_schedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description too_many_schedules */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reorder_schedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderBody"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_slots: {
         parameters: {
             query?: never;
@@ -8259,6 +9216,228 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Slot"][];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_timeshift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeshiftBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TvChannel"];
+                };
+            };
+            /** @description invalid_timeshift */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_watermark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Watermark"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TvChannel"];
+                };
+            };
+            /** @description invalid_watermark */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    week_plan: {
+        parameters: {
+            query?: {
+                from?: string;
+                days?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekPlan"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    all_files: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillerFileRow"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FillerFileSettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillerFileRow"];
                 };
             };
             400: {
@@ -8594,6 +9773,468 @@ export interface operations {
         };
     };
     delete_preset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_filters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TvFilter"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    save_filter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TvFilter"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TvFilter"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description name_taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_filter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    filter_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterPreview"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_schedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_schedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description default_schedule */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    duplicate_schedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuplicateBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description too_many_schedules */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    slot_progress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotProgress"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_schedule_slots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Slot"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    replace_schedule_slots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlotInput"][];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Slot"][];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reset_slot_progress: {
         parameters: {
             query?: never;
             header?: never;
@@ -12464,6 +14105,46 @@ export interface operations {
             header?: never;
             path: {
                 channel_id: string;
+                /** @description The API key, for players that can only open a URL. */
+                key: string | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    poster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
                 /** @description The API key, for players that can only open a URL. */
                 key: string | null;
             };
