@@ -33,3 +33,13 @@ export function subtitleProblem(value: string): string | null {
 	const text = cleanSubtitle(value);
 	return text !== null && [...text].length > MAX_SUBTITLE ? 'admin.subtitle_too_long' : null;
 }
+
+/**
+ * Faza 29: a library's name with its subtitle for plain text (options,
+ * tooltips, screen readers): "Seriale · Anime". Two libraries with the
+ * same name are told apart by it.
+ */
+export function libraryLabel(library: { name: string; subtitle?: string | null }, separator = ' · '): string {
+	const subtitle = (library.subtitle ?? '').trim();
+	return subtitle ? `${library.name}${separator}${subtitle}` : library.name;
+}

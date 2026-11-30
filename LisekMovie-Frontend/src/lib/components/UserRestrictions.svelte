@@ -17,6 +17,7 @@
 	import { t } from '$lib/i18n';
 	import Icon from './Icon.svelte';
 	import type { Library } from '$lib/admin/libraries';
+	import { libraryLabel } from '$lib/libraries/types';
 	import {
 		AGE_LIMITS,
 		PRESETS,
@@ -144,7 +145,7 @@
 								checked={chosen.includes(library.id)}
 								onchange={(e) => toggle(library.id, (e.currentTarget as HTMLInputElement).checked)}
 							/>
-							{library.name}
+							{libraryLabel(library)}
 						</label>
 					{/each}
 					{#if nothingVisible}

@@ -2,6 +2,7 @@
   Faza 28 — adds tracks to one of the account's playlists, or to a new one.
 -->
 <script lang="ts">
+	import { lockScroll } from '$lib/components/Modal.svelte';
 	import { t } from '$lib/i18n';
 	import { addToPlaylist, createPlaylist, fetchPlaylists, type Playlist, type Track } from './api';
 
@@ -52,10 +53,13 @@
 			busy = false;
 		}
 	}
+
+	// Faza 29: the page behind does not scroll while this is open.
+	$effect(() => lockScroll());
 </script>
 
 <div class="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()}>
-	<div class="w-full max-w-sm rounded-xl border border-white/10 bg-base p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="add-playlist-title">
+	<div class="w-full max-w-sm rounded-xl border border-white/10 bg-base p-5 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain" role="dialog" aria-modal="true" aria-labelledby="add-playlist-title">
 		<h2 id="add-playlist-title" class="text-lg font-semibold text-neutral-100">{t('music.add_to_playlist')}</h2>
 		{#if done}
 			<p class="mt-3 text-sm text-gold" role="status">{t('music.added_to', { name: done })}</p>

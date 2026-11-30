@@ -58,7 +58,9 @@ function librariesFixture(): LibrarySummary[] {
  * computed-style one, matching how this project's other component tests
  * assert on rendered markup. */
 function isActive(el: Element | null): boolean {
-	return !!el && el.getAttribute('aria-current') === 'page';
+	// Faza 29: a library's name sits in a span inside the link.
+	const link = el?.closest('a') ?? el;
+	return !!link && link.getAttribute('aria-current') === 'page';
 }
 
 describe('Navbar active item', () => {
@@ -130,5 +132,45 @@ describe('Navbar active item', () => {
 		expect(isActive(screen.getByText('Filmy'))).toBe(true);
 		expect(isActive(screen.getByText('Seriale'))).toBe(false);
 		expect(activeCount()).toBe(1);
+	});
+});
+
+describe('Navbar library subtitle (Faza 29)', () => {
+	beforeEach(() => {
+		fetchLibraries.mockReset();
+		document.cookie = 'lisek_session=test-token; Path=/';
+		mockPage.url.pathname = '/';
+	});
+
+	it('tells two libraries with the same name apart by the subtitle', async () => {
+		fetchLibraries.mockResolvedValue([
+			{ id: 'lib-a', name: 'Seriale', library_type: 'tv_shows' },
+			{ id: 'lib-b', name: 'Seriale', library_type: 'tv_shows', subtitle: 'Anime', subtitle_in_nav: true }
+		] as LibrarySummary[]);
+		mockPage.url.pathname = '/library/lib-b';
+
+		const { container } = render(Navbar, { props: { username: 'lemon', isAdmin: false } });
+		await screen.findAllByText('Seriale');
+		const bar = container.querySelector('header nav') as HTMLElement;
+		const links = [...bar.querySelectorAll('a')].filter((a) => a.textContent?.includes('Seriale'));
+		expect(links).toHaveLength(2);
+		const [plain, anime] = links;
+		expect(plain.querySelector('[data-testid="library-subtitle"]')).toBeNull();
+		expect(plain.getAttribute('aria-label')).toBeNull();
+		expect(anime.querySelector('[data-testid="library-subtitle"]')?.textContent).toBe('Anime');
+		expect(anime.getAttribute('aria-label')).toBe('Seriale, Anime');
+		expect(anime.getAttribute('title')).toBe('Seriale · Anime');
+		expect(isActive(anime)).toBe(true);
+		expect(isActive(plain)).toBe(false);
+	});
+
+	it('hides the subtitle when the library turned it off for the navigation', async () => {
+		fetchLibraries.mockResolvedValue([{ id: 'lib-b', name: 'Seriale', library_type: 'tv_shows', subtitle: 'Anime', subtitle_in_nav: false }] as LibrarySummary[]);
+
+		const { container } = render(Navbar, { props: { username: 'lemon', isAdmin: false } });
+		await screen.findAllByText('Seriale');
+		const bar = container.querySelector('header nav') as HTMLElement;
+		expect(bar.querySelector('[data-testid="library-subtitle"]')).toBeNull();
+		flushSync();
 	});
 });

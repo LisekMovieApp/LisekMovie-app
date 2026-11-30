@@ -6,6 +6,7 @@
   poster is saved at once and locked by the server.
 -->
 <script lang="ts">
+	import { lockScroll } from './Modal.svelte';
 	import { t } from '$lib/i18n';
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import {
@@ -122,6 +123,9 @@
 
 	const input =
 		'rounded-md border border-neutral-700 bg-black px-3 py-2 text-neutral-100 focus:border-gold';
+
+	// Faza 29: the page behind does not scroll while this is open.
+	$effect(() => lockScroll());
 </script>
 
 <svelte:window onkeydown={(event) => event.key === 'Escape' && close()} />
@@ -135,7 +139,7 @@
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="season-editor-title"
-		class="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-white/10 bg-surface"
+		class="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-white/10 bg-surface"
 	>
 		<header class="border-b border-white/10 px-6 py-4">
 			<h2 id="season-editor-title" class="text-lg font-semibold text-neutral-100">
@@ -152,7 +156,7 @@
 			{/if}
 		</header>
 
-		<div class="overflow-y-auto px-6 py-5">
+		<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">
 			{#if loading}
 				<p class="text-sm text-neutral-400">{t('admin.editor_loading')}</p>
 			{:else if loadFailed || !detail}

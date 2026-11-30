@@ -913,8 +913,8 @@ pub async fn search_sources(pool: &PgPool, query: &str, limit: i64) -> Result<Ve
     let like = format!("%{}%", query.trim().replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
     Ok(sqlx::query_as(
         "SELECT * FROM ( \
-            SELECT 'library'::text AS kind, id, name AS title, library_type AS detail, 0 AS rank FROM libraries \
-                WHERE library_type IN ('movies', 'tv_shows', 'concerts') AND name ILIKE $1 \
+            SELECT 'library'::text AS kind, id, name || coalesce(' · ' || subtitle, '') AS title, library_type AS detail, 0 AS rank FROM libraries \
+                WHERE library_type IN ('movies', 'tv_shows', 'concerts') AND (name ILIKE $1 OR subtitle ILIKE $1) \
             UNION ALL \
             SELECT 'series', id, title, episode_count::text, 1 FROM series WHERE title ILIKE $1 \
             UNION ALL \

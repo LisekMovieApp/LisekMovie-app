@@ -57,7 +57,9 @@
 		"menu": "Menu",
 		"close_menu": "Zamknij menu",
 		"main": "Nawigacja główna",
-		"live_tv": "Telewizja na żywo"
+		"live_tv": "Telewizja na żywo",
+		"scroll_left": "Przewiń zakładki w lewo",
+		"scroll_right": "Przewiń zakładki w prawo"
 	},
 	"home": {
 		"play": "Odtwórz",
@@ -443,7 +445,16 @@
 			"ebooks": "EPUB, PDF, komiksy i inne książki z czytnikiem w przeglądarce.",
 			"live_tv": "Kanały z listy M3U i przewodnik XMLTV."
 		},
-		"library_type_fixed": "Typu nie da się zmienić po utworzeniu biblioteki."
+		"library_type_fixed": "Typu nie da się zmienić po utworzeniu biblioteki.",
+		"item_count": {
+			"movies": "pozycje: {n}",
+			"tv_shows": "pozycje: {n}",
+			"concerts": "koncerty: {n}",
+			"music": "utwory: {n}",
+			"audiobooks": "audiobooki: {n}",
+			"ebooks": "e-booki: {n}",
+			"live_tv": "kanały: {n}"
+		}
 	},
 	"errors": {
 		"database_connection_failed": "Nie udało się połączyć z bazą danych. Sprawdź dane połączenia i spróbuj ponownie.",
@@ -2203,5 +2214,11 @@
 			"not_readable": "Tego formatu nie da się czytać w przeglądarce. Pobierz oryginał.",
 			"no_pages": "Ten komiks nie ma stron."
 		}
+	},
+	"dialog": {
+		"close": "Zamknij",
+		"discard_question": "Masz niezapisane zmiany. Zamknąć bez zapisywania?",
+		"discard": "Zamknij bez zapisu",
+		"keep_editing": "Wróć do edycji"
 	}
 }

@@ -229,12 +229,13 @@ pub struct LibraryTrickplayStats {
 pub async fn trickplay_library_stats(pool: &PgPool) -> Result<Vec<LibraryTrickplayStats>, DbError> {
     let sql = format!(
         "WITH eligible AS ({ELIGIBLE})
-         SELECT l.id AS library_id, l.name,
+         SELECT l.id AS library_id, l.name || coalesce(' · ' || l.subtitle, '') AS name,
                 count(e.id) AS total,
                 count(*) FILTER (WHERE e.current AND e.status = 'ready') AS ready,
                 count(*) FILTER (WHERE e.current AND e.status = 'failed') AS failed
          FROM libraries l
          LEFT JOIN eligible e ON e.library_id = l.id
+         WHERE l.library_type IN ('movies', 'tv_shows', 'concerts')
          GROUP BY l.id
          ORDER BY l.sort_order, l.name"
     );

@@ -23,6 +23,8 @@ export interface Library {
 	/** Faza 28: a short line under the name, or null. */
 	subtitle?: string | null;
 	subtitle_in_nav?: boolean;
+	/** Faza 29: items in the library's own table (the list only). */
+	item_count?: number;
 }
 
 /** A background scan (`/api/admin/scan-jobs`). Generated from the

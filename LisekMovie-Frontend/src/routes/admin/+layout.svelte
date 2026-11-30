@@ -10,42 +10,12 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
+	import ScrollTabs from '$lib/components/ScrollTabs.svelte';
 
 	let { children } = $props();
 
-	// Faza 14: the tab strip scrolls without a visible scrollbar (swipe on
-	// touch screens); with a mouse, faded edges show there is more to the
-	// side. The fades follow the scroll position.
-	let scroller = $state<HTMLElement>();
-	let atStart = $state(true);
-	let atEnd = $state(true);
-
-	function measure() {
-		if (!scroller) return;
-		atStart = scroller.scrollLeft <= 1;
-		atEnd = scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 1;
-	}
-
-	$effect(() => {
-		if (!scroller) return;
-		measure();
-		const observer = new ResizeObserver(measure);
-		observer.observe(scroller);
-		return () => observer.disconnect();
-	});
-
-	// Keep the open tab in view when the page changes (narrow screens).
-	$effect(() => {
-		void page.url.pathname;
-		const active = scroller?.querySelector<HTMLElement>('[aria-current="page"]');
-		active?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
-	});
-
-	const mask = $derived(
-		atStart && atEnd
-			? 'none'
-			: `linear-gradient(to right, ${atStart ? '#000' : 'transparent'} 0, #000 2.5rem, #000 calc(100% - 2.5rem), ${atEnd ? '#000' : 'transparent'} 100%)`
-	);
+	// Faza 14: the tab strip scrolls without a visible scrollbar; Faza 29:
+	// arrow buttons and the edge fade come from `ScrollTabs`.
 
 	const tabs = [
         { href: '/admin/users', labelKey: 'admin.tab_users' },
@@ -73,52 +43,23 @@
 -->
 <div class="pt-24">
 	<nav class="border-b border-white/10 bg-surface/40 px-4 md:px-8">
-		<div
-			bind:this={scroller}
-			onscroll={measure}
-			class="admin-tabs mx-auto flex max-w-5xl gap-1 overflow-x-auto"
-			style:--tabs-mask={mask}
-		>
-			{#each tabs as tab (tab.href)}
-				{@const active = page.url.pathname.startsWith(tab.href)}
-				<a
-					href={resolve(tab.href)}
-					aria-current={active ? 'page' : undefined}
-					class="border-b-2 px-3 py-3 text-sm font-medium whitespace-nowrap transition-colors {active
-						? 'border-gold text-gold'
-						: 'border-transparent text-neutral-400 hover:text-neutral-200'}"
-				>
-					{t(tab.labelKey)}
-				</a>
-			{/each}
+		<div class="mx-auto max-w-5xl">
+			<ScrollTabs class="admin-tabs gap-1" current={page.url.pathname}>
+				{#each tabs as tab (tab.href)}
+					{@const active = page.url.pathname.startsWith(tab.href)}
+					<a
+						href={resolve(tab.href)}
+						aria-current={active ? 'page' : undefined}
+						class="border-b-2 px-3 py-3 text-sm font-medium whitespace-nowrap transition-colors {active
+							? 'border-gold text-gold'
+							: 'border-transparent text-neutral-400 hover:text-neutral-200'}"
+					>
+						{t(tab.labelKey)}
+					</a>
+				{/each}
+			</ScrollTabs>
 		</div>
 	</nav>
 
 	{@render children()}
 </div>
-
-<style>
-	/* No scrollbar anywhere; swipe and wheel still scroll. */
-	.admin-tabs {
-		scrollbar-width: none;
-		-ms-overflow-style: none;
-		-webkit-overflow-scrolling: touch;
-		overscroll-behavior-x: contain;
-		scroll-behavior: smooth;
-	}
-	.admin-tabs::-webkit-scrollbar {
-		display: none;
-	}
-	/* Mouse and trackpad (no touch): fade the edge with more tabs behind it. */
-	@media (hover: hover) and (pointer: fine) {
-		.admin-tabs {
-			-webkit-mask-image: var(--tabs-mask);
-			mask-image: var(--tabs-mask);
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.admin-tabs {
-			scroll-behavior: auto;
-		}
-	}
-</style>

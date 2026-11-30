@@ -256,13 +256,13 @@
 							<div class="min-w-0">
 								<div class="flex items-center gap-2">
 									<span class="font-medium text-neutral-100">{library.name}</span>
+									{#if library.subtitle}<span class="text-xs text-gold/70" data-testid="library-subtitle">{library.subtitle}</span>{/if}
 									<span class="rounded-full bg-white/10 px-2 py-0.5 text-xs text-neutral-400">
-										{library.library_type === 'movies'
-											? t('admin.library_type_movies')
-											: library.library_type === 'live_tv'
-												? t('admin.library_type_live_tv')
-												: t('admin.library_type_tv_shows')}
+										{t(`admin.library_type_${library.library_type}`)}
 									</span>
+									{#if library.item_count !== undefined}
+										<span class="text-xs text-neutral-500 tabular-nums" data-testid="library-count">{t(`admin.item_count.${library.library_type}`, { n: library.item_count })}</span>
+									{/if}
 								</div>
 								<!-- Faza 25: one line per folder (a library can span disks). -->
 								{#each library.root_paths as path (path)}

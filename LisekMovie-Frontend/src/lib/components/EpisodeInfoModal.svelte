@@ -7,6 +7,7 @@
   closes it.
 -->
 <script lang="ts">
+	import { lockScroll } from './Modal.svelte';
 	import { resolve } from '$app/paths';
 	import { getLocale, t } from '$lib/i18n';
 	import { imageUrl } from '$lib/media/api';
@@ -81,6 +82,9 @@
 	const playHref = $derived(
 		resolve('/watch/[id]', { id: episode.id }) + (details ? watchQuery({ audio, subtitle }) : '')
 	);
+
+	// Faza 29: the page behind does not scroll while this is open.
+	$effect(() => lockScroll());
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
@@ -94,7 +98,7 @@
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="episode-info-title"
-		class="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-y-auto rounded-lg border border-white/10 bg-surface text-neutral-100"
+		class="flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-y-auto overscroll-contain rounded-lg border border-white/10 bg-surface text-neutral-100"
 		use:navScope={{ autofocus: true }}
 	>
 		<div class="relative aspect-video w-full shrink-0 overflow-hidden bg-black">

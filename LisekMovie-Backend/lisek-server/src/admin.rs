@@ -164,6 +164,11 @@ pub struct LibraryResponse {
     /// Faza 28: a short line under the name, or none.
     pub subtitle: Option<String>,
     pub subtitle_in_nav: bool,
+    /// Faza 29: what the library holds, counted in its own table (films
+    /// and episodes, tracks, audiobooks, e-books, channels). Only the list
+    /// fills it in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item_count: Option<i64>,
 }
 
 impl From<lisek_core::Library> for LibraryResponse {
@@ -177,6 +182,7 @@ impl From<lisek_core::Library> for LibraryResponse {
             save_metadata_in_media_folder: library.save_metadata_in_media_folder,
             subtitle: library.subtitle,
             subtitle_in_nav: library.subtitle_in_nav,
+            item_count: None,
         }
     }
 }
@@ -208,7 +214,16 @@ pub async fn list_libraries(
     let libraries = lisek_db::list_libraries(&pool)
         .await
         .map_err(map_db_error)?;
-    Ok(Json(libraries.into_iter().map(Into::into).collect()))
+    let counts = lisek_db::library_item_counts(&pool).await.map_err(map_db_error)?;
+    Ok(Json(
+        libraries
+            .into_iter()
+            .map(|library| {
+                let count = counts.get(&library.id).copied().unwrap_or(0);
+                LibraryResponse { item_count: Some(count), ..library.into() }
+            })
+            .collect(),
+    ))
 }
 
 /// Most self-hosters expect provider-downloaded images to live alongside

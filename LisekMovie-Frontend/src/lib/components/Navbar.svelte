@@ -18,6 +18,7 @@
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import { fetchLibraries, type LibrarySummary } from '$lib/media/api';
 	import LibraryTitle from '$lib/libraries/LibraryTitle.svelte';
+	import ScrollTabs from './ScrollTabs.svelte';
 	import { navScope } from '$lib/spatial/spatial';
 	import logoText from '$lib/assets/logo_text.svg';
 	import Icon from './Icon.svelte';
@@ -193,19 +194,19 @@
 			<img src={logoText} alt="LisekMovie" class="h-9 w-auto md:h-11" />
 		</a>
 
-		<nav
-			class="hidden min-w-0 [scrollbar-width:none] items-center gap-1 overflow-x-auto text-sm whitespace-nowrap md:flex lg:text-[0.95rem]"
-			aria-label={t('nav.main')}
-		>
+		<nav class="hidden min-w-0 text-sm whitespace-nowrap md:flex lg:text-[0.95rem]" aria-label={t('nav.main')}>
+			<ScrollTabs class="items-center gap-1" current={page.url.pathname}>
 			{#each links as link (link.key)}
 				<a
 					href={link.href}
 					aria-current={current(link)}
 					class={NAV_ITEM}
 					title={link.subtitle ? `${link.label} · ${link.subtitle}` : undefined}
-					in:fade={{ duration: 200 }}>{link.label}</a
+					aria-label={link.subtitle ? `${link.label}, ${link.subtitle}` : undefined}
+					in:fade={{ duration: 200 }}><LibraryTitle name={link.label} subtitle={link.subtitle} size="inline" /></a
 				>
 			{/each}
+			</ScrollTabs>
 		</nav>
 	</div>
 
@@ -265,6 +266,7 @@
 				aria-current={current(link)}
 				class={DRAWER_ITEM}
 				data-nav-default={current(link) ? '' : undefined}
+				aria-label={link.subtitle ? `${link.label}, ${link.subtitle}` : undefined}
 				><LibraryTitle name={link.label} subtitle={link.subtitle} size="nav" /></a
 			>
 		{/each}

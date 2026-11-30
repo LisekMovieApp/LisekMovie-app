@@ -304,7 +304,7 @@
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="program-title"
-			class="w-full max-w-lg rounded-2xl border border-white/10 bg-surface p-6"
+			class="w-full max-w-lg rounded-2xl border border-white/10 bg-surface p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain"
 		>
 			<p class="text-xs font-semibold tracking-wider text-gold uppercase">
 				{selected.channel.name}

@@ -19,6 +19,7 @@
 		type LibraryUpdateResult
 	} from '$lib/admin/libraries';
 	import Icon from './Icon.svelte';
+	import Modal from './Modal.svelte';
 	import { MAX_SUBTITLE, cleanSubtitle, subtitleProblem } from '$lib/libraries/types';
 
 	interface Props {
@@ -49,6 +50,14 @@
 	const typed = $derived(rootPaths.map((path) => path.trim()).filter((path) => path !== ''));
 	const invalid = $derived(typed.filter((path) => normalizeRoot(path) === null));
 	const removed = $derived(removedRoots(library.root_paths, typed));
+	/** Faza 29: changed fields — closing by Esc or the backdrop asks first. */
+	const dirty = $derived(
+		name !== library.name ||
+			subtitle !== (library.subtitle ?? '') ||
+			subtitleInNav !== (library.subtitle_in_nav ?? true) ||
+			saveInMediaFolder !== library.save_metadata_in_media_folder ||
+			typed.join('\n') !== library.root_paths.join('\n')
+	);
 
 	function addPath() {
 		rootPaths = [...rootPaths, ''];
@@ -112,24 +121,9 @@
 		'rounded-md border border-neutral-700 bg-black px-3 py-2 text-neutral-100 focus:border-gold';
 </script>
 
-<svelte:window onkeydown={(event) => event.key === 'Escape' && onClose()} />
-
-<div
-	role="presentation"
-	class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-	onclick={(event) => event.target === event.currentTarget && onClose()}
->
-	<div
-		role="dialog"
-		aria-modal="true"
-		aria-labelledby="edit-library-title"
-		class="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-lg border border-white/10 bg-surface p-6"
-	>
-		<h2 id="edit-library-title" class="mb-4 text-lg font-semibold text-neutral-100">
-			{t('admin.edit_library.title')}
-		</h2>
-
-		<form onsubmit={handleSave} class="flex flex-col gap-4">
+<Modal title={t('admin.edit_library.title')} titleId="edit-library-title" size="xl" {dirty} busy={saving} onclose={onClose} onsubmit={handleSave}>
+	<div class="grid gap-x-8 gap-y-4 lg:grid-cols-2">
+		<div class="flex flex-col gap-4">
 			<label class="flex flex-col gap-1 text-sm text-neutral-300">
 				{t('admin.library_name_label')}
 				<input type="text" maxlength="200" bind:value={name} class={input} />
@@ -145,6 +139,8 @@
 			</label>
 			<p class="text-xs text-neutral-500">{t('admin.edit_library.type_fixed', { type: t(`admin.library_type_${library.library_type}`) })}</p>
 
+		</div>
+		<div class="flex flex-col gap-4">
 			{#if !liveTv}
 				<fieldset class="flex flex-col gap-1 text-sm text-neutral-300">
 					<legend>{t('admin.root_paths_label')}</legend>
@@ -212,6 +208,9 @@
 				<p role="alert" class="text-sm text-red-400">{t(errorKey)}</p>
 			{/if}
 
+		</div>
+	</div>
+	{#snippet footer()}
 			<div class="flex justify-end gap-2">
 				<button
 					type="button"
@@ -229,6 +228,5 @@
 					{saving ? t('admin.saving') : t('admin.save')}
 				</button>
 			</div>
-		</form>
-	</div>
-</div>
+	{/snippet}
+</Modal>

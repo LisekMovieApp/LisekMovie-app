@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
 	import { t } from '$lib/i18n';
+	import Modal from '$lib/components/Modal.svelte';
 	import {
 		QUALITIES,
 		TEMPLATES,
@@ -104,17 +105,14 @@
 		}
 	}
 
+	const dirty = $derived(name.trim() !== '' || number.trim() !== '' || source !== null);
+
 	const field = 'rounded-md border border-neutral-700 bg-black px-3 py-2 text-sm text-neutral-100 focus:border-gold';
 	const button = 'rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 hover:border-gold-dim disabled:opacity-50';
 </script>
 
-<div class="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()}>
-	<div class="w-full max-w-2xl rounded-xl border border-white/10 bg-base p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
-		<div class="flex items-center justify-between gap-3">
-			<h2 id="wizard-title" class="text-xl font-semibold text-neutral-100">{t('tv_admin.wizard_title')}</h2>
-			<button type="button" class="text-sm text-neutral-400 hover:text-gold" onclick={onclose}>{t('tv_admin.cancel')}</button>
-		</div>
-		<ol class="mt-3 flex flex-wrap gap-2 text-xs" aria-label={t('tv_admin.wizard_steps')}>
+<Modal title={t('tv_admin.wizard_title')} titleId="wizard-title" size="lg" {dirty} {busy} onclose={onclose}>
+		<ol class="flex flex-wrap gap-2 text-xs" aria-label={t('tv_admin.wizard_steps')}>
 			{#each STEPS as s, i (s)}
 				<li class="rounded-full px-3 py-1 {i === step ? 'bg-gold text-black' : i < step ? 'bg-white/10 text-neutral-200' : 'bg-white/5 text-neutral-500'}">
 					{t(`tv_admin.wizard_step.${s}`)}
@@ -221,7 +219,8 @@
 			{/if}
 		</div>
 
-		<div class="mt-4 flex justify-between gap-2">
+		{#snippet footer()}
+		<div class="flex justify-between gap-2">
 			<button type="button" class={button} disabled={step === 0 || busy} onclick={() => (step -= 1)}>{t('tv_admin.wizard_back')}</button>
 			{#if step < STEPS.length - 1}
 				<button type="button" class="rounded-md bg-gold px-4 py-2 text-sm font-medium text-black disabled:opacity-50" disabled={!canGoOn} onclick={() => (step += 1)}>
@@ -233,5 +232,5 @@
 				</button>
 			{/if}
 		</div>
-	</div>
-</div>
+		{/snippet}
+</Modal>

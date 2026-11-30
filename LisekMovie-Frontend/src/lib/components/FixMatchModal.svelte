@@ -8,6 +8,7 @@
   the artwork and locks the item, so later scans keep the fix.
 -->
 <script lang="ts">
+	import { lockScroll } from './Modal.svelte';
 	import { onMount } from 'svelte';
 	import { t } from '$lib/i18n';
 	import { getSessionCookieClientSide } from '$lib/auth';
@@ -162,6 +163,9 @@
 	});
 
 	const key = (c: ProviderCandidate) => `${c.provider}:${c.provider_id}`;
+
+	// Faza 29: the page behind does not scroll while this is open.
+	$effect(() => lockScroll());
 </script>
 
 <svelte:window onkeydown={keydown} />
@@ -175,7 +179,7 @@
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="fix-match-title"
-		class="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-lg border border-white/10 bg-surface text-neutral-100"
+		class="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col rounded-lg border border-white/10 bg-surface text-neutral-100"
 		use:navScope={{ autofocus: true }}
 	>
 		<div class="border-b border-white/10 p-5">
@@ -235,7 +239,7 @@
 			</p>
 		</div>
 
-		<div class="min-h-40 flex-1 overflow-y-auto p-5">
+		<div class="min-h-40 flex-1 overflow-y-auto overscroll-contain p-5">
 			{#if errorKey}
 				<p role="alert" class="mb-3 rounded bg-red-950/40 p-3 text-sm text-red-200">
 					{t(errorKey)}

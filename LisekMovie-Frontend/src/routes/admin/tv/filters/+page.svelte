@@ -8,6 +8,7 @@
 	import { t } from '$lib/i18n';
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import { fetchLibraries, type Library } from '$lib/admin/libraries';
+	import { libraryLabel } from '$lib/libraries/types';
 	import {
 		blankFilter,
 		deleteFilter,
@@ -44,7 +45,7 @@
 		try {
 			const [list, libs] = await Promise.all([fetchFilters(token), fetchLibraries(token).catch(() => [] as Library[])]);
 			filters = list as Saved[];
-			libraries = libs.filter((l) => l.library_type === 'movies' || l.library_type === 'tv_shows');
+			libraries = libs.filter((l) => l.library_type === 'movies' || l.library_type === 'tv_shows' || l.library_type === 'concerts');
 			loadFailed = false;
 			for (const f of filters) void refreshPreview(f.id);
 		} catch {
@@ -197,7 +198,7 @@
 									checked={(form.library_ids ?? []).includes(library.id)}
 									onchange={() => form && (form.library_ids = toggle(form.library_ids ?? [], library.id))}
 								/>
-								{library.name}
+								{libraryLabel(library)}
 							</label>
 						{:else}
 							<span class="text-xs text-neutral-500">{t('tv_admin.filter_no_libraries')}</span>

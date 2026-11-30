@@ -17,6 +17,7 @@
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import { createLibrary, type Library, type LibraryType } from '$lib/admin/libraries';
 	import Icon from '$lib/components/Icon.svelte';
+	import Modal from '$lib/components/Modal.svelte';
 	import { LIBRARY_TYPES, MAX_SUBTITLE, cleanSubtitle, subtitleProblem } from '$lib/libraries/types';
 
 	interface Props {
@@ -102,33 +103,15 @@
 		}
 	}
 
-	function handleBackdropKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') onClose();
-	}
-
-	function handleBackdropClick(event: MouseEvent) {
-		if (event.target === event.currentTarget) onClose();
-	}
+	/** Faza 29: anything typed — closing by Esc or the backdrop asks first. */
+	const dirty = $derived(
+		name.trim() !== '' || subtitle.trim() !== '' || libraryType !== 'movies' || rootPaths.some((p) => p.trim() !== '') || m3uUrl.trim() !== '' || xmltvUrl.trim() !== ''
+	);
 </script>
 
-<svelte:window onkeydown={handleBackdropKeydown} />
-
-<div
-	role="presentation"
-	class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-	onclick={handleBackdropClick}
->
-	<div
-		role="dialog"
-		aria-modal="true"
-		aria-labelledby="add-library-title"
-		class="w-full max-w-md rounded-lg border border-white/10 bg-surface p-6"
-	>
-		<h2 id="add-library-title" class="mb-4 text-lg font-semibold text-neutral-100">
-			{t('admin.add_library')}
-		</h2>
-
-		<form onsubmit={handleSave} class="flex flex-col gap-3">
+<Modal title={t('admin.add_library')} titleId="add-library-title" size="xl" {dirty} busy={saving} onclose={onClose} onsubmit={handleSave}>
+	<div class="grid gap-x-8 gap-y-3 lg:grid-cols-2">
+		<div class="flex flex-col gap-3">
 			<label class="flex flex-col gap-1 text-sm text-neutral-300">
 				{t('admin.library_name_label')}
 				<input
@@ -176,6 +159,8 @@
 				<span class="text-xs text-neutral-500">{t('admin.library_type_fixed')}</span>
 			</fieldset>
 
+		</div>
+		<div class="flex flex-col gap-3">
 			{#if isLiveTv}
 				<label class="flex flex-col gap-1 text-sm text-neutral-300">
 					{t('admin.livetv.m3u_label')}
@@ -251,7 +236,10 @@
 				<p class="text-sm text-red-400">{t(errorKey)}</p>
 			{/if}
 
-			<div class="mt-2 flex justify-end gap-2">
+		</div>
+	</div>
+	{#snippet footer()}
+			<div class="flex justify-end gap-2">
 				<button
 					type="button"
 					disabled={saving}
@@ -268,6 +256,5 @@
 					{saving ? t('admin.creating') : t('admin.save')}
 				</button>
 			</div>
-		</form>
-	</div>
-</div>
+	{/snippet}
+</Modal>

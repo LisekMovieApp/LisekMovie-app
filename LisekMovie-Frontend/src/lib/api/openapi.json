@@ -15762,6 +15762,14 @@
             "type": "string",
             "format": "uuid"
           },
+          "item_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Faza 29: what the library holds, counted in its own table (films\nand episodes, tracks, audiobooks, e-books, channels). Only the list\nfills it in."
+          },
           "library_type": {
             "type": "string"
           },

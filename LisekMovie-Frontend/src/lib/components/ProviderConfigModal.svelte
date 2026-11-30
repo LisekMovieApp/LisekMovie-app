@@ -6,6 +6,7 @@
   `set_provider_key`), so this modal only ever writes, never reads, one.
 -->
 <script lang="ts">
+	import { lockScroll } from './Modal.svelte';
 	import { t } from '$lib/i18n';
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import {
@@ -85,6 +86,9 @@
 	function handleBackdropClick(event: MouseEvent) {
 		if (event.target === event.currentTarget) onClose();
 	}
+
+	// Faza 29: the page behind does not scroll while this is open.
+	$effect(() => lockScroll());
 </script>
 
 <svelte:window onkeydown={handleBackdropKeydown} />
@@ -103,7 +107,7 @@
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="provider-config-title"
-		class="w-full max-w-sm rounded-lg border border-white/10 bg-surface p-6"
+		class="w-full max-w-sm rounded-lg border border-white/10 bg-surface p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain"
 	>
 		<h2 id="provider-config-title" class="mb-2 text-lg font-semibold text-neutral-100">
 			{t('admin.config_modal_title', { provider: provider.display_name })}

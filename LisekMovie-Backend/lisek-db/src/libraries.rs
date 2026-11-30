@@ -338,3 +338,21 @@ pub async fn move_library(
 
     Ok(())
 }
+
+/// Faza 29: how many items each library holds, counted in the table of
+/// its type: films and episodes (video types), tracks, audiobooks,
+/// e-books, IPTV channels.
+pub async fn library_item_counts(pool: &PgPool) -> Result<std::collections::HashMap<Uuid, i64>, DbError> {
+    let rows: Vec<(Uuid, i64)> = sqlx::query_as(
+        "SELECT l.id, CASE l.library_type \
+             WHEN 'music' THEN (SELECT count(*) FROM music_tracks t WHERE t.library_id = l.id) \
+             WHEN 'audiobooks' THEN (SELECT count(*) FROM audiobooks b WHERE b.library_id = l.id) \
+             WHEN 'ebooks' THEN (SELECT count(*) FROM ebooks b WHERE b.library_id = l.id) \
+             WHEN 'live_tv' THEN (SELECT count(*) FROM live_channels c WHERE c.library_id = l.id) \
+             ELSE (SELECT count(*) FROM media_items m WHERE m.library_id = l.id AND m.item_type IN ('movie', 'episode')) END \
+         FROM libraries l",
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().collect())
+}

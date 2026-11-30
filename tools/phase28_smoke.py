@@ -128,6 +128,9 @@ def check_music_audiobooks_ebooks(request, ok_json, sql, token, other_token, roo
     assert sql(f"SELECT library_type FROM libraries WHERE id = '{lib['id']}'") == "music", "the type cannot change"
     try:
         scan(request, ok_json, token, lib["id"])
+        # Faza 29: the admin list counts tracks for a music library.
+        admin_row = next(l for l in ok_json("/api/admin/libraries", token=token) if l["id"] == lib["id"])
+        assert admin_row["item_count"] == 6, admin_row
         albums = ok_json(f"/api/music/{lib['id']}/albums", token=token)
         by = {a["title"]: a for a in albums}
         assert set(by) == {"Tata Kazika", "Przeboje 80", "luzem"}, by.keys()
@@ -215,6 +218,7 @@ def check_music_audiobooks_ebooks(request, ok_json, sql, token, other_token, roo
     try:
         scan(request, ok_json, token, alib["id"])
         listed = {b["title"]: b for b in ok_json(f"/api/audiobooks/{alib['id']}/books", token=token)}
+        assert next(l for l in ok_json("/api/admin/libraries", token=token) if l["id"] == alib["id"])["item_count"] == 2
         assert set(listed) == {"Ostatnie życzenie", "Solaris"}, listed.keys()
         wiedzmin = ok_json(f"/api/audiobooks/books/{listed['Ostatnie życzenie']['id']}", token=token)
         assert [c["title"] for c in wiedzmin["chapters"]] == ["Rozdział 1", "Rozdział 2", "Rozdział 10"], wiedzmin["chapters"]

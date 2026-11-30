@@ -57,7 +57,9 @@
 		"menu": "Menu",
 		"close_menu": "Close menu",
 		"main": "Main navigation",
-		"live_tv": "Live TV"
+		"live_tv": "Live TV",
+		"scroll_left": "Scroll tabs left",
+		"scroll_right": "Scroll tabs right"
 	},
 	"home": {
 		"play": "Play",
@@ -443,7 +445,16 @@
 			"ebooks": "EPUB, PDF, comics and other books with a reader in the browser.",
 			"live_tv": "Channels from an M3U list and an XMLTV guide."
 		},
-		"library_type_fixed": "The type cannot be changed once the library exists."
+		"library_type_fixed": "The type cannot be changed once the library exists.",
+		"item_count": {
+			"movies": "items: {n}",
+			"tv_shows": "items: {n}",
+			"concerts": "concerts: {n}",
+			"music": "tracks: {n}",
+			"audiobooks": "audiobooks: {n}",
+			"ebooks": "e-books: {n}",
+			"live_tv": "channels: {n}"
+		}
 	},
 	"errors": {
 		"database_connection_failed": "Couldn't connect to the database. Check the connection details and try again.",
@@ -2203,5 +2214,11 @@
 			"not_readable": "This format cannot be read in the browser. Download the original.",
 			"no_pages": "This comic has no pages."
 		}
+	},
+	"dialog": {
+		"close": "Close",
+		"discard_question": "You have unsaved changes. Close without saving?",
+		"discard": "Close without saving",
+		"keep_editing": "Keep editing"
 	}
 }

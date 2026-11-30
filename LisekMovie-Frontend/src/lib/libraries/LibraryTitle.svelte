@@ -1,14 +1,15 @@
 <!--
   Faza 28 — a library's name with its optional subtitle under it ("Filmy" /
   "Anime"). The subtitle is small and muted, with a faint accent; with no
-  subtitle nothing is rendered and the layout stays as it was.
+  subtitle nothing is rendered and the layout stays as it was. `inline`
+  (Faza 29) keeps both on one line for the low top navigation bar.
 -->
 <script lang="ts">
 	let {
 		name,
 		subtitle = null,
 		size = 'page'
-	}: { name: string; subtitle?: string | null; size?: 'page' | 'nav' | 'card' } = $props();
+	}: { name: string; subtitle?: string | null; size?: 'page' | 'nav' | 'card' | 'inline' } = $props();
 
 	const text = $derived((subtitle ?? '').trim());
 </script>
@@ -22,6 +23,14 @@
 			</p>
 		{/if}
 	</div>
+{:else if size === 'inline'}
+	<!-- Faza 29: one line for the top bar — the name, then a small muted subtitle. -->
+	<span class="inline-flex min-w-0 items-baseline gap-1.5">
+		<span>{name}</span>
+		{#if text}
+			<span class="max-w-[9rem] truncate text-[0.7rem] font-normal tracking-wide text-gold/70" data-testid="library-subtitle">{text}</span>
+		{/if}
+	</span>
 {:else}
 	<span class="flex min-w-0 flex-col">
 		<span class="truncate">{name}</span>

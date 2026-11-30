@@ -5014,6 +5014,13 @@ export interface components {
         LibraryResponse: {
             /** Format: uuid */
             id: string;
+            /**
+             * Format: int64
+             * @description Faza 29: what the library holds, counted in its own table (films
+             *     and episodes, tracks, audiobooks, e-books, channels). Only the list
+             *     fills it in.
+             */
+            item_count?: number | null;
             library_type: string;
             name: string;
             root_paths: string[];

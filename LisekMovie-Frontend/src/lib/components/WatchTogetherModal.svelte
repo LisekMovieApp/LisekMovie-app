@@ -5,6 +5,7 @@
   shared.
 -->
 <script lang="ts">
+	import { lockScroll } from './Modal.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -58,6 +59,9 @@
 	function onKey(event: KeyboardEvent) {
 		if (event.key === 'Escape') onclose();
 	}
+
+	// Faza 29: the page behind does not scroll while this is open.
+	$effect(() => lockScroll());
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -71,7 +75,7 @@
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="together-title"
-		class="w-full max-w-md rounded-2xl border border-white/10 bg-surface p-6 text-neutral-200 shadow-2xl"
+		class="w-full max-w-md rounded-2xl border border-white/10 bg-surface p-6 text-neutral-200 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain"
 	>
 		<div class="mb-4 flex items-start gap-3">
 			<span class="grid size-11 shrink-0 place-items-center rounded-full bg-gold/15 text-gold">
