@@ -54,7 +54,7 @@ async fn presence_comes_from_recent_requests_and_playback() {
         file_path: PathBuf::from("/media/Film (2020).mkv"),
         title: "Film".into(),
         year: Some(2020),
-        file: FileFacts { size_bytes: Some(1), modified: None },
+        file: FileFacts { size_bytes: Some(1), modified: None }, concert: None
     });
     lisek_db::persist_scan_results(pool, library, &[film]).await.unwrap();
     let item: Uuid = sqlx::query_scalar("SELECT id FROM media_items").fetch_one(pool).await.unwrap();

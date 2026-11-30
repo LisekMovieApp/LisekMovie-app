@@ -24,7 +24,7 @@ fn facts(size: u64, secs: u64) -> FileFacts {
 }
 
 fn movie(path: &str, title: &str, year: i32, f: FileFacts) -> ScanResult {
-    ScanResult::Movie(ScannedMovie { file_path: PathBuf::from(path), title: title.into(), year: Some(year), file: f })
+    ScanResult::Movie(ScannedMovie { file_path: PathBuf::from(path), title: title.into(), year: Some(year), file: f, concert: None })
 }
 
 fn episode(path: &str, show: &str, season: i32, number: i32, f: FileFacts) -> ScanResult {

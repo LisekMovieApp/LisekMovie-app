@@ -121,7 +121,7 @@ async fn episode_fields_survive_a_provider_refresh() {
     assert_eq!(title, "A", "the episode stays in its series");
 
     // A film is not an episode.
-    let movie = ScanResult::Movie(ScannedMovie { file_path: "/m/F (2020).mkv".into(), title: "F".into(), year: Some(2020), file: facts() });
+    let movie = ScanResult::Movie(ScannedMovie { file_path: "/m/F (2020).mkv".into(), title: "F".into(), year: Some(2020), file: facts(), concert: None });
     let films = lisek_db::create_library(pool, "Filmy", "movies", &["/m".into()], false).await.unwrap().id;
     lisek_db::persist_scan_results(pool, films, &[movie]).await.unwrap();
     let film = id_of(pool, "/m/F (2020).mkv").await;

@@ -3,6 +3,8 @@
 	import favicon from '$lib/assets/favicon.svg';
 	import Navbar from '$lib/components/Navbar.svelte';
 	import Toaster from '$lib/components/Toaster.svelte';
+	import PlayerBar from '$lib/player/PlayerBar.svelte';
+	import { player } from '$lib/player/player.svelte';
 	import { page } from '$app/state';
 	import { setLocale } from '$lib/i18n';
 	import { initSpatialNavigation } from '$lib/spatial/spatial';
@@ -51,6 +53,11 @@
 	const watching = $derived(
 		(page.route.id?.startsWith('/watch/') || page.route.id === '/live-tv/[channel]') ?? false
 	);
+
+	// Faza 28: music or an audiobook stops while a video plays.
+	$effect(() => {
+		if (watching) player.pause();
+	});
 </script>
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
@@ -68,4 +75,7 @@
 	/>
 {/if}
 {@render children()}
+{#if data.user && !data.user.must_change_password && !watching}
+	<PlayerBar />
+{/if}
 <Toaster />

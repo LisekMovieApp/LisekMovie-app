@@ -24,9 +24,11 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/i18n';
 	import { getSessionCookieClientSide } from '$lib/auth';
-	import { fetchHomeFeed, type HomeFeed, type MediaItem } from '$lib/media/api';
+	import { fetchHomeFeed, fetchLibraries, type HomeFeed, type LibrarySummary, type MediaItem } from '$lib/media/api';
+	import LibraryTiles from '$lib/libraries/LibraryTiles.svelte';
 	import { fetchMyList, type ListEntry } from '$lib/playback/api';
 	import ContinueRow from '$lib/components/ContinueRow.svelte';
+	import ContinueBooks from '$lib/home/ContinueBooks.svelte';
 	import HeroBanner from '$lib/components/HeroBanner.svelte';
 	import MediaRow from '$lib/components/MediaRow.svelte';
 	import Top10Row from '$lib/components/Top10Row.svelte';
@@ -35,6 +37,7 @@
 	let loadFailed = $state(false);
 	let token = $state('');
 	let continuing: ListEntry[] = $state([]);
+	let libraries: LibrarySummary[] = $state([]);
 
 	/** How many items the hero rotates through. */
 	const HERO_ITEMS = 5;
@@ -48,6 +51,9 @@
 		fetchMyList(sessionToken)
 			.then((entries) => (continuing = entries))
 			.catch(() => (continuing = []));
+		fetchLibraries(sessionToken)
+			.then((list) => (libraries = list))
+			.catch(() => (libraries = []));
 		try {
 			feed = await fetchHomeFeed(sessionToken);
 		} catch {
@@ -81,7 +87,9 @@
 			loaded.recently_added.length === 0 &&
 			loaded.top10.length === 0 &&
 			loaded.recommended.length === 0 &&
-			loaded.popular.length === 0
+			loaded.popular.length === 0 &&
+			// Faza 28: music, audiobook and e-book libraries have no video feed.
+			!libraries.some((l) => l.library_type === 'music' || l.library_type === 'audiobooks' || l.library_type === 'ebooks')
 		);
 	});
 </script>
@@ -118,6 +126,8 @@
 
 		<div class="relative z-10 -mt-20 flex flex-col gap-6 md:-mt-32 md:gap-9">
 			<ContinueRow entries={continuing} {token} />
+			<ContinueBooks {token} listen={libraries.some((l) => l.library_type === 'audiobooks')} read={libraries.some((l) => l.library_type === 'ebooks')} />
+			<LibraryTiles {libraries} />
 			<MediaRow titleKey="home.row_recently_added" items={feed?.recently_added ?? null} {token} />
 			<Top10Row items={feed?.top10 ?? null} {token} />
 			<MediaRow titleKey="home.row_recommended" items={feed?.recommended ?? null} {token} />

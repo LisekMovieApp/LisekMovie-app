@@ -37,7 +37,7 @@ async fn progress_reports_store_resume_viewing_time_and_quality() {
         file: FileFacts {
             size_bytes: Some(1),
             modified: None,
-        },
+        }, concert: None
     });
     lisek_db::persist_scan_results(pool, library, &[film])
         .await

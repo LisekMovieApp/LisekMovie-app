@@ -9,7 +9,7 @@ use lisek_library::LibraryType;
 use crate::{DbError, PgPool};
 
 /// The row shape a `libraries` SELECT comes back as.
-type LibraryRow = (Uuid, String, String, i32, Vec<String>, bool, DateTime<Utc>);
+type LibraryRow = (Uuid, String, String, i32, Vec<String>, bool, DateTime<Utc>, Option<String>, bool);
 
 fn library_from_row(row: LibraryRow) -> Library {
     Library {
@@ -20,6 +20,8 @@ fn library_from_row(row: LibraryRow) -> Library {
         root_paths: row.4,
         save_metadata_in_media_folder: row.5,
         created_at: row.6,
+        subtitle: row.7,
+        subtitle_in_nav: row.8,
     }
 }
 
@@ -49,7 +51,7 @@ pub async fn create_library(
         r#"
         INSERT INTO libraries (name, library_type, sort_order, root_paths, save_metadata_in_media_folder)
         VALUES ($1, $2, $3, $4, $5)
-        RETURNING id, name, library_type, sort_order, root_paths, save_metadata_in_media_folder, created_at
+        RETURNING id, name, library_type, sort_order, root_paths, save_metadata_in_media_folder, created_at, subtitle, subtitle_in_nav
         "#,
     )
     .bind(name)
@@ -67,7 +69,7 @@ pub async fn create_library(
 pub async fn list_libraries(pool: &PgPool) -> Result<Vec<Library>, DbError> {
     let rows = sqlx::query_as::<_, LibraryRow>(
         r#"
-        SELECT id, name, library_type, sort_order, root_paths, save_metadata_in_media_folder, created_at
+        SELECT id, name, library_type, sort_order, root_paths, save_metadata_in_media_folder, created_at, subtitle, subtitle_in_nav
         FROM libraries
         ORDER BY sort_order ASC, name ASC
         "#,
@@ -84,7 +86,7 @@ pub async fn list_libraries(pool: &PgPool) -> Result<Vec<Library>, DbError> {
 pub async fn get_library(pool: &PgPool, library_id: Uuid) -> Result<Option<Library>, DbError> {
     let row = sqlx::query_as::<_, LibraryRow>(
         r#"
-        SELECT id, name, library_type, sort_order, root_paths, save_metadata_in_media_folder, created_at
+        SELECT id, name, library_type, sort_order, root_paths, save_metadata_in_media_folder, created_at, subtitle, subtitle_in_nav
         FROM libraries
         WHERE id = $1
         "#,
@@ -94,6 +96,19 @@ pub async fn get_library(pool: &PgPool, library_id: Uuid) -> Result<Option<Libra
     .await?;
 
     Ok(row.map(library_from_row))
+}
+
+/// Faza 28: a library's subtitle (already trimmed; `None` clears it) and
+/// whether the navigation shows it. `false`: no such library.
+pub async fn set_library_subtitle(pool: &PgPool, library_id: Uuid, subtitle: Option<&str>, in_nav: bool) -> Result<bool, DbError> {
+    Ok(sqlx::query("UPDATE libraries SET subtitle = $2, subtitle_in_nav = $3 WHERE id = $1")
+        .bind(library_id)
+        .bind(subtitle)
+        .bind(in_nav)
+        .execute(pool)
+        .await?
+        .rows_affected()
+        > 0)
 }
 
 /// Deletes a library and, via `ON DELETE CASCADE`, every media item and
@@ -178,7 +193,7 @@ pub async fn update_library(
         r#"
         UPDATE libraries SET name = $2, root_paths = $3, save_metadata_in_media_folder = $4
         WHERE id = $1
-        RETURNING id, name, library_type, sort_order, root_paths, save_metadata_in_media_folder, created_at
+        RETURNING id, name, library_type, sort_order, root_paths, save_metadata_in_media_folder, created_at, subtitle, subtitle_in_nav
         "#,
     )
     .bind(library_id)
@@ -211,6 +226,13 @@ pub async fn update_library(
                 .await?
                 .rows_affected();
         }
+        // Faza 28: music, audiobook and e-book rows under the folder.
+        let gone = |file: &str| {
+            removed_roots.iter().any(|root| path_under(file, root)) && !root_paths.iter().any(|root| path_under(file, root))
+        };
+        removed_items += crate::music::remove_paths(&mut tx, library_id, &gone).await?;
+        removed_items += crate::audiobooks::remove_paths(&mut tx, library_id, &gone).await?;
+        removed_items += crate::ebooks::remove_paths(&mut tx, library_id, &gone).await?;
     }
     tx.commit().await?;
     Ok(Some(LibraryUpdate {

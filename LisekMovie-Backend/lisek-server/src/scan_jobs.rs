@@ -160,22 +160,22 @@ async fn wait_for_work(state: &SharedState) {
 }
 
 /// The in-memory job plus throttled persistence and broadcasting.
-struct Progress<'a> {
-    state: &'a SharedState,
-    pool: &'a PgPool,
-    job: ScanJob,
+pub(crate) struct Progress<'a> {
+    pub(crate) state: &'a SharedState,
+    pub(crate) pool: &'a PgPool,
+    pub(crate) job: ScanJob,
     last_flush: Instant,
 }
 
 impl Progress<'_> {
-    async fn phase(&mut self, phase: &str, total: usize) {
+    pub(crate) async fn phase(&mut self, phase: &str, total: usize) {
         self.job.phase = phase.to_owned();
         self.job.phase_done = 0;
         self.job.phase_total = clamp(total);
         self.flush().await;
     }
 
-    async fn tick(&mut self, done: usize) {
+    pub(crate) async fn tick(&mut self, done: usize) {
         self.job.phase_done = clamp(done);
         if self.last_flush.elapsed() >= PROGRESS_INTERVAL {
             self.flush().await;
@@ -288,6 +288,13 @@ async fn execute(progress: &mut Progress<'_>) -> Result<(), String> {
     let library_type = lisek_library::LibraryType::from_db_str(&library.library_type)
         .ok_or("invalid_library_type")?;
     let job_id = progress.job.id;
+    // Faza 28: audio and book libraries have their own scanners.
+    match library_type {
+        lisek_library::LibraryType::Music => return crate::music::scan(progress, &library).await,
+        lisek_library::LibraryType::Audiobooks => return crate::audiobooks::scan(progress, &library).await,
+        lisek_library::LibraryType::Ebooks => return crate::ebooks::scan(progress, &library).await,
+        _ => {}
+    }
 
     // 1. Walk the disk on a blocking thread.
     tracing::info!(%job_id, roots = ?library.root_paths, library_type = %library.library_type, "scan: walking folders");
@@ -347,7 +354,10 @@ async fn execute(progress: &mut Progress<'_>) -> Result<(), String> {
         to_enrich = persisted.enrich_targets.len(),
         "scan: fetching metadata"
     );
-    enrich(progress, &library, &persisted.enrich_targets).await?;
+    // Concerts have no film provider: their name and NFO are the metadata.
+    if library_type != lisek_library::LibraryType::Concerts {
+        enrich(progress, &library, &persisted.enrich_targets).await?;
+    }
 
     // 4. ffprobe for new or changed files.
     tracing::info!(%job_id, to_probe = persisted.probe_targets.len(), "scan: analysing streams (ffprobe)");

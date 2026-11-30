@@ -252,6 +252,10 @@ pub struct PublicLibraryResponse {
     pub id: Uuid,
     pub name: String,
     pub library_type: String,
+    /// Faza 28: a short line under the name, or none.
+    pub subtitle: Option<String>,
+    /// Whether the side navigation shows the subtitle.
+    pub subtitle_in_nav: bool,
 }
 
 impl From<lisek_core::Library> for PublicLibraryResponse {
@@ -260,6 +264,8 @@ impl From<lisek_core::Library> for PublicLibraryResponse {
             id: library.id,
             name: library.name,
             library_type: library.library_type,
+            subtitle: library.subtitle,
+            subtitle_in_nav: library.subtitle_in_nav,
         }
     }
 }

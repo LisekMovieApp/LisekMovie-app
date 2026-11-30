@@ -8,10 +8,16 @@ import type { MediaItem } from './api';
 type Raw = components['schemas']['SearchResponse'];
 export type EpisodeResult = components['schemas']['EpisodeSearchResult'];
 export type PersonResult = components['schemas']['PersonSearchResult'];
-export type SearchResults = Omit<Raw, 'movies' | 'series' | 'collections'> & {
+export type SearchResults = Omit<Raw, 'movies' | 'series' | 'collections' | 'artists' | 'albums' | 'tracks' | 'audiobooks' | 'ebooks'> & {
 	movies: MediaItem[];
 	series: MediaItem[];
 	collections: MediaItem[];
+	// Faza 28: music, audiobook and e-book libraries.
+	artists?: Raw['artists'];
+	albums?: Raw['albums'];
+	tracks?: Raw['tracks'];
+	audiobooks?: Raw['audiobooks'];
+	ebooks?: Raw['ebooks'];
 };
 
 /** The server answers shorter queries with empty groups: not worth asking. */
@@ -45,7 +51,12 @@ export function hasResults(results: SearchResults | null): boolean {
 			results.series.length +
 			results.episodes.length +
 			results.people.length +
-			results.collections.length >
+			results.collections.length +
+			(results.artists?.length ?? 0) +
+			(results.albums?.length ?? 0) +
+			(results.tracks?.length ?? 0) +
+			(results.audiobooks?.length ?? 0) +
+			(results.ebooks?.length ?? 0) >
 			0
 	);
 }

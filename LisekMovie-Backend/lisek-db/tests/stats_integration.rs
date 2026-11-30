@@ -85,7 +85,7 @@ async fn statistics_over_known_sessions() {
             file_path: PathBuf::from(format!("/m/{i}.mkv")),
             title: title.into(),
             year: Some(2000 + i),
-            file: facts(),
+            file: facts(), concert: None
         })
     };
     lisek_db::persist_scan_results(pool, films, &[movie(9, "Koralina"), movie(13, "Turbo")])

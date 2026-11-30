@@ -29,7 +29,7 @@ fn movie(i: usize, title: &str) -> ScanResult {
         file_path: PathBuf::from(format!("/media/m{i}.mkv")),
         title: title.into(),
         year: Some(2000 + i as i32),
-        file: facts(),
+        file: facts(), concert: None
     })
 }
 

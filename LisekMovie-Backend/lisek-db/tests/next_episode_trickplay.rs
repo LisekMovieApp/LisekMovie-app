@@ -67,7 +67,7 @@ async fn next_episode_follows_season_and_episode_order() {
         file: FileFacts {
             size_bytes: Some(1),
             modified: None,
-        },
+        }, concert: None
     });
     lisek_db::persist_scan_results(pool, films, &[movie])
         .await
@@ -127,7 +127,7 @@ async fn trickplay_candidates_follow_file_changes_and_failures() {
         file: FileFacts {
             size_bytes: Some(10),
             modified: None,
-        },
+        }, concert: None
     });
     lisek_db::persist_scan_results(pool, films, &[movie])
         .await

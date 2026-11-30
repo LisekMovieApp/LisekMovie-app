@@ -44,6 +44,7 @@
 	import { endsAt, formatClock } from '$lib/player/format';
 	import { loadPreferences } from '$lib/player/preferences';
 	import type { MediaState } from '$lib/playback/api';
+	import ConcertPanel from '$lib/concerts/ConcertPanel.svelte';
 
 	const itemId = $derived(page.params.id ?? '');
 
@@ -492,6 +493,9 @@
 							<p class="text-sm leading-relaxed text-neutral-300 md:text-[0.95rem] md:leading-7">
 								{item.overview}
 							</p>
+						{/if}
+						{#if token && isMovie}
+							<ConcertPanel itemId={item.id} {token} admin={!!page.data.user?.is_admin} />
 						{/if}
 					</div>
 

@@ -39,7 +39,7 @@ async fn movie(pool: &PgPool, library_id: Uuid, title: &str, year: i32) -> Uuid 
             file_path: PathBuf::from(&path),
             title: title.into(),
             year: Some(year),
-            file: facts(),
+            file: facts(), concert: None
         })],
     )
     .await

@@ -28,7 +28,7 @@ use crate::openapi::ApiDoc;
 use crate::state::SharedState;
 use crate::{
     admin, api_keys, auth, iptv, browser_notifications, collections, details, download, editor, games, hardware, identify, livetv, logging, media,
-    notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users,
+    notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks,
 };
 
 #[derive(serde::Serialize, utoipa::ToSchema)]
@@ -154,6 +154,45 @@ fn user() -> OpenApiRouter<SharedState> {
         .routes(routes!(tvwatch::logo))
         .routes(routes!(tvwatch::play))
         .routes(routes!(tvwatch::stop))
+        // Faza 28: concerts, music, audiobooks, ebooks, audiobooks, e-books.
+        .routes(routes!(concerts::list))
+        .routes(routes!(concerts::detail))
+        .routes(routes!(music::artists))
+        .routes(routes!(music::albums))
+        .routes(routes!(music::tracks))
+        .routes(routes!(music::genres))
+        .routes(routes!(music::album))
+        .routes(routes!(music::cover))
+        .routes(routes!(music::artist))
+        .routes(routes!(music::stream))
+        .routes(routes!(music::lyrics))
+        .routes(routes!(music::like))
+        .routes(routes!(music::liked))
+        .routes(routes!(music::lookup))
+        .routes(routes!(music::playlists, music::create_playlist))
+        .routes(routes!(music::playlist, music::update_playlist, music::delete_playlist))
+        .routes(routes!(music::add_to_playlist))
+        .routes(routes!(audiobooks::books))
+        .routes(routes!(audiobooks::book))
+        .routes(routes!(audiobooks::cover))
+        .routes(routes!(audiobooks::stream))
+        .routes(routes!(audiobooks::progress))
+        .routes(routes!(audiobooks::add_bookmark))
+        .routes(routes!(audiobooks::update_bookmark, audiobooks::delete_bookmark))
+        .routes(routes!(audiobooks::continue_listening))
+        .routes(routes!(ebooks::books))
+        .routes(routes!(ebooks::book))
+        .routes(routes!(ebooks::cover))
+        .routes(routes!(ebooks::download))
+        .routes(routes!(ebooks::content))
+        .routes(routes!(ebooks::convert))
+        .routes(routes!(ebooks::pages))
+        .routes(routes!(ebooks::page))
+        .routes(routes!(ebooks::progress))
+        .routes(routes!(ebooks::add_annotation))
+        .routes(routes!(ebooks::update_annotation, ebooks::delete_annotation))
+        .routes(routes!(ebooks::continue_reading))
+        .routes(routes!(ebooks::tools))
 }
 
 fn admin() -> OpenApiRouter<SharedState> {
@@ -221,6 +260,9 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(tv::upload_logo, tv::delete_logo))
         .routes(routes!(tv::set_watermark))
         .routes(routes!(tv::set_bumpers))
+        .routes(routes!(concerts::edit))
+        .routes(routes!(audiobooks::edit))
+        .routes(routes!(ebooks::edit))
         .routes(routes!(tv::set_timeshift))
         .routes(routes!(tvport::export_channel))
         .routes(routes!(tvport::import_channel))

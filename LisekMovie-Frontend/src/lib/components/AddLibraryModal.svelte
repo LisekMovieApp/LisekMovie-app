@@ -16,6 +16,8 @@
 	import { t } from '$lib/i18n';
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import { createLibrary, type Library, type LibraryType } from '$lib/admin/libraries';
+	import Icon from '$lib/components/Icon.svelte';
+	import { LIBRARY_TYPES, MAX_SUBTITLE, cleanSubtitle, subtitleProblem } from '$lib/libraries/types';
 
 	interface Props {
 		onClose: () => void;
@@ -28,6 +30,9 @@
 
 	let name = $state('');
 	let libraryType = $state<LibraryType>('movies');
+	/** Faza 28: an optional line under the name, and whether the navigation shows it. */
+	let subtitle = $state('');
+	let subtitleInNav = $state(true);
 	let rootPaths = $state<string[]>(['']);
 	// Matches the backend's own default (see the Faza 5 round-2 migration
 	// and `CreateLibraryRequest`'s serde default) — most self-hosters
@@ -59,6 +64,11 @@
 			errorKey = 'admin.name_empty';
 			return;
 		}
+		const badSubtitle = subtitleProblem(subtitle);
+		if (badSubtitle) {
+			errorKey = badSubtitle;
+			return;
+		}
 		if (isLiveTv && !m3uUrl.trim()) {
 			errorKey = 'admin.livetv.m3u_empty';
 			return;
@@ -80,7 +90,8 @@
 				libraryType,
 				isLiveTv ? [] : trimmedPaths,
 				saveMetadataInMediaFolder,
-				isLiveTv ? { m3u_url: m3uUrl.trim(), xmltv_url: xmltvUrl.trim() || null } : null
+				isLiveTv ? { m3u_url: m3uUrl.trim(), xmltv_url: xmltvUrl.trim() || null } : null,
+				{ subtitle: cleanSubtitle(subtitle), subtitle_in_nav: subtitleInNav }
 			);
 			onCreated(library);
 			onClose();
@@ -129,16 +140,41 @@
 			</label>
 
 			<label class="flex flex-col gap-1 text-sm text-neutral-300">
-				{t('admin.library_type_label')}
-				<select
-					bind:value={libraryType}
+				{t('admin.subtitle_label')}
+				<input
+					type="text"
+					bind:value={subtitle}
+					maxlength={MAX_SUBTITLE}
+					placeholder={t('admin.subtitle_placeholder')}
 					class="rounded-md border border-neutral-700 bg-black px-3 py-2 text-neutral-100 focus:border-gold"
-				>
-					<option value="movies">{t('admin.library_type_movies')}</option>
-					<option value="tv_shows">{t('admin.library_type_tv_shows')}</option>
-					<option value="live_tv">{t('admin.library_type_live_tv')}</option>
-				</select>
+				/>
+				<span class="text-xs text-neutral-500">{t('admin.subtitle_hint')}</span>
 			</label>
+			<label class="flex items-center gap-2 text-sm text-neutral-300">
+				<input type="checkbox" bind:checked={subtitleInNav} />
+				{t('admin.subtitle_in_nav')}
+			</label>
+
+			<fieldset class="flex flex-col gap-2 text-sm text-neutral-300">
+				<legend class="mb-1">{t('admin.library_type_label')}</legend>
+				<div class="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t('admin.library_type_label')}>
+					{#each LIBRARY_TYPES as kind (kind.type)}
+						<label
+							class="flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors {libraryType === kind.type
+								? 'border-gold bg-white/5'
+								: 'border-neutral-700 hover:border-gold-dim'}"
+						>
+							<input type="radio" name="library-type" value={kind.type} bind:group={libraryType} class="sr-only" />
+							<Icon name={kind.icon} class="mt-0.5 size-5 shrink-0 text-gold" />
+							<span class="flex flex-col">
+								<span class="font-medium text-neutral-100">{t(`admin.library_type_${kind.type}`)}</span>
+								<span class="text-xs text-neutral-400">{t(`admin.library_type_hint.${kind.type}`)}</span>
+							</span>
+						</label>
+					{/each}
+				</div>
+				<span class="text-xs text-neutral-500">{t('admin.library_type_fixed')}</span>
+			</fieldset>
 
 			{#if isLiveTv}
 				<label class="flex flex-col gap-1 text-sm text-neutral-300">

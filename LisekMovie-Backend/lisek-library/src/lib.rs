@@ -13,8 +13,8 @@ pub mod scanner;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-pub use naming::{EpisodePathContext, ParsedEpisode, ParsedMovie, parse_episode, parse_movie_name};
-pub use scanner::{ScannedFile, scan_paths, scan_paths_with_progress};
+pub use naming::{EpisodePathContext, ParsedConcert, ParsedEpisode, ParsedMovie, apply_nfo, parse_concert, parse_episode, parse_movie_name};
+pub use scanner::{AUDIO_EXTENSIONS, BOOK_EXTENSIONS, ScannedFile, file_extension, scan_paths, scan_paths_with_progress, walk_files};
 
 /// Which parser a library's files should go through. Mirrors the
 /// `libraries.library_type` column — `"movies"` / `"tv_shows"` are this
@@ -25,21 +25,61 @@ pub use scanner::{ScannedFile, scan_paths, scan_paths_with_progress};
 pub enum LibraryType {
     Movies,
     TvShows,
+    /// Faza 28: concert recordings (video, stored like films).
+    Concerts,
+    /// Faza 28: albums and tracks.
+    Music,
+    /// Faza 28: books to listen to.
+    Audiobooks,
+    /// Faza 28: e-books and comics.
+    Ebooks,
+}
+
+/// Faza 28: what a library holds, which decides its scanner, its tables
+/// and its pages (see the Etap 0 document).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LibraryClass {
+    /// `media_items`: the video player, progress, the TV channels.
+    Video,
+    /// Its own tables, played by the audio player.
+    Audio,
+    /// Its own tables, read in the book reader.
+    Book,
 }
 
 impl LibraryType {
+    pub const ALL: [LibraryType; 6] =
+        [LibraryType::Movies, LibraryType::TvShows, LibraryType::Concerts, LibraryType::Music, LibraryType::Audiobooks, LibraryType::Ebooks];
+
     pub fn as_db_str(self) -> &'static str {
         match self {
             LibraryType::Movies => "movies",
             LibraryType::TvShows => "tv_shows",
+            LibraryType::Concerts => "concerts",
+            LibraryType::Music => "music",
+            LibraryType::Audiobooks => "audiobooks",
+            LibraryType::Ebooks => "ebooks",
         }
     }
 
     pub fn from_db_str(value: &str) -> Option<Self> {
-        match value {
-            "movies" => Some(LibraryType::Movies),
-            "tv_shows" => Some(LibraryType::TvShows),
-            _ => None,
+        LibraryType::ALL.into_iter().find(|t| t.as_db_str() == value)
+    }
+
+    pub fn class(self) -> LibraryClass {
+        match self {
+            LibraryType::Movies | LibraryType::TvShows | LibraryType::Concerts => LibraryClass::Video,
+            LibraryType::Music | LibraryType::Audiobooks => LibraryClass::Audio,
+            LibraryType::Ebooks => LibraryClass::Book,
+        }
+    }
+
+    /// The files a scan of this type looks at.
+    pub fn extensions(self) -> &'static [&'static str] {
+        match self.class() {
+            LibraryClass::Video => scanner::VIDEO_EXTENSIONS,
+            LibraryClass::Audio => AUDIO_EXTENSIONS,
+            LibraryClass::Book => BOOK_EXTENSIONS,
         }
     }
 }
@@ -52,6 +92,8 @@ pub struct ScannedMovie {
     pub title: String,
     pub year: Option<i32>,
     pub file: FileFacts,
+    /// Faza 28: a concert library's parsed name and NFO.
+    pub concert: Option<ParsedConcert>,
 }
 
 /// On-disk facts about a scanned file, carried through to `media_items`
@@ -136,9 +178,27 @@ fn classify(file: ScannedFile, library_type: LibraryType, now_year: i32) -> Scan
                     title: parsed.title,
                     year: parsed.year,
                     file: facts,
+                    concert: None,
                 })
             }
         }
+        LibraryType::Concerts => {
+            let mut concert = parse_concert(stem, file.season_dir_name.as_deref());
+            // `Name.nfo` next to the file, or `concert.nfo` in its folder.
+            let nfo = [file.path.with_extension("nfo"), file.path.with_file_name("concert.nfo")]
+                .into_iter()
+                .find_map(|p| std::fs::metadata(&p).ok().filter(|m| m.is_file() && m.len() < 1024 * 1024).and_then(|_| std::fs::read_to_string(&p).ok()));
+            if let Some(text) = nfo {
+                apply_nfo(&mut concert, &text);
+            }
+            let title = match &concert.artist {
+                Some(artist) => format!("{artist} – {}", concert.title),
+                None => concert.title.clone(),
+            };
+            ScanResult::Movie(ScannedMovie { file_path: file.path, title, year: concert.year, file: facts, concert: Some(concert) })
+        }
+        // Not video: these types have their own scanners (lisek-server).
+        LibraryType::Music | LibraryType::Audiobooks | LibraryType::Ebooks => ScanResult::Unrecognized(file.path),
         LibraryType::TvShows => {
             let ctx = EpisodePathContext {
                 season_dir_name: file.season_dir_name.as_deref(),

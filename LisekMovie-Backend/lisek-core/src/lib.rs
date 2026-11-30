@@ -53,6 +53,10 @@ pub struct Library {
     /// happens when the media folder itself isn't writable.
     pub save_metadata_in_media_folder: bool,
     pub created_at: DateTime<Utc>,
+    /// Faza 28: a short line under the name ("Anime"), or none.
+    pub subtitle: Option<String>,
+    /// Whether the side navigation shows the subtitle too.
+    pub subtitle_in_nav: bool,
 }
 
 /// One playable item: a movie, or a single TV episode. `lisek-db`'s write

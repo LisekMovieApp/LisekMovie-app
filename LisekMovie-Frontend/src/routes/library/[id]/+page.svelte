@@ -80,6 +80,11 @@
 	import MediaRow from '$lib/components/MediaRow.svelte';
 	import LibraryAllSection from '$lib/components/LibraryAllSection.svelte';
 	import SkeletonCard from '$lib/components/SkeletonCard.svelte';
+	import LibraryTitle from '$lib/libraries/LibraryTitle.svelte';
+	import MusicView from '$lib/music/MusicView.svelte';
+	import AudiobooksView from '$lib/audiobooks/AudiobooksView.svelte';
+	import EbooksView from '$lib/ebooks/EbooksView.svelte';
+	import ConcertsView from '$lib/concerts/ConcertsView.svelte';
 
 	const libraryId = $derived(page.params.id ?? '');
 
@@ -250,9 +255,17 @@
 				{/each}
 			</div>
 		</div>
+	{:else if library.library_type === 'music'}
+		<MusicView libraryId={library.id} name={library.name} subtitle={library.subtitle} {token} />
+	{:else if library.library_type === 'audiobooks'}
+		<AudiobooksView libraryId={library.id} name={library.name} subtitle={library.subtitle} {token} />
+	{:else if library.library_type === 'ebooks'}
+		<EbooksView libraryId={library.id} name={library.name} subtitle={library.subtitle} {token} />
+	{:else if library.library_type === 'concerts'}
+		<ConcertsView libraryId={library.id} name={library.name} subtitle={library.subtitle} {token} />
 	{:else}
 		<div class="mx-auto max-w-6xl px-4 md:px-8">
-			<h1 class="text-2xl font-semibold text-neutral-100">{library.name}</h1>
+			<LibraryTitle name={library.name} subtitle={library.subtitle} />
 		</div>
 
 		<div class="mt-6 flex flex-col gap-8">

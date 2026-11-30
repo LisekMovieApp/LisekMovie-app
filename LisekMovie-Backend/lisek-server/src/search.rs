@@ -68,6 +68,12 @@ pub struct SearchResponse {
     pub people: Vec<PersonSearchResult>,
     /// Collection cards (`item_type` `"collection"`).
     pub collections: Vec<MediaItemResponse>,
+    /// Faza 28: music, audiobook and e-book libraries.
+    pub artists: Vec<lisek_db::music::ArtistRow>,
+    pub albums: Vec<lisek_db::music::AlbumRow>,
+    pub tracks: Vec<crate::music::Track>,
+    pub audiobooks: Vec<lisek_db::audiobooks::AudiobookRow>,
+    pub ebooks: Vec<lisek_db::ebooks::EbookRow>,
 }
 
 impl SearchResponse {
@@ -79,6 +85,11 @@ impl SearchResponse {
             episodes: Vec::new(),
             people: Vec::new(),
             collections: Vec::new(),
+            artists: Vec::new(),
+            albums: Vec::new(),
+            tracks: Vec::new(),
+            audiobooks: Vec::new(),
+            ebooks: Vec::new(),
         }
     }
 }
@@ -106,6 +117,16 @@ pub async fn search(
         db::episodes(&pool, &q, access, limit),
         db::people(&pool, &q, access, limit),
         db::collections(&pool, &q, access, limit),
+    )?;
+    // Faza 28: the other library types (folded: case and Polish letters do not matter).
+    let (libraries, ..) = access.binds();
+    let audio_limit = limit.min(12);
+    let (artists, albums, tracks, audiobooks, ebooks) = tokio::try_join!(
+        lisek_db::music::search_artists(&pool, libraries, &q, audio_limit),
+        lisek_db::music::search_albums(&pool, libraries, &q, audio_limit),
+        lisek_db::music::tracks(&pool, auth.user.id, None, libraries, Some(&q), None, false, "title", audio_limit, 0),
+        lisek_db::audiobooks::search(&pool, auth.user.id, libraries, &q, audio_limit),
+        lisek_db::ebooks::search(&pool, auth.user.id, libraries, &q, audio_limit),
     )?;
     tracing::debug!(
         query = q,
@@ -154,6 +175,11 @@ pub async fn search(
                 })
             })
             .collect(),
+        artists,
+        albums,
+        tracks: crate::music::tracks_of(tracks),
+        audiobooks,
+        ebooks,
         query: q,
     }))
 }

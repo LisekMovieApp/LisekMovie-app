@@ -27,6 +27,12 @@
 	import MediaCard from './MediaCard.svelte';
 	import PersonCard from './PersonCard.svelte';
 	import PosterCard from './PosterCard.svelte';
+	import SearchExtraCard from './SearchExtraCard.svelte';
+	import { resolve } from '$app/paths';
+	import { coverUrl } from '$lib/music/api';
+	import { bookCover } from '$lib/audiobooks/api';
+	import { ebookCover } from '$lib/ebooks/api';
+	import { player } from '$lib/player/player.svelte';
 
 	interface Props {
 		token: string;
@@ -103,7 +109,12 @@
 					{ key: 'series', titleKey: 'search.series', count: results.series.length },
 					{ key: 'episodes', titleKey: 'search.episodes', count: results.episodes.length },
 					{ key: 'people', titleKey: 'search.people', count: results.people.length },
-					{ key: 'collections', titleKey: 'search.collections', count: results.collections.length }
+					{ key: 'collections', titleKey: 'search.collections', count: results.collections.length },
+					{ key: 'artists', titleKey: 'search.artists', count: results.artists?.length ?? 0 },
+					{ key: 'albums', titleKey: 'search.albums', count: results.albums?.length ?? 0 },
+					{ key: 'tracks', titleKey: 'search.tracks', count: results.tracks?.length ?? 0 },
+					{ key: 'audiobooks', titleKey: 'search.audiobooks', count: results.audiobooks?.length ?? 0 },
+					{ key: 'ebooks', titleKey: 'search.ebooks', count: results.ebooks?.length ?? 0 }
 				].filter((s) => s.count > 0)
 			: []
 	);
@@ -191,6 +202,26 @@
 						{:else if section.key === 'people'}
 							{#each results.people as person (person.person_id)}
 								<PersonCard credit={person} {token} />
+							{/each}
+						{:else if section.key === 'artists'}
+							{#each results.artists ?? [] as artist (artist.id)}
+								<SearchExtraCard href={resolve('/music/artist/[id]', { id: artist.id })} cover={artist.cover_album_id ? coverUrl(artist.cover_album_id, token) : null} title={artist.name} shape="round" icon="user" />
+							{/each}
+						{:else if section.key === 'albums'}
+							{#each results.albums ?? [] as album (album.id)}
+								<SearchExtraCard href={resolve('/music/album/[id]', { id: album.id })} cover={album.has_cover ? coverUrl(album.id, token) : null} title={album.title} subtitle={album.artist} />
+							{/each}
+						{:else if section.key === 'tracks'}
+							{#each results.tracks ?? [] as track, i (track.id)}
+								<SearchExtraCard onclick={() => player.playTracks(results?.tracks ?? [], i)} cover={track.has_cover ? coverUrl(track.album_id, token) : null} title={track.title} subtitle={track.artist} />
+							{/each}
+						{:else if section.key === 'audiobooks'}
+							{#each results.audiobooks ?? [] as book (book.id)}
+								<SearchExtraCard href={resolve('/audiobook/[id]', { id: book.id })} cover={book.has_cover ? bookCover(book.id, token) : null} title={book.title} subtitle={book.author ?? ''} icon="headphones" />
+							{/each}
+						{:else if section.key === 'ebooks'}
+							{#each results.ebooks ?? [] as book (book.id)}
+								<SearchExtraCard href={resolve('/ebook/[id]', { id: book.id })} cover={book.has_cover ? ebookCover(book.id, token) : null} title={book.title} subtitle={book.author ?? ''} shape="book" icon="book" />
 							{/each}
 						{:else}
 							{#each results.collections as item (item.id)}

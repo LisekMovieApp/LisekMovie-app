@@ -14,7 +14,7 @@ use walkdir::{DirEntry, WalkDir};
 /// a known, documented Faza 5 simplification, same as the naming module's),
 /// but covers the file types the overwhelming majority of a real library
 /// will actually contain.
-const VIDEO_EXTENSIONS: &[&str] = &[
+pub const VIDEO_EXTENSIONS: &[&str] = &[
     "mkv", "mp4", "avi", "mov", "wmv", "flv", "webm", "m4v", "mpg", "mpeg", "ts", "m2ts",
 ];
 
@@ -51,11 +51,30 @@ pub struct ScannedFile {
     pub modified: Option<SystemTime>,
 }
 
-fn has_video_extension(path: &Path) -> bool {
+/// Faza 28: music and audiobooks.
+pub const AUDIO_EXTENSIONS: &[&str] = &[
+    "mp3", "flac", "ogg", "oga", "opus", "m4a", "m4b", "aac", "wav", "wma", "alac", "aif", "aiff", "ape", "wv", "dsf", "dff", "mka",
+];
+
+/// Faza 28: e-books and comics.
+pub const BOOK_EXTENSIONS: &[&str] = &[
+    "epub", "pdf", "mobi", "azw", "azw3", "fb2", "cbz", "cbr", "djvu", "txt", "rtf", "html", "htm", "docx", "lit", "zip",
+];
+
+fn has_extension(path: &Path, extensions: &[&str]) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
-        .map(|ext| VIDEO_EXTENSIONS.contains(&ext.to_lowercase().as_str()))
+        .map(|ext| extensions.contains(&ext.to_lowercase().as_str()))
         .unwrap_or(false)
+}
+
+/// The extension of a file, lower case (`fb2.zip` counts as `fb2.zip`).
+pub fn file_extension(path: &Path) -> String {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_lowercase();
+    if name.ends_with(".fb2.zip") {
+        return "fb2.zip".into();
+    }
+    path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_lowercase()
 }
 
 fn is_hidden(entry: &DirEntry) -> bool {
@@ -109,6 +128,18 @@ pub fn scan_paths<P: AsRef<Path>>(root_paths: &[P]) -> Vec<ScannedFile> {
 /// (`tokio::task::spawn_blocking`), never directly on an async worker.
 pub fn scan_paths_with_progress<P: AsRef<Path>>(
     root_paths: &[P],
+    on_file: impl FnMut(usize),
+) -> Vec<ScannedFile> {
+    walk_files(root_paths, VIDEO_EXTENSIONS, true, on_file)
+}
+
+/// Faza 28: the same walk for any set of extensions. `video` also skips
+/// extras folders and sample clips (a music folder called "Interviews"
+/// is real content).
+pub fn walk_files<P: AsRef<Path>>(
+    root_paths: &[P],
+    extensions: &[&str],
+    video: bool,
     mut on_file: impl FnMut(usize),
 ) -> Vec<ScannedFile> {
     let mut results = Vec::new();
@@ -121,7 +152,7 @@ pub fn scan_paths_with_progress<P: AsRef<Path>>(
 
         let walker = WalkDir::new(root).into_iter().filter_entry(|entry| {
             let is_root = entry.depth() == 0;
-            is_root || (!is_hidden(entry) && !is_extras_dir(entry))
+            is_root || (!is_hidden(entry) && !(video && is_extras_dir(entry)))
         });
 
         for entry in walker.filter_map(Result::ok) {
@@ -129,7 +160,7 @@ pub fn scan_paths_with_progress<P: AsRef<Path>>(
                 continue;
             }
             let path = entry.path();
-            if !has_video_extension(path) || is_sample_file(path) {
+            if !has_extension(path, extensions) || (video && is_sample_file(path)) {
                 continue;
             }
 

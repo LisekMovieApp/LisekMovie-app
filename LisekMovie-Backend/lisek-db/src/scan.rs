@@ -114,7 +114,14 @@ pub async fn persist_scan_results_with_progress(
                     item_type: "movie",
                     title: movie.title.clone(),
                     file_path: movie.file_path.clone(),
-                    metadata: serde_json::json!({ "year": movie.year }),
+                    metadata: match &movie.concert {
+                        // Faza 28: a concert keeps what its name and NFO say.
+                        Some(concert) => match &concert.description {
+                            Some(text) => serde_json::json!({ "year": movie.year, "concert": concert, "provider_data": { "overview": text } }),
+                            None => serde_json::json!({ "year": movie.year, "concert": concert }),
+                        },
+                        None => serde_json::json!({ "year": movie.year }),
+                    },
                     file: movie.file,
                     target: EnrichTarget::Movie {
                         title: movie.title.clone(),
@@ -264,6 +271,10 @@ async fn upsert_batch(
                             ELSE '{}'::jsonb END
                     || CASE WHEN 'year' = ANY(media_items.locked_fields) AND media_items.metadata ? 'year'
                             THEN jsonb_build_object('year', media_items.metadata->'year')
+                            ELSE '{}'::jsonb END
+                    -- Faza 28: a concert edited by hand keeps its fields.
+                    || CASE WHEN 'concert' = ANY(media_items.locked_fields) AND media_items.metadata ? 'concert'
+                            THEN jsonb_build_object('concert', media_items.metadata->'concert')
                             ELSE '{}'::jsonb END
                     -- Faza 21: directors typed in the metadata editor.
                     || CASE WHEN media_items.metadata ? 'manual_directors'

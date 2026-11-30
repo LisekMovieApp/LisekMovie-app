@@ -44,7 +44,9 @@
 		"vitest": "^4.1.8"
 	},
 	"dependencies": {
-		"hls.js": "^1.7.2"
+		"epubjs": "0.3.93",
+		"hls.js": "^1.7.2",
+		"pdfjs-dist": "6.5.438"
 	},
 	"overrides": {
 		"openapi-typescript": {

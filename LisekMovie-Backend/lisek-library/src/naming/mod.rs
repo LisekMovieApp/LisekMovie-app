@@ -5,8 +5,10 @@
 //! normalization and title-tidying groundwork.
 
 pub mod clean;
+pub mod concert;
 pub mod episode;
 pub mod movie;
 
+pub use concert::{ParsedConcert, apply_nfo, parse_concert};
 pub use episode::{EpisodePathContext, ParsedEpisode, parse_episode};
 pub use movie::{ParsedMovie, parse_movie_name};

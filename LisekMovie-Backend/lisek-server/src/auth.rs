@@ -315,6 +315,28 @@ fn is_image_path(path: &str) -> bool {
         || (person && segments[4] == "image")
         || avatar
         || channel_logo
+        || media_file_path(&segments)
+}
+
+/// Faza 28: audio, covers and book files an `<audio>`, `<img>` or a
+/// reader fetches without headers: `/api/music/tracks/{id}/stream`,
+/// `/api/music/albums/{id}/cover`, `/api/audiobooks/files/{id}/stream`,
+/// `/api/audiobooks/books/{id}/cover`, `/api/ebooks/books/{id}/cover`,
+/// `/api/ebooks/files/{id}/{content|download|epub|page/{n}}`.
+fn media_file_path(segments: &[&str]) -> bool {
+    if segments.len() < 6 || segments[1] != "api" {
+        return false;
+    }
+    match (segments[2], segments[3], segments.len()) {
+        ("music", "tracks", 6) => segments[5] == "stream",
+        ("music", "albums", 6) => segments[5] == "cover",
+        ("audiobooks", "files", 6) => segments[5] == "stream",
+        ("audiobooks", "books", 6) => segments[5] == "cover",
+        ("ebooks", "books", 6) => segments[5] == "cover",
+        ("ebooks", "files", 6) => matches!(segments[5], "content" | "download" | "epub"),
+        ("ebooks", "files", 7) => segments[5] == "page",
+        _ => false,
+    }
 }
 
 #[derive(Debug)]

@@ -914,7 +914,7 @@ pub async fn search_sources(pool: &PgPool, query: &str, limit: i64) -> Result<Ve
     Ok(sqlx::query_as(
         "SELECT * FROM ( \
             SELECT 'library'::text AS kind, id, name AS title, library_type AS detail, 0 AS rank FROM libraries \
-                WHERE library_type IN ('movies', 'tv_shows') AND name ILIKE $1 \
+                WHERE library_type IN ('movies', 'tv_shows', 'concerts') AND name ILIKE $1 \
             UNION ALL \
             SELECT 'series', id, title, episode_count::text, 1 FROM series WHERE title ILIKE $1 \
             UNION ALL \
@@ -941,7 +941,7 @@ pub async fn resolve_source(pool: &PgPool, kind: &str, id: Uuid, label: Option<&
     }
     let Some(label) = label.map(str::trim).filter(|l| !l.is_empty()) else { return Ok(None) };
     let sql = match kind {
-        "library" => "SELECT id FROM libraries WHERE lower(name) = lower($1) AND library_type IN ('movies', 'tv_shows') ORDER BY id LIMIT 1",
+        "library" => "SELECT id FROM libraries WHERE lower(name) = lower($1) AND library_type IN ('movies', 'tv_shows', 'concerts') ORDER BY id LIMIT 1",
         "series" => "SELECT id FROM series WHERE lower(title) = lower($1) ORDER BY id LIMIT 1",
         "movie" => "SELECT id FROM media_items WHERE item_type = 'movie' AND lower(title) = lower($1) ORDER BY id LIMIT 1",
         "collection" => "SELECT id FROM collections WHERE lower(name) = lower($1) ORDER BY id LIMIT 1",
@@ -972,7 +972,7 @@ const CANDIDATE_SELECT: &str = "SELECT m.id, m.duration_seconds, m.season_number
 
 /// Items matching a saved filter (`tv_filters`), as SQL conditions on `m`.
 const FILTER_CONDITIONS: &str = "JOIN tv_filters f ON f.id = $1 \
-     JOIN libraries l ON l.id = m.library_id AND l.library_type IN ('movies', 'tv_shows') \
+     JOIN libraries l ON l.id = m.library_id AND l.library_type IN ('movies', 'tv_shows', 'concerts') \
      WHERE m.item_type = ANY(f.item_types) \
        AND (cardinality(f.library_ids) = 0 OR m.library_id = ANY(f.library_ids)) \
        AND (f.year_from IS NULL OR m.year >= f.year_from) AND (f.year_to IS NULL OR m.year <= f.year_to) \

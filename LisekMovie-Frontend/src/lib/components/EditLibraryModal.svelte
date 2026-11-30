@@ -19,6 +19,7 @@
 		type LibraryUpdateResult
 	} from '$lib/admin/libraries';
 	import Icon from './Icon.svelte';
+	import { MAX_SUBTITLE, cleanSubtitle, subtitleProblem } from '$lib/libraries/types';
 
 	interface Props {
 		library: Library;
@@ -32,6 +33,8 @@
 	let name = $state('');
 	let rootPaths = $state<string[]>(['']);
 	let saveInMediaFolder = $state(true);
+	let subtitle = $state('');
+	let subtitleInNav = $state(true);
 	let saving = $state(false);
 	let errorKey = $state<string | null>(null);
 
@@ -39,6 +42,8 @@
 		name = library.name;
 		rootPaths = library.root_paths.length > 0 ? [...library.root_paths] : [''];
 		saveInMediaFolder = library.save_metadata_in_media_folder;
+		subtitle = library.subtitle ?? '';
+		subtitleInNav = library.subtitle_in_nav ?? true;
 	});
 
 	const typed = $derived(rootPaths.map((path) => path.trim()).filter((path) => path !== ''));
@@ -60,6 +65,12 @@
 			errorKey = 'admin.name_empty';
 			return;
 		}
+		const badSubtitle = subtitleProblem(subtitle);
+		if (badSubtitle) {
+			errorKey = badSubtitle;
+			return;
+		}
+		const subtitleChange = { subtitle: cleanSubtitle(subtitle) ?? '', subtitle_in_nav: subtitleInNav };
 		if (!liveTv && typed.length === 0) {
 			errorKey = 'admin.root_path_empty';
 			return;
@@ -77,9 +88,10 @@
 				token,
 				library.id,
 				liveTv
-					? { name: trimmedName }
+					? { name: trimmedName, ...subtitleChange }
 					: {
 							name: trimmedName,
+							...subtitleChange,
 							root_paths: typed,
 							save_metadata_in_media_folder: saveInMediaFolder
 						}
@@ -122,6 +134,16 @@
 				{t('admin.library_name_label')}
 				<input type="text" maxlength="200" bind:value={name} class={input} />
 			</label>
+			<label class="flex flex-col gap-1 text-sm text-neutral-300">
+				{t('admin.subtitle_label')}
+				<input type="text" maxlength={MAX_SUBTITLE} bind:value={subtitle} placeholder={t('admin.subtitle_placeholder')} class={input} />
+				<span class="text-xs text-neutral-500">{t('admin.subtitle_hint')}</span>
+			</label>
+			<label class="flex items-center gap-2 text-sm text-neutral-300">
+				<input type="checkbox" bind:checked={subtitleInNav} />
+				{t('admin.subtitle_in_nav')}
+			</label>
+			<p class="text-xs text-neutral-500">{t('admin.edit_library.type_fixed', { type: t(`admin.library_type_${library.library_type}`) })}</p>
 
 			{#if !liveTv}
 				<fieldset class="flex flex-col gap-1 text-sm text-neutral-300">

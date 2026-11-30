@@ -1624,7 +1624,7 @@ mod tests {
                 file: lisek_library::FileFacts {
                     size_bytes: Some(1),
                     modified: None,
-                },
+                }, concert: None
             })],
         )
         .await

@@ -103,7 +103,11 @@ export async function fetchHomeFeed(token: string): Promise<HomeFeed> {
 export interface LibrarySummary {
 	id: string;
 	name: string;
-	library_type: 'movies' | 'tv_shows';
+	library_type: 'movies' | 'tv_shows' | 'concerts' | 'music' | 'audiobooks' | 'ebooks' | 'live_tv';
+	/** Faza 28: a short line under the name, or null. */
+	subtitle?: string | null;
+	/** Whether the side navigation shows the subtitle. */
+	subtitle_in_nav?: boolean;
 }
 
 /** The Navbar's own data source (Runda 9): every configured library, in the

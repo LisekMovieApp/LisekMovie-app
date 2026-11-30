@@ -7,7 +7,7 @@ import { buildAuthHeader } from '$lib/auth';
 import { assertOk } from './api';
 
 /** Faza 20: `live_tv` — channels from an M3U list, no folders. */
-export type LibraryType = 'movies' | 'tv_shows' | 'live_tv';
+export type LibraryType = 'movies' | 'tv_shows' | 'concerts' | 'music' | 'audiobooks' | 'ebooks' | 'live_tv';
 
 export interface Library {
 	id: string;
@@ -20,6 +20,9 @@ export interface Library {
 	 * server's own local cache. Defaults to `true` server-side; see
 	 * `AddLibraryModal`'s checkbox for where an admin can turn it off. */
 	save_metadata_in_media_folder: boolean;
+	/** Faza 28: a short line under the name, or null. */
+	subtitle?: string | null;
+	subtitle_in_nav?: boolean;
 }
 
 /** A background scan (`/api/admin/scan-jobs`). Generated from the
@@ -55,7 +58,8 @@ export async function createLibrary(
 	libraryType: LibraryType,
 	rootPaths: string[],
 	saveMetadataInMediaFolder: boolean = true,
-	liveTv: { m3u_url: string; xmltv_url: string | null } | null = null
+	liveTv: { m3u_url: string; xmltv_url: string | null } | null = null,
+	subtitle: { subtitle: string | null; subtitle_in_nav: boolean } | null = null
 ): Promise<Library> {
 	const response = await fetch('/api/admin/libraries', {
 		method: 'POST',
@@ -65,7 +69,8 @@ export async function createLibrary(
 			library_type: libraryType,
 			root_paths: rootPaths,
 			save_metadata_in_media_folder: saveMetadataInMediaFolder,
-			...(liveTv ?? {})
+			...(liveTv ?? {}),
+			...(subtitle ?? {})
 		})
 	});
 	await assertOk(response);
@@ -77,6 +82,9 @@ export interface LibraryChanges {
 	name?: string;
 	root_paths?: string[];
 	save_metadata_in_media_folder?: boolean;
+	/** Faza 28: "" clears it. */
+	subtitle?: string;
+	subtitle_in_nav?: boolean;
 }
 
 export interface LibraryUpdateResult {

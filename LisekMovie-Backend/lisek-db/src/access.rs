@@ -64,7 +64,7 @@ impl Restrictions {
 
     /// The three values `lisek_visible(...)` takes after the item's own
     /// library and rating.
-    pub(crate) fn binds(&self) -> (Option<&[Uuid]>, Option<i32>, bool) {
+    pub fn binds(&self) -> (Option<&[Uuid]>, Option<i32>, bool) {
         (
             self.libraries.as_deref(),
             self.max_age_rating,

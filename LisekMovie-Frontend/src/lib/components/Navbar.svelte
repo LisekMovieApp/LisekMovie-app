@@ -17,6 +17,7 @@
 	import { t } from '$lib/i18n';
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import { fetchLibraries, type LibrarySummary } from '$lib/media/api';
+	import LibraryTitle from '$lib/libraries/LibraryTitle.svelte';
 	import { navScope } from '$lib/spatial/spatial';
 	import logoText from '$lib/assets/logo_text.svg';
 	import Icon from './Icon.svelte';
@@ -70,6 +71,8 @@
 		key: string;
 		href: ResolvedPathname;
 		label: string;
+		/** Faza 28: a library's subtitle, when the navigation shows it. */
+		subtitle?: string | null;
 		/** Sections with sub-pages count as current anywhere below them. */
 		prefix?: boolean;
 	}
@@ -79,7 +82,9 @@
 		...libraries.map((library) => ({
 			key: library.id,
 			href: resolve('/library/[id]', { id: library.id }),
-			label: library.name
+			label: library.name,
+			subtitle: library.subtitle_in_nav === false ? null : (library.subtitle ?? null),
+			prefix: true
 		})),
 		...(liveTv
 			? [{ key: 'live-tv', href: resolve('/live-tv'), label: t('nav.live_tv'), prefix: true }]
@@ -197,6 +202,7 @@
 					href={link.href}
 					aria-current={current(link)}
 					class={NAV_ITEM}
+					title={link.subtitle ? `${link.label} · ${link.subtitle}` : undefined}
 					in:fade={{ duration: 200 }}>{link.label}</a
 				>
 			{/each}
@@ -258,7 +264,8 @@
 				href={link.href}
 				aria-current={current(link)}
 				class={DRAWER_ITEM}
-				data-nav-default={current(link) ? '' : undefined}>{link.label}</a
+				data-nav-default={current(link) ? '' : undefined}
+				><LibraryTitle name={link.label} subtitle={link.subtitle} size="nav" /></a
 			>
 		{/each}
 	</nav>

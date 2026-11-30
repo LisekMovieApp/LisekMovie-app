@@ -161,6 +161,9 @@ pub struct LibraryResponse {
     pub sort_order: i32,
     pub root_paths: Vec<String>,
     pub save_metadata_in_media_folder: bool,
+    /// Faza 28: a short line under the name, or none.
+    pub subtitle: Option<String>,
+    pub subtitle_in_nav: bool,
 }
 
 impl From<lisek_core::Library> for LibraryResponse {
@@ -172,8 +175,27 @@ impl From<lisek_core::Library> for LibraryResponse {
             sort_order: library.sort_order,
             root_paths: library.root_paths,
             save_metadata_in_media_folder: library.save_metadata_in_media_folder,
+            subtitle: library.subtitle,
+            subtitle_in_nav: library.subtitle_in_nav,
         }
     }
+}
+
+/// Longest library subtitle, in characters.
+pub const MAX_SUBTITLE: usize = 80;
+
+/// A subtitle as typed: trimmed, inner whitespace collapsed; empty means
+/// none. `Err` when too long or with control characters.
+pub fn clean_subtitle(value: Option<&str>) -> Result<Option<String>, AdminError> {
+    let Some(value) = value else { return Ok(None) };
+    let text = value.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.is_empty() {
+        return Ok(None);
+    }
+    if text.chars().count() > MAX_SUBTITLE || text.chars().any(char::is_control) {
+        return Err(AdminError::InvalidInput(format!("subtitle: at most {MAX_SUBTITLE} characters")));
+    }
+    Ok(Some(text))
 }
 
 #[utoipa::path(get,path="/api/admin/libraries",tag="admin",responses((status=200,body=Vec<LibraryResponse>),(status=400),(status=401),(status=403),(status=404),(status=500),(status=503)),security(("lisek_auth"=[])))]
@@ -212,6 +234,11 @@ pub struct CreateLibraryRequest {
     pub m3u_url: Option<String>,
     #[serde(default)]
     pub xmltv_url: Option<String>,
+    /// Faza 28: optional, at most 80 characters.
+    #[serde(default)]
+    pub subtitle: Option<String>,
+    #[serde(default = "default_save_metadata_in_media_folder")]
+    pub subtitle_in_nav: bool,
 }
 
 #[utoipa::path(post,path="/api/admin/libraries",tag="admin",request_body=CreateLibraryRequest,responses((status=200,body=LibraryResponse),(status=400),(status=401),(status=403),(status=500),(status=503)),security(("lisek_auth"=[])))]
@@ -224,6 +251,7 @@ pub async fn create_library(
     if name.is_empty() {
         return Err(AdminError::InvalidInput("name cannot be empty".to_string()));
     }
+    let subtitle = clean_subtitle(req.subtitle.as_deref())?;
     let live_tv = req.library_type == lisek_db::livetv::LIVE_TV;
     let source = if live_tv {
         let source = crate::livetv::SetSource {
@@ -254,6 +282,12 @@ pub async fn create_library(
     )
     .await
     .map_err(map_db_error)?;
+    let library = if subtitle.is_some() || !req.subtitle_in_nav {
+        lisek_db::set_library_subtitle(&pool, library.id, subtitle.as_deref(), req.subtitle_in_nav).await.map_err(map_db_error)?;
+        lisek_db::get_library(&pool, library.id).await.map_err(map_db_error)?.ok_or(AdminError::LibraryNotFound)?
+    } else {
+        library
+    };
     if let Some(source) = source {
         let xmltv = source.xmltv_url.as_deref().map(str::trim).filter(|u| !u.is_empty());
         lisek_db::livetv::set_source(&pool, library.id, source.m3u_url.trim(), xmltv)
@@ -284,6 +318,9 @@ pub struct UpdateLibraryRequest {
     /// a removed folder leave the library (the files stay on disk).
     pub root_paths: Option<Vec<String>>,
     pub save_metadata_in_media_folder: Option<bool>,
+    /// Faza 28: `""` clears it; left out: unchanged.
+    pub subtitle: Option<String>,
+    pub subtitle_in_nav: Option<bool>,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -356,10 +393,18 @@ pub async fn update_library(
     let save = req
         .save_metadata_in_media_folder
         .unwrap_or(current.save_metadata_in_media_folder);
-    let updated = lisek_db::update_library(&pool, library_id, &name, &roots, save)
+    let subtitle = match &req.subtitle {
+        Some(text) => clean_subtitle(Some(text))?,
+        None => current.subtitle.clone(),
+    };
+    let in_nav = req.subtitle_in_nav.unwrap_or(current.subtitle_in_nav);
+    lisek_db::set_library_subtitle(&pool, library_id, subtitle.as_deref(), in_nav).await.map_err(map_db_error)?;
+    let mut updated = lisek_db::update_library(&pool, library_id, &name, &roots, save)
         .await
         .map_err(map_db_error)?
         .ok_or(AdminError::LibraryNotFound)?;
+    updated.library.subtitle = subtitle;
+    updated.library.subtitle_in_nav = in_nav;
     let missing_paths = {
         let roots = roots.clone();
         tokio::task::spawn_blocking(move || {
@@ -701,7 +746,7 @@ pub async fn set_metadata_languages(
 /// distinction, kept separate on purpose (a library IS a type; an item HAS
 /// a type) rather than unifying them prematurely.
 pub(crate) fn item_type_for_library(library_type: &str) -> &'static str {
-    if library_type == "movies" {
+    if library_type == "movies" || library_type == "concerts" {
         "movie"
     } else {
         "episode"

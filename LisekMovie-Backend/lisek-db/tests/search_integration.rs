@@ -62,7 +62,7 @@ async fn search_finds_every_kind_and_respects_restrictions() {
             file_path: PathBuf::from(format!("/m/{title}.mkv")),
             title: title.into(),
             year: Some(year),
-            file: facts(),
+            file: facts(), concert: None
         })
     })
     .collect();
