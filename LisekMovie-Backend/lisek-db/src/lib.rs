@@ -41,6 +41,7 @@ pub mod stats;
 pub mod streams;
 pub mod trickplay;
 pub mod tv;
+pub mod tv_studio;
 pub mod users;
 
 pub use accounts::*;

@@ -28,7 +28,7 @@ use crate::openapi::ApiDoc;
 use crate::state::SharedState;
 use crate::{
     admin, api_keys, auth, iptv, browser_notifications, collections, details, download, editor, games, hardware, identify, livetv, logging, media,
-    notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks,
+    notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks, tv_studio,
 };
 
 #[derive(serde::Serialize, utoipa::ToSchema)]
@@ -154,7 +154,7 @@ fn user() -> OpenApiRouter<SharedState> {
         .routes(routes!(tvwatch::logo))
         .routes(routes!(tvwatch::play))
         .routes(routes!(tvwatch::stop))
-        // Faza 28: concerts, music, audiobooks, ebooks, audiobooks, e-books.
+        // Faza 28: concerts, music, audiobooks, ebooks, tv_studio, audiobooks, e-books.
         .routes(routes!(concerts::list))
         .routes(routes!(concerts::detail))
         .routes(routes!(music::artists))
@@ -289,6 +289,16 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(tv::set_folder_enabled, tv::delete_folder))
         .routes(routes!(tv::scan_folder))
         .routes(routes!(tv::folder_files))
+        .routes(routes!(tv::folder_problems))
+        .routes(routes!(tv::set_files_category))
+        .routes(routes!(tv::create_default_presets))
+        .routes(routes!(tv_studio::simulate))
+        .routes(routes!(tv_studio::health))
+        .routes(routes!(tv_studio::epg, tv_studio::set_epg))
+        .routes(routes!(tv_studio::epg_preview))
+        .routes(routes!(tv_studio::history, tv_studio::record))
+        .routes(routes!(tv_studio::restore))
+        .routes(routes!(tv_studio::skip))
         .routes(routes!(tv::list_presets, tv::save_preset))
         .routes(routes!(tv::delete_preset))
 }

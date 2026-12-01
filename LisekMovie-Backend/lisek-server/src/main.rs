@@ -30,6 +30,7 @@ mod iptv;
 mod tv;
 mod tvlive;
 mod tvport;
+mod tv_studio;
 mod audio_meta;
 mod book_formats;
 mod music;

@@ -945,6 +945,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/tv/channels/{id}/epg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["epg"];
+        put: operations["set_epg"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/channels/{id}/epg/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The next programmes with templates applied (the ones sent, not yet
+         *     saved), for the preview in the studio.
+         */
+        post: operations["epg_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/tv/channels/{id}/export": {
         parameters: {
             query?: never;
@@ -955,6 +991,59 @@ export interface paths {
         get: operations["export_channel"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/channels/{id}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/channels/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["history"];
+        put?: never;
+        /**
+         * Records the configuration as it is now ("Zapisz" in the studio).
+         *     `204` when nothing changed since the last entry.
+         */
+        post: operations["record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/channels/{id}/history/{entry}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Puts an earlier version back (recorded first, so it can be undone). */
+        post: operations["restore"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1041,6 +1130,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/tv/channels/{id}/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the channel would play if it started afresh at `from`, planned by
+         *     the playout engine itself (ads, bumpers, idents). Nothing is saved.
+         */
+        get: operations["simulate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/channels/{id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ends what plays now and plans on from this moment (the next entry of
+         *     the schedule starts). Players pick the change up at their next segment
+         *     request after the current one ends.
+         */
+        post: operations["skip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/tv/channels/{id}/slots": {
         parameters: {
             query?: never;
@@ -1121,6 +1251,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/tv/fillers/files/category": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Faza 30: sets the category of several files at once. */
+        put: operations["set_files_category"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/tv/fillers/files/{id}": {
         parameters: {
             query?: never;
@@ -1185,6 +1332,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/tv/fillers/folders/{id}/problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["folder_problems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/tv/fillers/folders/{id}/scan": {
         parameters: {
             query?: never;
@@ -1212,6 +1375,23 @@ export interface paths {
         put?: never;
         /** Creates a preset (no `id`) or changes one (`id`). */
         post: operations["save_preset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/fillers/presets/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Faza 30: creates the default sets (one click from "Brak zestawów"). */
+        post: operations["create_default_presets"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3985,6 +4165,10 @@ export interface components {
             current_password?: string | null;
             new_password: string;
         };
+        Changed: {
+            /** Format: int64 */
+            changed: number;
+        };
         ChannelBody: {
             enabled?: boolean;
             /** Format: uuid */
@@ -4305,6 +4489,9 @@ export interface components {
             /** Format: double */
             watched_seconds: number;
         };
+        DefaultsCreated: {
+            created: components["schemas"]["FillerPresetRow"][];
+        };
         /** @description What actually reaches the client. */
         DeliveredStreams: {
             /** Format: int32 */
@@ -4515,6 +4702,12 @@ export interface components {
             subscribed_events: string[];
             url: string;
         };
+        EpgTemplates: {
+            /** @description E.g. `{odcinek}. {opis}`; `None`: the description as it is. */
+            description?: string | null;
+            /** @description E.g. `{tytuł}[ – S{sezon}E{odc}]`; `None`: the title as it is. */
+            title?: string | null;
+        };
         /** @description The series and episode side of an item, for the editor. */
         EpisodeContext: {
             directors: string[];
@@ -4638,9 +4831,23 @@ export interface components {
             path: string;
             version?: string | null;
         };
+        FilesCategory: {
+            /** @description `ad`, `promo`, `ident`, `signoff`; `null`: back to the folder's. */
+            category?: string | null;
+            file_ids: string[];
+        };
         FillerFileRow: components["schemas"]["FillerFileSettings"] & {
+            /**
+             * @description Faza 30: the file's own category (from its subfolder or set by
+             *     hand); `None`: the folder's.
+             */
+            category?: string | null;
+            /** @description Set by hand: a rescan keeps it. */
+            category_manual: boolean;
             /** Format: int32 */
             duration_ms: number;
+            /** @description What the engine uses: the file's category, else the folder's. */
+            effective_category: string;
             /** Format: uuid */
             folder_id: string;
             /** Format: uuid */
@@ -4677,8 +4884,18 @@ export interface components {
             id: string;
             last_error?: string | null;
             path: string;
+            /**
+             * Format: int64
+             * @description Faza 30: files the last scan could not read.
+             */
+            problem_count: number;
             /** Format: date-time */
             scanned_at?: string | null;
+            /**
+             * Format: int64
+             * @description Faza 30: the length of every indexed file together.
+             */
+            total_ms: number;
         };
         FillerPresetRow: {
             /** @description Files of every folder of these categories, besides `folder_ids`. */
@@ -4687,6 +4904,8 @@ export interface components {
             count?: number | null;
             /** Format: int32 */
             duration_seconds?: number | null;
+            /** @description Faza 30: single files, besides folders and categories. */
+            file_ids?: string[];
             folder_ids?: string[];
             /** Format: uuid */
             id?: string;
@@ -4704,6 +4923,12 @@ export interface components {
             pad_minutes?: number | null;
             /** @description Faza 27: `shuffle` or `weighted`. */
             pick?: string;
+        };
+        /** @description A file a scan could not read. */
+        FillerProblem: {
+            path: string;
+            /** @description `probe_failed`, `probe_timed_out`, `ffprobe_unavailable`, `too_short`, `too_long`. */
+            reason: string;
         };
         /** @description One title of a person's filmography. */
         FilmographyItemResponse: {
@@ -4891,11 +5116,41 @@ export interface components {
             pool: components["schemas"]["HardwareDevice"][];
             report?: null | components["schemas"]["HardwareReport"];
         };
+        /**
+         * @description One finding of the health check. `code` names the message, `params`
+         *     fill it; `section` is where the studio fixes it.
+         */
+        HealthIssue: {
+            code: string;
+            params: {
+                [key: string]: string;
+            };
+            /**
+             * Format: uuid
+             * @description The schedule (ramówka) concerned, when there is one.
+             */
+            schedule_id?: string | null;
+            /** @description `general`, `look`, `schedules`, `ads`, `epg`, `advanced`. */
+            section: string;
+            /** @description `error`, `warning` or `info`. */
+            severity: string;
+        };
         HealthResponse: {
             service: string;
             status: string;
             /** @description The running server's version (`1.0.0-beta`). */
             version: string;
+        };
+        HistoryEntry: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            summary: string;
+            username?: string | null;
+        };
+        HistoryRequest: {
+            summary: string;
         };
         /**
          * @description How the client plays HLS.
@@ -10008,6 +10263,137 @@ export interface operations {
             };
         };
     };
+    epg: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpgTemplates"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_epg: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EpgTemplates"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EpgTemplates"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    epg_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EpgTemplates"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Programme"][];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     export_channel: {
         parameters: {
             query?: never;
@@ -10026,6 +10412,165 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChannelExport"];
                 };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthIssue"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryEntry"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HistoryRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryEntry"];
+                };
+            };
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                entry: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: {
                 headers: {
@@ -10358,6 +10903,86 @@ export interface operations {
             };
         };
     };
+    simulate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                /** @description Start (default: now). */
+                from: string | null;
+                /** @description 1 to 72 (default 1). */
+                hours: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayoutEntry"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    skip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_slots: {
         parameters: {
             query?: never;
@@ -10619,6 +11244,47 @@ export interface operations {
             };
         };
     };
+    set_files_category: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilesCategory"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Changed"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     update_file: {
         parameters: {
             query?: never;
@@ -10858,6 +11524,39 @@ export interface operations {
             };
         };
     };
+    folder_problems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillerProblem"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     scan_folder: {
         parameters: {
             query?: never;
@@ -10967,6 +11666,37 @@ export interface operations {
             };
             /** @description name_taken */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_default_presets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultsCreated"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

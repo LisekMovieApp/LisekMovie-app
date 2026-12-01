@@ -137,7 +137,7 @@ pub async fn export_channel(_admin: AdminUser, State(state): State<SharedState>,
         .filter(|p| used_presets.contains(&p.id))
         .map(|p| ExportedPreset {
             folders: p.folder_ids.iter().filter_map(|f| folders.iter().find(|d| d.id == *f).map(|d| d.path.clone())).collect(),
-            preset: FillerPresetRow { id: Uuid::nil(), folder_ids: Vec::new(), ..p.clone() },
+            preset: FillerPresetRow { id: Uuid::nil(), folder_ids: Vec::new(), file_ids: Vec::new(), ..p.clone() },
         })
         .collect();
     let filters = db::list_filters(&pool)
@@ -214,7 +214,7 @@ pub async fn import_channel(_admin: AdminUser, State(state): State<SharedState>,
             };
             folder_ids.push(id);
         }
-        let row = FillerPresetRow { id: Uuid::nil(), folder_ids, ..exported.preset.clone() };
+        let row = FillerPresetRow { id: Uuid::nil(), folder_ids, file_ids: Vec::new(), ..exported.preset.clone() };
         let Ok(row) = clean_preset(row) else {
             warnings.push(format!("preset skipped (invalid): {}", exported.preset.name));
             continue;

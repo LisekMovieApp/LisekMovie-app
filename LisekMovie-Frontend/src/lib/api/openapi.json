@@ -3388,6 +3388,166 @@
         ]
       }
     },
+    "/api/admin/tv/channels/{id}/epg": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "epg",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpgTemplates"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "set_epg",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EpgTemplates"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpgTemplates"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/channels/{id}/epg/preview": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The next programmes with templates applied (the ones sent, not yet\nsaved), for the preview in the studio.",
+        "operationId": "epg_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EpgTemplates"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Programme"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/tv/channels/{id}/export": {
       "get": {
         "tags": [
@@ -3415,6 +3575,204 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/channels/{id}/health": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "health",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HealthIssue"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/channels/{id}/history": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "history",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryEntry"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Records the configuration as it is now (\"Zapisz\" in the studio).\n`204` when nothing changed since the last entry.",
+        "operationId": "record",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryEntry"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/channels/{id}/history/{entry}/restore": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Puts an earlier version back (recorded first, so it can be undone).",
+        "operationId": "restore",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "entry",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
           },
           "401": {
             "description": ""
@@ -3795,6 +4153,120 @@
         ]
       }
     },
+    "/api/admin/tv/channels/{id}/simulate": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "What the channel would play if it started afresh at `from`, planned by\nthe playout engine itself (ads, bumpers, idents). Nothing is saved.",
+        "operationId": "simulate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "description": "Start (default: now).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "hours",
+            "in": "path",
+            "description": "1 to 72 (default 1).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlayoutEntry"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/channels/{id}/skip": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Ends what plays now and plans on from this moment (the next entry of\nthe schedule starts). Players pick the change up at their next segment\nrequest after the current one ends.",
+        "operationId": "skip",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/tv/channels/{id}/slots": {
       "get": {
         "tags": [
@@ -4118,6 +4590,51 @@
         ]
       }
     },
+    "/api/admin/tv/fillers/files/category": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Faza 30: sets the category of several files at once.",
+        "operationId": "set_files_category",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilesCategory"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Changed"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/tv/fillers/files/{id}": {
       "put": {
         "tags": [
@@ -4384,6 +4901,51 @@
         ]
       }
     },
+    "/api/admin/tv/fillers/folders/{id}/problems": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "folder_problems",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FillerProblem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/tv/fillers/folders/{id}/scan": {
       "post": {
         "tags": [
@@ -4493,6 +5055,38 @@
           },
           "409": {
             "description": "name_taken"
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/fillers/presets/defaults": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Faza 30: creates the default sets (one click from \"Brak zestawów\").",
+        "operationId": "create_default_presets",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefaultsCreated"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
           }
         },
         "security": [
@@ -12554,6 +13148,19 @@
           }
         }
       },
+      "Changed": {
+        "type": "object",
+        "required": [
+          "changed"
+        ],
+        "properties": {
+          "changed": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "ChannelBody": {
         "type": "object",
         "required": [
@@ -13536,6 +14143,20 @@
           }
         }
       },
+      "DefaultsCreated": {
+        "type": "object",
+        "required": [
+          "created"
+        ],
+        "properties": {
+          "created": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FillerPresetRow"
+            }
+          }
+        }
+      },
       "DeliveredStreams": {
         "type": "object",
         "description": "What actually reaches the client.",
@@ -14225,6 +14846,25 @@
           }
         }
       },
+      "EpgTemplates": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "E.g. `{odcinek}. {opis}`; `None`: the description as it is."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "E.g. `{tytuł}[ – S{sezon}E{odc}]`; `None`: the title as it is."
+          }
+        }
+      },
       "EpisodeContext": {
         "type": "object",
         "description": "The series and episode side of an item, for the editor.",
@@ -14650,6 +15290,28 @@
           }
         }
       },
+      "FilesCategory": {
+        "type": "object",
+        "required": [
+          "file_ids"
+        ],
+        "properties": {
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`ad`, `promo`, `ident`, `signoff`; `null`: back to the folder's."
+          },
+          "file_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "FillerFileRow": {
         "allOf": [
           {
@@ -14661,12 +15323,29 @@
               "id",
               "folder_id",
               "path",
-              "duration_ms"
+              "duration_ms",
+              "category_manual",
+              "effective_category"
             ],
             "properties": {
+              "category": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Faza 30: the file's own category (from its subfolder or set by\nhand); `None`: the folder's."
+              },
+              "category_manual": {
+                "type": "boolean",
+                "description": "Set by hand: a rescan keeps it."
+              },
               "duration_ms": {
                 "type": "integer",
                 "format": "int32"
+              },
+              "effective_category": {
+                "type": "string",
+                "description": "What the engine uses: the file's category, else the folder's."
               },
               "folder_id": {
                 "type": "string",
@@ -14737,7 +15416,9 @@
           "path",
           "enabled",
           "file_count",
-          "category"
+          "category",
+          "total_ms",
+          "problem_count"
         ],
         "properties": {
           "category": {
@@ -14764,12 +15445,22 @@
           "path": {
             "type": "string"
           },
+          "problem_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Faza 30: files the last scan could not read."
+          },
           "scanned_at": {
             "type": [
               "string",
               "null"
             ],
             "format": "date-time"
+          },
+          "total_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Faza 30: the length of every indexed file together."
           }
         }
       },
@@ -14801,6 +15492,14 @@
               "null"
             ],
             "format": "int32"
+          },
+          "file_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Faza 30: single files, besides folders and categories."
           },
           "folder_ids": {
             "type": "array",
@@ -14839,6 +15538,23 @@
           "pick": {
             "type": "string",
             "description": "Faza 27: `shuffle` or `weighted`."
+          }
+        }
+      },
+      "FillerProblem": {
+        "type": "object",
+        "description": "A file a scan could not read.",
+        "required": [
+          "path",
+          "reason"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "`probe_failed`, `probe_timed_out`, `ffprobe_unavailable`, `too_short`, `too_long`."
           }
         }
       },
@@ -15352,6 +16068,46 @@
           }
         }
       },
+      "HealthIssue": {
+        "type": "object",
+        "description": "One finding of the health check. `code` names the message, `params`\nfill it; `section` is where the studio fixes it.",
+        "required": [
+          "severity",
+          "code",
+          "params",
+          "section"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "schedule_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The schedule (ramówka) concerned, when there is one."
+          },
+          "section": {
+            "type": "string",
+            "description": "`general`, `look`, `schedules`, `ads`, `epg`, `advanced`."
+          },
+          "severity": {
+            "type": "string",
+            "description": "`error`, `warning` or `info`."
+          }
+        }
+      },
       "HealthResponse": {
         "type": "object",
         "required": [
@@ -15369,6 +16125,44 @@
           "version": {
             "type": "string",
             "description": "The running server's version (`1.0.0-beta`)."
+          }
+        }
+      },
+      "HistoryEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "summary",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "HistoryRequest": {
+        "type": "object",
+        "required": [
+          "summary"
+        ],
+        "properties": {
+          "summary": {
+            "type": "string"
           }
         }
       },

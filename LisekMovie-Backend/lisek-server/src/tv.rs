@@ -1017,6 +1017,83 @@ pub async fn folder_files(_admin: AdminUser, State(state): State<SharedState>, P
     Ok(Json(db::folder_files(&pool(&state)?, id).await?))
 }
 
+#[utoipa::path(get,path="/api/admin/tv/fillers/folders/{id}/problems",tag="admin",params(("id"=Uuid,Path)),responses((status=200,body=Vec<db::FillerProblem>),(status=401),(status=403)),security(("lisek_auth"=[])))]
+pub async fn folder_problems(_admin: AdminUser, State(state): State<SharedState>, Path(id): Path<Uuid>) -> Result<Json<Vec<db::FillerProblem>>, TvError> {
+    Ok(Json(db::folder_problems(&pool(&state)?, id).await?))
+}
+
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
+pub struct FilesCategory {
+    pub file_ids: Vec<Uuid>,
+    /// `ad`, `promo`, `ident`, `signoff`; `null`: back to the folder's.
+    pub category: Option<String>,
+}
+
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+pub struct Changed {
+    pub changed: u64,
+}
+
+/// Faza 30: sets the category of several files at once.
+#[utoipa::path(put,path="/api/admin/tv/fillers/files/category",tag="admin",request_body=FilesCategory,responses((status=200,body=Changed),(status=400),(status=401),(status=403)),security(("lisek_auth"=[])))]
+pub async fn set_files_category(_admin: AdminUser, State(state): State<SharedState>, Json(body): Json<FilesCategory>) -> Result<Json<Changed>, TvError> {
+    if body.category.as_deref().is_some_and(|c| !db::FILLER_CATEGORIES.contains(&c)) {
+        return Err(TvError::invalid("invalid_category", "ad, promo, ident or signoff"));
+    }
+    if body.file_ids.is_empty() || body.file_ids.len() > 10_000 {
+        return Err(TvError::invalid("invalid_files", "1-10000 files"));
+    }
+    let changed = db::set_files_category(&pool(&state)?, &body.file_ids, body.category.as_deref()).await?;
+    state.tv_wakeup.notify_one();
+    Ok(Json(Changed { changed }))
+}
+
+/// The sets an empty installation starts with: ads after a programme and
+/// in a film, a station ident, trailers before. Names already taken are
+/// skipped.
+pub fn default_presets() -> Vec<FillerPresetRow> {
+    let base = |name: &str, kind: &str, mode: &str, count: Option<i32>, duration: Option<i32>, categories: &[&str]| FillerPresetRow {
+        id: Uuid::nil(),
+        name: name.into(),
+        kind: kind.into(),
+        mode: mode.into(),
+        count,
+        duration_seconds: duration,
+        pad_minutes: None,
+        folder_ids: vec![],
+        pick: "weighted".into(),
+        min_gap: 1,
+        categories: categories.iter().map(|c| c.to_string()).collect(),
+        file_ids: vec![],
+    };
+    vec![
+        base("Reklamy po programie", "post", "count", Some(3), None, &["ad"]),
+        base("Blok reklamowy w filmie", "mid", "block", None, Some(120), &["ad"]),
+        base("Zapowiedzi przed programem", "pre", "count", Some(1), None, &["promo"]),
+        base("Przerywnik stacji", "ident", "count", Some(1), None, &["ident"]),
+        base("Wypełnienie do pełnej godziny", "tail", "duration", None, Some(300), &["ad", "promo"]),
+    ]
+}
+
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+pub struct DefaultsCreated {
+    pub created: Vec<FillerPresetRow>,
+}
+
+/// Faza 30: creates the default sets (one click from "Brak zestawów").
+#[utoipa::path(post,path="/api/admin/tv/fillers/presets/defaults",tag="admin",responses((status=200,body=DefaultsCreated),(status=401),(status=403)),security(("lisek_auth"=[])))]
+pub async fn create_default_presets(_admin: AdminUser, State(state): State<SharedState>) -> Result<Json<DefaultsCreated>, TvError> {
+    let pool = pool(&state)?;
+    let mut created = Vec::new();
+    for preset in default_presets() {
+        if let Some(row) = db::save_preset(&pool, &clean_preset(preset)?).await? {
+            created.push(row);
+        }
+    }
+    state.tv_wakeup.notify_one();
+    Ok(Json(DefaultsCreated { created }))
+}
+
 pub fn clean_file_settings(mut s: db::FillerFileSettings) -> Result<db::FillerFileSettings, TvError> {
     if !(1..=100).contains(&s.weight) {
         return Err(TvError::invalid("invalid_file", "weight"));
@@ -1107,6 +1184,40 @@ pub fn video_files(root: &FsPath) -> std::io::Result<Vec<PathBuf>> {
     Ok(found)
 }
 
+/// Faza 30: the category a subfolder name suggests (`reklamy/`,
+/// `identy/`, `zapowiedzi/`, `pozegnania/` and English names), nearest
+/// folder first. `None`: the folder's own category applies.
+pub fn category_from_path(root: &FsPath, file: &FsPath) -> Option<&'static str> {
+    let relative = file.strip_prefix(root).ok()?;
+    let mut dirs: Vec<String> = relative.parent()?.components().map(|c| lisek_db::text::fold(&c.as_os_str().to_string_lossy())).collect();
+    dirs.reverse();
+    for dir in dirs {
+        let has = |words: &[&str]| words.iter().any(|w| dir.starts_with(w) || dir.contains(&format!(" {w}")) || dir.contains(&format!("_{w}")) || dir.contains(&format!("-{w}")));
+        if has(&["reklam", "ads", "advert", "commercial", "spot"]) {
+            return Some("ad");
+        }
+        if has(&["ident", "idenk", "bumper", "przeryw", "jingl", "stacj"]) {
+            return Some("ident");
+        }
+        if has(&["zapowied", "promo", "trailer", "zwiastun"]) {
+            return Some("promo");
+        }
+        if has(&["pozegn", "signoff", "sign-off", "koniec", "zakoncz"]) {
+            return Some("signoff");
+        }
+    }
+    None
+}
+
+/// The stored reason for an ffprobe error code.
+fn probe_reason(code: &str) -> &'static str {
+    match code {
+        "probe_timed_out" => "probe_timed_out",
+        "ffprobe_unavailable" => "ffprobe_unavailable",
+        _ => "probe_failed",
+    }
+}
+
 pub(crate) fn spawn_scan(state: SharedState, folder_id: Uuid, path: String) {
     tokio::spawn(async move {
         if let Err(e) = scan(&state, folder_id, &path).await {
@@ -1129,24 +1240,28 @@ async fn scan(state: &SharedState, folder_id: Uuid, path: &str) -> Result<(), St
         Ok(files) => files,
         Err(e) => {
             let message = if e.kind() == std::io::ErrorKind::NotFound { "folder_missing".to_string() } else { e.to_string() };
-            db::replace_folder_files(&pool, folder_id, &[], Some(&message)).await.map_err(|e| e.to_string())?;
+            db::replace_folder_files(&pool, folder_id, &[], &[], Some(&message)).await.map_err(|e| e.to_string())?;
             return Ok(());
         }
     };
     let settings = lisek_db::playback::settings(&pool).await.map_err(|e| e.to_string())?;
-    let mut probed: Vec<(String, i32)> = Vec::with_capacity(files.len());
-    let mut failed = 0;
+    let mut probed: Vec<(String, i32, Option<String>)> = Vec::with_capacity(files.len());
+    let mut problems: Vec<(String, String)> = Vec::new();
     for file in files {
+        let text = file.to_string_lossy().into_owned();
         match lisek_playback::transcode::probe(&file, &settings).await {
-            Ok(info) if info.duration >= 1.0 && info.duration < 6.0 * 3600.0 => {
-                probed.push((file.to_string_lossy().into_owned(), (info.duration * 1000.0).round() as i32));
+            Ok(info) if info.duration < 1.0 => problems.push((text, "too_short".into())),
+            Ok(info) if info.duration >= 6.0 * 3600.0 => problems.push((text, "too_long".into())),
+            Ok(info) => {
+                let category = category_from_path(&root, &file).map(str::to_string);
+                probed.push((text, (info.duration * 1000.0).round() as i32, category));
             }
-            _ => failed += 1,
+            Err(code) => problems.push((text, probe_reason(&code).into())),
         }
     }
-    let note = (failed > 0).then(|| format!("unreadable_files:{failed}"));
-    tracing::info!(folder = %path, files = probed.len(), unreadable = failed, "TV filler folder scanned");
-    db::replace_folder_files(&pool, folder_id, &probed, note.as_deref()).await.map_err(|e| e.to_string())?;
+    let note = (!problems.is_empty()).then(|| format!("unreadable_files:{}", problems.len()));
+    tracing::info!(folder = %path, files = probed.len(), unreadable = problems.len(), "TV filler folder scanned");
+    db::replace_folder_files(&pool, folder_id, &probed, &problems, note.as_deref()).await.map_err(|e| e.to_string())?;
     state.tv_wakeup.notify_one();
     Ok(())
 }
@@ -1390,6 +1505,29 @@ mod tests {
     }
 
     #[test]
+    fn subfolders_name_the_category() {
+        let root = FsPath::new("/media/tv");
+        assert_eq!(category_from_path(root, FsPath::new("/media/tv/Reklamy/coca.mp4")), Some("ad"));
+        assert_eq!(category_from_path(root, FsPath::new("/media/tv/idenky/stacja.mp4")), Some("ident"));
+        assert_eq!(category_from_path(root, FsPath::new("/media/tv/Identy stacji/a.mp4")), Some("ident"));
+        assert_eq!(category_from_path(root, FsPath::new("/media/tv/zapowiedzi/2024/film.mp4")), Some("promo"), "nearest named folder counts");
+        assert_eq!(category_from_path(root, FsPath::new("/media/tv/reklamy/zapowiedzi/x.mp4")), Some("promo"));
+        assert_eq!(category_from_path(root, FsPath::new("/media/tv/Pożegnania/x.mp4")), Some("signoff"));
+        assert_eq!(category_from_path(root, FsPath::new("/media/tv/x.mp4")), None, "files in the folder itself keep the folder's");
+        assert_eq!(category_from_path(root, FsPath::new("/media/tv/inne/x.mp4")), None);
+        assert_eq!(category_from_path(FsPath::new("/media/reklamy"), FsPath::new("/media/reklamy/x.mp4")), None, "the folder itself is not a subfolder");
+    }
+
+    #[test]
+    fn default_presets_are_valid() {
+        let presets = default_presets();
+        assert_eq!(presets.len(), 5);
+        for p in presets {
+            clean_preset(p.clone()).unwrap_or_else(|e| panic!("{}: {e:?}", p.name));
+        }
+    }
+
+    #[test]
     fn presets_keep_only_the_fields_of_their_mode() {
         let preset = |mode: &str| FillerPresetRow {
             id: Uuid::nil(),
@@ -1403,6 +1541,7 @@ mod tests {
             pick: "shuffle".into(),
             min_gap: 1,
             categories: vec![],
+            file_ids: vec![],
         };
         let pad = clean_preset(preset("pad")).unwrap();
         assert_eq!((pad.name.as_str(), pad.count, pad.duration_seconds, pad.pad_minutes), ("Ads", None, None, Some(30)));

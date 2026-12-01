@@ -253,18 +253,18 @@ async fn fillers_come_from_folders_and_are_planned_around_films() {
     let film = movie(pool, lib, "Film", 22.0).await;
     let folder = tv::add_folder(pool, "/media/reklamy").await.unwrap().unwrap();
     assert!(tv::add_folder(pool, "/media/reklamy").await.unwrap().is_none(), "no duplicates");
-    tv::replace_folder_files(pool, folder.id, &[("/media/reklamy/a.mp4".into(), 30_000), ("/media/reklamy/b.mp4".into(), 45_000)], None).await.unwrap();
+    tv::replace_folder_files(pool, folder.id, &[("/media/reklamy/a.mp4".into(), 30_000, None), ("/media/reklamy/b.mp4".into(), 45_000, None)], &[], None).await.unwrap();
     let files = tv::folder_files(pool, folder.id).await.unwrap();
     assert_eq!(files.len(), 2);
     // A rescan keeps ids of files that are still there.
-    tv::replace_folder_files(pool, folder.id, &[("/media/reklamy/a.mp4".into(), 30_000)], None).await.unwrap();
+    tv::replace_folder_files(pool, folder.id, &[("/media/reklamy/a.mp4".into(), 30_000, None)], &[], None).await.unwrap();
     let after = tv::folder_files(pool, folder.id).await.unwrap();
     assert_eq!(after.len(), 1);
     assert_eq!(after[0].id, files.iter().find(|f| f.path.ends_with("a.mp4")).unwrap().id);
 
     let preset = tv::save_preset(
         pool,
-        &FillerPresetRow { id: Uuid::nil(), name: "Do pół godziny".into(), kind: "post".into(), mode: "pad".into(), count: None, duration_seconds: None, pad_minutes: Some(30), folder_ids: vec![folder.id], pick: "shuffle".into(), min_gap: 1, categories: vec![] },
+        &FillerPresetRow { id: Uuid::nil(), name: "Do pół godziny".into(), kind: "post".into(), mode: "pad".into(), count: None, duration_seconds: None, pad_minutes: Some(30), folder_ids: vec![folder.id], pick: "shuffle".into(), min_gap: 1, categories: vec![], file_ids: vec![] },
     )
     .await
     .unwrap()
@@ -295,6 +295,125 @@ async fn fillers_come_from_folders_and_are_planned_around_films() {
     assert!(tv::delete_folder(pool, folder.id).await.unwrap());
     assert!(tv::list_presets(pool).await.unwrap()[0].folder_ids.is_empty());
     assert_eq!(tv::builds_due(pool, now).await.unwrap(), vec![(channel.id, RebuildMode::Refresh)], "the channel is replanned without the ads");
+    db.drop().await;
+}
+
+/// Faza 30, the bug: a folder of ads and idents scanned into the database
+/// showed nothing to choose in the channel editor, because the editor
+/// offers sets (presets) and every file had the folder's category. Now
+/// subfolders give the category, unreadable files are kept with the
+/// reason, and a set by category finds the files.
+#[tokio::test]
+async fn subfolder_categories_problems_and_sets_by_category() {
+    let Some(db) = TestDb::create().await else { return };
+    let pool = &db.pool;
+    let lib = library(pool, "Filmy", "movies").await;
+    let film = movie(pool, lib, "Film", 22.0).await;
+    let folder = tv::add_folder(pool, "/media/tv").await.unwrap().unwrap();
+    tv::replace_folder_files(
+        pool,
+        folder.id,
+        &[("/media/tv/reklamy/a.mp4".into(), 30_000, Some("ad".into())), ("/media/tv/identy/i.mp4".into(), 5_000, Some("ident".into())), ("/media/tv/x.mp4".into(), 10_000, None)],
+        &[("/media/tv/zly.mp4".into(), "probe_failed".into())],
+        Some("unreadable_files:1"),
+    )
+    .await
+    .unwrap();
+    let files = tv::folder_files(pool, folder.id).await.unwrap();
+    let cat = |p: &str| files.iter().find(|f| f.path.ends_with(p)).unwrap().effective_category.clone();
+    assert_eq!((cat("a.mp4"), cat("i.mp4"), cat("x.mp4")), ("ad".into(), "ident".into(), "ad".into()), "x.mp4 takes the folder's");
+    let listed = tv::list_folders(pool).await.unwrap();
+    assert_eq!((listed[0].file_count, listed[0].total_ms, listed[0].problem_count), (3, 45_000, 1));
+    let problems = tv::folder_problems(pool, folder.id).await.unwrap();
+    assert_eq!((problems[0].path.as_str(), problems[0].reason.as_str()), ("/media/tv/zly.mp4", "probe_failed"));
+
+    // A category set by hand survives a rescan; `None` goes back to automatic.
+    let x = files.iter().find(|f| f.path.ends_with("x.mp4")).unwrap().id;
+    assert_eq!(tv::set_files_category(pool, &[x], Some("promo")).await.unwrap(), 1);
+    tv::replace_folder_files(pool, folder.id, &[("/media/tv/reklamy/a.mp4".into(), 30_000, Some("ad".into())), ("/media/tv/identy/i.mp4".into(), 5_000, Some("ident".into())), ("/media/tv/x.mp4".into(), 10_000, None)], &[], None)
+        .await
+        .unwrap();
+    let again = tv::folder_files(pool, folder.id).await.unwrap();
+    let xr = again.iter().find(|f| f.id == x).unwrap();
+    assert_eq!((xr.effective_category.as_str(), xr.category_manual), ("promo", true));
+    assert!(tv::folder_problems(pool, folder.id).await.unwrap().is_empty(), "the problems are replaced by the rescan");
+
+    // A set by category plays the idents of the subfolder.
+    let preset = tv::save_preset(
+        pool,
+        &FillerPresetRow { id: Uuid::nil(), name: "Identy".into(), kind: "post".into(), mode: "count".into(), count: Some(1), duration_seconds: None, pad_minutes: None, folder_ids: vec![], pick: "shuffle".into(), min_gap: 1, categories: vec!["ident".into()], file_ids: vec![] },
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let channel = tv::create_channel(pool, &channel_input("30", "Trzydziestka")).await.unwrap();
+    let mut s = slot("movie", film, "multiple");
+    s.count = Some(2);
+    s.post_filler_id = Some(preset.id);
+    tv::replace_slots(pool, channel.id, &[s]).await.unwrap();
+    let now: DateTime<Utc> = "2026-11-16T09:00:00Z".parse().unwrap();
+    tv::rebuild(pool, channel.id, RebuildMode::Reset, now).await.unwrap();
+    let entries = tv::items_between(pool, channel.id, now, now + Duration::hours(1)).await.unwrap();
+    assert_eq!(entries[1].kind.as_db(), "post");
+    assert_eq!(entries[1].path.as_deref(), Some("/media/tv/identy/i.mp4"));
+
+    // A set of single files.
+    let single = tv::save_preset(
+        pool,
+        &FillerPresetRow { name: "Jeden plik".into(), file_ids: vec![x], categories: vec![], ..FillerPresetRow { id: Uuid::nil(), ..preset.clone() } },
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(single.file_ids, vec![x]);
+    db.drop().await;
+}
+
+/// Faza 30: a dry run plans like the playout without saving; the history
+/// brings an earlier configuration back.
+#[tokio::test]
+async fn simulation_saves_nothing_and_history_restores() {
+    use lisek_db::tv_studio as studio;
+    let Some(db) = TestDb::create().await else { return };
+    let pool = &db.pool;
+    let lib = library(pool, "Filmy", "movies").await;
+    let film = movie(pool, lib, "Film", 22.0).await;
+    let other = movie(pool, lib, "Inny", 30.0).await;
+    let channel = tv::create_channel(pool, &channel_input("31", "Studio")).await.unwrap();
+    tv::replace_slots(pool, channel.id, &[slot("movie", film, "multiple")]).await.unwrap();
+    let now: DateTime<Utc> = "2026-11-16T09:00:00Z".parse().unwrap();
+    let simulated = studio::simulate(pool, channel.id, now, now + Duration::hours(2)).await.unwrap().unwrap();
+    assert!(!simulated.is_empty() && simulated[0].title == "Film", "{simulated:?}");
+    assert!(tv::items_between(pool, channel.id, now, now + Duration::hours(2)).await.unwrap().is_empty(), "nothing saved");
+
+    let first = studio::record(pool, channel.id, None, Some("admin"), "Pierwsza wersja").await.unwrap().unwrap();
+    assert!(studio::record(pool, channel.id, None, Some("admin"), "Bez zmian").await.unwrap().is_none(), "no entry without a change");
+    studio::set_epg_templates(pool, channel.id, &studio::EpgTemplates { title: Some("{tytuł}".into()), description: None }).await.unwrap();
+    let mut changed = channel_input("31", "Studio 2");
+    changed.quality = "1080p".into();
+    tv::update_channel(pool, channel.id, &changed).await.unwrap();
+    tv::replace_slots(pool, channel.id, &[slot("movie", other, "multiple"), slot("movie", film, "multiple")]).await.unwrap();
+    let extra = tv::create_schedule(pool, channel.id, &tv::ScheduleInput { name: "Weekend".into(), color: "#ff0000".into(), days_of_week: 0b1100000, priority: 1, date_from: None, date_to: None, enabled: true }).await.unwrap().unwrap();
+    studio::record(pool, channel.id, None, Some("admin"), "Druga wersja").await.unwrap().unwrap();
+    assert_eq!(studio::history(pool, channel.id).await.unwrap().len(), 2);
+
+    let snap = studio::stored_snapshot(pool, channel.id, first.id).await.unwrap().unwrap();
+    assert!(studio::restore(pool, channel.id, &snap).await.unwrap());
+    let back = tv::get_channel(pool, channel.id).await.unwrap().unwrap();
+    assert_eq!((back.name.as_str(), back.quality.as_str()), ("Studio", channel.quality.as_str()));
+    let slots = tv::list_slots(pool, channel.id).await.unwrap();
+    assert_eq!(slots.len(), 1);
+    assert_eq!(slots[0].slot.source_id, film);
+    let schedules = tv::list_schedules(pool, channel.id).await.unwrap();
+    assert!(!schedules.iter().any(|s| s.id == extra.id), "the schedule added later is gone");
+    assert_eq!(studio::epg_templates(pool, channel.id).await.unwrap().unwrap(), studio::EpgTemplates::default());
+
+    // Ending what plays now.
+    tv::rebuild(pool, channel.id, RebuildMode::Reset, now).await.unwrap();
+    let mid = now + Duration::minutes(5);
+    assert!(studio::end_current(pool, channel.id, mid).await.unwrap());
+    let current = tv::items_between(pool, channel.id, now, mid + Duration::seconds(1)).await.unwrap();
+    assert_eq!(current[0].ends_at, mid);
     db.drop().await;
 }
 
@@ -482,7 +601,7 @@ async fn filters_ads_breaks_and_cards_come_from_the_database() {
 
     // Ads: a folder of the category "ad", a weighted block preset taking the category.
     let folder = tv::add_folder(pool, "/media/reklamy").await.unwrap().unwrap();
-    tv::replace_folder_files(pool, folder.id, &[("/media/reklamy/a.mp4".into(), 30_000), ("/media/reklamy/b.mp4".into(), 20_000)], None).await.unwrap();
+    tv::replace_folder_files(pool, folder.id, &[("/media/reklamy/a.mp4".into(), 30_000, None), ("/media/reklamy/b.mp4".into(), 20_000, None)], &[], None).await.unwrap();
     let files = tv::folder_files(pool, folder.id).await.unwrap();
     let mut heavy = files[0].settings.clone();
     heavy.weight = 9;
@@ -490,7 +609,7 @@ async fn filters_ads_breaks_and_cards_come_from_the_database() {
     let saved = tv::update_filler_file(pool, files[0].id, &heavy).await.unwrap().unwrap();
     assert_eq!((saved.settings.weight, saved.settings.campaign_time_from.as_deref()), (9, Some("06:00")));
     // A rescan keeps the settings.
-    tv::replace_folder_files(pool, folder.id, &[("/media/reklamy/a.mp4".into(), 31_000), ("/media/reklamy/b.mp4".into(), 20_000)], None).await.unwrap();
+    tv::replace_folder_files(pool, folder.id, &[("/media/reklamy/a.mp4".into(), 31_000, None), ("/media/reklamy/b.mp4".into(), 20_000, None)], &[], None).await.unwrap();
     assert_eq!(tv::folder_files(pool, folder.id).await.unwrap()[0].settings.weight, 9);
     let block = tv::save_preset(
         pool,
@@ -506,6 +625,7 @@ async fn filters_ads_breaks_and_cards_come_from_the_database() {
             pick: "weighted".into(),
             min_gap: 1,
             categories: vec!["ad".into()],
+            file_ids: vec![],
         },
     )
     .await

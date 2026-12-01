@@ -332,7 +332,7 @@
 				onclose={() => (wizard = false)}
 				oncreated={(id) => {
 					wizard = false;
-					void goto(resolve('/admin/tv/channel/[id]', { id }));
+					void goto(resolve('/admin/tv/channels/[id]', { id }));
 				}}
 			/>
 		{/if}
@@ -585,11 +585,11 @@
 									aria-label={t('tv_admin.move_down')}
 									onclick={() => move(index, index + 1)}>↓</button
 								>
-								<a href={resolve('/admin/tv/channel/[id]', { id: channel.id })} class={button}>
-									{t('tv_admin.schedule')}
+								<a href={resolve('/admin/tv/channels/[id]', { id: channel.id })} class="{button} border-gold/60 text-gold">
+									{t('tv_admin.studio.open')}
 								</a>
 								<button type="button" class={button} onclick={() => startEdit(channel)}>
-									{t('tv_admin.edit')}
+									{t('tv_admin.quick_edit')}
 								</button>
 								<button type="button" class={button} onclick={() => download(channel)}>
 									{t('tv_admin.export')}

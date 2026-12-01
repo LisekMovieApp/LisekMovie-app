@@ -303,7 +303,7 @@ pub async fn epg_xml(State(state): State<SharedState>, headers: HeaderMap, Query
     let mut slots = Vec::new();
     let own: Vec<Uuid> = db::list_channels(&pool).await.map(|c| c.into_iter().filter(|c| c.enabled).map(|c| c.id).collect()).unwrap_or_default();
     for id in own {
-        let Ok(programmes) = db::guide(&pool, id, from, to).await else { continue };
+        let Ok(programmes) = lisek_db::tv_studio::templated_guide(&pool, id, from, to).await else { continue };
         slots.extend(programmes.into_iter().map(|p| Slot::from_programme(id, p)));
     }
     if let Ok(programs) = live_db::programs(&pool, None, from, to).await {

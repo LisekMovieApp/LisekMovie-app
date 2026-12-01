@@ -485,6 +485,45 @@ export const fetchPresets = (token: string) => request<FillerPreset[]>(token, EN
 export const savePreset = (token: string, preset: FillerPreset) =>
 	request<FillerPreset>(token, ENDPOINTS.presets, 'POST', preset);
 
+// ---- Faza 30: file states, categories, default sets ------------------------------------
+
+export type FillerProblem = Schemas['FillerProblem'];
+
+export const fetchFolderProblems = (token: string, folderId: string) =>
+	request<FillerProblem[]>(token, `/api/admin/tv/fillers/folders/${encodeURIComponent(folderId)}/problems`);
+
+export const setFilesCategory = (token: string, fileIds: string[], category: string | null) =>
+	request<{ changed: number }>(token, '/api/admin/tv/fillers/files/category', 'PUT', { file_ids: fileIds, category });
+
+export const createDefaultPresets = (token: string) =>
+	request<{ created: FillerPreset[] }>(token, '/api/admin/tv/fillers/presets/defaults', 'POST');
+
+/** Why a file was not indexed, as a translation key. */
+export const problemKey = (reason: string) => `tv_admin.problem.${['probe_failed', 'probe_timed_out', 'ffprobe_unavailable', 'too_short', 'too_long'].includes(reason) ? reason : 'probe_failed'}`;
+
+/**
+ * What the channel editor says instead of a bare "brak" for a filler
+ * picker: no sets of this kind at all, sets without files, or fine.
+ */
+export function fillerState(presets: FillerPreset[], folders: FillerFolder[], files: FillerFile[], kind: string): 'no_folders' | 'no_files' | 'no_sets' | 'empty_sets' | 'ok' {
+	if (folders.length === 0) return 'no_folders';
+	if (folders.every((f) => f.file_count === 0)) return 'no_files';
+	const sets = presets.filter((p) => p.kind === kind);
+	if (sets.length === 0) return 'no_sets';
+	const usable = sets.some((p) => presetFiles(p, folders, files).length > 0);
+	return usable ? 'ok' : 'empty_sets';
+}
+
+/** The files a set stands for (folders, categories, single files), like the engine. */
+export function presetFiles(preset: FillerPreset, folders: FillerFolder[], files: FillerFile[]): FillerFile[] {
+	const enabled = new Set(folders.filter((f) => f.enabled).map((f) => f.id));
+	return files.filter(
+		(f) =>
+			enabled.has(f.folder_id) &&
+			((preset.folder_ids ?? []).includes(f.folder_id) || (preset.categories ?? []).includes(f.effective_category) || (preset.file_ids ?? []).includes(f.id))
+	);
+}
+
 export const deletePreset = (token: string, id: string) =>
 	request<void>(token, `${ENDPOINTS.presets}/${encodeURIComponent(id)}`, 'DELETE');
 
@@ -500,7 +539,8 @@ export function blankPreset(): FillerPreset {
 		folder_ids: [],
 		pick: 'shuffle',
 		min_gap: 1,
-		categories: []
+		categories: [],
+		file_ids: []
 	};
 }
 
@@ -692,3 +732,29 @@ export function iptvLinks(origin: string, key: string | null) {
 		guide: `${origin}/iptv/epg.xml${suffix}`
 	};
 }
+
+// ---- Faza 30: the channel studio ----------------------------------------------------------
+
+export type HealthIssue = Schemas['HealthIssue'];
+export type HistoryEntry = Schemas['HistoryEntry'];
+export type EpgTemplates = Schemas['EpgTemplates'];
+export type Programme = Schemas['Programme'];
+
+const studioPath = (id: string, rest: string) => `${ENDPOINTS.channels}/${encodeURIComponent(id)}/${rest}`;
+
+export function simulateChannel(token: string, id: string, hours: number, from?: Date): Promise<PlayoutEntry[]> {
+	const q = new URLSearchParams({ hours: String(hours) });
+	if (from) q.set('from', from.toISOString());
+	return request<PlayoutEntry[]>(token, studioPath(id, `simulate?${q}`));
+}
+
+export const fetchHealth = (token: string, id: string) => request<HealthIssue[]>(token, studioPath(id, 'health'));
+export const fetchEpg = (token: string, id: string) => request<EpgTemplates>(token, studioPath(id, 'epg'));
+export const saveEpg = (token: string, id: string, t: EpgTemplates) => request<EpgTemplates>(token, studioPath(id, 'epg'), 'PUT', t);
+export const previewEpg = (token: string, id: string, t: EpgTemplates) => request<Programme[]>(token, studioPath(id, 'epg/preview'), 'POST', t);
+export const fetchHistory = (token: string, id: string) => request<HistoryEntry[]>(token, studioPath(id, 'history'));
+export const recordHistory = (token: string, id: string, summary: string) =>
+	request<HistoryEntry | undefined>(token, studioPath(id, 'history'), 'POST', { summary });
+export const restoreHistory = (token: string, id: string, entry: string) =>
+	request<void>(token, studioPath(id, `history/${encodeURIComponent(entry)}/restore`), 'POST');
+export const skipCurrent = (token: string, id: string) => request<void>(token, studioPath(id, 'skip'), 'POST');

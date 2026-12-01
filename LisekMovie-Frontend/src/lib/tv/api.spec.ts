@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+	blankPreset,
+	fillerState,
+	presetFiles,
+	type FillerFolder,
+	type FillerFile,
+	type FillerPreset,
 	ALL_DAYS,
 	dayOn,
 	daysPreset,
@@ -179,5 +185,27 @@ describe('wizard, export and import (Faza 27)', () => {
 		expect(parseExport('{"format":"lisek-tv-channel","version":1,"schedules":[]}')?.version).toBe(1);
 		expect(parseExport('{"format":"other","schedules":[]}')).toBeNull();
 		expect(parseExport('not json')).toBeNull();
+	});
+});
+
+describe('filler sets for the channel editor (Faza 30)', () => {
+	const folder = (id: string, count: number, enabled = true) => ({ id, path: `/f/${id}`, enabled, file_count: count, category: 'ad', total_ms: 0, problem_count: 0 }) as unknown as FillerFolder;
+	const file = (id: string, folderId: string, category: string) => ({ id, folder_id: folderId, path: `/f/${id}.mp4`, duration_ms: 1000, effective_category: category }) as unknown as FillerFile;
+	const preset = (kind: string, extra: Partial<FillerPreset> = {}) => ({ ...blankPreset(), id: kind, name: kind, kind, ...extra }) as FillerPreset;
+
+	it('says what is missing instead of a bare "brak"', () => {
+		expect(fillerState([], [], [], 'post')).toBe('no_folders');
+		expect(fillerState([], [folder('a', 0)], [], 'post')).toBe('no_files');
+		expect(fillerState([], [folder('a', 2)], [file('1', 'a', 'ad')], 'post')).toBe('no_sets');
+		expect(fillerState([preset('post', { categories: ['ident'] })], [folder('a', 2)], [file('1', 'a', 'ad')], 'post')).toBe('empty_sets');
+		expect(fillerState([preset('post', { categories: ['ad'] })], [folder('a', 2)], [file('1', 'a', 'ad')], 'post')).toBe('ok');
+	});
+
+	it('finds the files of a set by folder, category and single file, like the engine', () => {
+		const files = [file('1', 'a', 'ad'), file('2', 'a', 'ident'), file('3', 'b', 'promo'), file('4', 'off', 'ad')];
+		const folders = [folder('a', 2), folder('b', 1), folder('off', 1, false)];
+		expect(presetFiles(preset('post', { categories: ['ad'] }), folders, files).map((f) => f.id)).toEqual(['1']);
+		expect(presetFiles(preset('post', { folder_ids: ['b'] }), folders, files).map((f) => f.id)).toEqual(['3']);
+		expect(presetFiles(preset('post', { file_ids: ['2', '4'] }), folders, files).map((f) => f.id)).toEqual(['2']);
 	});
 });

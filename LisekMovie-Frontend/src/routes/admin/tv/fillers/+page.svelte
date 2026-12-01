@@ -35,6 +35,11 @@
 		savePreset,
 		scanFolder,
 		setFolderEnabled,
+		createDefaultPresets,
+		fetchFolderProblems,
+		problemKey,
+		setFilesCategory,
+		type FillerProblem,
 		type FillerFile,
 		type FillerFileSettings,
 		type FillerFolder,
@@ -49,7 +54,43 @@
 	let loading = $state(true);
 	let errorKey = $state<string | null>(null);
 	let path = $state('');
-	let opened = $state<{ id: string; files: FillerFile[] } | null>(null);
+	let opened = $state<{ id: string; files: FillerFile[]; problems: FillerProblem[] } | null>(null);
+	/** Faza 30: files chosen for a category change. */
+	let chosen = $state<string[]>([]);
+	let bulkCategory = $state('ad');
+	let creatingDefaults = $state(false);
+	const totalMs = $derived(folders.reduce((sum, f) => sum + (f.total_ms ?? 0), 0));
+	const totalFiles = $derived(folders.reduce((sum, f) => sum + f.file_count, 0));
+
+	async function applyCategory(category: string | null) {
+		if (!opened || chosen.length === 0) return;
+		try {
+			await setFilesCategory(token, chosen, category);
+			const id = opened.id;
+			opened = { ...opened, files: await fetchFolderFiles(token, id).catch(() => opened?.files ?? []) };
+			chosen = [];
+		} catch {
+			errorKey = 'tv_admin.errors.save_failed';
+		}
+	}
+
+	async function defaults() {
+		creatingDefaults = true;
+		try {
+			await createDefaultPresets(token);
+			await load();
+		} catch {
+			errorKey = 'tv_admin.errors.save_failed';
+		} finally {
+			creatingDefaults = false;
+		}
+	}
+
+	async function rescan(folder: FillerFolder) {
+		await scanFolder(token, folder.id).catch(() => (errorKey = 'tv_admin.errors.save_failed'));
+		await load();
+		if (opened?.id === folder.id) opened = null;
+	}
 	let confirmingId = $state<string | null>(null);
 	let form = $state<FillerPreset | null>(null);
 
@@ -89,7 +130,9 @@
 			opened = null;
 			return;
 		}
-		opened = { id: folder.id, files: await fetchFolderFiles(token, folder.id).catch(() => []) };
+		chosen = [];
+		const [files, problems] = await Promise.all([fetchFolderFiles(token, folder.id).catch(() => []), fetchFolderProblems(token, folder.id).catch(() => [])]);
+		opened = { id: folder.id, files, problems };
 	}
 
 	async function removeFolder(folder: FillerFolder) {
@@ -193,7 +236,11 @@
 		{#if errorKey}<p role="alert" class="mt-3 text-sm text-red-400">{t(errorKey)}</p>{/if}
 
 		<section class="mt-6" aria-label={t('tv_admin.folders')}>
-			<h2 class="text-lg font-semibold text-neutral-100">{t('tv_admin.folders')}</h2>
+			<div class="flex flex-wrap items-baseline justify-between gap-2">
+				<h2 class="text-lg font-semibold text-neutral-100">{t('tv_admin.folders')}</h2>
+				{#if folders.length > 0}<p class="text-xs text-neutral-400" data-testid="filler-totals">{t('tv_admin.filler_totals', { count: totalFiles, length: formatLength(totalMs) })}</p>{/if}
+			</div>
+			<p class="text-xs text-neutral-500">{t('tv_admin.subfolder_hint')}</p>
 			<form onsubmit={add} class="mt-2 flex flex-col gap-2 sm:flex-row">
 				<input class="{field} flex-1" bind:value={path} placeholder={t('tv_admin.folder_placeholder')} aria-label={t('tv_admin.folder_path')} />
 				<button type="submit" disabled={path.trim() === ''} class="rounded-md bg-gold px-4 py-2 text-sm font-medium text-black hover:bg-gold-dim disabled:opacity-50">
@@ -212,7 +259,8 @@
 								<div class="min-w-0 flex-1">
 									<p class="truncate font-mono text-sm text-neutral-100">{folder.path}</p>
 									<p class="text-xs text-neutral-400">
-										{t('tv_admin.file_count', { count: folder.file_count })} · {when(folder.scanned_at)}
+										{t('tv_admin.file_count', { count: folder.file_count })} · {formatLength(folder.total_ms ?? 0)} · {when(folder.scanned_at)}
+										{#if (folder.problem_count ?? 0) > 0}<span class="text-amber-400"> · {t('tv_admin.problem_count', { count: folder.problem_count })}</span>{/if}
 									</p>
 									{#if folderNote(folder)}<p class="text-xs text-amber-400">{folderNote(folder)}</p>{/if}
 								</div>
@@ -225,7 +273,7 @@
 									{#each FILLER_CATEGORIES as category (category)}<option value={category}>{t(`tv_admin.category.${category}`)}</option>{/each}
 								</select>
 								<button type="button" class={button} onclick={() => toggleFiles(folder)}>{t('tv_admin.files')}</button>
-								<button type="button" class={button} onclick={() => scanFolder(token, folder.id).then(load)}>{t('tv_admin.rescan')}</button>
+								<button type="button" class={button} onclick={() => rescan(folder)}>{t('tv_admin.rescan')}</button>
 								<button type="button" class={button} onclick={() => toggleFolder(folder)}>
 									{folder.enabled ? t('tv_admin.disable') : t('tv_admin.enable')}
 								</button>
@@ -234,11 +282,25 @@
 								</button>
 							</div>
 							{#if opened?.id === folder.id}
-								<ul class="mt-3 max-h-96 overflow-y-auto rounded bg-black/30 p-2 text-xs text-neutral-300">
+								{#if opened.files.length > 0}
+									<div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-neutral-300">
+										<label class="flex items-center gap-1"><input type="checkbox" checked={chosen.length === opened.files.length} onchange={(e) => (chosen = e.currentTarget.checked ? (opened?.files ?? []).map((f) => f.id) : [])} />{t('tv_admin.select_all')}</label>
+										<span class="text-neutral-500">{t('tv_admin.selected', { count: chosen.length })}</span>
+										<select class="rounded-md border border-neutral-700 bg-black px-2 py-1 text-xs text-neutral-100" bind:value={bulkCategory} aria-label={t('tv_admin.bulk_category')}>
+											{#each FILLER_CATEGORIES as category (category)}<option value={category}>{t(`tv_admin.category.${category}`)}</option>{/each}
+										</select>
+										<button type="button" class={button} disabled={chosen.length === 0} onclick={() => applyCategory(bulkCategory)}>{t('tv_admin.set_category')}</button>
+										<button type="button" class={button} disabled={chosen.length === 0} onclick={() => applyCategory(null)}>{t('tv_admin.auto_category')}</button>
+									</div>
+								{/if}
+								<ul class="mt-2 max-h-96 overflow-y-auto rounded bg-black/30 p-2 text-xs text-neutral-300">
 									{#each opened.files as file (file.id)}
 										<li class="border-b border-white/5 py-1 last:border-0">
 											<div class="flex items-center justify-between gap-3">
+												<input type="checkbox" aria-label={file.path} checked={chosen.includes(file.id)} onchange={(e) => (chosen = e.currentTarget.checked ? [...chosen, file.id] : chosen.filter((id) => id !== file.id))} />
+												<span class="text-emerald-400" title={t('tv_admin.state_indexed')}>✓</span>
 												<span class="min-w-0 flex-1 truncate font-mono">{file.path}</span>
+												<span class="rounded bg-white/10 px-1.5 py-0.5 {file.category_manual ? 'text-gold' : 'text-neutral-400'}" title={file.category_manual ? t('tv_admin.category_manual') : t('tv_admin.category_auto')}>{t(`tv_admin.category.${file.effective_category}`)}</span>
 												{#if file.weight !== 1}<span class="text-gold">{t('tv_admin.weight_short', { weight: file.weight })}</span>{/if}
 												{#if hasCampaign(fileSettings(file))}<span class="text-sky-300">{t('tv_admin.campaign_short')}</span>{/if}
 												<span class="whitespace-nowrap text-neutral-500">{formatLength(file.duration_ms)}</span>
@@ -289,6 +351,13 @@
 									{:else}
 										<li>{t('tv_admin.no_files')}</li>
 									{/each}
+									{#each opened.problems as problem (problem.path)}
+										<li class="flex items-center gap-3 border-b border-white/5 py-1 text-red-300 last:border-0">
+											<span title={t('tv_admin.state_error')}>✕</span>
+											<span class="min-w-0 flex-1 truncate font-mono">{problem.path}</span>
+											<span class="whitespace-nowrap">{t(problemKey(problem.reason))}</span>
+										</li>
+									{/each}
 								</ul>
 							{/if}
 						</li>
@@ -300,9 +369,15 @@
 		<section class="mt-10" aria-label={t('tv_admin.presets')}>
 			<div class="flex items-center justify-between gap-3">
 				<h2 class="text-lg font-semibold text-neutral-100">{t('tv_admin.presets')}</h2>
-				<button type="button" class={button} onclick={() => (form = blankPreset())}>{t('tv_admin.add_preset')}</button>
+				<div class="flex gap-2">
+					<button type="button" class={button} disabled={creatingDefaults} onclick={defaults}>{t('tv_admin.create_default_presets')}</button>
+					<button type="button" class={button} onclick={() => (form = blankPreset())}>{t('tv_admin.add_preset')}</button>
+				</div>
 			</div>
 			<p class="text-xs text-neutral-500">{t('tv_admin.presets_hint')}</p>
+			{#if presets.length === 0 && !loading}
+				<p class="mt-2 rounded-md border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-200" data-testid="no-presets">{t('tv_admin.no_presets_hint')}</p>
+			{/if}
 
 			{#if form}
 				<form onsubmit={submitPreset} class="mt-3 grid gap-3 rounded-lg border border-white/10 bg-surface/60 p-4 sm:grid-cols-2">

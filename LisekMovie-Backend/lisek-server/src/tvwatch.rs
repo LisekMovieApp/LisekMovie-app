@@ -55,7 +55,7 @@ pub async fn channels(_auth: AuthUser, State(state): State<SharedState>) -> Resu
     let now = Utc::now();
     let mut out = Vec::new();
     for channel in db::list_channels(&pool).await?.into_iter().filter(|c| c.enabled) {
-        let programmes = db::guide(&pool, channel.id, now, now + chrono::Duration::hours(8)).await?;
+        let programmes = lisek_db::tv_studio::templated_guide(&pool, channel.id, now, now + chrono::Duration::hours(8)).await?;
         let (current, next) = now_and_next(&programmes, now);
         out.push(TvChannelView { id: channel.id, number: channel.number, name: channel.name, group_title: channel.group_title, has_logo: channel.has_logo, now: current, next });
     }
@@ -83,7 +83,7 @@ pub async fn guide(_auth: AuthUser, State(state): State<SharedState>, Query(q): 
     let to = from + chrono::Duration::hours(q.hours.unwrap_or(6).clamp(1, 48));
     let mut out = Vec::new();
     for channel in db::list_channels(&pool).await?.into_iter().filter(|c| c.enabled) {
-        out.push(GuideChannel { channel_id: channel.id, programmes: db::guide(&pool, channel.id, from, to).await? });
+        out.push(GuideChannel { channel_id: channel.id, programmes: lisek_db::tv_studio::templated_guide(&pool, channel.id, from, to).await? });
     }
     Ok(Json(out))
 }

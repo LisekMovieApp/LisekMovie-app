@@ -145,7 +145,7 @@ const CHANNEL_COLUMNS: &str = "id, number, name, group_title, (logo_path IS NOT 
      next_up_video_id, ident_preset_id, ident_every_minutes, timeshift_of, timeshift_minutes";
 
 /// The editable fields of a channel.
-#[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct ChannelInput {
     pub number: String,
     pub name: String,
@@ -806,7 +806,7 @@ pub async fn duplicate_schedule(pool: &PgPool, id: Uuid, to_channel: Uuid, name:
 }
 
 /// The engine's view of a channel's schedules, with every slot resolved.
-async fn engine_schedules(conn: &mut PgConnection, channel_id: Uuid) -> Result<Vec<ScheduleSpec>, DbError> {
+pub(crate) async fn engine_schedules(conn: &mut PgConnection, channel_id: Uuid) -> Result<Vec<ScheduleSpec>, DbError> {
     let mut out = Vec::new();
     for schedule in schedules_of(&mut *conn, channel_id).await? {
         let rows = slots_of(&mut *conn, schedule.id).await?;
@@ -1038,7 +1038,15 @@ pub struct FillerFolder {
     pub last_error: Option<String>,
     /// Faza 27: `ad`, `promo`, `ident` or `signoff`.
     pub category: String,
+    /// Faza 30: the length of every indexed file together.
+    pub total_ms: i64,
+    /// Faza 30: files the last scan could not read.
+    pub problem_count: i64,
 }
+
+const FOLDER_COLUMNS: &str = "id, path, enabled, scanned_at, file_count, last_error, category, \
+    (SELECT coalesce(sum(f.duration_ms), 0)::bigint FROM tv_filler_files f WHERE f.folder_id = tv_filler_folders.id) AS total_ms, \
+    (SELECT count(*) FROM tv_filler_problems p WHERE p.folder_id = tv_filler_folders.id) AS problem_count";
 
 pub const FILLER_CATEGORIES: &[&str] = &["ad", "promo", "ident", "signoff"];
 
@@ -1051,6 +1059,16 @@ pub struct FillerFileRow {
     #[sqlx(flatten)]
     #[serde(flatten)]
     pub settings: FillerFileSettings,
+    /// Faza 30: the file's own category (from its subfolder or set by
+    /// hand); `None`: the folder's.
+    #[sqlx(skip)]
+    pub category: Option<String>,
+    /// Set by hand: a rescan keeps it.
+    #[sqlx(skip)]
+    pub category_manual: bool,
+    /// What the engine uses: the file's category, else the folder's.
+    #[sqlx(skip)]
+    pub effective_category: String,
 }
 
 /// What an administrator sets on one ad (Faza 27): its weight and campaign.
@@ -1094,6 +1112,9 @@ pub struct FillerPresetRow {
     /// Files of every folder of these categories, besides `folder_ids`.
     #[serde(default)]
     pub categories: Vec<String>,
+    /// Faza 30: single files, besides folders and categories.
+    #[serde(default)]
+    pub file_ids: Vec<Uuid>,
 }
 
 fn shuffle() -> String {
@@ -1101,11 +1122,11 @@ fn shuffle() -> String {
 }
 
 pub async fn list_folders(pool: &PgPool) -> Result<Vec<FillerFolder>, DbError> {
-    Ok(sqlx::query_as("SELECT id, path, enabled, scanned_at, file_count, last_error, category FROM tv_filler_folders ORDER BY path").fetch_all(pool).await?)
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {FOLDER_COLUMNS} FROM tv_filler_folders ORDER BY path"))).fetch_all(pool).await?)
 }
 
 pub async fn get_folder(pool: &PgPool, id: Uuid) -> Result<Option<FillerFolder>, DbError> {
-    Ok(sqlx::query_as("SELECT id, path, enabled, scanned_at, file_count, last_error, category FROM tv_filler_folders WHERE id = $1")
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {FOLDER_COLUMNS} FROM tv_filler_folders WHERE id = $1")))
         .bind(id)
         .fetch_optional(pool)
         .await?)
@@ -1115,7 +1136,7 @@ pub async fn get_folder(pool: &PgPool, id: Uuid) -> Result<Option<FillerFolder>,
 pub async fn add_folder(pool: &PgPool, path: &str) -> Result<Option<FillerFolder>, DbError> {
     Ok(sqlx::query_as(
         "INSERT INTO tv_filler_folders (path) VALUES ($1) ON CONFLICT (path) DO NOTHING \
-         RETURNING id, path, enabled, scanned_at, file_count, last_error, category",
+         RETURNING id, path, enabled, scanned_at, file_count, last_error, category, 0::bigint AS total_ms, 0::bigint AS problem_count",
     )
     .bind(path)
     .fetch_optional(pool)
@@ -1149,23 +1170,37 @@ pub async fn delete_folder(pool: &PgPool, id: Uuid) -> Result<bool, DbError> {
     Ok(done)
 }
 
-/// Replaces a folder's files with what a scan found (path, duration in ms).
-/// Files keep their id when their path stays, so a rescan does not break
-/// timeline entries that point at them.
-pub async fn replace_folder_files(pool: &PgPool, folder_id: Uuid, files: &[(String, i32)], error: Option<&str>) -> Result<(), DbError> {
+/// Replaces a folder's files with what a scan found (path, duration in
+/// ms, the category its subfolder suggests) and the files it could not
+/// read (path, reason). Files keep their id while their path stays, so a
+/// rescan does not break timeline entries that point at them; a category
+/// set by hand is kept.
+pub async fn replace_folder_files(pool: &PgPool, folder_id: Uuid, files: &[(String, i32, Option<String>)], problems: &[(String, String)], error: Option<&str>) -> Result<(), DbError> {
     let mut tx = pool.begin().await?;
     let paths: Vec<String> = files.iter().map(|f| f.0.clone()).collect();
     let durations: Vec<i32> = files.iter().map(|f| f.1).collect();
+    let categories: Vec<Option<String>> = files.iter().map(|f| f.2.clone()).collect();
     sqlx::query(
-        "INSERT INTO tv_filler_files (folder_id, path, duration_ms) SELECT $1, * FROM UNNEST($2::text[], $3::int[]) \
-         ON CONFLICT (folder_id, path) DO UPDATE SET duration_ms = EXCLUDED.duration_ms",
+        "INSERT INTO tv_filler_files (folder_id, path, duration_ms, category) SELECT $1, * FROM UNNEST($2::text[], $3::int[], $4::text[]) \
+         ON CONFLICT (folder_id, path) DO UPDATE SET duration_ms = EXCLUDED.duration_ms, \
+             category = CASE WHEN tv_filler_files.category_manual THEN tv_filler_files.category ELSE EXCLUDED.category END",
     )
     .bind(folder_id)
     .bind(&paths)
     .bind(&durations)
+    .bind(&categories)
     .execute(&mut *tx)
     .await?;
     sqlx::query("DELETE FROM tv_filler_files WHERE folder_id = $1 AND NOT (path = ANY($2))").bind(folder_id).bind(&paths).execute(&mut *tx).await?;
+    sqlx::query("DELETE FROM tv_filler_problems WHERE folder_id = $1").bind(folder_id).execute(&mut *tx).await?;
+    let bad_paths: Vec<String> = problems.iter().map(|p| p.0.clone()).collect();
+    let reasons: Vec<String> = problems.iter().map(|p| p.1.clone()).collect();
+    sqlx::query("INSERT INTO tv_filler_problems (folder_id, path, reason) SELECT $1, * FROM UNNEST($2::text[], $3::text[]) ON CONFLICT DO NOTHING")
+        .bind(folder_id)
+        .bind(&bad_paths)
+        .bind(&reasons)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query("UPDATE tv_filler_folders SET scanned_at = now(), file_count = $2, last_error = $3 WHERE id = $1")
         .bind(folder_id)
         .bind(files.len() as i32)
@@ -1177,10 +1212,38 @@ pub async fn replace_folder_files(pool: &PgPool, folder_id: Uuid, files: &[(Stri
     Ok(())
 }
 
-type FileRow = (Uuid, Uuid, String, i32, i32, Option<NaiveDate>, Option<NaiveDate>, i16, Option<NaiveTime>, Option<NaiveTime>);
+/// A file a scan could not read.
+#[derive(Debug, Clone, Serialize, sqlx::FromRow, utoipa::ToSchema)]
+pub struct FillerProblem {
+    pub path: String,
+    /// `probe_failed`, `probe_timed_out`, `ffprobe_unavailable`, `too_short`, `too_long`.
+    pub reason: String,
+}
 
-const FILE_COLUMNS: &str =
-    "id, folder_id, path, duration_ms, weight, campaign_from, campaign_to, campaign_days, campaign_time_from, campaign_time_to";
+pub async fn folder_problems(pool: &PgPool, folder_id: Uuid) -> Result<Vec<FillerProblem>, DbError> {
+    Ok(sqlx::query_as("SELECT path, reason FROM tv_filler_problems WHERE folder_id = $1 ORDER BY path").bind(folder_id).fetch_all(pool).await?)
+}
+
+/// Sets the category of several files by hand (`None`: back to the one
+/// their subfolder or folder gives, at the next scan). Returns how many.
+pub async fn set_files_category(pool: &PgPool, ids: &[Uuid], category: Option<&str>) -> Result<u64, DbError> {
+    let n = sqlx::query("UPDATE tv_filler_files SET category = $2, category_manual = ($2 IS NOT NULL) WHERE id = ANY($1)")
+        .bind(ids)
+        .bind(category)
+        .execute(pool)
+        .await?
+        .rows_affected();
+    if n > 0 {
+        mark_all_dirty(pool).await?;
+    }
+    Ok(n)
+}
+
+type FileRow = (Uuid, Uuid, String, i32, i32, Option<NaiveDate>, Option<NaiveDate>, i16, Option<NaiveTime>, Option<NaiveTime>, Option<String>, bool, String);
+
+const FILE_COLUMNS: &str = "f.id, f.folder_id, f.path, f.duration_ms, f.weight, f.campaign_from, f.campaign_to, f.campaign_days, f.campaign_time_from, \
+    f.campaign_time_to, f.category, f.category_manual, coalesce(f.category, d.category)";
+const FILE_FROM: &str = "FROM tv_filler_files f JOIN tv_filler_folders d ON d.id = f.folder_id";
 
 fn file_from_row(r: FileRow) -> FillerFileRow {
     FillerFileRow {
@@ -1196,11 +1259,14 @@ fn file_from_row(r: FileRow) -> FillerFileRow {
             campaign_time_from: r.8.map(|t| t.format("%H:%M").to_string()),
             campaign_time_to: r.9.map(|t| t.format("%H:%M").to_string()),
         },
+        category: r.10,
+        category_manual: r.11,
+        effective_category: r.12,
     }
 }
 
 pub async fn folder_files(pool: &PgPool, folder_id: Uuid) -> Result<Vec<FillerFileRow>, DbError> {
-    let rows: Vec<FileRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {FILE_COLUMNS} FROM tv_filler_files WHERE folder_id = $1 ORDER BY path")))
+    let rows: Vec<FileRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {FILE_COLUMNS} {FILE_FROM} WHERE f.folder_id = $1 ORDER BY f.path")))
         .bind(folder_id)
         .fetch_all(pool)
         .await?;
@@ -1209,7 +1275,7 @@ pub async fn folder_files(pool: &PgPool, folder_id: Uuid) -> Result<Vec<FillerFi
 
 /// Every filler file (for pickers: the "Coming up" background).
 pub async fn all_filler_files(pool: &PgPool) -> Result<Vec<FillerFileRow>, DbError> {
-    let rows: Vec<FileRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {FILE_COLUMNS} FROM tv_filler_files ORDER BY path"))).fetch_all(pool).await?;
+    let rows: Vec<FileRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {FILE_COLUMNS} {FILE_FROM} ORDER BY f.path"))).fetch_all(pool).await?;
     Ok(rows.into_iter().map(file_from_row).collect())
 }
 
@@ -1217,8 +1283,10 @@ pub async fn all_filler_files(pool: &PgPool) -> Result<Vec<FillerFileRow>, DbErr
 pub async fn update_filler_file(pool: &PgPool, id: Uuid, s: &FillerFileSettings) -> Result<Option<FillerFileRow>, DbError> {
     let time = |v: &Option<String>| v.as_deref().and_then(|t| NaiveTime::parse_from_str(t, "%H:%M").ok());
     let row: Option<FileRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "UPDATE tv_filler_files SET weight = $2, campaign_from = $3, campaign_to = $4, campaign_days = $5, campaign_time_from = $6, \
-             campaign_time_to = $7 WHERE id = $1 RETURNING {FILE_COLUMNS}"
+        "WITH u AS (UPDATE tv_filler_files SET weight = $2, campaign_from = $3, campaign_to = $4, campaign_days = $5, campaign_time_from = $6, \
+             campaign_time_to = $7 WHERE id = $1 RETURNING *) \
+         SELECT {} FROM u f JOIN tv_filler_folders d ON d.id = f.folder_id",
+        FILE_COLUMNS
     )))
     .bind(id)
     .bind(s.weight)
@@ -1236,7 +1304,7 @@ pub async fn update_filler_file(pool: &PgPool, id: Uuid, s: &FillerFileSettings)
 }
 
 pub async fn list_presets(pool: &PgPool) -> Result<Vec<FillerPresetRow>, DbError> {
-    Ok(sqlx::query_as("SELECT id, name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories FROM tv_filler_presets ORDER BY name")
+    Ok(sqlx::query_as("SELECT id, name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories, file_ids FROM tv_filler_presets ORDER BY name")
         .fetch_all(pool)
         .await?)
 }
@@ -1254,9 +1322,9 @@ pub async fn save_preset(pool: &PgPool, preset: &FillerPresetRow) -> Result<Opti
     }
     let row = if preset.id.is_nil() {
         sqlx::query_as(
-            "INSERT INTO tv_filler_presets (name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories) \
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) \
-             RETURNING id, name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories",
+            "INSERT INTO tv_filler_presets (name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories, file_ids) \
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) \
+             RETURNING id, name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories, file_ids",
         )
         .bind(&preset.name)
         .bind(&preset.kind)
@@ -1268,14 +1336,15 @@ pub async fn save_preset(pool: &PgPool, preset: &FillerPresetRow) -> Result<Opti
         .bind(&preset.pick)
         .bind(preset.min_gap)
         .bind(&preset.categories)
+        .bind(&preset.file_ids)
         .fetch_one(pool)
         .await
         .map(Some)?
     } else {
         sqlx::query_as(
             "UPDATE tv_filler_presets SET name=$2, kind=$3, mode=$4, count=$5, duration_seconds=$6, pad_minutes=$7, folder_ids=$8, pick=$9, \
-                 min_gap=$10, categories=$11 WHERE id=$1 \
-             RETURNING id, name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories",
+                 min_gap=$10, categories=$11, file_ids=$12 WHERE id=$1 \
+             RETURNING id, name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories, file_ids",
         )
         .bind(preset.id)
         .bind(&preset.name)
@@ -1288,6 +1357,7 @@ pub async fn save_preset(pool: &PgPool, preset: &FillerPresetRow) -> Result<Opti
         .bind(&preset.pick)
         .bind(preset.min_gap)
         .bind(&preset.categories)
+        .bind(&preset.file_ids)
         .fetch_optional(pool)
         .await?
     };
@@ -1307,27 +1377,27 @@ pub async fn delete_preset(pool: &PgPool, id: Uuid) -> Result<bool, DbError> {
 
 /// The presets the engine plans with: each with the files of its enabled
 /// folders (named, or of its categories), weights and campaigns.
-async fn engine_fillers(conn: &mut PgConnection) -> Result<HashMap<Uuid, EnginePreset>, DbError> {
+pub(crate) async fn engine_fillers(conn: &mut PgConnection) -> Result<HashMap<Uuid, EnginePreset>, DbError> {
     #[allow(clippy::type_complexity)]
-    let presets: Vec<(Uuid, String, Option<i32>, Option<i32>, Option<i32>, Vec<Uuid>, String, i32, Vec<String>)> = sqlx::query_as(
-        "SELECT id, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories FROM tv_filler_presets",
+    let presets: Vec<(Uuid, String, Option<i32>, Option<i32>, Option<i32>, Vec<Uuid>, String, i32, Vec<String>, Vec<Uuid>)> = sqlx::query_as(
+        "SELECT id, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories, file_ids FROM tv_filler_presets",
     )
     .fetch_all(&mut *conn)
     .await?;
     #[allow(clippy::type_complexity)]
     let files: Vec<(Uuid, Uuid, String, i32, String, i32, Option<NaiveDate>, Option<NaiveDate>, i16, Option<NaiveTime>, Option<NaiveTime>)> = sqlx::query_as(
-        "SELECT f.id, f.folder_id, f.path, f.duration_ms, d.category, f.weight, f.campaign_from, f.campaign_to, f.campaign_days, \
+        "SELECT f.id, f.folder_id, f.path, f.duration_ms, coalesce(f.category, d.category), f.weight, f.campaign_from, f.campaign_to, f.campaign_days, \
              f.campaign_time_from, f.campaign_time_to \
          FROM tv_filler_files f JOIN tv_filler_folders d ON d.id = f.folder_id WHERE d.enabled ORDER BY f.path",
     )
     .fetch_all(&mut *conn)
     .await?;
     let mut out = HashMap::new();
-    for (id, mode, count, duration, pad, folders, pick, min_gap, categories) in presets {
+    for (id, mode, count, duration, pad, folders, pick, min_gap, categories, file_ids) in presets {
         let Some(mode) = FillerMode::from_db(&mode) else { continue };
         let files = files
             .iter()
-            .filter(|f| folders.contains(&f.1) || categories.contains(&f.4))
+            .filter(|f| folders.contains(&f.1) || categories.contains(&f.4) || file_ids.contains(&f.0))
             .map(|f| {
                 let has_campaign = f.6.is_some() || f.7.is_some() || f.8 != 127 || f.9.is_some() || f.10.is_some();
                 EngineFile {
@@ -1659,7 +1729,7 @@ pub async fn rebuild(pool: &PgPool, channel_id: Uuid, mode: RebuildMode, now: Da
     Ok(Some(RebuildResult { planned: out.items.len(), built_until, warnings: out.warnings }))
 }
 
-async fn channel_extras(conn: &mut PgConnection, channel_id: Uuid) -> Result<lisek_tv::Extras, DbError> {
+pub(crate) async fn channel_extras(conn: &mut PgConnection, channel_id: Uuid) -> Result<lisek_tv::Extras, DbError> {
     let bumpers: Option<Bumpers> = sqlx::query_as(
         "SELECT next_up_seconds, next_up_template, next_up_background, next_up_color, next_up_video_id, ident_preset_id, ident_every_minutes \
          FROM tv_channels WHERE id = $1",
