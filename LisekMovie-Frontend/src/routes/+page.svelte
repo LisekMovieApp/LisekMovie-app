@@ -25,7 +25,6 @@
 	import { t } from '$lib/i18n';
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import { fetchHomeFeed, fetchLibraries, type HomeFeed, type LibrarySummary, type MediaItem } from '$lib/media/api';
-	import LibraryTiles from '$lib/libraries/LibraryTiles.svelte';
 	import { fetchMyList, type ListEntry } from '$lib/playback/api';
 	import ContinueRow from '$lib/components/ContinueRow.svelte';
 	import ContinueBooks from '$lib/home/ContinueBooks.svelte';
@@ -79,6 +78,15 @@
 
 	onMount(load);
 
+	/** No film or series in the feed (the hero and every row are empty). */
+	const noVideo = $derived.by(() => {
+		const loaded: HomeFeed | null = feed;
+		if (loaded === null) return false;
+		return loaded.hero === null && loaded.recently_added.length === 0 && loaded.top10.length === 0 && loaded.recommended.length === 0 && loaded.popular.length === 0;
+	});
+	/** Faza 33: only music / books here; the libraries are in the top bar. */
+	const onlyOtherLibraries = $derived(noVideo && libraries.some((l) => l.library_type === 'music' || l.library_type === 'audiobooks' || l.library_type === 'ebooks'));
+
 	let isEmpty = $derived.by(() => {
 		const loaded = feed;
 		if (loaded === null) return false;
@@ -125,9 +133,11 @@
 		<HeroBanner items={heroItems} {token} />
 
 		<div class="relative z-10 -mt-20 flex flex-col gap-6 md:-mt-32 md:gap-9">
+			{#if onlyOtherLibraries && continuing.length === 0}
+				<p class="px-4 text-sm text-neutral-400 md:px-12" data-testid="home-libraries-hint">{t('home.libraries_in_nav')}</p>
+			{/if}
 			<ContinueRow entries={continuing} {token} />
 			<ContinueBooks {token} listen={libraries.some((l) => l.library_type === 'audiobooks')} read={libraries.some((l) => l.library_type === 'ebooks')} />
-			<LibraryTiles {libraries} />
 			<MediaRow titleKey="home.row_recently_added" items={feed?.recently_added ?? null} {token} />
 			<Top10Row items={feed?.top10 ?? null} {token} />
 			<MediaRow titleKey="home.row_recommended" items={feed?.recommended ?? null} {token} />

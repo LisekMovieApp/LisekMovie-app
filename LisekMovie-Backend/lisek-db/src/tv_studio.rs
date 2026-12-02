@@ -45,6 +45,7 @@ pub async fn simulate(pool: &PgPool, channel_id: Uuid, from: DateTime<Utc>, to: 
                 guide_group: i.guide_group,
                 in_guide: i.in_guide,
                 schedule_id: owner.get(&i.slot_id).copied(),
+                preset_id: i.preset_id,
                 path: None,
                 origin_seconds: 0.0,
             })
@@ -312,6 +313,88 @@ pub async fn build_state(pool: &PgPool, channel_id: Uuid) -> Result<(Option<Date
 pub async fn source_size(pool: &PgPool, kind: &str, id: Uuid) -> Result<usize, DbError> {
     let mut conn = pool.acquire().await?;
     Ok(tv::candidates(&mut conn, kind, id).await?.len())
+}
+
+/// Faza 33: one file a set would play next, for "show the next draws".
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
+pub struct PreviewPick {
+    pub file_id: Uuid,
+    pub title: String,
+    pub duration_ms: i64,
+}
+
+/// Faza 33: what a set would play the next `count` times, by the engine
+/// itself (one pick per short programme, from a fresh state; the seed is
+/// fixed, so the preview is stable). `None`: no such set.
+pub async fn preview_preset(pool: &PgPool, preset_id: Uuid, count: usize) -> Result<Option<Vec<PreviewPick>>, DbError> {
+    let mut conn = pool.acquire().await?;
+    let fillers = engine_fillers(&mut conn).await?;
+    let Some(preset) = fillers.get(&preset_id) else { return Ok(None) };
+    let titles: HashMap<Uuid, (String, i64)> = preset.files.iter().map(|f| (f.id, (f.title.clone(), f.duration_ms))).collect();
+    let mut one = preset.clone();
+    one.mode = lisek_tv::FillerMode::Count;
+    one.count = 1;
+    let fillers: HashMap<Uuid, lisek_tv::FillerPreset> = [(preset_id, one)].into_iter().collect();
+    let candidates: Vec<lisek_tv::Candidate> = (0..count.clamp(1, 50))
+        .map(|i| lisek_tv::Candidate {
+            id: Uuid::from_u128(i as u128 + 1),
+            duration_ms: 60_000,
+            season: None,
+            episode: None,
+            year: None,
+            title: String::new(),
+            subtitle: None,
+            chapters_ms: Vec::new(),
+            kind: lisek_tv::ContentKind::Movie,
+        })
+        .collect();
+    let n = candidates.len();
+    let slot = lisek_tv::SlotSpec {
+        id: Uuid::nil(),
+        start_time: None,
+        start_mode: lisek_tv::StartMode::Strict,
+        days_of_week: 127,
+        play_order: lisek_tv::PlayOrder::Chronological,
+        mode: lisek_tv::SlotMode::Multiple,
+        count: n as u32,
+        duration_minutes: 30,
+        tail_mode: lisek_tv::TailMode::Offline,
+        pre_filler: Some(preset_id),
+        post_filler: None,
+        tail_filler: None,
+        title_override: None,
+        in_guide: false,
+        candidates,
+        mid_filler: None,
+        mid_breaks: lisek_tv::MidBreaks::None,
+        post_every: 1,
+        rules: Vec::new(),
+    };
+    let from = DateTime::<Utc>::from_timestamp(1_800_000_000, 0).unwrap_or_default();
+    let out = lisek_tv::build(&lisek_tv::BuildInput {
+        channel_seed: 1,
+        tz: lisek_tv::Tz::UTC,
+        extras: &lisek_tv::Extras::default(),
+        slots: std::slice::from_ref(&slot),
+        fillers: &fillers,
+        state: lisek_tv::EngineState::default(),
+        from,
+        until: from + chrono::Duration::days(2),
+    });
+    Ok(Some(
+        out.items
+            .into_iter()
+            .filter(|i| i.kind == lisek_tv::ItemKind::Pre)
+            .filter_map(|i| i.filler_file_id.and_then(|id| titles.get(&id).map(|(title, ms)| PreviewPick { file_id: id, title: title.clone(), duration_ms: *ms })))
+            .take(n)
+            .collect(),
+    ))
+}
+
+/// Faza 33: the kinds of programme (film, episode, concert) a slot source has.
+pub async fn source_kinds(pool: &PgPool, kind: &str, id: Uuid) -> Result<std::collections::HashSet<lisek_tv::ContentKind>, DbError> {
+    let mut conn = pool.acquire().await?;
+    Ok(tv::candidates(&mut conn, kind, id).await?.into_iter().map(|c| c.kind).collect())
 }
 
 /// Ends the entry that plays at `now` there (its out point moves to match).

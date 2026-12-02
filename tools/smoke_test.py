@@ -533,6 +533,12 @@ def main():
                 # Faza 31: open audio streams do not starve the lists.
                 import phase31_smoke
                 phase31_smoke.check_streams_do_not_starve(request,ok_json,token,base,root,args.ffmpeg)
+                # Faza 33: film and series idents kept apart.
+                import phase33_smoke
+                phase33_smoke.check_ident_sets(request,ok_json,sql,token,other_token,root,args.ffmpeg)
+                # Faza 33: editing audiobooks and e-books.
+                import phase33_books_smoke
+                phase33_books_smoke.check_book_editor(request,ok_json,token,other_token,base,root,args.ffmpeg)
             ok_json("/api/auth/logout","POST",{},token)
             if args.node:
                 event=notification_queue.get(timeout=15)
@@ -553,7 +559,7 @@ def main():
             server.wait(timeout=10)
             log.close()
             server = None
-            print("PASS: migrations, concurrent setup, auth, sealed provider keys, closed CORS, login rate limit, queued scan + progress + stored probe, ranges, resume, ownership, stats, games, ticket revocation, webhook retry, playback settings, remote limits, optional FFmpeg/HLS/NVENC, remux/subtitles/seek/burn-in, browser notifications, collections, parental controls, fix match, downloads, cast and crew, details and chapters, series pages, global search, alpha picker, watch statistics, hardware diagnostics, fix match by IMDb id after a reload, central logs, avatars and online status, metadata editor and artwork, quality presets, watch together, live TV, GPU software fallback, season editor, metadata language order and cascade, identity kept by ids, ids in the editor, cast replaced by fix match, library folders edited, named API keys, own TV channels with a shared HLS stream, fillers and the IPTV export, schedules by weekday and the logo on screen, library subtitles, concerts, music, audiobooks and e-books, the channel studio, streams that do not starve the lists")
+            print("PASS: migrations, concurrent setup, auth, sealed provider keys, closed CORS, login rate limit, queued scan + progress + stored probe, ranges, resume, ownership, stats, games, ticket revocation, webhook retry, playback settings, remote limits, optional FFmpeg/HLS/NVENC, remux/subtitles/seek/burn-in, browser notifications, collections, parental controls, fix match, downloads, cast and crew, details and chapters, series pages, global search, alpha picker, watch statistics, hardware diagnostics, fix match by IMDb id after a reload, central logs, avatars and online status, metadata editor and artwork, quality presets, watch together, live TV, GPU software fallback, season editor, metadata language order and cascade, identity kept by ids, ids in the editor, cast replaced by fix match, library folders edited, named API keys, own TV channels with a shared HLS stream, fillers and the IPTV export, schedules by weekday and the logo on screen, library subtitles, concerts, music, audiobooks and e-books, the channel studio, streams that do not starve the lists, film and series idents apart, the book editor")
     finally:
         if server:
             server.terminate()

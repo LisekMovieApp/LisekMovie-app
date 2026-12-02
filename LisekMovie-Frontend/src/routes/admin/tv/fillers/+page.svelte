@@ -43,8 +43,14 @@
 		type FillerFile,
 		type FillerFileSettings,
 		type FillerFolder,
-		type FillerPreset
+		type FillerPreset,
+		presetFiles,
+		previewPreset,
+		fetchAllFiles
 	} from '$lib/tv/api';
+	import SetLookFields from '$lib/tv/SetLookFields.svelte';
+	import { exportSets, groupSets, importSets, presetColor, textOn } from '$lib/tv/sets';
+	import type { components } from '$lib/api/schema';
 
 	let token = '';
 	let editingFile = $state<{ id: string; settings: FillerFileSettings } | null>(null);
@@ -96,7 +102,7 @@
 
 	async function load() {
 		try {
-			[folders, presets] = await Promise.all([fetchFolders(token), fetchPresets(token)]);
+			[folders, presets, allFiles] = await Promise.all([fetchFolders(token), fetchPresets(token), fetchAllFiles(token).catch(() => allFiles)]);
 		} catch {
 			errorKey = 'admin.load_failed';
 		} finally {
@@ -220,6 +226,68 @@
 		const ids = form.folder_ids ?? [];
 		form = { ...form, folder_ids: ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id] };
 	}
+
+	// ---- Faza 33: duplicate, the next draws, export / import of sets ----------
+	let previews = $state<Record<string, components['schemas']['PreviewPick'][] | 'loading' | 'failed'>>({});
+	let importNotes = $state<{ key: string; params: Record<string, string> }[]>([]);
+	let allFiles = $state<FillerFile[]>([]);
+
+	function duplicate(preset: FillerPreset) {
+		const taken = new Set(presets.map((p) => p.name.toLowerCase()));
+		let name = t('tv_admin.sets.copy_name', { name: preset.name });
+		for (let n = 2; taken.has(name.toLowerCase()); n++) name = t('tv_admin.sets.copy_name_n', { name: preset.name, n });
+		form = { ...preset, id: undefined, name: name.slice(0, 100) };
+	}
+
+	async function showPreview(preset: FillerPreset) {
+		if (!preset.id) return;
+		if (previews[preset.id] && previews[preset.id] !== 'failed') {
+			const { [preset.id]: _gone, ...rest } = previews;
+			previews = rest;
+			return;
+		}
+		previews = { ...previews, [preset.id]: 'loading' };
+		try {
+			previews = { ...previews, [preset.id]: await previewPreset(token, preset.id, 10) };
+		} catch {
+			previews = { ...previews, [preset.id]: 'failed' };
+		}
+	}
+
+	function download() {
+		const blob = new Blob([JSON.stringify(exportSets(presets, folders), null, 2)], { type: 'application/json' });
+		const link = document.createElement('a');
+		link.href = URL.createObjectURL(blob);
+		link.download = 'lisek-zestawy.json';
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+	}
+
+	async function upload(file: File | undefined) {
+		if (!file) return;
+		importNotes = [];
+		errorKey = null;
+		try {
+			if (file.size > 1_000_000) throw new Error('too_large');
+			const { sets, warnings } = importSets(JSON.parse(await file.text()), folders, presets);
+			let saved = 0;
+			for (const set of sets) {
+				try {
+					await savePreset(token, normalizePreset(set));
+					saved++;
+				} catch {
+					warnings.push({ key: 'tv_admin.sets.import_failed', params: { name: set.name } });
+				}
+			}
+			importNotes = [{ key: 'tv_admin.sets.imported', params: { count: String(saved) } }, ...warnings];
+			await load();
+		} catch {
+			errorKey = 'tv_admin.sets.import_invalid';
+		}
+	}
+
+	const grouped = $derived(groupSets(presets));
+	const SET_EDGE = '4px';
 
 	const when = (iso: string | null | undefined) =>
 		iso ? new Date(iso).toLocaleString(getLocale(), { dateStyle: 'short', timeStyle: 'short' }) : t('tv_admin.never_scanned');
@@ -369,12 +437,19 @@
 		<section class="mt-10" aria-label={t('tv_admin.presets')}>
 			<div class="flex items-center justify-between gap-3">
 				<h2 class="text-lg font-semibold text-neutral-100">{t('tv_admin.presets')}</h2>
-				<div class="flex gap-2">
+				<div class="flex flex-wrap gap-2">
 					<button type="button" class={button} disabled={creatingDefaults} onclick={defaults}>{t('tv_admin.create_default_presets')}</button>
 					<button type="button" class={button} onclick={() => (form = blankPreset())}>{t('tv_admin.add_preset')}</button>
+					<button type="button" class={button} disabled={presets.length === 0} onclick={download}>{t('tv_admin.sets.export')}</button>
+					<label class="{button} cursor-pointer">{t('tv_admin.sets.import')}<input type="file" accept="application/json,.json" class="sr-only" onchange={(e) => upload(e.currentTarget.files?.[0])} /></label>
 				</div>
 			</div>
 			<p class="text-xs text-neutral-500">{t('tv_admin.presets_hint')}</p>
+			{#if importNotes.length > 0}
+				<ul class="mt-2 rounded-md border border-white/10 p-2 text-xs text-neutral-300" role="status">
+					{#each importNotes as note, i (i)}<li>{t(note.key, note.params)}</li>{/each}
+				</ul>
+			{/if}
 			{#if presets.length === 0 && !loading}
 				<p class="mt-2 rounded-md border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-200" data-testid="no-presets">{t('tv_admin.no_presets_hint')}</p>
 			{/if}
@@ -454,6 +529,7 @@
 							{/each}
 						</div>
 					</fieldset>
+					<SetLookFields value={form} onchange={(next) => (form = next)} />
 					<div class="flex gap-2 sm:col-span-2">
 						<button type="submit" class="rounded-md bg-gold px-4 py-2 text-sm font-medium text-black hover:bg-gold-dim">{t('tv_admin.save')}</button>
 						<button type="button" class={button} onclick={() => (form = null)}>{t('tv_admin.cancel')}</button>
@@ -461,28 +537,52 @@
 				</form>
 			{/if}
 
-			<ul class="mt-3 flex flex-col gap-2">
-				{#each presets as preset (preset.id)}
-					<li class="flex flex-wrap items-center gap-3 rounded-lg border border-white/10 bg-surface/60 p-3">
-						<div class="min-w-0 flex-1">
-							<p class="font-medium text-neutral-100">{preset.name}</p>
-							<p class="text-xs text-neutral-400">
-								{t(`tv_admin.preset_kinds.${preset.kind}`)} · {t(`tv_admin.preset_modes.${preset.mode}`)}
-								{#if preset.mode === 'count'}: {preset.count}{:else if preset.mode === 'duration' || preset.mode === 'block'}: {`${preset.duration_seconds} s`}{:else}: {`${preset.pad_minutes} min`}{/if}
-								· {t(`tv_admin.pick.${preset.pick ?? 'shuffle'}`)}
-								· {t('tv_admin.folder_count', { count: (preset.folder_ids ?? []).length })}
-								{#each preset.categories ?? [] as category (category)} · {t(`tv_admin.category.${category}`)}{/each}
-							</p>
-						</div>
-						<button type="button" class={button} onclick={() => (form = { ...preset })}>{t('tv_admin.edit')}</button>
-						<button type="button" class="{button} {confirmingId === preset.id ? 'border-red-500 text-red-300' : ''}" onclick={() => removePreset(preset)}>
-							{confirmingId === preset.id ? t('tv_admin.confirm_delete') : t('tv_admin.delete')}
-						</button>
-					</li>
-				{:else}
-					<li class="text-sm text-neutral-400">{t('tv_admin.no_presets')}</li>
-				{/each}
-			</ul>
+			{#each grouped as group (group.kind)}
+				<h3 class="mt-4 text-sm font-semibold text-neutral-300" data-testid="set-group">{t(`tv_admin.sets.group.${group.kind}`)}</h3>
+				<ul class="mt-2 flex flex-col gap-2">
+					{#each group.sets as preset (preset.id)}
+						{@const color = presetColor(preset)}
+						{@const preview = preset.id ? previews[preset.id] : undefined}
+						<li class="rounded-lg border border-white/10 bg-surface/60 p-3" style:border-left-color={color} style:border-left-width={SET_EDGE} data-testid="set-row">
+							<div class="flex flex-wrap items-center gap-3">
+								<span class="size-3 shrink-0 rounded-full" style:background-color={color} aria-hidden="true"></span>
+								<div class="min-w-0 flex-1">
+									<p class="flex flex-wrap items-center gap-2 font-medium text-neutral-100">
+										{#if preset.icon}<span aria-hidden="true">{preset.icon}</span>{/if}{preset.name}
+										<span class="rounded px-1.5 py-0.5 text-[11px] font-semibold" style:background-color={color} style:color={textOn(color)}>{t(`tv_admin.sets.for.${preset.content_kind ?? 'all'}`)}</span>
+									</p>
+									{#if preset.description}<p class="text-xs text-neutral-300">{preset.description}</p>{/if}
+									<p class="text-xs text-neutral-400">
+										{t(`tv_admin.preset_kinds.${preset.kind}`)} · {t(`tv_admin.preset_modes.${preset.mode}`)}
+										{#if preset.mode === 'count'}: {preset.count}{:else if preset.mode === 'duration' || preset.mode === 'block'}: {`${preset.duration_seconds} s`}{:else}: {`${preset.pad_minutes} min`}{/if}
+										· {t(`tv_admin.pick.${preset.pick ?? 'shuffle'}`)}
+										· {t('tv_admin.folder_count', { count: (preset.folder_ids ?? []).length })}
+										· {t('tv_admin.sets.files_n', { n: presetFiles(preset, folders, allFiles).length })}
+										{#each preset.categories ?? [] as category (category)} · {t(`tv_admin.category.${category}`)}{/each}
+									</p>
+								</div>
+								<button type="button" class={button} aria-expanded={!!preview} onclick={() => showPreview(preset)}>{t('tv_admin.sets.preview')}</button>
+								<button type="button" class={button} onclick={() => duplicate(preset)}>{t('tv_admin.sets.duplicate')}</button>
+								<button type="button" class={button} onclick={() => (form = { ...preset })}>{t('tv_admin.edit')}</button>
+								<button type="button" class="{button} {confirmingId === preset.id ? 'border-red-500 text-red-300' : ''}" onclick={() => removePreset(preset)}>
+									{confirmingId === preset.id ? t('tv_admin.confirm_delete') : t('tv_admin.delete')}
+								</button>
+							</div>
+							{#if preview === 'loading'}
+								<p class="mt-2 text-xs text-neutral-500">{t('tv_admin.sets.preview_loading')}</p>
+							{:else if preview === 'failed'}
+								<p class="mt-2 text-xs text-red-400">{t('tv_admin.sets.preview_failed')}</p>
+							{:else if preview}
+								<ol class="mt-2 list-inside list-decimal text-xs text-neutral-300" data-testid="set-preview">
+									{#each preview as pick, i (i)}<li>{pick.title} <span class="text-neutral-500 tabular-nums">({formatLength(pick.duration_ms)})</span></li>{:else}<li class="list-none text-amber-300">{t('tv_admin.set_empty')}</li>{/each}
+								</ol>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="mt-3 text-sm text-neutral-400">{t('tv_admin.no_presets')}</p>
+			{/each}
 		</section>
 	</div>
 </main>

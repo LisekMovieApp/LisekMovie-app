@@ -173,6 +173,7 @@ pub fn clean_slots(slots: Vec<SlotInput>) -> Result<Vec<SlotInput>, TvError> {
         if !(1..=20).contains(&s.post_every) {
             return Err(bad("post_every"));
         }
+        s.filler_rules = clean_rules(std::mem::take(&mut s.filler_rules), false).map_err(|what| bad(&what))?;
         if lisek_tv::PlayOrder::from_db(&s.play_order).is_none() {
             return Err(bad("play_order"));
         }
@@ -255,6 +256,26 @@ pub fn clean_preset(mut preset: FillerPresetRow) -> Result<FillerPresetRow, TvEr
     }
     preset.categories.sort_unstable();
     preset.categories.dedup();
+    // Faza 33: colour, icon, description, kind of programme, order.
+    let look = &mut preset.look;
+    look.color = match look.color.take().map(|c| c.trim().to_string()).filter(|c| !c.is_empty()) {
+        Some(c) => Some(hex_color(&c).ok_or_else(|| TvError::invalid("invalid_preset", "color"))?),
+        None => None,
+    };
+    look.icon = look.icon.take().map(|i| i.trim().to_string()).filter(|i| !i.is_empty());
+    if look.icon.as_deref().is_some_and(|i| i.chars().count() > 8) {
+        return Err(TvError::invalid("invalid_preset", "icon"));
+    }
+    look.description = look.description.take().map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
+    if look.description.as_deref().is_some_and(|d| d.chars().count() > 300) {
+        return Err(TvError::invalid("invalid_preset", "description"));
+    }
+    if !matches!(look.content_kind.as_str(), "all" | "movie" | "episode" | "concert") {
+        return Err(TvError::invalid("invalid_preset", "content_kind"));
+    }
+    if !(-1000..=1000).contains(&look.sort_order) {
+        return Err(TvError::invalid("invalid_preset", "sort_order"));
+    }
     match preset.mode.as_str() {
         "count" if preset.count.is_some_and(|c| (1..=50).contains(&c)) => {
             preset.duration_seconds = None;
@@ -583,7 +604,54 @@ pub fn clean_bumpers(mut b: db::Bumpers) -> Result<db::Bumpers, TvError> {
     if !(5..=720).contains(&b.ident_every_minutes) {
         return Err(TvError::invalid("invalid_bumpers", "ident_every_minutes"));
     }
+    b.ident_rules = db::Json(clean_rules(std::mem::take(&mut b.ident_rules.0), true).map_err(|what| TvError::invalid("invalid_bumpers", what))?);
     Ok(b)
+}
+
+/// Faza 33: filler rules of a slot (`idents: false`: pre, mid, post, tail)
+/// or of a channel's station idents (`idents: true`: ident only).
+pub fn clean_rules(mut rules: Vec<lisek_tv::FillerRule>, idents: bool) -> Result<Vec<lisek_tv::FillerRule>, String> {
+    use lisek_tv::FillerPosition as P;
+    if rules.len() > 20 {
+        return Err("filler_rules: at most 20".into());
+    }
+    let mut seen = std::collections::HashSet::new();
+    for rule in &mut rules {
+        if rule.id.is_nil() {
+            rule.id = Uuid::new_v4();
+        }
+        if !seen.insert(rule.id) {
+            return Err("filler_rules: duplicate id".into());
+        }
+        if (rule.position == P::Ident) != idents {
+            return Err("filler_rules: position".into());
+        }
+        if !(1..=20).contains(&rule.every) {
+            return Err("filler_rules: every".into());
+        }
+        if !(1..=100).contains(&rule.chance) {
+            return Err("filler_rules: chance".into());
+        }
+        if !(1..=127).contains(&rule.days) {
+            return Err("filler_rules: days".into());
+        }
+    }
+    Ok(rules)
+}
+
+/// Faza 33: what kind of programme a filler folder or file is for, from
+/// its path ("identy/filmy", "Idents - Seriale"...). None: not said.
+pub fn content_kind_from_path(path: &str) -> Option<&'static str> {
+    let folded = lisek_db::text::fold(path);
+    let has = |words: &[&str]| words.iter().any(|w| folded.contains(w));
+    let series = has(&["serial", "series", "seria", "odcin", "episode", "tvshow", "tv show"]);
+    let film = has(&["film", "movie", "kino", "cinema"]);
+    match (film, series) {
+        (true, false) => Some("movie"),
+        (false, true) => Some("episode"),
+        _ if has(&["koncert", "concert"]) => Some("concert"),
+        _ => None,
+    }
 }
 
 #[utoipa::path(put,path="/api/admin/tv/channels/{id}/bumpers",tag="admin",params(("id"=Uuid,Path)),request_body=db::Bumpers,responses((status=200,body=db::TvChannel),(status=400,description="invalid_bumpers"),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
@@ -1052,7 +1120,7 @@ pub async fn set_files_category(_admin: AdminUser, State(state): State<SharedSta
 /// in a film, a station ident, trailers before. Names already taken are
 /// skipped.
 pub fn default_presets() -> Vec<FillerPresetRow> {
-    let base = |name: &str, kind: &str, mode: &str, count: Option<i32>, duration: Option<i32>, categories: &[&str]| FillerPresetRow {
+    let base = |name: &str, kind: &str, mode: &str, count: Option<i32>, duration: Option<i32>, categories: &[&str], look: (&str, &str, &str, i32)| FillerPresetRow {
         id: Uuid::nil(),
         name: name.into(),
         kind: kind.into(),
@@ -1065,14 +1133,42 @@ pub fn default_presets() -> Vec<FillerPresetRow> {
         min_gap: 1,
         categories: categories.iter().map(|c| c.to_string()).collect(),
         file_ids: vec![],
+        look: db::PresetLook { color: Some(look.0.into()), icon: Some(look.1.into()), description: None, content_kind: look.2.into(), sort_order: look.3 },
     };
+    // Faza 33: two ident sets, blue for films and red for series (not one
+    // shared set); the others have colours of their own.
     vec![
-        base("Reklamy po programie", "post", "count", Some(3), None, &["ad"]),
-        base("Blok reklamowy w filmie", "mid", "block", None, Some(120), &["ad"]),
-        base("Zapowiedzi przed programem", "pre", "count", Some(1), None, &["promo"]),
-        base("Przerywnik stacji", "ident", "count", Some(1), None, &["ident"]),
-        base("Wypełnienie do pełnej godziny", "tail", "duration", None, Some(300), &["ad", "promo"]),
+        base("Ident filmowy", "ident", "count", Some(1), None, &["ident"], ("#2563eb", "🎬", "movie", 10)),
+        base("Ident serialowy", "ident", "count", Some(1), None, &["ident"], ("#dc2626", "📺", "episode", 11)),
+        base("Reklamy po programie", "post", "count", Some(3), None, &["ad"], ("#f59e0b", "📢", "all", 20)),
+        base("Blok reklamowy w filmie", "mid", "block", None, Some(120), &["ad"], ("#ea580c", "⏸", "movie", 21)),
+        base("Zapowiedzi przed programem", "pre", "count", Some(1), None, &["promo"], ("#7c3aed", "🎞", "all", 30)),
+        base("Wypełnienie do pełnej godziny", "tail", "duration", None, Some(300), &["ad", "promo"], ("#0d9488", "⏱", "all", 40)),
     ]
+}
+
+/// Faza 33: a film or series ident set takes the folders (and the files in
+/// subfolders) whose names say films or series, so the two sets never share
+/// a pool. Without any such name it keeps the category alone.
+pub fn assign_by_path(preset: &mut FillerPresetRow, folders: &[db::FillerFolder], files: &[db::FillerFileRow]) {
+    let kind = preset.look.content_kind.as_str();
+    if !matches!(kind, "movie" | "episode") || !preset.categories.iter().any(|c| c == "ident") {
+        return;
+    }
+    preset.folder_ids = folders.iter().filter(|f| content_kind_from_path(&f.path) == Some(kind)).map(|f| f.id).collect();
+    preset.file_ids = files
+        .iter()
+        .filter(|f| f.effective_category == "ident" && !preset.folder_ids.contains(&f.folder_id))
+        .filter(|f| {
+            let root = folders.iter().find(|d| d.id == f.folder_id).map_or("", |d| d.path.as_str());
+            content_kind_from_path(f.path.strip_prefix(root).unwrap_or(&f.path)) == Some(kind)
+        })
+        .map(|f| f.id)
+        .collect();
+    if preset.folder_ids.is_empty() && !preset.file_ids.is_empty() {
+        // Only the files: the category alone would add every ident again.
+        preset.categories.clear();
+    }
 }
 
 #[derive(Debug, Serialize, utoipa::ToSchema)]
@@ -1084,8 +1180,14 @@ pub struct DefaultsCreated {
 #[utoipa::path(post,path="/api/admin/tv/fillers/presets/defaults",tag="admin",responses((status=200,body=DefaultsCreated),(status=401),(status=403)),security(("lisek_auth"=[])))]
 pub async fn create_default_presets(_admin: AdminUser, State(state): State<SharedState>) -> Result<Json<DefaultsCreated>, TvError> {
     let pool = pool(&state)?;
+    let folders = db::list_folders(&pool).await?;
+    let mut files = Vec::new();
+    for folder in &folders {
+        files.extend(db::folder_files(&pool, folder.id).await?);
+    }
     let mut created = Vec::new();
-    for preset in default_presets() {
+    for mut preset in default_presets() {
+        assign_by_path(&mut preset, &folders, &files);
         if let Some(row) = db::save_preset(&pool, &clean_preset(preset)?).await? {
             created.push(row);
         }
@@ -1390,6 +1492,7 @@ mod tests {
             mid_mode: "none".into(),
             mid_every_minutes: Some(10),
             post_every: 1,
+            filler_rules: vec![],
         }
     }
 
@@ -1495,6 +1598,7 @@ mod tests {
             next_up_video_id: None,
             ident_preset_id: None,
             ident_every_minutes: 60,
+            ident_rules: db::Json(vec![]),
         };
         let b = clean_bumpers(bumpers.clone()).unwrap();
         assert_eq!((b.next_up_template.as_str(), b.next_up_background.as_str()), ("Zaraz: {title}", "#14110A"));
@@ -1521,10 +1625,90 @@ mod tests {
     #[test]
     fn default_presets_are_valid() {
         let presets = default_presets();
-        assert_eq!(presets.len(), 5);
-        for p in presets {
+        assert_eq!(presets.len(), 6);
+        for p in &presets {
             clean_preset(p.clone()).unwrap_or_else(|e| panic!("{}: {e:?}", p.name));
         }
+        // Faza 33: two ident sets, blue for films, red for series.
+        let film = presets.iter().find(|p| p.name == "Ident filmowy").unwrap();
+        let series = presets.iter().find(|p| p.name == "Ident serialowy").unwrap();
+        assert_eq!((film.look.color.as_deref(), film.look.content_kind.as_str()), (Some("#2563eb"), "movie"));
+        assert_eq!((series.look.color.as_deref(), series.look.content_kind.as_str()), (Some("#dc2626"), "episode"));
+        let colors: std::collections::HashSet<_> = presets.iter().map(|p| p.look.color.clone()).collect();
+        assert_eq!(colors.len(), presets.len(), "every default set has its own colour");
+    }
+
+    #[test]
+    fn ident_sets_take_their_folders_by_name() {
+        assert_eq!(content_kind_from_path("/tv/Identy/Filmy"), Some("movie"));
+        assert_eq!(content_kind_from_path("D:\\TV\\idents - SERIALE"), Some("episode"));
+        assert_eq!(content_kind_from_path("/tv/identy/koncerty"), Some("concert"));
+        assert_eq!(content_kind_from_path("/tv/identy"), None);
+        assert_eq!(content_kind_from_path("/tv/film i serial"), None, "both: undecided");
+        let folder = |n: u128, path: &str| db::FillerFolder {
+            id: Uuid::from_u128(n),
+            path: path.into(),
+            enabled: true,
+            scanned_at: None,
+            file_count: 1,
+            last_error: None,
+            category: "ident".into(),
+            total_ms: 0,
+            problem_count: 0,
+        };
+        let file = |n: u128, folder: u128, path: &str| db::FillerFileRow {
+            id: Uuid::from_u128(n),
+            folder_id: Uuid::from_u128(folder),
+            path: path.into(),
+            duration_ms: 5000,
+            settings: db::FillerFileSettings { weight: 1, campaign_from: None, campaign_to: None, campaign_days: 127, campaign_time_from: None, campaign_time_to: None },
+            category: None,
+            category_manual: false,
+            effective_category: "ident".into(),
+        };
+        // Folders named for films and series.
+        let folders = [folder(1, "/tv/identy/film"), folder(2, "/tv/identy/seriale")];
+        let mut presets = default_presets();
+        for p in &mut presets {
+            assign_by_path(p, &folders, &[]);
+        }
+        let film = presets.iter().find(|p| p.name == "Ident filmowy").unwrap();
+        assert_eq!(film.folder_ids, vec![Uuid::from_u128(1)]);
+        let series = presets.iter().find(|p| p.name == "Ident serialowy").unwrap();
+        assert_eq!(series.folder_ids, vec![Uuid::from_u128(2)]);
+        // One folder with subfolders: single files, without the category pool.
+        let one = [folder(3, "/tv/identy")];
+        let files = [file(10, 3, "/tv/identy/filmy/a.mp4"), file(11, 3, "/tv/identy/seriale/b.mp4"), file(12, 3, "/tv/identy/c.mp4")];
+        let mut film = default_presets().into_iter().find(|p| p.name == "Ident filmowy").unwrap();
+        assign_by_path(&mut film, &one, &files);
+        assert_eq!((film.file_ids.clone(), film.categories.is_empty()), (vec![Uuid::from_u128(10)], true));
+        // Ads are left as they are.
+        let mut ads = default_presets().into_iter().find(|p| p.name == "Reklamy po programie").unwrap();
+        assign_by_path(&mut ads, &folders, &files);
+        assert!(ads.folder_ids.is_empty() && ads.file_ids.is_empty());
+    }
+
+    #[test]
+    fn filler_rules_are_checked() {
+        use lisek_tv::{AppliesTo, FillerPosition, FillerRule};
+        let rule = |position| FillerRule { id: Uuid::nil(), position, applies_to: AppliesTo::Movie, preset: None, every: 1, chance: 100, from: None, to: None, days: 127 };
+        let cleaned = clean_rules(vec![rule(FillerPosition::Pre)], false).unwrap();
+        assert!(!cleaned[0].id.is_nil(), "a new rule gets an id");
+        assert!(clean_rules(vec![rule(FillerPosition::Ident)], false).is_err(), "no station idents in a slot");
+        assert!(clean_rules(vec![rule(FillerPosition::Pre)], true).is_err(), "only idents in the channel list");
+        assert!(clean_rules(vec![FillerRule { every: 0, ..rule(FillerPosition::Pre) }], false).is_err());
+        assert!(clean_rules(vec![FillerRule { chance: 0, ..rule(FillerPosition::Pre) }], false).is_err());
+        assert!(clean_rules(vec![FillerRule { days: 0, ..rule(FillerPosition::Pre) }], false).is_err());
+        let twice = FillerRule { id: Uuid::from_u128(7), ..rule(FillerPosition::Pre) };
+        assert!(clean_rules(vec![twice.clone(), twice], false).is_err());
+        // A preset's colour is a colour.
+        let mut p = default_presets().remove(0);
+        p.look.color = Some("niebieski".into());
+        assert!(clean_preset(p.clone()).is_err());
+        p.look.color = Some("#ABCDEF".into());
+        assert!(clean_preset(p.clone()).is_ok());
+        p.look.content_kind = "anime".into();
+        assert!(clean_preset(p).is_err());
     }
 
     #[test]
@@ -1542,6 +1726,7 @@ mod tests {
             min_gap: 1,
             categories: vec![],
             file_ids: vec![],
+            look: db::PresetLook::default(),
         };
         let pad = clean_preset(preset("pad")).unwrap();
         assert_eq!((pad.name.as_str(), pad.count, pad.duration_seconds, pad.pad_minutes), ("Ads", None, None, Some(30)));

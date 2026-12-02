@@ -57,7 +57,7 @@ export const SOURCE_KINDS = ['library', 'series', 'movie', 'collection', 'filter
 export const FILLER_KINDS = ['pre', 'mid', 'post', 'tail', 'fallback', 'ident'] as const;
 export const FILLER_MODES = ['count', 'duration', 'pad', 'block'] as const;
 export const FILLER_CATEGORIES = ['ad', 'promo', 'ident', 'signoff'] as const;
-export const PICK_MODES = ['shuffle', 'weighted'] as const;
+export const PICK_MODES = ['shuffle', 'weighted', 'sequential'] as const;
 export const MID_MODES = ['none', 'interval', 'chapters'] as const;
 export const MAX_SLOTS = 200;
 
@@ -331,7 +331,8 @@ export function newSlot(source: Pick<SourceHit, 'id' | 'kind'>): SlotInput {
 		in_guide: true,
 		mid_mode: 'none',
 		mid_every_minutes: null,
-		post_every: 1
+		post_every: 1,
+		filler_rules: []
 	};
 }
 
@@ -357,7 +358,9 @@ export function toInput(slot: Slot | SlotInput): SlotInput {
 		in_guide: slot.in_guide,
 		mid_mode: slot.mid_mode ?? 'none',
 		mid_every_minutes: slot.mid_every_minutes ?? null,
-		post_every: slot.post_every ?? 1
+		post_every: slot.post_every ?? 1,
+		// Faza 33: the rules by programme kind travel with the slot.
+		filler_rules: slot.filler_rules ?? []
 	};
 }
 
@@ -508,20 +511,30 @@ export const problemKey = (reason: string) => `tv_admin.problem.${['probe_failed
 export function fillerState(presets: FillerPreset[], folders: FillerFolder[], files: FillerFile[], kind: string): 'no_folders' | 'no_files' | 'no_sets' | 'empty_sets' | 'ok' {
 	if (folders.length === 0) return 'no_folders';
 	if (folders.every((f) => f.file_count === 0)) return 'no_files';
-	const sets = presets.filter((p) => p.kind === kind);
+	const pair = kind === 'pre' || kind === 'ident' ? ['pre', 'ident'] : [kind];
+	const sets = presets.filter((p) => pair.includes(p.kind));
 	if (sets.length === 0) return 'no_sets';
 	const usable = sets.some((p) => presetFiles(p, folders, files).length > 0);
 	return usable ? 'ok' : 'empty_sets';
 }
 
-/** The files a set stands for (folders, categories, single files), like the engine. */
+/**
+ * The files a set draws from, as the engine picks them (Faza 33): its
+ * folders' files, narrowed to its categories when it has any, and its
+ * single files; categories alone take those categories from every folder.
+ */
+export function presetTakes(preset: Pick<FillerPreset, 'folder_ids' | 'categories' | 'file_ids'>, file: Pick<FillerFile, 'id' | 'folder_id' | 'effective_category'>): boolean {
+	const folders = preset.folder_ids ?? [];
+	const categories = preset.categories ?? [];
+	if ((preset.file_ids ?? []).includes(file.id)) return true;
+	const categoryOk = categories.length === 0 || categories.includes(file.effective_category);
+	if (folders.length > 0) return folders.includes(file.folder_id) && categoryOk;
+	return categories.length > 0 && categoryOk;
+}
+
 export function presetFiles(preset: FillerPreset, folders: FillerFolder[], files: FillerFile[]): FillerFile[] {
 	const enabled = new Set(folders.filter((f) => f.enabled).map((f) => f.id));
-	return files.filter(
-		(f) =>
-			enabled.has(f.folder_id) &&
-			((preset.folder_ids ?? []).includes(f.folder_id) || (preset.categories ?? []).includes(f.effective_category) || (preset.file_ids ?? []).includes(f.id))
-	);
+	return files.filter((f) => enabled.has(f.folder_id) && presetTakes(preset, f));
 }
 
 export const deletePreset = (token: string, id: string) =>
@@ -540,9 +553,18 @@ export function blankPreset(): FillerPreset {
 		pick: 'shuffle',
 		min_gap: 1,
 		categories: [],
-		file_ids: []
+		file_ids: [],
+		color: null,
+		icon: null,
+		description: null,
+		content_kind: 'all',
+		sort_order: 0
 	};
 }
+
+/** Faza 33: what a set would play the next `count` times (the engine's own draw). */
+export const previewPreset = (token: string, id: string, count = 10) =>
+	request<Schemas['PreviewPick'][]>(token, `${ENDPOINTS.presets}/${encodeURIComponent(id)}/preview?count=${count}`);
 
 export function normalizePreset(preset: FillerPreset): FillerPreset {
 	if (preset.mode === 'count') return { ...preset, count: preset.count ?? 1, duration_seconds: null, pad_minutes: null };

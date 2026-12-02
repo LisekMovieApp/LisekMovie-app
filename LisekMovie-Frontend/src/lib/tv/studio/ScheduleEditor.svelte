@@ -9,6 +9,8 @@
 -->
 <script lang="ts">
 	import FillerPicker from '$lib/tv/FillerPicker.svelte';
+	import RulesEditor from '$lib/tv/RulesEditor.svelte';
+	import { SLOT_POSITIONS } from '$lib/tv/sets';
 	import SourceSearch from '$lib/tv/studio/SourceSearch.svelte';
 	import { shiftTime, slotClipboard } from '$lib/tv/studio/studio.svelte';
 	import { onMount } from 'svelte';
@@ -971,6 +973,10 @@
 									</label>
 								</div>
 								{#if slot.mid_mode === 'chapters'}<p class="mt-1 text-xs text-neutral-500">{t('tv_admin.mid_chapters_hint')}</p>{/if}
+
+								<div class="mt-3">
+									<RulesEditor rules={slot.filler_rules ?? []} {presets} positions={SLOT_POSITIONS} onchange={(next) => patch(index, { filler_rules: next })} />
+								</div>
 
 								<div class="mt-3 grid gap-3 sm:grid-cols-2">
 									<label class="flex flex-col gap-1 text-xs text-neutral-400">

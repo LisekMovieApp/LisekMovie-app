@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
 	import { safeDispose } from '$lib/util/dispose';
+	import { mapUnloadToPagehide } from './unloadShim';
 	import { onMount } from 'svelte';
 	import { buildAuthHeader } from '$lib/auth';
 	import { THEMES } from '../api';
@@ -30,7 +31,7 @@
 		ready: Promise<void>;
 		loaded: { navigation: Promise<{ toc: { label: string; href: string; subitems?: unknown[] }[] }> };
 		locations: { generate(chars: number): Promise<unknown>; percentageFromCfi(cfi: string): number; length(): number };
-		spine: { spineItems: { load(r: unknown): Promise<unknown>; find(q: string): { cfi: string; excerpt: string }[]; unload(): void }[] };
+		spine: { get?(target: string): unknown; spineItems: { load(r: unknown): Promise<unknown>; find(q: string): { cfi: string; excerpt: string }[]; unload(): void }[] };
 		load: unknown;
 		renderTo(el: HTMLElement, options: object): Rendition;
 		destroy(): void;
@@ -52,6 +53,37 @@
 		rendition.themes.fontSize(`${settings.fontSize}%`);
 	}
 
+	/**
+	 * Faza 33: opens the saved position, or the beginning when that position
+	 * is not in this book (another edition after a rescan, an old CFI) or
+	 * cannot be shown in time. epub.js answers an unknown CFI with an error
+	 * thrown outside the promise ("e.equals is not a function") and a
+	 * `display()` that never settles: the reader stayed empty.
+	 */
+	async function showStart(view: Rendition, opened: Book, saved: string | null) {
+		await opened.ready;
+		const usable = saved && saved.startsWith('epubcfi') && safeSpineHas(opened, saved) ? saved : undefined;
+		if (usable) {
+			const shown = await Promise.race([
+				view.display(usable).then(
+					() => true,
+					() => false
+				),
+				new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 8000))
+			]);
+			if (shown) return;
+		}
+		await view.display();
+	}
+
+	function safeSpineHas(opened: Book, cfi: string): boolean {
+		try {
+			return Boolean(opened.spine.get?.(cfi));
+		} catch {
+			return false;
+		}
+	}
+
 	onMount(() => {
 		let alive = true;
 		(async () => {
@@ -59,6 +91,7 @@
 				const data = await fetchBook(url, buildAuthHeader(token), 'buffer');
 				const { default: ePub } = await import('epubjs');
 				if (!alive) return;
+				mapUnloadToPagehide();
 				book = (ePub as unknown as (data: ArrayBuffer) => Book)(data);
 				rendition = book.renderTo(host, { width: '100%', height: '100%', flow: settings.flow === 'scrolled' ? 'scrolled-doc' : 'paginated', spread: 'none', allowScriptedContent: false });
 				applySettings();
@@ -71,7 +104,8 @@
 					const quote = contents.window.getSelection()?.toString().trim() ?? '';
 					onselect?.(quote ? { locator: cfiRange, quote: quote.slice(0, 4000) } : null);
 				});
-				await rendition.display(start && start.startsWith('epubcfi') ? start : undefined);
+				await showStart(rendition, book, start);
+				if (!alive) return;
 				const nav = await book.loaded.navigation;
 				const flat: { label: string; locator: string; depth: number }[] = [];
 				const walk = (items: { label: string; href: string; subitems?: unknown[] }[], depth: number) => {

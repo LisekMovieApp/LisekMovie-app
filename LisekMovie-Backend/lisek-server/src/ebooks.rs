@@ -59,7 +59,7 @@ fn metadata_rank(format: &str) -> u8 {
     }
 }
 
-fn read_meta(path: &Path, format: &str) -> Option<BookMeta> {
+pub(crate) fn read_meta(path: &Path, format: &str) -> Option<BookMeta> {
     let result = match format {
         "epub" => formats::epub(path),
         "fb2" | "fb2.zip" => formats::fb2(path),
@@ -218,6 +218,17 @@ async fn run(program: &Path, args: &[&std::ffi::OsStr], limit: usize, seconds: u
     cmd.creation_flags(0x08000000);
     let output = tokio::time::timeout(Duration::from_secs(seconds), cmd.output()).await.ok()?.ok()?;
     (output.status.success() && output.stdout.len() <= limit).then_some(output.stdout)
+}
+
+/// Faza 33: the picture inside one file (for "cover from the file").
+pub(crate) async fn file_cover(path: &Path, format: &str) -> Option<Vec<u8>> {
+    let (p, f) = (path.to_path_buf(), format.to_string());
+    let found = tokio::task::spawn_blocking(move || read_meta(&p, &f).and_then(|m| m.cover)).await.ok().flatten();
+    match found {
+        Some((bytes, _)) => Some(bytes),
+        None if format == "pdf" => pdf_cover(path, &Default::default()).await.map(|c| c.0),
+        None => None,
+    }
 }
 
 /// The first page of a PDF as a small JPEG, when Poppler's `pdftoppm` is
@@ -429,6 +440,13 @@ pub async fn book(auth: AuthUser, State(state): State<SharedState>, UrlPath(book
         _ => 9,
     };
     files.sort_by_key(order);
+    // Faza 33: the format chosen by hand opens first.
+    if let Some(first) = book.default_file_id
+        && let Some(at) = files.iter().position(|f| f.file.id == first)
+    {
+        let chosen = files.remove(at);
+        files.insert(0, chosen);
+    }
     Ok(Json(EbookDetail {
         book,
         files,
@@ -443,6 +461,10 @@ pub async fn cover(auth: AuthUser, State(state): State<SharedState>, UrlPath(boo
     let (library_id, bytes, _) = db::cover(&pool, book_id).await?.ok_or_else(not_found)?;
     if !auth.access.allows_library(library_id) {
         return Err(not_found());
+    }
+    // Faza 33: a cover chosen by hand wins.
+    if let Some(custom) = crate::book_edit::custom_cover_response(&pool, lisek_db::book_edit::BookTable::Ebooks, book_id).await {
+        return Ok(custom);
     }
     Ok(audio_meta::picture_response(bytes.ok_or_else(not_found)?))
 }
@@ -670,9 +692,31 @@ pub async fn tools(_auth: AuthUser) -> Json<Converters> {
     Json(converters())
 }
 
-#[utoipa::path(put,path="/api/admin/ebooks/books/{book_id}",tag="admin",params(("book_id"=Uuid,Path)),request_body=EbookEdit,responses((status=200,body=EbookEdit),(status=400),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
-pub async fn edit(_admin: AdminUser, State(state): State<SharedState>, UrlPath(book_id): UrlPath<Uuid>, Json(body): Json<EbookEdit>) -> Result<Json<EbookEdit>, EbookError> {
+/// Faza 33: the form's fields and the fields to bring back from the files.
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
+pub struct EbookEditRequest {
+    #[serde(flatten)]
+    pub edit: EbookEdit,
+    /// Fields to take from the files again (they are unlocked).
+    #[serde(default)]
+    pub restore: Vec<String>,
+}
+
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+pub struct EbookEditResponse {
+    #[serde(flatten)]
+    pub edit: EbookEdit,
+    /// Fields later scans keep (edited by hand).
+    pub locked_fields: Vec<String>,
+}
+
+#[utoipa::path(put,path="/api/admin/ebooks/books/{book_id}",tag="admin",params(("book_id"=Uuid,Path)),request_body=EbookEditRequest,responses((status=200,body=EbookEditResponse),(status=400),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn edit(_admin: AdminUser, State(state): State<SharedState>, UrlPath(book_id): UrlPath<Uuid>, Json(request): Json<EbookEditRequest>) -> Result<Json<EbookEditResponse>, EbookError> {
     let pool = pool(&state)?;
+    if request.restore.iter().any(|f| !db::EDITABLE.contains(&f.as_str())) {
+        return Err(EbookError(StatusCode::BAD_REQUEST, "invalid_restore"));
+    }
+    let body = request.edit;
     let title = body.title.trim().to_string();
     if title.is_empty() || title.chars().count() > 300 || body.year.is_some_and(|y| !(1000..=2200).contains(&y)) || body.series_index.is_some_and(|i| !i.is_finite() || i < 0.0) {
         return Err(EbookError(StatusCode::BAD_REQUEST, "invalid_book"));
@@ -685,11 +729,15 @@ pub async fn edit(_admin: AdminUser, State(state): State<SharedState>, UrlPath(b
         year: body.year,
         description: limited(body.description, 20_000)?,
         language: limited(body.language, 35)?,
+        publisher: limited(body.publisher, 300)?,
+        isbn: limited(body.isbn, 40)?,
+        genre: limited(body.genre, 100)?,
     };
-    if !db::edit(&pool, book_id, &edit).await? {
-        return Err(not_found());
+    if edit.isbn.as_ref().is_some_and(|v| !v.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == ' ')) {
+        return Err(EbookError(StatusCode::BAD_REQUEST, "invalid_isbn"));
     }
-    Ok(Json(edit))
+    let (edit, locked_fields) = db::edit(&pool, book_id, &edit, &request.restore).await?.ok_or_else(not_found)?;
+    Ok(Json(EbookEditResponse { edit, locked_fields }))
 }
 
 #[cfg(test)]

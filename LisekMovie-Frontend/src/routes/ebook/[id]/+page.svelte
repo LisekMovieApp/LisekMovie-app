@@ -9,7 +9,8 @@
 	import { t } from '$lib/i18n';
 	import Icon from '$lib/components/Icon.svelte';
 	import { getSessionCookieClientSide } from '$lib/auth';
-	import { deleteAnnotation, ebookCover, editEbook, fetchEbook, fileUrl, saveReading, size, type EbookDetail, type EbookEdit, type ReaderFile } from '$lib/ebooks/api';
+	import { deleteAnnotation, ebookCover, fetchEbook, fetchEbooks, fileUrl, saveReading, size, type Ebook, type EbookDetail, type ReaderFile } from '$lib/ebooks/api';
+	import BookEditModal from '$lib/books/BookEditModal.svelte';
 
 	let token = $state('');
 	let detail = $state<EbookDetail | null>(null);
@@ -17,8 +18,11 @@
 	let broken = $state(false);
 	let error = $state<string | null>(null);
 	let editing = $state(false);
-	let form = $state<EbookEdit>({ title: '' });
-	let saving = $state(false);
+	/** Faza 33: books of the same library (to merge one in). */
+	let others = $state<Ebook[]>([]);
+	let coverVersion = $state(0);
+	let reloads = $state(0);
+	let shownId = '';
 	const isAdmin = $derived(page.data.user?.is_admin === true);
 
 	$effect(() => {
@@ -27,8 +31,11 @@
 		// writing it made this effect run twice (two identical requests).
 		const session = getSessionCookieClientSide() ?? '';
 		token = session;
+		void reloads;
+		// A reload after an edit keeps the page; another book clears it.
+		if (id !== shownId) detail = null;
+		shownId = id;
 		let alive = true;
-		detail = null;
 		failed = false;
 		fetchEbook(session, id)
 			.then((d) => alive && (detail = d))
@@ -64,30 +71,20 @@
 
 	function openEdit() {
 		if (!detail) return;
-		const b = detail.book;
-		form = { title: b.title, author: b.author, series: b.series, series_index: b.series_index, year: b.year, description: b.description, language: b.language };
 		editing = true;
+		const book = detail.book;
+		fetchEbooks(token, book.library_id, 'all', 'title')
+			.then((list) => (others = list.filter((b) => b.id !== book.id)))
+			.catch(() => (others = []));
 	}
 
-	async function saveEdit(event: SubmitEvent) {
-		event.preventDefault();
-		if (!detail) return;
-		if (!form.title.trim()) return (error = 'ebooks.title_required');
-		if (form.year !== null && form.year !== undefined && (form.year < 1000 || form.year > 2200)) return (error = 'ebooks.year_invalid');
-		saving = true;
-		try {
-			Object.assign(detail.book, await editEbook(token, detail.book.id, { ...form, year: form.year || null, series_index: form.series_index ?? null }));
-			editing = false;
-			error = null;
-		} catch {
-			error = 'ebooks.save_failed';
-		} finally {
-			saving = false;
-		}
+	/** Faza 33: after an edit the book is read again (fields, cover, formats). */
+	function reloadBook() {
+		coverVersion = Date.now();
+		reloads += 1;
 	}
 
 	const button = 'flex items-center gap-2 rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 hover:border-gold-dim';
-	const field = 'rounded-md border border-neutral-700 bg-black px-3 py-2 text-sm text-neutral-100 focus:border-gold';
 </script>
 
 <svelte:head><title>{detail?.book.title ?? t('ebooks.book')}</title></svelte:head>
@@ -102,7 +99,7 @@
 		<header class="flex flex-col gap-6 sm:flex-row">
 			<div class="aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-lg bg-surface shadow-xl md:w-52">
 				{#if book.has_cover && !broken}
-					<img src={ebookCover(book.id, token)} alt="" class="size-full object-cover" onerror={() => (broken = true)} />
+					<img src={`${ebookCover(book.id, token)}&v=${coverVersion}`} alt="" class="size-full object-cover" onerror={() => (broken = true)} />
 				{:else}
 					<div class="grid size-full place-items-center p-4 text-center text-neutral-400"><Icon name="book" class="mb-2 size-10 text-neutral-600" />{book.title}</div>
 				{/if}
@@ -131,20 +128,16 @@
 		{#if error}<p class="mt-4 text-sm text-red-400" role="alert">{t(error)}</p>{/if}
 
 		{#if editing}
-			<form class="mt-6 grid gap-3 rounded-lg border border-white/10 p-4 sm:grid-cols-2" onsubmit={saveEdit}>
-				<label class="flex flex-col gap-1 text-sm text-neutral-300 sm:col-span-2">{t('ebooks.title')}<input class={field} maxlength="300" bind:value={form.title} required /></label>
-				<label class="flex flex-col gap-1 text-sm text-neutral-300">{t('ebooks.author')}<input class={field} maxlength="300" bind:value={form.author} /></label>
-				<label class="flex flex-col gap-1 text-sm text-neutral-300">{t('ebooks.language')}<input class={field} maxlength="35" bind:value={form.language} /></label>
-				<label class="flex flex-col gap-1 text-sm text-neutral-300">{t('ebooks.series')}<input class={field} maxlength="300" bind:value={form.series} /></label>
-				<label class="flex flex-col gap-1 text-sm text-neutral-300">{t('ebooks.series_index')}<input class={field} type="number" step="0.1" min="0" bind:value={form.series_index} /></label>
-				<label class="flex flex-col gap-1 text-sm text-neutral-300">{t('ebooks.year')}<input class={field} type="number" min="1000" max="2200" bind:value={form.year} /></label>
-				<label class="flex flex-col gap-1 text-sm text-neutral-300 sm:col-span-2">{t('ebooks.description')}<textarea class={field} rows="4" maxlength="20000" bind:value={form.description}></textarea></label>
-				<p class="text-xs text-neutral-500 sm:col-span-2">{t('ebooks.edit_hint')}</p>
-				<div class="flex gap-2 sm:col-span-2">
-					<button type="submit" disabled={saving} class="rounded-md bg-gold px-4 py-2 text-sm font-medium text-black disabled:opacity-50">{saving ? t('ebooks.saving') : t('music.save')}</button>
-					<button type="button" class={button} onclick={() => (editing = false)}>{t('music.cancel')}</button>
-				</div>
-			</form>
+			<BookEditModal
+				kind="ebooks"
+				book={detail.book}
+				{token}
+				coverUrl={detail.book.has_cover ? `${ebookCover(detail.book.id, token)}&v=${coverVersion}` : null}
+				files={detail.files}
+				{others}
+				onclose={() => (editing = false)}
+				onsaved={reloadBook}
+			/>
 		{/if}
 
 		{#if book.description}<p class="mt-6 max-w-3xl text-sm whitespace-pre-line text-neutral-300">{book.description}</p>{/if}

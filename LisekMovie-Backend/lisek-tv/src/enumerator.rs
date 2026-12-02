@@ -187,6 +187,7 @@ mod tests {
                 title: format!("Show {i}"),
                 subtitle: None,
                 chapters_ms: Vec::new(),
+                kind: crate::types::ContentKind::Episode,
             })
             .collect()
     }

@@ -194,7 +194,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AudiobookEdit"
+                "$ref": "#/components/schemas/AudiobookEditRequest"
               }
             }
           },
@@ -206,12 +206,104 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AudiobookEdit"
+                  "$ref": "#/components/schemas/AudiobookEditResponse"
                 }
               }
             }
           },
           "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/audiobooks/books/{book_id}/chapters": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Sets the chapters by hand (later scans keep them).",
+        "operationId": "save_chapters",
+        "parameters": [
+          {
+            "name": "book_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ChapterInput"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "invalid_chapters, invalid_chapter_title, invalid_chapter_start, chapters_too_close"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The chapters from the files again.",
+        "operationId": "restore_chapters",
+        "parameters": [
+          {
+            "name": "book_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
             "description": ""
           },
           "401": {
@@ -311,7 +403,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EbookEdit"
+                "$ref": "#/components/schemas/EbookEditRequest"
               }
             }
           },
@@ -323,7 +415,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EbookEdit"
+                  "$ref": "#/components/schemas/EbookEditResponse"
                 }
               }
             }
@@ -338,6 +430,154 @@
             "description": ""
           },
           "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/ebooks/books/{book_id}/default-file": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "set_default_file",
+        "parameters": [
+          {
+            "name": "book_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefaultFileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/ebooks/books/{book_id}/merge": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "merge_books",
+        "parameters": [
+          {
+            "name": "book_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_merge"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/ebooks/files/{file_id}/split": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "split_file",
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SplitResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_split: the only file of its book"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
             "description": ""
           }
         },
@@ -5134,6 +5374,68 @@
         ]
       }
     },
+    "/api/admin/tv/fillers/presets/{id}/preview": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Faza 33: the next draws of a set, as the engine makes them.",
+        "operationId": "preview_preset",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "count",
+            "in": "path",
+            "description": "How many draws (1 to 50; default 10).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PreviewPick"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/tv/filters": {
       "get": {
         "tags": [
@@ -6089,6 +6391,316 @@
         ],
         "responses": {
           "204": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/{kind}/books/{book_id}/cover": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Replaces the cover: the raw picture, or JSON `{url}` fetched by the server.",
+        "operationId": "set_cover",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "description": "audiobooks or ebooks",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "book_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "JSON {url}, or the raw picture (image/*)",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverUrl"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "cover_invalid_image, cover_invalid_url, cover_blocked_address"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "413": {
+            "description": ""
+          },
+          "502": {
+            "description": "cover_download_failed"
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Back to the automatic cover (from the folder or the file).",
+        "operationId": "reset_cover",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "book_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/{kind}/books/{book_id}/cover/candidate": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "One candidate's picture (for the preview).",
+        "operationId": "cover_candidate",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "book_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "description": "A candidate's `key`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Picture"
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/{kind}/books/{book_id}/cover/candidates": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The pictures in the book's folder and inside its files.",
+        "operationId": "cover_candidates",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "book_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CoverCandidate"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/{kind}/books/{book_id}/cover/pick": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Uses one candidate as the cover.",
+        "operationId": "pick_cover",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "book_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
             "description": ""
           },
           "403": {
@@ -12479,6 +13091,16 @@
           }
         }
       },
+      "AppliesTo": {
+        "type": "string",
+        "description": "Faza 33: which programmes a filler rule is for.",
+        "enum": [
+          "all",
+          "movie",
+          "episode",
+          "concert"
+        ]
+      },
       "ArtistCount": {
         "type": "object",
         "required": [
@@ -12720,7 +13342,26 @@
               "null"
             ]
           },
+          "isbn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISBN or ASIN."
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "narrator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publisher": {
             "type": [
               "string",
               "null"
@@ -12750,6 +13391,48 @@
             "format": "int32"
           }
         }
+      },
+      "AudiobookEditRequest": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AudiobookEdit"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "restore": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Fields to take from the files again (they are unlocked)."
+              }
+            }
+          }
+        ],
+        "description": "Faza 33: the form's fields and the fields to bring back from the files."
+      },
+      "AudiobookEditResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AudiobookEdit"
+          },
+          {
+            "type": "object",
+            "required": [
+              "locked_fields"
+            ],
+            "properties": {
+              "locked_fields": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Fields later scans keep (edited by hand)."
+              }
+            }
+          }
+        ]
       },
       "AudiobookFileRow": {
         "type": "object",
@@ -12796,6 +13479,8 @@
           "library_id",
           "title",
           "has_cover",
+          "custom_cover",
+          "chapters_locked",
           "duration_seconds",
           "file_count",
           "finished",
@@ -12809,9 +13494,17 @@
               "null"
             ]
           },
+          "chapters_locked": {
+            "type": "boolean",
+            "description": "Faza 33: the chapters were edited by hand."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "custom_cover": {
+            "type": "boolean",
+            "description": "Faza 33: the cover was chosen by hand."
           },
           "description": {
             "type": [
@@ -12843,6 +13536,18 @@
             "type": "string",
             "format": "uuid"
           },
+          "isbn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "library_id": {
             "type": "string",
             "format": "uuid"
@@ -12872,6 +13577,12 @@
               "null"
             ],
             "format": "double"
+          },
+          "publisher": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "series": {
             "type": [
@@ -13038,6 +13749,13 @@
             ],
             "format": "uuid",
             "description": "A preset of station idents, played before a programme..."
+          },
+          "ident_rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FillerRule"
+            },
+            "description": "Faza 33: station idents by programme kind (position `ident`); they\nwin over `ident_preset_id` for their kind."
           },
           "next_up_background": {
             "type": "string",
@@ -13310,6 +14028,23 @@
               "null"
             ],
             "description": "Replaces the provider's number in the lists and the IPTV export; empty clears it."
+          }
+        }
+      },
+      "ChapterInput": {
+        "type": "object",
+        "required": [
+          "title",
+          "start_seconds"
+        ],
+        "properties": {
+          "start_seconds": {
+            "type": "number",
+            "format": "double",
+            "description": "In book time (seconds from the start of the whole book)."
+          },
+          "title": {
+            "type": "string"
           }
         }
       },
@@ -13736,6 +14471,58 @@
           }
         }
       },
+      "CoverCandidate": {
+        "type": "object",
+        "description": "A picture the cover can be taken from.",
+        "required": [
+          "key",
+          "source",
+          "label"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "`folder:<name>` or `file:<id>`."
+          },
+          "label": {
+            "type": "string",
+            "description": "What to show: the picture's or the file's name."
+          },
+          "source": {
+            "type": "string",
+            "description": "`folder` (a picture next to the book) or `embedded` (inside a file)."
+          }
+        }
+      },
+      "CoverResponse": {
+        "type": "object",
+        "required": [
+          "url",
+          "custom"
+        ],
+        "properties": {
+          "custom": {
+            "type": "boolean",
+            "description": "A cover chosen by hand is in use."
+          },
+          "url": {
+            "type": "string",
+            "description": "The cover URL with a cache-buster."
+          }
+        }
+      },
+      "CoverUrl": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "An `http(s)` link to the picture (fetched by the server)."
+          }
+        }
+      },
       "CpuInfo": {
         "type": "object",
         "required": [
@@ -14143,6 +14930,19 @@
           }
         }
       },
+      "DefaultFileRequest": {
+        "type": "object",
+        "properties": {
+          "file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The file the reader opens first; null: the reader's own order."
+          }
+        }
+      },
       "DefaultsCreated": {
         "type": "object",
         "required": [
@@ -14448,7 +15248,25 @@
               "null"
             ]
           },
+          "genre": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isbn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publisher": {
             "type": [
               "string",
               "null"
@@ -14478,6 +15296,48 @@
             "format": "int32"
           }
         }
+      },
+      "EbookEditRequest": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EbookEdit"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "restore": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Fields to take from the files again (they are unlocked)."
+              }
+            }
+          }
+        ],
+        "description": "Faza 33: the form's fields and the fields to bring back from the files."
+      },
+      "EbookEditResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EbookEdit"
+          },
+          {
+            "type": "object",
+            "required": [
+              "locked_fields"
+            ],
+            "properties": {
+              "locked_fields": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Fields later scans keep (edited by hand)."
+              }
+            }
+          }
+        ]
       },
       "EbookFileRow": {
         "type": "object",
@@ -14553,6 +15413,7 @@
           "title",
           "right_to_left",
           "has_cover",
+          "custom_cover",
           "formats",
           "finished",
           "created_at",
@@ -14568,6 +15429,18 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "custom_cover": {
+            "type": "boolean",
+            "description": "Faza 33: the cover was chosen by hand."
+          },
+          "default_file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Faza 33: the format the reader opens first (chosen by hand)."
           },
           "description": {
             "type": [
@@ -14591,6 +15464,12 @@
               "null"
             ],
             "format": "float"
+          },
+          "genre": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "has_cover": {
             "type": "boolean"
@@ -15107,6 +15986,22 @@
             ],
             "description": "A preset name."
           },
+          "ident_rule_presets": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "ident_rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FillerRule"
+            },
+            "description": "Faza 33: station idents by programme kind; `preset` cleared, the\nnames in `ident_rule_presets` (same order)."
+          },
           "keep_running": {
             "type": "boolean"
           },
@@ -15213,6 +16108,16 @@
                   "string",
                   "null"
                 ]
+              },
+              "rule_presets": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": "Faza 33: the preset names of `slot.filler_rules` (same order)."
               },
               "source_label": {
                 "type": [
@@ -15464,82 +16369,101 @@
           }
         }
       },
+      "FillerPosition": {
+        "type": "string",
+        "description": "Faza 33: where around a programme a rule's filler plays.",
+        "enum": [
+          "pre",
+          "mid",
+          "post",
+          "tail",
+          "ident"
+        ]
+      },
       "FillerPresetRow": {
-        "type": "object",
-        "required": [
-          "name",
-          "kind",
-          "mode"
-        ],
-        "properties": {
-          "categories": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Files of every folder of these categories, besides `folder_ids`."
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PresetLook",
+            "description": "Faza 33: how the set looks in the panel and what it is for."
           },
-          "count": {
-            "type": [
-              "integer",
-              "null"
+          {
+            "type": "object",
+            "required": [
+              "name",
+              "kind",
+              "mode"
             ],
-            "format": "int32"
-          },
-          "duration_seconds": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32"
-          },
-          "file_ids": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "Faza 30: single files, besides folders and categories."
-          },
-          "folder_ids": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
+            "properties": {
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Files of every folder of these categories, besides `folder_ids`."
+              },
+              "count": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32"
+              },
+              "duration_seconds": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32"
+              },
+              "file_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Faza 30: single files, besides folders and categories."
+              },
+              "folder_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "description": "`pre`, `mid`, `post`, `tail`, `fallback` or `ident`."
+              },
+              "min_gap": {
+                "type": "integer",
+                "format": "int32",
+                "description": "No file again within this many picks (weighted and block)."
+              },
+              "mode": {
+                "type": "string",
+                "description": "`count`, `duration`, `pad` or `block`."
+              },
+              "name": {
+                "type": "string"
+              },
+              "pad_minutes": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32"
+              },
+              "pick": {
+                "type": "string",
+                "description": "Faza 27: `shuffle` or `weighted`."
+              }
             }
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "type": "string",
-            "description": "`pre`, `mid`, `post`, `tail`, `fallback` or `ident`."
-          },
-          "min_gap": {
-            "type": "integer",
-            "format": "int32",
-            "description": "No file again within this many picks (weighted and block)."
-          },
-          "mode": {
-            "type": "string",
-            "description": "`count`, `duration`, `pad` or `block`."
-          },
-          "name": {
-            "type": "string"
-          },
-          "pad_minutes": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32"
-          },
-          "pick": {
-            "type": "string",
-            "description": "Faza 27: `shuffle` or `weighted`."
           }
-        }
+        ]
       },
       "FillerProblem": {
         "type": "object",
@@ -15555,6 +16479,64 @@
           "reason": {
             "type": "string",
             "description": "`probe_failed`, `probe_timed_out`, `ffprobe_unavailable`, `too_short`, `too_long`."
+          }
+        }
+      },
+      "FillerRule": {
+        "type": "object",
+        "description": "Faza 33: one filler rule. For a position, the rules for the\nprogramme's own kind win over the \"all\" ones (and over the slot's plain\nfiller field, which is an \"all\" rule); a kind without any rule gets\nnothing. `preset: None` is an explicit \"nothing here for this kind\".",
+        "required": [
+          "id",
+          "position"
+        ],
+        "properties": {
+          "applies_to": {
+            "$ref": "#/components/schemas/AppliesTo"
+          },
+          "chance": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The chance it plays when due, 1 to 100 percent.",
+            "minimum": 0
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Monday = bit 0 ... Sunday = bit 6.",
+            "minimum": 0
+          },
+          "every": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Plays at every this-many-th matching programme (1: each).",
+            "minimum": 0
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A window of the local day; `to` before `from` runs over midnight."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "$ref": "#/components/schemas/FillerPosition"
+          },
+          "preset": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -17277,6 +18259,35 @@
           }
         }
       },
+      "MergeRequest": {
+        "type": "object",
+        "required": [
+          "book_ids"
+        ],
+        "properties": {
+          "book_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Books of the same library whose files join this one (they are removed)."
+          }
+        }
+      },
+      "MergeResponse": {
+        "type": "object",
+        "required": [
+          "moved_files"
+        ],
+        "properties": {
+          "moved_files": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "MetadataLanguagesPayload": {
         "type": "object",
         "description": "A new metadata language order: codes (`pl`, `en`, `pt-br` ...) plus\n`original` (the production's own language) and `any`. Empty: back to\nthe default order.",
@@ -17602,6 +18613,18 @@
           "role": {
             "type": "string",
             "description": "`\"Actor\"`, `\"Director\"` or `\"Writer\"`: what they are best known\nfor here."
+          }
+        }
+      },
+      "PickRequest": {
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "A candidate's `key`."
           }
         }
       },
@@ -18160,6 +19183,14 @@
             "type": "integer",
             "format": "int32"
           },
+          "preset_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Faza 33: the filler set of a filler entry (its colour in the panel)."
+          },
           "schedule_id": {
             "type": [
               "string",
@@ -18200,6 +19231,62 @@
           "use_pool": {
             "type": "boolean",
             "description": "Transcode with the pool (`hardware_acceleration = \"pool\"`). Off:\nback to the CPU when the pool was in use; other modes stay."
+          }
+        }
+      },
+      "PresetLook": {
+        "type": "object",
+        "description": "Faza 33: a set's colour, icon, description, the kind of programme it is\nfor (a label: the slot rules decide what plays) and its place in the list.",
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`#RRGGBB`; none: the panel's colour for the set's position."
+          },
+          "content_kind": {
+            "type": "string",
+            "description": "`all`, `movie`, `episode` or `concert`."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "One emoji or a short sign."
+          },
+          "sort_order": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PreviewPick": {
+        "type": "object",
+        "description": "Faza 33: one file a set would play next, for \"show the next draws\".",
+        "required": [
+          "file_id",
+          "title",
+          "duration_ms"
+        ],
+        "properties": {
+          "duration_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "file_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
           }
         }
       },
@@ -19745,6 +20832,13 @@
             ],
             "format": "int32"
           },
+          "filler_rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FillerRule"
+            },
+            "description": "Faza 33: fillers by programme kind (film, episode, concert); for a\nkind they win over the plain fields above (which count as \"all\")."
+          },
           "in_guide": {
             "type": "boolean"
           },
@@ -19911,6 +21005,19 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "SplitResponse": {
+        "type": "object",
+        "required": [
+          "book_id"
+        ],
+        "properties": {
+          "book_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The new book that has the file now."
           }
         }
       },

@@ -166,6 +166,9 @@ fn build_book(source: PathBuf, files: Vec<FileFacts>) -> BookInput {
         year: tag(&["date", "year", "originaldate"]).and_then(|y| year_of(&y)).or(name_year),
         description: tag(&["description", "synopsis", "comment", "desc", "summary"]).or_else(|| read_small_text(&folder.join("desc.txt")).or_else(|| read_small_text(&folder.join("description.txt")))),
         genre: tag(&["genre"]),
+        language: tag(&["language", "lang"]).map(|l| l.chars().take(35).collect()),
+        publisher: tag(&["publisher", "label", "organization"]).map(|l| l.chars().take(300).collect()),
+        isbn: tag(&["isbn", "asin", "audible_asin"]).map(|l| l.chars().take(40).collect()),
         cover_path,
         cover_embedded,
         duration_seconds: offset,
@@ -292,6 +295,10 @@ pub async fn cover(auth: AuthUser, State(state): State<SharedState>, UrlPath(boo
     if !auth.access.allows_library(library_id) {
         return Err(not_found());
     }
+    // Faza 33: a cover chosen by hand wins.
+    if let Some(custom) = crate::book_edit::custom_cover_response(&pool, lisek_db::book_edit::BookTable::Audiobooks, book_id).await {
+        return Ok(custom);
+    }
     let path = PathBuf::from(path.ok_or_else(not_found)?);
     let bytes = if embedded {
         audio_meta::embedded_picture(&path, &lisek_db::playback::settings(&pool).await?).await
@@ -415,17 +422,48 @@ pub fn clean_edit(edit: AudiobookEdit) -> Result<AudiobookEdit, BookError> {
         year: edit.year,
         description: clean_field(edit.description, 20_000)?,
         genre: clean_field(edit.genre, 100)?,
+        language: clean_field(edit.language, 35)?,
+        publisher: clean_field(edit.publisher, 300)?,
+        isbn: clean_code(edit.isbn)?,
     })
 }
 
-#[utoipa::path(put,path="/api/admin/audiobooks/books/{book_id}",tag="admin",params(("book_id"=Uuid,Path)),request_body=AudiobookEdit,responses((status=200,body=AudiobookEdit),(status=400),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
-pub async fn edit(_admin: AdminUser, State(state): State<SharedState>, UrlPath(book_id): UrlPath<Uuid>, Json(body): Json<AudiobookEdit>) -> Result<Json<AudiobookEdit>, BookError> {
-    let pool = pool(&state)?;
-    let edit = clean_edit(body)?;
-    if !db::edit(&pool, book_id, &edit).await? {
-        return Err(not_found());
+/// ISBN or ASIN: letters, digits, dashes and spaces, at most 40.
+fn clean_code(value: Option<String>) -> Result<Option<String>, BookError> {
+    let value = clean_field(value, 40)?;
+    if value.as_ref().is_some_and(|v| !v.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == ' ')) {
+        return Err(BookError(StatusCode::BAD_REQUEST, "invalid_isbn"));
     }
-    Ok(Json(edit))
+    Ok(value)
+}
+
+/// Faza 33: the form's fields and the fields to bring back from the files.
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
+pub struct AudiobookEditRequest {
+    #[serde(flatten)]
+    pub edit: AudiobookEdit,
+    /// Fields to take from the files again (they are unlocked).
+    #[serde(default)]
+    pub restore: Vec<String>,
+}
+
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+pub struct AudiobookEditResponse {
+    #[serde(flatten)]
+    pub edit: AudiobookEdit,
+    /// Fields later scans keep (edited by hand).
+    pub locked_fields: Vec<String>,
+}
+
+#[utoipa::path(put,path="/api/admin/audiobooks/books/{book_id}",tag="admin",params(("book_id"=Uuid,Path)),request_body=AudiobookEditRequest,responses((status=200,body=AudiobookEditResponse),(status=400),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn edit(_admin: AdminUser, State(state): State<SharedState>, UrlPath(book_id): UrlPath<Uuid>, Json(body): Json<AudiobookEditRequest>) -> Result<Json<AudiobookEditResponse>, BookError> {
+    let pool = pool(&state)?;
+    if body.restore.iter().any(|f| !db::EDITABLE.contains(&f.as_str())) {
+        return Err(BookError(StatusCode::BAD_REQUEST, "invalid_restore"));
+    }
+    let edit = clean_edit(body.edit)?;
+    let (edit, locked_fields) = db::edit(&pool, book_id, &edit, &body.restore).await?.ok_or_else(not_found)?;
+    Ok(Json(AudiobookEditResponse { edit, locked_fields }))
 }
 
 #[cfg(test)]

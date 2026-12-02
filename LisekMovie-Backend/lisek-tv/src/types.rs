@@ -23,6 +23,101 @@ pub struct Candidate {
     /// Faza 27: where the file's chapters start (ms), for breaks in them.
     #[serde(default)]
     pub chapters_ms: Vec<i64>,
+    /// Faza 33: a film, an episode or a concert (which filler rules apply).
+    #[serde(default)]
+    pub kind: ContentKind,
+}
+
+/// Faza 33: what kind of programme a candidate is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ContentKind {
+    #[default]
+    Movie,
+    Episode,
+    Concert,
+}
+
+/// Faza 33: which programmes a filler rule is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AppliesTo {
+    #[default]
+    All,
+    Movie,
+    Episode,
+    Concert,
+}
+
+impl AppliesTo {
+    pub fn matches(self, kind: ContentKind) -> bool {
+        matches!((self, kind), (Self::All, _) | (Self::Movie, ContentKind::Movie) | (Self::Episode, ContentKind::Episode) | (Self::Concert, ContentKind::Concert))
+    }
+}
+
+/// Faza 33: where around a programme a rule's filler plays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FillerPosition {
+    Pre,
+    Mid,
+    Post,
+    Tail,
+    /// The channel's station ident (before a programme, when due).
+    Ident,
+}
+
+/// Faza 33: one filler rule. For a position, the rules for the
+/// programme's own kind win over the "all" ones (and over the slot's plain
+/// filler field, which is an "all" rule); a kind without any rule gets
+/// nothing. `preset: None` is an explicit "nothing here for this kind".
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct FillerRule {
+    pub id: Uuid,
+    pub position: FillerPosition,
+    #[serde(default)]
+    pub applies_to: AppliesTo,
+    pub preset: Option<Uuid>,
+    /// Plays at every this-many-th matching programme (1: each).
+    #[serde(default = "one")]
+    pub every: u32,
+    /// The chance it plays when due, 1 to 100 percent.
+    #[serde(default = "hundred")]
+    pub chance: u8,
+    /// A window of the local day; `to` before `from` runs over midnight.
+    #[serde(default)]
+    pub from: Option<NaiveTime>,
+    #[serde(default)]
+    pub to: Option<NaiveTime>,
+    /// Monday = bit 0 ... Sunday = bit 6.
+    #[serde(default = "all_days")]
+    pub days: u8,
+}
+
+fn one() -> u32 {
+    1
+}
+fn hundred() -> u8 {
+    100
+}
+fn all_days() -> u8 {
+    127
+}
+
+impl FillerRule {
+    /// Whether the rule's time window and days hold at `local`.
+    pub fn in_window(&self, local: NaiveDateTime) -> bool {
+        if self.days & (1 << local.date().weekday().num_days_from_monday()) == 0 {
+            return false;
+        }
+        match (self.from, self.to) {
+            (Some(from), Some(to)) if from <= to => local.time() >= from && local.time() < to,
+            (Some(from), Some(to)) => local.time() >= from || local.time() < to,
+            (Some(from), None) => local.time() >= from,
+            (None, Some(to)) => local.time() < to,
+            (None, None) => true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -204,6 +299,8 @@ pub enum PickMode {
     Shuffle,
     /// A draw by weight; a file is not repeated within `min_gap` picks.
     Weighted,
+    /// Faza 33: the files one after another in their order, then again.
+    Sequential,
 }
 
 impl PickMode {
@@ -211,6 +308,7 @@ impl PickMode {
         Some(match value {
             "shuffle" => Self::Shuffle,
             "weighted" => Self::Weighted,
+            "sequential" => Self::Sequential,
             _ => return None,
         })
     }
@@ -268,6 +366,8 @@ pub struct SlotSpec {
     pub mid_breaks: MidBreaks,
     /// The post filler plays after every this-many-th programme (1: each).
     pub post_every: u32,
+    /// Faza 33: filler rules by programme kind (see [`FillerRule`]).
+    pub rules: Vec<FillerRule>,
 }
 
 /// Where the engine stopped; stored with the channel and passed back in.
@@ -299,6 +399,10 @@ pub struct EngineState {
     /// When the last station ident started.
     #[serde(default)]
     pub last_ident: Option<DateTime<Utc>>,
+    /// Faza 33: matching programmes seen per filler rule (for "every N-th"
+    /// and the chance draw).
+    #[serde(default)]
+    pub rule_counts: HashMap<Uuid, u64>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -324,6 +428,9 @@ pub struct Extras {
     /// A station ident (a preset) before a programme once at least this
     /// long has passed since the last one.
     pub ident: Option<(Uuid, i64)>,
+    /// Faza 33: station idents by programme kind (position `Ident`); the
+    /// interval of `ident` still applies (default one hour without it).
+    pub ident_rules: Vec<FillerRule>,
 }
 
 pub struct BuildInput<'a> {
@@ -403,6 +510,9 @@ pub struct PlannedItem {
     pub slot_id: Uuid,
     pub guide_group: i32,
     pub in_guide: bool,
+    /// Faza 33: the filler preset a filler entry came from (its colour).
+    #[serde(default)]
+    pub preset_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Default)]

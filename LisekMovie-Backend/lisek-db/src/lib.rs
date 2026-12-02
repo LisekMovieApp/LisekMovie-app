@@ -53,6 +53,7 @@ pub mod concerts;
 pub mod music;
 pub mod audiobooks;
 pub mod ebooks;
+pub mod book_edit;
 pub use media::*;
 pub use providers::*;
 pub use scan::*;

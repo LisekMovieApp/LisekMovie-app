@@ -8,6 +8,7 @@
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
 	import { createDefaultPresets, fillerState, presetFiles, type FillerFile, type FillerFolder, type FillerPreset } from './api';
+	import { presetColor, presetsFor } from './sets';
 
 	let {
 		label,
@@ -34,7 +35,20 @@
 		oncreated?: () => void;
 	} = $props();
 
-	const sets = $derived(presets.filter((p) => p.kind === kind));
+	// Faza 33: "before" lists also offer the station ident sets, with their
+	// colour, kind of programme, files and folders.
+	const sets = $derived(presetsFor(presets, kind));
+	const chosen = $derived(sets.find((p) => p.id === value) ?? null);
+	function describe(preset: FillerPreset): string {
+		const count = presetFiles(preset, folders, files).length;
+		const parts = [
+			`${preset.icon ? `${preset.icon} ` : ''}${preset.name}`,
+			t(`tv_admin.sets.for.${preset.content_kind ?? 'all'}`),
+			count === 0 ? t('tv_admin.set_empty') : t('tv_admin.sets.files_n', { n: count }),
+			t('tv_admin.sets.folders_n', { n: (preset.folder_ids ?? []).length })
+		];
+		return parts.join(' · ');
+	}
 	const status = $derived(fillerState(presets, folders, files, kind));
 	let creating = $state(false);
 
@@ -53,13 +67,15 @@
 
 <label class="flex flex-col gap-1 text-xs text-neutral-400">
 	{label}
-	<select class={field} value={value ?? ''} onchange={(e) => onchange(e.currentTarget.value || null)}>
-		<option value="">{noneLabel}</option>
-		{#each sets as preset (preset.id)}
-			{@const count = presetFiles(preset, folders, files).length}
-			<option value={preset.id}>{preset.name}{count === 0 ? ` (${t('tv_admin.set_empty')})` : ` (${count})`}</option>
-		{/each}
-	</select>
+	<span class="flex items-center gap-2">
+		<span class="size-3 shrink-0 rounded-full ring-1 ring-white/20" style:background-color={chosen ? presetColor(chosen) : 'transparent'} aria-hidden="true" data-testid="set-swatch"></span>
+		<select class="{field} min-w-0 flex-1" value={value ?? ''} onchange={(e) => onchange(e.currentTarget.value || null)}>
+			<option value="">{noneLabel}</option>
+			{#each sets as preset (preset.id)}
+				<option value={preset.id}>{describe(preset)}</option>
+			{/each}
+		</select>
+	</span>
 	{#if status !== 'ok'}
 		<span class="flex flex-wrap items-center gap-2 text-amber-300" data-testid="filler-state">
 			{t(`tv_admin.filler_state.${status}`)}

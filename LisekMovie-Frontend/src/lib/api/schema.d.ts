@@ -52,6 +52,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/audiobooks/books/{book_id}/chapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets the chapters by hand (later scans keep them). */
+        put: operations["save_chapters"];
+        post?: never;
+        /** The chapters from the files again. */
+        delete: operations["restore_chapters"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/concerts/items/{item_id}": {
         parameters: {
             query?: never;
@@ -82,6 +100,54 @@ export interface paths {
         get?: never;
         put: operations["edit"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ebooks/books/{book_id}/default-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_default_file"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ebooks/books/{book_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["merge_books"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ebooks/files/{file_id}/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["split_file"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1414,6 +1480,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/tv/fillers/presets/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Faza 33: the next draws of a set, as the engine makes them. */
+        get: operations["preview_preset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/tv/filters": {
         parameters: {
             query?: never;
@@ -1688,6 +1771,75 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/{kind}/books/{book_id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replaces the cover: the raw picture, or JSON `{url}` fetched by the server. */
+        put: operations["set_cover"];
+        post?: never;
+        /** Back to the automatic cover (from the folder or the file). */
+        delete: operations["reset_cover"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/{kind}/books/{book_id}/cover/candidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One candidate's picture (for the preview). */
+        get: operations["cover_candidate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/{kind}/books/{book_id}/cover/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The pictures in the book's folder and inside its files. */
+        get: operations["cover_candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/{kind}/books/{book_id}/cover/pick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Uses one candidate as the cover. */
+        post: operations["pick_cover"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3962,6 +4114,11 @@ export interface components {
             /** @description `stats` and/or `iptv`. Missing: `stats` (a key made before scopes). */
             scopes?: string[] | null;
         };
+        /**
+         * @description Faza 33: which programmes a filler rule is for.
+         * @enum {string}
+         */
+        AppliesTo: "all" | "movie" | "episode" | "concert";
         ArtistCount: {
             /** Format: int64 */
             count: number;
@@ -4032,13 +4189,26 @@ export interface components {
             author?: string | null;
             description?: string | null;
             genre?: string | null;
+            /** @description ISBN or ASIN. */
+            isbn?: string | null;
+            language?: string | null;
             narrator?: string | null;
+            publisher?: string | null;
             series?: string | null;
             /** Format: double */
             series_index?: number | null;
             title: string;
             /** Format: int32 */
             year?: number | null;
+        };
+        /** @description Faza 33: the form's fields and the fields to bring back from the files. */
+        AudiobookEditRequest: components["schemas"]["AudiobookEdit"] & {
+            /** @description Fields to take from the files again (they are unlocked). */
+            restore?: string[];
+        };
+        AudiobookEditResponse: components["schemas"]["AudiobookEdit"] & {
+            /** @description Fields later scans keep (edited by hand). */
+            locked_fields: string[];
         };
         AudiobookFileRow: {
             codec?: string | null;
@@ -4055,8 +4225,12 @@ export interface components {
         };
         AudiobookRow: {
             author?: string | null;
+            /** @description Faza 33: the chapters were edited by hand. */
+            chapters_locked: boolean;
             /** Format: date-time */
             created_at: string;
+            /** @description Faza 33: the cover was chosen by hand. */
+            custom_cover: boolean;
             description?: string | null;
             /** Format: double */
             duration_seconds: number;
@@ -4067,6 +4241,8 @@ export interface components {
             has_cover: boolean;
             /** Format: uuid */
             id: string;
+            isbn?: string | null;
+            language?: string | null;
             /** Format: uuid */
             library_id: string;
             /** Format: date-time */
@@ -4075,6 +4251,7 @@ export interface components {
             narrator?: string | null;
             /** Format: double */
             position_seconds?: number | null;
+            publisher?: string | null;
             series?: string | null;
             /** Format: double */
             series_index?: number | null;
@@ -4126,6 +4303,11 @@ export interface components {
              * @description A preset of station idents, played before a programme...
              */
             ident_preset_id?: string | null;
+            /**
+             * @description Faza 33: station idents by programme kind (position `ident`); they
+             *     win over `ident_preset_id` for their kind.
+             */
+            ident_rules?: components["schemas"]["FillerRule"][];
             /** @description `#RRGGBB`. */
             next_up_background: string;
             next_up_color: string;
@@ -4204,6 +4386,14 @@ export interface components {
             logo_override?: string | null;
             /** @description Replaces the provider's number in the lists and the IPTV export; empty clears it. */
             number_override?: string | null;
+        };
+        ChapterInput: {
+            /**
+             * Format: double
+             * @description In book time (seconds from the start of the whole book).
+             */
+            start_seconds: number;
+            title: string;
         };
         ChapterResponse: {
             /** @description `/api/media/{id}/chapters/{index}/image?v=...` (`?token=` works). */
@@ -4364,6 +4554,25 @@ export interface components {
             /** Format: uuid */
             from_channel_id: string;
         };
+        /** @description A picture the cover can be taken from. */
+        CoverCandidate: {
+            /** @description `folder:<name>` or `file:<id>`. */
+            key: string;
+            /** @description What to show: the picture's or the file's name. */
+            label: string;
+            /** @description `folder` (a picture next to the book) or `embedded` (inside a file). */
+            source: string;
+        };
+        CoverResponse: {
+            /** @description A cover chosen by hand is in use. */
+            custom: boolean;
+            /** @description The cover URL with a cache-buster. */
+            url: string;
+        };
+        CoverUrl: {
+            /** @description An `http(s)` link to the picture (fetched by the server). */
+            url: string;
+        };
         CpuInfo: {
             logical_cores: number;
             /** Format: int64 */
@@ -4489,6 +4698,13 @@ export interface components {
             /** Format: double */
             watched_seconds: number;
         };
+        DefaultFileRequest: {
+            /**
+             * Format: uuid
+             * @description The file the reader opens first; null: the reader's own order.
+             */
+            file_id?: string | null;
+        };
         DefaultsCreated: {
             created: components["schemas"]["FillerPresetRow"][];
         };
@@ -4583,13 +4799,25 @@ export interface components {
         EbookEdit: {
             author?: string | null;
             description?: string | null;
+            genre?: string | null;
+            isbn?: string | null;
             language?: string | null;
+            publisher?: string | null;
             series?: string | null;
             /** Format: double */
             series_index?: number | null;
             title: string;
             /** Format: int32 */
             year?: number | null;
+        };
+        /** @description Faza 33: the form's fields and the fields to bring back from the files. */
+        EbookEditRequest: components["schemas"]["EbookEdit"] & {
+            /** @description Fields to take from the files again (they are unlocked). */
+            restore?: string[];
+        };
+        EbookEditResponse: components["schemas"]["EbookEdit"] & {
+            /** @description Fields later scans keep (edited by hand). */
+            locked_fields: string[];
         };
         EbookFileRow: {
             /** Format: int64 */
@@ -4615,12 +4843,20 @@ export interface components {
             author?: string | null;
             /** Format: date-time */
             created_at: string;
+            /** @description Faza 33: the cover was chosen by hand. */
+            custom_cover: boolean;
+            /**
+             * Format: uuid
+             * @description Faza 33: the format the reader opens first (chosen by hand).
+             */
+            default_file_id?: string | null;
             description?: string | null;
             finished: boolean;
             /** @description The formats available, e.g. `["epub", "pdf"]`. */
             formats: string[];
             /** Format: float */
             fraction?: number | null;
+            genre?: string | null;
             has_cover: boolean;
             /** Format: uuid */
             id: string;
@@ -4777,6 +5013,12 @@ export interface components {
             ident_every_minutes: number;
             /** @description A preset name. */
             ident_preset?: string | null;
+            ident_rule_presets?: (string | null)[];
+            /**
+             * @description Faza 33: station idents by programme kind; `preset` cleared, the
+             *     names in `ident_rule_presets` (same order).
+             */
+            ident_rules?: components["schemas"]["FillerRule"][];
             keep_running: boolean;
             name: string;
             next_up_background: string;
@@ -4801,6 +5043,8 @@ export interface components {
             mid_preset?: string | null;
             post_preset?: string | null;
             pre_preset?: string | null;
+            /** @description Faza 33: the preset names of `slot.filler_rules` (same order). */
+            rule_presets?: (string | null)[];
             /** @description The name of the source when exported, to find it elsewhere. */
             source_label?: string | null;
             tail_preset?: string | null;
@@ -4897,7 +5141,12 @@ export interface components {
              */
             total_ms: number;
         };
-        FillerPresetRow: {
+        /**
+         * @description Faza 33: where around a programme a rule's filler plays.
+         * @enum {string}
+         */
+        FillerPosition: "pre" | "mid" | "post" | "tail" | "ident";
+        FillerPresetRow: components["schemas"]["PresetLook"] & {
             /** @description Files of every folder of these categories, besides `folder_ids`. */
             categories?: string[];
             /** Format: int32 */
@@ -4929,6 +5178,38 @@ export interface components {
             path: string;
             /** @description `probe_failed`, `probe_timed_out`, `ffprobe_unavailable`, `too_short`, `too_long`. */
             reason: string;
+        };
+        /**
+         * @description Faza 33: one filler rule. For a position, the rules for the
+         *     programme's own kind win over the "all" ones (and over the slot's plain
+         *     filler field, which is an "all" rule); a kind without any rule gets
+         *     nothing. `preset: None` is an explicit "nothing here for this kind".
+         */
+        FillerRule: {
+            applies_to?: components["schemas"]["AppliesTo"];
+            /**
+             * Format: int32
+             * @description The chance it plays when due, 1 to 100 percent.
+             */
+            chance?: number;
+            /**
+             * Format: int32
+             * @description Monday = bit 0 ... Sunday = bit 6.
+             */
+            days?: number;
+            /**
+             * Format: int32
+             * @description Plays at every this-many-th matching programme (1: each).
+             */
+            every?: number;
+            /** @description A window of the local day; `to` before `from` runs over midnight. */
+            from?: string | null;
+            /** Format: uuid */
+            id: string;
+            position: components["schemas"]["FillerPosition"];
+            /** Format: uuid */
+            preset?: string | null;
+            to?: string | null;
         };
         /** @description One title of a person's filmography. */
         FilmographyItemResponse: {
@@ -5560,6 +5841,14 @@ export interface components {
             user_id: string;
             username: string;
         };
+        MergeRequest: {
+            /** @description Books of the same library whose files join this one (they are removed). */
+            book_ids: string[];
+        };
+        MergeResponse: {
+            /** Format: int64 */
+            moved_files: number;
+        };
         /**
          * @description A new metadata language order: codes (`pl`, `en`, `pt-br` ...) plus
          *     `original` (the production's own language) and `any`. Empty: back to
@@ -5668,6 +5957,10 @@ export interface components {
              *     for here.
              */
             role: string;
+        };
+        PickRequest: {
+            /** @description A candidate's `key`. */
+            key: string;
         };
         PlanDay: {
             /** Format: date */
@@ -5996,6 +6289,11 @@ export interface components {
             out_ms: number;
             /**
              * Format: uuid
+             * @description Faza 33: the filler set of a filler entry (its colour in the panel).
+             */
+            preset_id?: string | null;
+            /**
+             * Format: uuid
              * @description Faza 27: the schedule (ramówka) the entry comes from.
              */
             schedule_id?: string | null;
@@ -6012,6 +6310,29 @@ export interface components {
              *     back to the CPU when the pool was in use; other modes stay.
              */
             use_pool: boolean;
+        };
+        /**
+         * @description Faza 33: a set's colour, icon, description, the kind of programme it is
+         *     for (a label: the slot rules decide what plays) and its place in the list.
+         */
+        PresetLook: {
+            /** @description `#RRGGBB`; none: the panel's colour for the set's position. */
+            color?: string | null;
+            /** @description `all`, `movie`, `episode` or `concert`. */
+            content_kind?: string;
+            description?: string | null;
+            /** @description One emoji or a short sign. */
+            icon?: string | null;
+            /** Format: int32 */
+            sort_order?: number;
+        };
+        /** @description Faza 33: one file a set would play next, for "show the next draws". */
+        PreviewPick: {
+            /** Format: int64 */
+            duration_ms: number;
+            /** Format: uuid */
+            file_id: string;
+            title: string;
         };
         /** @description One programme of the guide: a film or episode with its ads. */
         Programme: {
@@ -6534,6 +6855,11 @@ export interface components {
             days_of_week: number;
             /** Format: int32 */
             duration_minutes?: number | null;
+            /**
+             * @description Faza 33: fillers by programme kind (film, episode, concert); for a
+             *     kind they win over the plain fields above (which count as "all").
+             */
+            filler_rules?: components["schemas"]["FillerRule"][];
             in_guide: boolean;
             /** Format: int32 */
             mid_every_minutes?: number | null;
@@ -6600,6 +6926,13 @@ export interface components {
             /** @description `library`, `series`, `movie` or `collection`. */
             kind: string;
             title: string;
+        };
+        SplitResponse: {
+            /**
+             * Format: uuid
+             * @description The new book that has the file now.
+             */
+            book_id: string;
         };
         /**
          * @description The client's choices when starting playback. Every field is optional;
@@ -7427,7 +7760,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AudiobookEdit"];
+                "application/json": components["schemas"]["AudiobookEditRequest"];
             };
         };
         responses: {
@@ -7436,10 +7769,95 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AudiobookEdit"];
+                    "application/json": components["schemas"]["AudiobookEditResponse"];
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    save_chapters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                book_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChapterInput"][];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_chapters, invalid_chapter_title, invalid_chapter_start, chapters_too_close */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restore_chapters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                book_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7525,7 +7943,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EbookEdit"];
+                "application/json": components["schemas"]["EbookEditRequest"];
             };
         };
         responses: {
@@ -7534,7 +7952,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EbookEdit"];
+                    "application/json": components["schemas"]["EbookEditResponse"];
                 };
             };
             400: {
@@ -7556,6 +7974,131 @@ export interface operations {
                 content?: never;
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_default_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                book_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultFileRequest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    merge_books: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                book_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeResponse"];
+                };
+            };
+            /** @description invalid_merge */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    split_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SplitResponse"];
+                };
+            };
+            /** @description invalid_split: the only file of its book */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11741,6 +12284,47 @@ export interface operations {
             };
         };
     };
+    preview_preset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                /** @description How many draws (1 to 50; default 10). */
+                count: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewPick"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_filters: {
         parameters: {
             query?: never;
@@ -12592,6 +13176,249 @@ export interface operations {
         requestBody?: never;
         responses: {
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_cover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description audiobooks or ebooks */
+                kind: string;
+                book_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description JSON {url}, or the raw picture (image/*) */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoverUrl"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverResponse"];
+                };
+            };
+            /** @description cover_invalid_image, cover_invalid_url, cover_blocked_address */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description cover_download_failed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reset_cover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                book_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverResponse"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cover_candidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                book_id: string;
+                /** @description A candidate's `key`. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Picture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cover_candidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                book_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverCandidate"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pick_cover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                book_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

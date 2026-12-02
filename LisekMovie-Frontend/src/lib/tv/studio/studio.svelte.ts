@@ -122,6 +122,8 @@ export interface StudioDraft {
 		next_up_video_id: string | null;
 		ident_preset_id: string | null;
 		ident_every_minutes: number;
+		/** Faza 33: station idents by kind of item. */
+		ident_rules?: import('../sets').FillerRule[];
 	};
 	timeshift_of: string | null;
 	timeshift_minutes: number;

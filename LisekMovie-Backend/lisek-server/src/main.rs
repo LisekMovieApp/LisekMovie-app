@@ -36,6 +36,7 @@ mod book_formats;
 mod music;
 mod audiobooks;
 mod ebooks;
+mod book_edit;
 mod concerts;
 mod tvwatch;
 mod logging;

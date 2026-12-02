@@ -78,6 +78,7 @@ fn slot(kind: &str, id: Uuid, mode: &str) -> SlotInput {
         mid_mode: "none".into(),
         mid_every_minutes: None,
         post_every: 1,
+        filler_rules: vec![],
     }
 }
 
@@ -264,7 +265,7 @@ async fn fillers_come_from_folders_and_are_planned_around_films() {
 
     let preset = tv::save_preset(
         pool,
-        &FillerPresetRow { id: Uuid::nil(), name: "Do pół godziny".into(), kind: "post".into(), mode: "pad".into(), count: None, duration_seconds: None, pad_minutes: Some(30), folder_ids: vec![folder.id], pick: "shuffle".into(), min_gap: 1, categories: vec![], file_ids: vec![] },
+        &FillerPresetRow { id: Uuid::nil(), name: "Do pół godziny".into(), kind: "post".into(), mode: "pad".into(), count: None, duration_seconds: None, pad_minutes: Some(30), folder_ids: vec![folder.id], pick: "shuffle".into(), min_gap: 1, categories: vec![], file_ids: vec![], look: Default::default() },
     )
     .await
     .unwrap()
@@ -341,7 +342,7 @@ async fn subfolder_categories_problems_and_sets_by_category() {
     // A set by category plays the idents of the subfolder.
     let preset = tv::save_preset(
         pool,
-        &FillerPresetRow { id: Uuid::nil(), name: "Identy".into(), kind: "post".into(), mode: "count".into(), count: Some(1), duration_seconds: None, pad_minutes: None, folder_ids: vec![], pick: "shuffle".into(), min_gap: 1, categories: vec!["ident".into()], file_ids: vec![] },
+        &FillerPresetRow { id: Uuid::nil(), name: "Identy".into(), kind: "post".into(), mode: "count".into(), count: Some(1), duration_seconds: None, pad_minutes: None, folder_ids: vec![], pick: "shuffle".into(), min_gap: 1, categories: vec!["ident".into()], file_ids: vec![], look: Default::default() },
     )
     .await
     .unwrap()
@@ -626,6 +627,7 @@ async fn filters_ads_breaks_and_cards_come_from_the_database() {
             min_gap: 1,
             categories: vec!["ad".into()],
             file_ids: vec![],
+            look: Default::default(),
         },
     )
     .await
@@ -693,5 +695,102 @@ async fn a_time_shifted_channel_plays_the_other_one_later() {
     // Back to a normal channel.
     assert!(tv::set_timeshift(pool, plus.id, None, 60).await.unwrap());
     assert!(tv::item_at(pool, plus.id, now + Duration::minutes(70)).await.unwrap().is_none());
+    db.drop().await;
+}
+
+/// Faza 33, the report: two ident sets with a folder each ("Canal Film",
+/// "Canal Seriale", both with the category "station ident"), and a series
+/// got the film ident. A set draws only from its own folders now, and the
+/// slot's rules pick the set by programme kind; 72 hours of timeline.
+#[tokio::test]
+async fn film_and_series_idents_never_mix() {
+    use lisek_tv::{AppliesTo, FillerPosition, FillerRule};
+    let Some(db) = TestDb::create().await else { return };
+    let pool = &db.pool;
+    let lib = library(pool, "Mix", "movies").await;
+    for (i, title) in ["Alfa", "Beta", "Gamma"].into_iter().enumerate() {
+        movie(pool, lib, title, 50.0 + i as f64).await;
+    }
+    for n in 1..=4 {
+        episode(pool, lib, "Lisek Show", n, 22.0).await;
+    }
+    let film_dir = tv::add_folder(pool, "/media/identy/film").await.unwrap().unwrap();
+    let series_dir = tv::add_folder(pool, "/media/identy/seriale").await.unwrap().unwrap();
+    for (dir, name) in [(&film_dir, "film"), (&series_dir, "seriale")] {
+        sqlx::query("UPDATE tv_filler_folders SET category = 'ident' WHERE id = $1").bind(dir.id).execute(pool).await.unwrap();
+        let files: Vec<(String, i32, Option<String>)> = (1..=3).map(|i| (format!("/media/identy/{name}/{name}{i}.mp4"), 4_000 + i * 100, None)).collect();
+        tv::replace_folder_files(pool, dir.id, &files, &[], None).await.unwrap();
+    }
+    let set = |name: &str, folder: Uuid, kind: &str, color: &str| FillerPresetRow {
+        id: Uuid::nil(),
+        name: name.into(),
+        kind: "pre".into(),
+        mode: "count".into(),
+        count: Some(1),
+        duration_seconds: None,
+        pad_minutes: None,
+        folder_ids: vec![folder],
+        pick: "shuffle".into(),
+        min_gap: 1,
+        categories: vec!["ident".into()],
+        file_ids: vec![],
+        look: tv::PresetLook { color: Some(color.into()), content_kind: kind.into(), ..Default::default() },
+    };
+    let film_set = tv::save_preset(pool, &set("Canal Film", film_dir.id, "movie", "#2563eb")).await.unwrap().unwrap();
+    let series_set = tv::save_preset(pool, &set("Canal Seriale", series_dir.id, "episode", "#dc2626")).await.unwrap().unwrap();
+    assert_eq!(film_set.look.color.as_deref(), Some("#2563eb"));
+
+    // 1. The pool: a slot with only the film set plays only the film folder.
+    let channel = tv::create_channel(pool, &channel_input("33", "Canal")).await.unwrap();
+    let mut s = slot("library", lib, "flood");
+    s.play_order = "shuffle".into();
+    s.pre_filler_id = Some(film_set.id);
+    tv::replace_slots(pool, channel.id, &[s.clone()]).await.unwrap();
+    let now: DateTime<Utc> = "2026-11-16T00:00:00Z".parse().unwrap();
+    tv::rebuild(pool, channel.id, RebuildMode::Reset, now).await.unwrap();
+    let entries = tv::items_between(pool, channel.id, now, now + Duration::hours(72)).await.unwrap();
+    let pres: Vec<&tv::PlayoutEntry> = entries.iter().filter(|e| e.kind.as_db() == "pre").collect();
+    assert!(pres.len() > 20);
+    assert!(pres.iter().all(|e| e.path.as_deref().unwrap().starts_with("/media/identy/film/")), "a set draws only from its folder");
+
+    // 2. Rules by kind: films get the film set, episodes the series set.
+    let rule = |n: u128, applies_to, preset: Uuid| FillerRule {
+        id: Uuid::from_u128(n),
+        position: FillerPosition::Pre,
+        applies_to,
+        preset: Some(preset),
+        every: 1,
+        chance: 100,
+        from: None,
+        to: None,
+        days: 127,
+    };
+    // A channel of its own: a rebuild keeps what plays at `now` (and its ident).
+    let channel = tv::create_channel(pool, &channel_input("34", "Canal 2")).await.unwrap();
+    s.pre_filler_id = None;
+    s.filler_rules = vec![rule(1, AppliesTo::Movie, film_set.id), rule(2, AppliesTo::Episode, series_set.id)];
+    tv::replace_slots(pool, channel.id, &[s]).await.unwrap();
+    assert_eq!(tv::list_slots(pool, channel.id).await.unwrap()[0].slot.filler_rules.len(), 2, "the rules are stored");
+    tv::rebuild(pool, channel.id, RebuildMode::Reset, now).await.unwrap();
+    let entries = tv::items_between(pool, channel.id, now, now + Duration::hours(72)).await.unwrap();
+    let (mut films, mut episodes) = (0, 0);
+    for (i, e) in entries.iter().enumerate() {
+        if e.kind.as_db() != "pre" {
+            continue;
+        }
+        let next = entries[i + 1..].iter().find(|x| x.kind.as_db() == "content").unwrap();
+        let next_is_episode = next.title == "Lisek Show";
+        let path = e.path.as_deref().unwrap();
+        if next_is_episode {
+            episodes += 1;
+            assert!(path.starts_with("/media/identy/seriale/"), "a series got {path}");
+            assert_eq!(e.preset_id, Some(series_set.id));
+        } else {
+            films += 1;
+            assert!(path.starts_with("/media/identy/film/"), "a film got {path}");
+            assert_eq!(e.preset_id, Some(film_set.id));
+        }
+    }
+    assert!(films > 10 && episodes > 10, "{films} {episodes}");
     db.drop().await;
 }

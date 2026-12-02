@@ -24,6 +24,7 @@ fn cand(n: u128, minutes: i64) -> Candidate {
         title: format!("Item {n}"),
         subtitle: None,
         chapters_ms: Vec::new(),
+        kind: ContentKind::Episode,
     }
 }
 
@@ -47,6 +48,7 @@ fn slot(n: u128, mode: SlotMode, candidates: Vec<Candidate>) -> SlotSpec {
         mid_filler: None,
         mid_breaks: MidBreaks::None,
         post_every: 1,
+        rules: Vec::new(),
     }
 }
 
@@ -850,7 +852,7 @@ fn a_coming_up_card_precedes_each_programme_and_idents_come_regularly() {
     let mut ident = preset(9, FillerMode::Count, &[5]);
     ident.count = 1;
     let mut setup = Setup::new(vec![slot(1, SlotMode::Flood, (0..4).map(|i| cand(i + 1, 20)).collect())]).with(ident);
-    setup.extras = Extras { next_up_ms: 8_000, ident: Some((Uuid::from_u128(2009), 60 * MIN)) };
+    setup.extras = Extras { next_up_ms: 8_000, ident: Some((Uuid::from_u128(2009), 60 * MIN)), ident_rules: Vec::new() };
     let out = setup.run(EngineState::default(), "2026-11-16T10:00:00Z", "2026-11-16T14:00:00Z");
     assert_sane(&out);
     for pair in out.items.windows(2) {
@@ -874,4 +876,166 @@ fn a_coming_up_card_precedes_each_programme_and_idents_come_regularly() {
     quiet.extras.next_up_ms = 8_000;
     let out = quiet.run(EngineState::default(), "2026-11-16T10:00:00Z", "2026-11-16T11:00:00Z");
     assert!(out.items.iter().all(|i| i.kind == ItemKind::Content));
+}
+
+// ---------------------------------------------------------------------
+// Faza 33: filler rules by programme kind
+// ---------------------------------------------------------------------
+
+fn film(n: u128, minutes: i64) -> Candidate {
+    Candidate { kind: ContentKind::Movie, season: None, episode: None, ..cand(n, minutes) }
+}
+
+fn rule(n: u128, position: FillerPosition, applies_to: AppliesTo, preset: Option<u128>) -> FillerRule {
+    FillerRule { id: Uuid::from_u128(5000 + n), position, applies_to, preset: preset.map(|p| Uuid::from_u128(2000 + p)), every: 1, chance: 100, from: None, to: None, days: 127 }
+}
+
+fn one_file(n: u128, secs: i64) -> FillerPreset {
+    let mut p = preset(n, FillerMode::Count, &[secs, secs]);
+    p.count = 1;
+    p
+}
+
+/// The pre filler right before each programme: (programme id, preset id of its pre entry).
+fn pre_of(out: &BuildOutput) -> Vec<(u128, Option<u128>)> {
+    let mut seen = Vec::new();
+    for (i, item) in out.items.iter().enumerate() {
+        if item.kind == ItemKind::Content && item.in_ms == 0 {
+            let pre = out.items[..i].iter().rev().take_while(|p| p.kind != ItemKind::Content).find(|p| p.kind == ItemKind::Pre);
+            seen.push((item.media_item_id.unwrap().as_u128(), pre.and_then(|p| p.preset_id).map(|p| p.as_u128() - 2000)));
+        }
+    }
+    seen
+}
+
+#[test]
+fn films_and_episodes_get_their_own_idents() {
+    // The report: two sets in two folders, a film got the series ident.
+    let mut s = slot(1, SlotMode::Flood, vec![film(1, 30), cand(2, 25), film(3, 30), cand(4, 25)]);
+    s.play_order = PlayOrder::Chronological;
+    s.rules = vec![rule(1, FillerPosition::Pre, AppliesTo::Movie, Some(1)), rule(2, FillerPosition::Pre, AppliesTo::Episode, Some(2))];
+    let setup = Setup::new(vec![s]).with(one_file(1, 5)).with(one_file(2, 7));
+    let out = setup.run(EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-19T00:00:00Z");
+    assert_sane(&out);
+    let pres = pre_of(&out);
+    assert!(pres.len() > 100);
+    let film_files: Vec<Uuid> = setup.fillers[&Uuid::from_u128(2001)].files.iter().map(|f| f.id).collect();
+    for (programme, pre) in &pres {
+        let is_film = matches!(programme, 1 | 3);
+        assert_eq!(*pre, Some(if is_film { 1 } else { 2 }), "programme {programme}");
+    }
+    // And by file: nothing from the series set before a film.
+    for (i, item) in out.items.iter().enumerate() {
+        if item.kind == ItemKind::Pre {
+            let next = out.items[i + 1..].iter().find(|x| x.kind == ItemKind::Content).unwrap();
+            let film_next = matches!(next.media_item_id.unwrap().as_u128(), 1 | 3);
+            assert_eq!(film_files.contains(&item.filler_file_id.unwrap()), film_next);
+        }
+    }
+}
+
+#[test]
+fn a_kind_without_a_rule_gets_nothing_or_the_general_set() {
+    let base = |rules: Vec<FillerRule>, legacy: Option<u128>| {
+        let mut s = slot(1, SlotMode::Flood, vec![film(1, 30), cand(2, 25)]);
+        s.play_order = PlayOrder::Chronological;
+        s.rules = rules;
+        s.pre_filler = legacy.map(|p| Uuid::from_u128(2000 + p));
+        Setup::new(vec![s]).with(one_file(1, 5)).with(one_file(3, 6))
+    };
+    // Only films have a rule, no general set: an episode gets no pre filler.
+    let out = base(vec![rule(1, FillerPosition::Pre, AppliesTo::Movie, Some(1))], None).run(EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-16T06:00:00Z");
+    assert!(pre_of(&out).iter().all(|(p, pre)| if *p == 1 { *pre == Some(1) } else { pre.is_none() }));
+    // With the slot's plain field (a general set) the episode gets that one.
+    let out = base(vec![rule(1, FillerPosition::Pre, AppliesTo::Movie, Some(1))], Some(3)).run(EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-16T06:00:00Z");
+    assert!(pre_of(&out).iter().all(|(p, pre)| *pre == Some(if *p == 1 { 1 } else { 3 })));
+    // An explicit "nothing for episodes" beats the general set.
+    let out = base(vec![rule(1, FillerPosition::Pre, AppliesTo::Movie, Some(1)), rule(2, FillerPosition::Pre, AppliesTo::Episode, None)], Some(3))
+        .run(EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-16T06:00:00Z");
+    assert!(pre_of(&out).iter().all(|(p, pre)| if *p == 1 { *pre == Some(1) } else { pre.is_none() }));
+    // No rules: the plain field for everything (as before Faza 33).
+    let out = base(Vec::new(), Some(3)).run(EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-16T06:00:00Z");
+    assert!(pre_of(&out).iter().all(|(_, pre)| *pre == Some(3)));
+}
+
+#[test]
+fn concerts_and_all_rules() {
+    let concert = Candidate { kind: ContentKind::Concert, ..film(7, 40) };
+    let mut s = slot(1, SlotMode::Flood, vec![concert, film(1, 30)]);
+    s.play_order = PlayOrder::Chronological;
+    s.rules = vec![rule(1, FillerPosition::Pre, AppliesTo::All, Some(1)), rule(2, FillerPosition::Pre, AppliesTo::Concert, Some(2))];
+    let out = Setup::new(vec![s]).with(one_file(1, 5)).with(one_file(2, 5)).run(EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-16T05:00:00Z");
+    assert!(pre_of(&out).iter().all(|(p, pre)| *pre == Some(if *p == 7 { 2 } else { 1 })));
+}
+
+#[test]
+fn every_nth_chance_and_hours() {
+    let mut s = slot(1, SlotMode::Flood, (1..=6).map(|i| film(i, 20)).collect());
+    s.play_order = PlayOrder::Chronological;
+    let mut every = rule(1, FillerPosition::Pre, AppliesTo::Movie, Some(1));
+    every.every = 3;
+    s.rules = vec![every];
+    let setup = Setup::new(vec![s.clone()]).with(one_file(1, 5));
+    let out = setup.run(EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-16T06:00:00Z");
+    let pres = pre_of(&out);
+    for (i, (_, pre)) in pres.iter().enumerate() {
+        assert_eq!(pre.is_some(), (i + 1) % 3 == 0, "{pres:?}");
+    }
+    // A 50 % chance: roughly half, and the same half every time (seeded).
+    let mut chance = rule(2, FillerPosition::Pre, AppliesTo::All, Some(1));
+    chance.chance = 50;
+    s.rules = vec![chance];
+    let setup = Setup::new(vec![s.clone()]).with(one_file(1, 5));
+    let a = setup.run(EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-18T00:00:00Z");
+    let b = setup.run(EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-18T00:00:00Z");
+    assert_eq!(a.items, b.items, "the same seed, the same timeline");
+    let played = pre_of(&a).iter().filter(|(_, p)| p.is_some()).count() as f64 / pre_of(&a).len() as f64;
+    assert!((0.3..0.7).contains(&played), "{played}");
+    // Night off: only between 06:00 and 22:00 local.
+    let mut day = rule(3, FillerPosition::Pre, AppliesTo::All, Some(1));
+    day.from = Some(at(6, 0));
+    day.to = Some(at(22, 0));
+    s.rules = vec![day];
+    let out = Setup::new(vec![s]).with(one_file(1, 5)).run(EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-17T00:00:00Z");
+    for item in out.items.iter().filter(|i| i.kind == ItemKind::Pre) {
+        let h = item.starts_at.format("%H").to_string().parse::<u32>().unwrap();
+        assert!((6..22).contains(&h), "{}", item.starts_at);
+    }
+    assert!(out.items.iter().any(|i| i.kind == ItemKind::Pre));
+}
+
+#[test]
+fn station_idents_by_kind_and_preset_colours_on_entries() {
+    let mut s = slot(1, SlotMode::Flood, vec![film(1, 30), cand(2, 30)]);
+    s.play_order = PlayOrder::Chronological;
+    let mut setup = Setup::new(vec![s]).with(one_file(1, 5)).with(one_file(2, 5));
+    setup.extras = Extras {
+        next_up_ms: 0,
+        ident: Some((Uuid::from_u128(2001), 0)),
+        ident_rules: vec![rule(1, FillerPosition::Ident, AppliesTo::Episode, Some(2))],
+    };
+    let out = setup.run(EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-16T04:00:00Z");
+    for (i, item) in out.items.iter().enumerate() {
+        if item.kind == ItemKind::Ident {
+            let next = out.items[i + 1..].iter().find(|x| x.kind == ItemKind::Content).unwrap();
+            let expected = if next.media_item_id.unwrap().as_u128() == 1 { 2001 } else { 2002 };
+            assert_eq!(item.preset_id.unwrap().as_u128(), expected);
+        }
+        assert_eq!(item.preset_id.is_some(), item.filler_file_id.is_some());
+    }
+}
+
+#[test]
+fn sequential_sets_play_in_their_order() {
+    let mut p = preset(1, FillerMode::Count, &[5, 6, 7]);
+    p.count = 1;
+    p.pick = PickMode::Sequential;
+    let order: Vec<Uuid> = p.files.iter().map(|f| f.id).collect();
+    let mut s = slot(1, SlotMode::Flood, vec![film(1, 10)]);
+    s.pre_filler = Some(p.id);
+    let out = Setup::new(vec![s]).with(p).run(EngineState::default(), "2026-11-16T00:00:00Z", "2026-11-16T02:00:00Z");
+    let played: Vec<Uuid> = out.items.iter().filter(|i| i.kind == ItemKind::Pre).map(|i| i.filler_file_id.unwrap()).collect();
+    for (i, id) in played.iter().enumerate() {
+        assert_eq!(*id, order[i % 3]);
+    }
 }

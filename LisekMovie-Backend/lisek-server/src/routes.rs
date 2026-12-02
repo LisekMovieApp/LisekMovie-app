@@ -27,6 +27,7 @@ use crate::auth::{AdminUser, SessionUser};
 use crate::openapi::ApiDoc;
 use crate::state::SharedState;
 use crate::{
+    book_edit,
     admin, api_keys, auth, iptv, browser_notifications, collections, details, download, editor, games, hardware, identify, livetv, logging, media,
     notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks, tv_studio,
 };
@@ -263,6 +264,15 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(concerts::edit))
         .routes(routes!(audiobooks::edit))
         .routes(routes!(ebooks::edit))
+        // Faza 33: covers, chapters and formats of audiobooks and e-books.
+        .routes(routes!(book_edit::set_cover, book_edit::reset_cover))
+        .routes(routes!(book_edit::cover_candidates))
+        .routes(routes!(book_edit::cover_candidate))
+        .routes(routes!(book_edit::pick_cover))
+        .routes(routes!(book_edit::save_chapters, book_edit::restore_chapters))
+        .routes(routes!(book_edit::set_default_file))
+        .routes(routes!(book_edit::merge_books))
+        .routes(routes!(book_edit::split_file))
         .routes(routes!(tv::set_timeshift))
         .routes(routes!(tvport::export_channel))
         .routes(routes!(tvport::import_channel))
@@ -299,6 +309,7 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(tv_studio::history, tv_studio::record))
         .routes(routes!(tv_studio::restore))
         .routes(routes!(tv_studio::skip))
+        .routes(routes!(tv_studio::preview_preset))
         .routes(routes!(tv::list_presets, tv::save_preset))
         .routes(routes!(tv::delete_preset))
 }

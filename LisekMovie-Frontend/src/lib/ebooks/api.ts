@@ -14,7 +14,6 @@ export type EbookDetail = Schemas['EbookDetail'];
 export type ReaderFile = Schemas['ReaderFile'];
 export type Annotation = Schemas['EbookAnnotation'];
 export type EbookProgress = Schemas['EbookProgress'];
-export type EbookEdit = Schemas['EbookEdit'];
 export type ComicInfo = Schemas['ComicInfo'];
 
 export const EBOOK_FILTERS = ['all', 'in_progress', 'unread', 'finished'] as const;
@@ -59,8 +58,6 @@ export const updateAnnotation = (token: string, id: string, note: string | null,
 	request<void>(token, `/api/ebooks/annotations/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ note, color }) });
 export const deleteAnnotation = (token: string, id: string) =>
 	request<void>(token, `/api/ebooks/annotations/${encodeURIComponent(id)}`, { method: 'DELETE' });
-export const editEbook = (token: string, id: string, edit: EbookEdit) =>
-	request<EbookEdit>(token, `/api/admin/ebooks/books/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(edit) });
 
 export const ebookCover = (id: string, token: string) => imageUrl(`/api/ebooks/books/${id}/cover`, token);
 export const fileUrl = (fileId: string, kind: 'content' | 'download' | 'epub', token: string) => imageUrl(`/api/ebooks/files/${fileId}/${kind}`, token);

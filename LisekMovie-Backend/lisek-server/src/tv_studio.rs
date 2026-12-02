@@ -89,6 +89,52 @@ pub fn overlapping(slots: &[(Option<String>, i16)]) -> Vec<(usize, usize)> {
     out
 }
 
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+pub struct PreviewQuery {
+    /// How many draws (1 to 50; default 10).
+    pub count: Option<usize>,
+}
+
+/// Faza 33: the next draws of a set, as the engine makes them.
+#[utoipa::path(get,path="/api/admin/tv/fillers/presets/{id}/preview",tag="admin",params(("id"=Uuid,Path),PreviewQuery),responses((status=200,body=Vec<studio::PreviewPick>),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn preview_preset(_admin: AdminUser, State(state): State<SharedState>, Path(id): Path<Uuid>, Query(q): Query<PreviewQuery>) -> Result<Json<Vec<studio::PreviewPick>>, TvError> {
+    let picks = studio::preview_preset(&pool(&state)?, id, q.count.unwrap_or(10).clamp(1, 50)).await?;
+    Ok(Json(picks.ok_or_else(|| TvError::new(StatusCode::NOT_FOUND, "preset_not_found"))?))
+}
+
+/// Faza 33: one set as the overlap check sees it.
+pub struct SetShape<'a> {
+    pub name: &'a str,
+    pub content_kind: &'a str,
+    pub folders: Vec<(Uuid, &'a str)>,
+    pub files: HashSet<Uuid>,
+}
+
+/// Faza 33: pairs of sets that do not keep apart: the same folder in both,
+/// one's folder inside the other's, or files in both while they are for
+/// different kinds of programme (a film ident set and a series one drawing
+/// from one pool: the report of Faza 33). `(code, a, b)`.
+pub fn set_overlaps<'a>(sets: &[SetShape<'a>]) -> Vec<(&'static str, &'a str, &'a str)> {
+    let inside = |child: &str, parent: &str| {
+        let parent = parent.trim_end_matches(['/', '\\']);
+        child.len() > parent.len() && child.starts_with(parent) && matches!(child.as_bytes()[parent.len()], b'/' | b'\\')
+    };
+    let mut out = Vec::new();
+    for i in 0..sets.len() {
+        for j in i + 1..sets.len() {
+            let (a, b) = (&sets[i], &sets[j]);
+            if a.folders.iter().any(|(id, _)| b.folders.iter().any(|(other, _)| other == id)) {
+                out.push(("sets_share_folder", a.name, b.name));
+            } else if a.folders.iter().any(|(_, pa)| b.folders.iter().any(|(_, pb)| inside(pa, pb) || inside(pb, pa))) {
+                out.push(("sets_nested_folder", a.name, b.name));
+            } else if a.content_kind != b.content_kind && a.content_kind != "all" && b.content_kind != "all" && !a.files.is_disjoint(&b.files) {
+                out.push(("sets_share_files", a.name, b.name));
+            }
+        }
+    }
+    out
+}
+
 #[utoipa::path(get,path="/api/admin/tv/channels/{id}/health",tag="admin",params(("id"=Uuid,Path)),responses((status=200,body=Vec<HealthIssue>),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
 pub async fn health(_admin: AdminUser, State(state): State<SharedState>, Path(id): Path<Uuid>) -> Result<Json<Vec<HealthIssue>>, TvError> {
     let pool = pool(&state)?;
@@ -115,11 +161,13 @@ pub async fn health(_admin: AdminUser, State(state): State<SharedState>, Path(id
             .iter()
             .filter(|f| {
                 enabled_folders.contains(&f.folder_id)
-                    && (preset.folder_ids.contains(&f.folder_id) || preset.categories.contains(&f.effective_category) || preset.file_ids.contains(&f.id))
+                    && db::preset_takes(&preset.folder_ids, &preset.categories, &preset.file_ids, f.id, f.folder_id, &f.effective_category)
             })
             .collect()
     };
     let mut used_presets: Vec<Uuid> = [channel.fallback_filler_id, channel.bumpers.ident_preset_id].into_iter().flatten().collect();
+    used_presets.extend(channel.bumpers.ident_rules.0.iter().filter_map(|r| r.preset));
+    let mut kinds_cache: HashMap<(String, Uuid), HashSet<lisek_tv::ContentKind>> = HashMap::new();
     let mut sizes: HashMap<(String, Uuid), usize> = HashMap::new();
     let mut coverage = Vec::new();
     let mut total_slots = 0;
@@ -133,6 +181,35 @@ pub async fn health(_admin: AdminUser, State(state): State<SharedState>, Path(id
         for (position, slot) in slots.iter().enumerate() {
             let input = &slot.slot;
             used_presets.extend([input.pre_filler_id, input.mid_filler_id, input.post_filler_id, input.tail_filler_id].into_iter().flatten());
+            used_presets.extend(input.filler_rules.iter().filter_map(|r| r.preset));
+            // Faza 33: a slot with rules by kind for "before the item" and
+            // programmes of a kind no rule (nor a general set) covers.
+            let typed: Vec<&lisek_tv::FillerRule> =
+                input.filler_rules.iter().filter(|r| r.position == lisek_tv::FillerPosition::Pre && r.applies_to != lisek_tv::AppliesTo::All).collect();
+            let general = input.pre_filler_id.is_some()
+                || input.filler_rules.iter().any(|r| r.position == lisek_tv::FillerPosition::Pre && r.applies_to == lisek_tv::AppliesTo::All);
+            if !typed.is_empty() && !general {
+                let key = (input.source_kind.clone(), input.source_id);
+                if !kinds_cache.contains_key(&key) {
+                    kinds_cache.insert(key.clone(), studio::source_kinds(&pool, &input.source_kind, input.source_id).await?);
+                }
+                for kind in &kinds_cache[&key] {
+                    if !typed.iter().any(|r| r.applies_to.matches(*kind)) {
+                        let name = match kind {
+                            lisek_tv::ContentKind::Movie => "movie",
+                            lisek_tv::ContentKind::Episode => "episode",
+                            lisek_tv::ContentKind::Concert => "concert",
+                        };
+                        out.push(issue(
+                            "warning",
+                            "kind_without_set",
+                            "schedules",
+                            Some(s.id),
+                            &[("schedule", s.name.clone()), ("position", (position + 1).to_string()), ("kind", name.into())],
+                        ));
+                    }
+                }
+            }
             let key = (input.source_kind.clone(), input.source_id);
             let size = match sizes.get(&key) {
                 Some(n) => *n,
@@ -176,6 +253,20 @@ pub async fn health(_admin: AdminUser, State(state): State<SharedState>, Path(id
     used_presets.dedup();
     if folders.is_empty() && used_presets.is_empty() {
         out.push(issue("info", "no_ads", "ads", None, &[]));
+    }
+    // Faza 33: sets that do not keep apart.
+    let shapes: Vec<SetShape> = used_presets
+        .iter()
+        .filter_map(|id| presets.iter().find(|p| p.id == *id))
+        .map(|p| SetShape {
+            name: &p.name,
+            content_kind: &p.look.content_kind,
+            folders: p.folder_ids.iter().filter_map(|f| folders.iter().find(|d| d.id == *f).map(|d| (d.id, d.path.as_str()))).collect(),
+            files: files_of(p).iter().map(|f| f.id).collect(),
+        })
+        .collect();
+    for (code, a, b) in set_overlaps(&shapes) {
+        out.push(issue("warning", code, "ads", None, &[("a", a.to_string()), ("b", b.to_string())]));
     }
     let mut checked = 0;
     for preset_id in &used_presets {
@@ -313,6 +404,33 @@ pub async fn skip(_admin: AdminUser, State(state): State<SharedState>, Path(id):
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn sets_that_share_a_pool_are_found() {
+        let f1 = Uuid::from_u128(1);
+        let f2 = Uuid::from_u128(2);
+        let shape = |name, kind, folders: Vec<(Uuid, &'static str)>, files: &[u128]| SetShape {
+            name,
+            content_kind: kind,
+            folders,
+            files: files.iter().map(|n| Uuid::from_u128(*n)).collect(),
+        };
+        // Apart: two folders, two pools.
+        let apart = [shape("Film", "movie", vec![(f1, "/tv/identy/film")], &[10]), shape("Serial", "episode", vec![(f2, "/tv/identy/film2")], &[20])];
+        assert!(set_overlaps(&apart).is_empty(), "film2 is not inside film");
+        // The Faza 33 report: one pool for both.
+        let pooled = [shape("Film", "movie", vec![], &[10, 20]), shape("Serial", "episode", vec![], &[10, 20])];
+        assert_eq!(set_overlaps(&pooled), vec![("sets_share_files", "Film", "Serial")]);
+        let shared = [shape("A", "movie", vec![(f1, "/x")], &[]), shape("B", "episode", vec![(f1, "/x")], &[])];
+        assert_eq!(set_overlaps(&shared)[0].0, "sets_share_folder");
+        let nested = [shape("A", "movie", vec![(f1, "/tv/identy")], &[]), shape("B", "episode", vec![(f2, "/tv/identy/seriale")], &[])];
+        assert_eq!(set_overlaps(&nested)[0].0, "sets_nested_folder");
+        let windows = [shape("A", "movie", vec![(f1, "D:\\tv\\identy")], &[]), shape("B", "episode", vec![(f2, "D:\\tv\\identy\\seriale")], &[])];
+        assert_eq!(set_overlaps(&windows)[0].0, "sets_nested_folder");
+        // Ads for everything may share files with an ident set for films.
+        let general = [shape("Ads", "all", vec![], &[10]), shape("Film", "movie", vec![], &[10])];
+        assert!(set_overlaps(&general).is_empty());
+    }
     use super::*;
 
     #[test]

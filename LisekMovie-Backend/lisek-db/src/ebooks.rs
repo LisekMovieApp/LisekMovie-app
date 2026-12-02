@@ -34,7 +34,16 @@ pub struct BookInput {
     pub files: Vec<FileInput>,
 }
 
-pub const EDITABLE: [&str; 7] = ["title", "author", "series", "series_index", "year", "description", "language"];
+pub const EDITABLE: [&str; 10] = ["title", "author", "series", "series_index", "year", "description", "language", "publisher", "isbn", "genre"];
+
+/// Faza 33: what the scan read, for "Przywróć z pliku" (no genre in files).
+fn scanned_of(book: &BookInput) -> serde_json::Value {
+    serde_json::json!({
+        "title": book.title, "author": book.author, "series": book.series, "series_index": book.series_index,
+        "year": book.year, "description": book.description, "language": book.language, "publisher": book.publisher,
+        "isbn": book.isbn, "genre": null,
+    })
+}
 
 fn keep(field: &str) -> String {
     format!("{field} = CASE WHEN '{field}' = ANY(ebooks.locked_fields) THEN ebooks.{field} ELSE EXCLUDED.{field} END")
@@ -46,9 +55,9 @@ pub async fn persist(pool: &PgPool, library_id: Uuid, books: &[BookInput]) -> Re
     let mut tx = pool.begin().await?;
     let updates = EDITABLE.iter().map(|f| keep(f)).collect::<Vec<_>>().join(", ");
     let sql = format!(
-        "INSERT INTO ebooks (library_id, book_key, title, author, series, series_index, year, language, publisher, description, cover, cover_type, isbn, right_to_left) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) \
-         ON CONFLICT (library_id, book_key) DO UPDATE SET {updates}, publisher = EXCLUDED.publisher, isbn = EXCLUDED.isbn, right_to_left = EXCLUDED.right_to_left, \
+        "INSERT INTO ebooks (library_id, book_key, title, author, series, series_index, year, language, publisher, description, cover, cover_type, isbn, right_to_left, scanned) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) \
+         ON CONFLICT (library_id, book_key) DO UPDATE SET {updates}, right_to_left = EXCLUDED.right_to_left, scanned = EXCLUDED.scanned, \
              cover = coalesce(EXCLUDED.cover, ebooks.cover), cover_type = coalesce(EXCLUDED.cover_type, ebooks.cover_type), updated_at = now() \
          RETURNING id"
     );
@@ -69,13 +78,14 @@ pub async fn persist(pool: &PgPool, library_id: Uuid, books: &[BookInput]) -> Re
             .bind(book.cover.as_ref().map(|c| c.1.as_str()))
             .bind(&book.isbn)
             .bind(book.right_to_left)
+            .bind(scanned_of(book))
             .fetch_one(&mut *tx)
             .await?;
         for file in &book.files {
             all_paths.push(&file.file_path);
             sqlx::query(
                 "INSERT INTO ebook_files (ebook_id, file_path, format, file_size, file_mtime, page_count) VALUES ($1, $2, $3, $4, $5, $6) \
-                 ON CONFLICT (file_path) DO UPDATE SET ebook_id = EXCLUDED.ebook_id, format = EXCLUDED.format, file_size = EXCLUDED.file_size, \
+                 ON CONFLICT (file_path) DO UPDATE SET ebook_id = coalesce(ebook_files.pinned_ebook_id, EXCLUDED.ebook_id), format = EXCLUDED.format, file_size = EXCLUDED.file_size, \
                      file_mtime = EXCLUDED.file_mtime, page_count = EXCLUDED.page_count",
             )
             .bind(id)
@@ -133,8 +143,13 @@ pub struct EbookRow {
     pub publisher: Option<String>,
     pub description: Option<String>,
     pub isbn: Option<String>,
+    pub genre: Option<String>,
     pub right_to_left: bool,
     pub has_cover: bool,
+    /// Faza 33: the cover was chosen by hand.
+    pub custom_cover: bool,
+    /// Faza 33: the format the reader opens first (chosen by hand).
+    pub default_file_id: Option<Uuid>,
     /// The formats available, e.g. `["epub", "pdf"]`.
     pub formats: Vec<String>,
     pub fraction: Option<f32>,
@@ -144,8 +159,8 @@ pub struct EbookRow {
     pub locked_fields: Vec<String>,
 }
 
-const BOOK_SELECT: &str = "SELECT b.id, b.library_id, b.title, b.author, b.series, b.series_index, b.year, b.language, b.publisher, b.description, b.isbn, b.right_to_left, \
-        b.cover IS NOT NULL AS has_cover, \
+const BOOK_SELECT: &str = "SELECT b.id, b.library_id, b.title, b.author, b.series, b.series_index, b.year, b.language, b.publisher, b.description, b.isbn, b.genre, b.right_to_left, \
+        (b.cover IS NOT NULL OR b.cover_custom IS NOT NULL) AS has_cover, b.cover_custom IS NOT NULL AS custom_cover, b.default_file_id, \
         ARRAY(SELECT DISTINCT f.format FROM ebook_files f WHERE f.ebook_id = b.id ORDER BY f.format) AS formats, \
         p.fraction, coalesce(p.finished, false) AS finished, p.updated_at AS read_at, b.created_at, b.locked_fields \
     FROM ebooks b LEFT JOIN ebook_progress p ON p.ebook_id = b.id AND p.user_id = $1";
@@ -337,24 +352,95 @@ pub struct EbookEdit {
     pub year: Option<i32>,
     pub description: Option<String>,
     pub language: Option<String>,
+    #[serde(default)]
+    pub publisher: Option<String>,
+    #[serde(default)]
+    pub isbn: Option<String>,
+    #[serde(default)]
+    pub genre: Option<String>,
 }
 
-pub async fn edit(pool: &PgPool, book_id: Uuid, edit: &EbookEdit) -> Result<bool, DbError> {
-    Ok(sqlx::query(
-        "UPDATE ebooks SET title = $2, author = $3, series = $4, series_index = $5, year = $6, description = $7, language = $8, \
-             locked_fields = $9, updated_at = now() WHERE id = $1",
+/// Faza 33: stores an edit (see `audiobooks::edit`).
+pub async fn edit(pool: &PgPool, book_id: Uuid, edit: &EbookEdit, restore: &[String]) -> Result<Option<(EbookEdit, Vec<String>)>, DbError> {
+    let wanted = serde_json::to_value(edit).map_err(|e| DbError::Other(e.to_string()))?;
+    let Some(out) = crate::book_edit::apply(pool, crate::book_edit::BookTable::Ebooks, book_id, wanted.as_object().unwrap_or(&serde_json::Map::new()), restore).await? else {
+        return Ok(None);
+    };
+    let stored: EbookEdit = serde_json::from_value(serde_json::Value::Object(out.values)).map_err(|e| DbError::Other(e.to_string()))?;
+    Ok(Some((stored, out.locked_fields)))
+}
+
+/// Faza 33: the format opened first; `None` = the reader's own order.
+pub async fn set_default_file(pool: &PgPool, book_id: Uuid, file_id: Option<Uuid>) -> Result<bool, DbError> {
+    let sql = "UPDATE ebooks SET default_file_id = $2, updated_at = now() WHERE id = $1 \
+               AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM ebook_files f WHERE f.id = $2 AND f.ebook_id = $1))";
+    Ok(sqlx::query(sql).bind(book_id).bind(file_id).execute(pool).await?.rows_affected() > 0)
+}
+
+/// Faza 33: moves every file of `others` into `book_id` (same library) and
+/// deletes the emptied books. The files stay there across scans.
+pub async fn merge(pool: &PgPool, book_id: Uuid, others: &[Uuid]) -> Result<Option<u64>, DbError> {
+    let mut tx = pool.begin().await?;
+    let library: Option<(Uuid,)> = sqlx::query_as("SELECT library_id FROM ebooks WHERE id = $1 FOR UPDATE").bind(book_id).fetch_optional(&mut *tx).await?;
+    let Some((library_id,)) = library else { return Ok(None) };
+    let others: Vec<Uuid> = others.iter().copied().filter(|o| *o != book_id).collect();
+    let (same,): (i64,) = sqlx::query_as("SELECT count(*) FROM ebooks WHERE id = ANY($1) AND library_id = $2").bind(&others).bind(library_id).fetch_one(&mut *tx).await?;
+    if same as usize != others.len() || others.is_empty() {
+        return Ok(None);
+    }
+    let moved = sqlx::query("UPDATE ebook_files SET ebook_id = $1, pinned_ebook_id = $1 WHERE ebook_id = ANY($2)")
+        .bind(book_id)
+        .bind(&others)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+    // Notes and reading positions follow the book they went into (a
+    // position the account already has for it wins).
+    sqlx::query("UPDATE ebook_annotations SET ebook_id = $1 WHERE ebook_id = ANY($2)").bind(book_id).bind(&others).execute(&mut *tx).await?;
+    sqlx::query(
+        "INSERT INTO ebook_progress (user_id, ebook_id, file_id, locator, fraction, finished, updated_at) \
+         SELECT DISTINCT ON (user_id) user_id, $1, file_id, locator, fraction, finished, updated_at FROM ebook_progress WHERE ebook_id = ANY($2) \
+         ORDER BY user_id, updated_at DESC ON CONFLICT (user_id, ebook_id) DO NOTHING",
     )
     .bind(book_id)
-    .bind(&edit.title)
-    .bind(&edit.author)
-    .bind(&edit.series)
-    .bind(edit.series_index)
-    .bind(edit.year)
-    .bind(&edit.description)
-    .bind(&edit.language)
-    .bind(EDITABLE.iter().map(|f| f.to_string()).collect::<Vec<_>>())
-    .execute(pool)
-    .await?
-    .rows_affected()
-        > 0)
+    .bind(&others)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("DELETE FROM ebooks WHERE id = ANY($1)").bind(&others).execute(&mut *tx).await?;
+    // The kept book's own files stay with it too.
+    sqlx::query("UPDATE ebook_files SET pinned_ebook_id = $1 WHERE ebook_id = $1").bind(book_id).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(Some(moved))
+}
+
+/// Faza 33: takes one file out of its book into a new book of its own
+/// (same data). Needs at least one other file left behind.
+pub async fn split(pool: &PgPool, file_id: Uuid) -> Result<Option<Uuid>, DbError> {
+    let mut tx = pool.begin().await?;
+    let row: Option<(Uuid, i64)> = sqlx::query_as("SELECT f.ebook_id, (SELECT count(*) FROM ebook_files o WHERE o.ebook_id = f.ebook_id) FROM ebook_files f WHERE f.id = $1")
+        .bind(file_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+    let Some((book_id, count)) = row else { return Ok(None) };
+    if count < 2 {
+        return Ok(None);
+    }
+    // A key no scan produces: the scan never takes the new book over.
+    let (new_id,): (Uuid,) = sqlx::query_as(
+        "INSERT INTO ebooks (library_id, book_key, title, author, series, series_index, year, language, publisher, description, cover, cover_type, isbn, genre, right_to_left, locked_fields, scanned) \
+         SELECT library_id, 'manual:' || gen_random_uuid()::text, title, author, series, series_index, year, language, publisher, description, cover, cover_type, isbn, genre, right_to_left, locked_fields, scanned \
+         FROM ebooks WHERE id = $1 RETURNING id",
+    )
+    .bind(book_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    sqlx::query("UPDATE ebook_files SET ebook_id = $2, pinned_ebook_id = $2 WHERE id = $1").bind(file_id).bind(new_id).execute(&mut *tx).await?;
+    sqlx::query("UPDATE ebooks SET default_file_id = NULL WHERE id = $1 AND default_file_id = $2").bind(book_id).bind(file_id).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(Some(new_id))
+}
+
+/// Faza 33: a file's path and format (for its picture).
+pub async fn file_paths(pool: &PgPool, book_id: Uuid) -> Result<Vec<(Uuid, String, String)>, DbError> {
+    Ok(sqlx::query_as("SELECT id, file_path, format FROM ebook_files WHERE ebook_id = $1 ORDER BY format").bind(book_id).fetch_all(pool).await?)
 }

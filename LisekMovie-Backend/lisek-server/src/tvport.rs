@@ -61,6 +61,12 @@ pub struct ExportedChannel {
     /// A preset name.
     pub ident_preset: Option<String>,
     pub ident_every_minutes: i32,
+    /// Faza 33: station idents by programme kind; `preset` cleared, the
+    /// names in `ident_rule_presets` (same order).
+    #[serde(default)]
+    pub ident_rules: Vec<lisek_tv::FillerRule>,
+    #[serde(default)]
+    pub ident_rule_presets: Vec<Option<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
@@ -82,6 +88,9 @@ pub struct ExportedSlot {
     pub mid_preset: Option<String>,
     pub post_preset: Option<String>,
     pub tail_preset: Option<String>,
+    /// Faza 33: the preset names of `slot.filler_rules` (same order).
+    #[serde(default)]
+    pub rule_presets: Vec<Option<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
@@ -110,6 +119,7 @@ pub async fn export_channel(_admin: AdminUser, State(state): State<SharedState>,
     let presets = db::list_presets(&pool).await?;
     let preset_name = |id: Option<Uuid>| id.and_then(|id| presets.iter().find(|p| p.id == id).map(|p| p.name.clone()));
     let mut used_presets: Vec<Uuid> = [channel.fallback_filler_id, channel.bumpers.ident_preset_id].into_iter().flatten().collect();
+    used_presets.extend(channel.bumpers.ident_rules.0.iter().filter_map(|r| r.preset));
     let mut used_filters: Vec<Uuid> = Vec::new();
     let mut schedules = Vec::new();
     for schedule in db::list_schedules(&pool, id).await? {
@@ -117,6 +127,7 @@ pub async fn export_channel(_admin: AdminUser, State(state): State<SharedState>,
         for slot in db::list_schedule_slots(&pool, schedule.id).await? {
             let s = slot.slot;
             used_presets.extend([s.pre_filler_id, s.mid_filler_id, s.post_filler_id, s.tail_filler_id].into_iter().flatten());
+            used_presets.extend(s.filler_rules.iter().filter_map(|r| r.preset));
             if s.source_kind == "filter" {
                 used_filters.push(s.source_id);
             }
@@ -126,7 +137,15 @@ pub async fn export_channel(_admin: AdminUser, State(state): State<SharedState>,
                 mid_preset: preset_name(s.mid_filler_id),
                 post_preset: preset_name(s.post_filler_id),
                 tail_preset: preset_name(s.tail_filler_id),
-                slot: SlotInput { pre_filler_id: None, mid_filler_id: None, post_filler_id: None, tail_filler_id: None, ..s },
+                rule_presets: s.filler_rules.iter().map(|r| preset_name(r.preset)).collect(),
+                slot: SlotInput {
+                    pre_filler_id: None,
+                    mid_filler_id: None,
+                    post_filler_id: None,
+                    tail_filler_id: None,
+                    filler_rules: s.filler_rules.iter().map(|r| lisek_tv::FillerRule { preset: None, ..r.clone() }).collect(),
+                    ..s
+                },
             });
         }
         schedules.push(ExportedSchedule { settings: schedule.input(), is_default: schedule.is_default, slots });
@@ -165,6 +184,8 @@ pub async fn export_channel(_admin: AdminUser, State(state): State<SharedState>,
             next_up_color: b.next_up_color.clone(),
             ident_preset: preset_name(b.ident_preset_id),
             ident_every_minutes: b.ident_every_minutes,
+            ident_rules: b.ident_rules.0.iter().map(|r| lisek_tv::FillerRule { preset: None, ..r.clone() }).collect(),
+            ident_rule_presets: b.ident_rules.0.iter().map(|r| preset_name(r.preset)).collect(),
         },
         schedules,
         presets: exported_presets,
@@ -273,6 +294,9 @@ pub async fn import_channel(_admin: AdminUser, State(state): State<SharedState>,
         next_up_video_id: None,
         ident_preset_id: preset(&c.ident_preset),
         ident_every_minutes: c.ident_every_minutes,
+        ident_rules: db::Json(
+            c.ident_rules.iter().enumerate().map(|(i, r)| lisek_tv::FillerRule { preset: c.ident_rule_presets.get(i).and_then(&preset), ..r.clone() }).collect(),
+        ),
     };
     match clean_bumpers(bumpers) {
         Ok(b) => {
@@ -326,6 +350,9 @@ pub async fn import_channel(_admin: AdminUser, State(state): State<SharedState>,
             slot.mid_filler_id = preset(&e.mid_preset);
             slot.post_filler_id = preset(&e.post_preset);
             slot.tail_filler_id = preset(&e.tail_preset);
+            for (i, rule) in slot.filler_rules.iter_mut().enumerate() {
+                rule.preset = e.rule_presets.get(i).and_then(&preset);
+            }
             slots.push(slot);
         }
         match clean_slots(slots) {

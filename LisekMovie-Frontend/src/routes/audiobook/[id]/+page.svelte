@@ -17,13 +17,12 @@
 		bookCover,
 		chapterAt,
 		deleteBookmark,
-		editBook,
 		fetchBook,
 		saveProgress,
 		updateBookmark,
-		type BookDetail,
-		type BookEdit
+		type BookDetail
 	} from '$lib/audiobooks/api';
+	import BookEditModal from '$lib/books/BookEditModal.svelte';
 
 	let token = $state('');
 	let detail = $state<BookDetail | null>(null);
@@ -34,8 +33,10 @@
 	let noteText = $state('');
 	let error = $state<string | null>(null);
 	let editing = $state(false);
-	let form = $state<BookEdit>({ title: '' });
-	let saving = $state(false);
+	/** Faza 33: a new cover is shown at once (the old one is cached). */
+	let coverVersion = $state(0);
+	let reloads = $state(0);
+	let shownId = '';
 
 	const isAdmin = $derived(page.data.user?.is_admin === true);
 
@@ -45,8 +46,11 @@
 		// writing it made this effect run twice (two identical requests).
 		const session = getSessionCookieClientSide() ?? '';
 		token = session;
+		void reloads;
+		// A reload after an edit keeps the page; another book clears it.
+		if (id !== shownId) detail = null;
+		shownId = id;
 		let alive = true;
-		detail = null;
 		failed = false;
 		fetchBook(session, id)
 			.then((d) => alive && (detail = d))
@@ -117,29 +121,10 @@
 		if (!value && !mine) detail.book.position_seconds = 0;
 	}
 
-	function openEdit() {
-		if (!detail) return;
-		const b = detail.book;
-		form = { title: b.title, author: b.author, narrator: b.narrator, series: b.series, series_index: b.series_index, year: b.year, description: b.description, genre: b.genre };
-		editing = true;
-	}
-
-	async function saveEdit(event: SubmitEvent) {
-		event.preventDefault();
-		if (!detail) return;
-		if (!form.title.trim()) return (error = 'audiobooks.title_required');
-		if (form.year !== null && form.year !== undefined && (form.year < 1000 || form.year > 2200)) return (error = 'audiobooks.year_invalid');
-		saving = true;
-		try {
-			const saved = await editBook(token, detail.book.id, { ...form, year: form.year || null, series_index: form.series_index ?? null });
-			Object.assign(detail.book, saved);
-			editing = false;
-			error = null;
-		} catch {
-			error = 'audiobooks.save_failed';
-		} finally {
-			saving = false;
-		}
+	/** Faza 33: after an edit the book is read again (fields, cover, chapters). */
+	function reloadBook() {
+		coverVersion = Date.now();
+		reloads += 1;
 	}
 
 	const button = 'flex items-center gap-2 rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 hover:border-gold-dim';
@@ -158,7 +143,7 @@
 		<header class="flex flex-col gap-6 sm:flex-row">
 			<div class="size-48 shrink-0 overflow-hidden rounded-lg bg-surface shadow-xl md:size-60">
 				{#if book.has_cover && !broken}
-					<img src={bookCover(book.id, token)} alt="" class="size-full object-cover" onerror={() => (broken = true)} />
+					<img src={`${bookCover(book.id, token)}&v=${coverVersion}`} alt="" class="size-full object-cover" onerror={() => (broken = true)} />
 				{:else}
 					<div class="grid size-full place-items-center text-neutral-600"><Icon name="headphones" class="size-16" /></div>
 				{/if}
@@ -180,7 +165,7 @@
 					</button>
 					{#if started}<button type="button" class={button} onclick={() => play(0)}><Icon name="replay" class="size-4" />{t('audiobooks.from_start')}</button>{/if}
 					<button type="button" class={button} aria-pressed={book.finished} onclick={toggleFinished}><Icon name="check" class="size-4" />{book.finished ? t('audiobooks.unmark_heard') : t('audiobooks.mark_heard')}</button>
-					{#if isAdmin}<button type="button" class={button} onclick={openEdit}>{t('audiobooks.edit')}</button>{/if}
+					{#if isAdmin}<button type="button" class={button} onclick={() => (editing = true)}>{t('audiobooks.edit')}</button>{/if}
 				</div>
 				{#if mine}
 					<div class="mt-4 flex flex-wrap items-center gap-3 text-sm text-neutral-300">
@@ -214,21 +199,16 @@
 		{#if error}<p class="mt-4 text-sm text-red-400" role="alert">{t(error)}</p>{/if}
 
 		{#if editing}
-			<form class="mt-6 grid gap-3 rounded-lg border border-white/10 p-4 sm:grid-cols-2" onsubmit={saveEdit}>
-				<label class="flex flex-col gap-1 text-sm text-neutral-300 sm:col-span-2">{t('audiobooks.title')}<input class={field} maxlength="300" bind:value={form.title} required /></label>
-				<label class="flex flex-col gap-1 text-sm text-neutral-300">{t('audiobooks.author')}<input class={field} maxlength="300" bind:value={form.author} /></label>
-				<label class="flex flex-col gap-1 text-sm text-neutral-300">{t('audiobooks.narrator')}<input class={field} maxlength="300" bind:value={form.narrator} /></label>
-				<label class="flex flex-col gap-1 text-sm text-neutral-300">{t('audiobooks.series')}<input class={field} maxlength="300" bind:value={form.series} /></label>
-				<label class="flex flex-col gap-1 text-sm text-neutral-300">{t('audiobooks.series_index')}<input class={field} type="number" step="0.1" min="0" bind:value={form.series_index} /></label>
-				<label class="flex flex-col gap-1 text-sm text-neutral-300">{t('audiobooks.year')}<input class={field} type="number" min="1000" max="2200" bind:value={form.year} /></label>
-				<label class="flex flex-col gap-1 text-sm text-neutral-300">{t('audiobooks.genre')}<input class={field} maxlength="100" bind:value={form.genre} /></label>
-				<label class="flex flex-col gap-1 text-sm text-neutral-300 sm:col-span-2">{t('audiobooks.description')}<textarea class={field} rows="4" maxlength="20000" bind:value={form.description}></textarea></label>
-				<p class="text-xs text-neutral-500 sm:col-span-2">{t('audiobooks.edit_hint')}</p>
-				<div class="flex gap-2 sm:col-span-2">
-					<button type="submit" disabled={saving} class="rounded-md bg-gold px-4 py-2 text-sm font-medium text-black disabled:opacity-50">{saving ? t('audiobooks.saving') : t('music.save')}</button>
-					<button type="button" class={button} onclick={() => (editing = false)}>{t('music.cancel')}</button>
-				</div>
-			</form>
+			<BookEditModal
+				kind="audiobooks"
+				book={detail.book}
+				{token}
+				coverUrl={detail.book.has_cover ? `${bookCover(detail.book.id, token)}&v=${coverVersion}` : null}
+				chapters={detail.chapters}
+				duration={detail.book.duration_seconds}
+				onclose={() => (editing = false)}
+				onsaved={reloadBook}
+			/>
 		{/if}
 
 		{#if book.description}

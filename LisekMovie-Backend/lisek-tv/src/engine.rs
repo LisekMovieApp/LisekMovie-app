@@ -44,6 +44,7 @@ struct Checkpoint {
     ads: HashMap<Uuid, AdState>,
     post_count: Option<u64>,
     last_ident: Option<DateTime<Utc>>,
+    rule_counts: HashMap<Uuid, u64>,
 }
 
 fn ms(duration_ms: i64) -> Duration {
@@ -90,6 +91,7 @@ impl<'a> Builder<'a> {
                     title: f.title.clone(),
                     subtitle: None,
                     chapters_ms: Vec::new(),
+                    kind: ContentKind::Movie,
                 })
                 .collect();
             Enumerator::new(&files, PlayOrder::Shuffle, enumerator_seed(seed, preset.id), state.get(&preset.id).cloned().unwrap_or_default())
@@ -99,7 +101,11 @@ impl<'a> Builder<'a> {
     fn checkpoint(&mut self, slot: &SlotSpec) -> Checkpoint {
         let mut fillers = Vec::new();
         let ident = self.input.extras.ident.map(|(id, _)| id);
-        for id in [slot.pre_filler, slot.mid_filler, slot.post_filler, ident].into_iter().flatten() {
+        let rules = slot.rules.iter().chain(self.input.extras.ident_rules.iter()).filter_map(|r| r.preset);
+        let mut ids: Vec<Uuid> = [slot.pre_filler, slot.mid_filler, slot.post_filler, ident].into_iter().flatten().chain(rules).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        for id in ids {
             if let Some(e) = self.filler_enums.get(&id) {
                 fillers.push((id, e.state().clone()));
             } else if let Some(state) = self.st.fillers.get(&id) {
@@ -113,6 +119,7 @@ impl<'a> Builder<'a> {
             ads: self.st.ads.clone(),
             post_count: self.st.post_counts.get(&slot.id).copied(),
             last_ident: self.st.last_ident,
+            rule_counts: self.st.rule_counts.clone(),
         }
     }
 
@@ -121,6 +128,7 @@ impl<'a> Builder<'a> {
         self.st.guide_group = checkpoint.guide_group;
         self.st.ads = checkpoint.ads;
         self.st.last_ident = checkpoint.last_ident;
+        self.st.rule_counts = checkpoint.rule_counts;
         match checkpoint.post_count {
             Some(count) => self.st.post_counts.insert(slot.id, count),
             None => self.st.post_counts.remove(&slot.id),
@@ -159,8 +167,41 @@ impl<'a> Builder<'a> {
             slot_id: slot.id,
             guide_group: group,
             in_guide: slot.in_guide,
+            preset_id: None,
         });
         end
+    }
+
+    /// Faza 33: the preset for `position` around a programme of `kind` at
+    /// `at`. Rules for the kind itself win; without any, the "all" rules;
+    /// without those, the slot's plain field (`legacy`, an "all" rule
+    /// itself). Of the chosen rules the first whose window and days hold
+    /// decides: it plays at its every-N-th programme, with its chance.
+    fn resolve(&mut self, rules: &[FillerRule], legacy: Option<Uuid>, position: FillerPosition, kind: ContentKind, at: DateTime<Utc>) -> Option<Uuid> {
+        let at_position: Vec<&FillerRule> = rules.iter().filter(|r| r.position == position).collect();
+        let own: Vec<&FillerRule> = at_position.iter().copied().filter(|r| r.applies_to != AppliesTo::All && r.applies_to.matches(kind)).collect();
+        let chosen = if own.is_empty() { at_position.iter().copied().filter(|r| r.applies_to == AppliesTo::All).collect() } else { own };
+        if chosen.is_empty() {
+            return legacy;
+        }
+        let local = at.with_timezone(&self.tz()).naive_local();
+        let rule = chosen.into_iter().find(|r| r.in_window(local))?;
+        let count = self.st.rule_counts.entry(rule.id).or_insert(0);
+        *count += 1;
+        let count = *count;
+        if !count.is_multiple_of(u64::from(rule.every.max(1))) {
+            return None;
+        }
+        if rule.chance < 100 && mix2(enumerator_seed(self.input.channel_seed, rule.id), count) % 100 >= u64::from(rule.chance) {
+            return None;
+        }
+        rule.preset
+    }
+
+    fn mark_preset(&mut self, from: usize, preset: Uuid) {
+        for item in &mut self.items[from..] {
+            item.preset_id = Some(preset);
+        }
     }
 
     /// Whether a filler file may air at `at` (its campaign, if any).
@@ -173,6 +214,18 @@ impl<'a> Builder<'a> {
     /// campaign is off then); a weighted one (and any `fits` pick) draws by
     /// weight, never one of the last `min_gap` picks while another fits.
     fn pick(&mut self, preset: &FillerPreset, at: DateTime<Utc>, fits: Option<i64>) -> Option<FillerFile> {
+        if preset.pick == PickMode::Sequential && fits.is_none() {
+            let len = preset.files.len() as u64;
+            for _ in 0..len {
+                let entry = self.st.ads.entry(preset.id).or_default();
+                let file = &preset.files[(entry.counter % len) as usize];
+                entry.counter += 1;
+                if self.eligible(file, at) {
+                    return Some(file.clone());
+                }
+            }
+            return None;
+        }
         if preset.pick == PickMode::Shuffle && fits.is_none() {
             for _ in 0..preset.files.len() {
                 let next = self.filler_enum(preset).advance()?;
@@ -229,6 +282,13 @@ impl<'a> Builder<'a> {
         if preset.files.is_empty() {
             return start;
         }
+        let first = self.items.len();
+        let end = self.fill_inner(preset, kind, slot, start, target, group);
+        self.mark_preset(first, preset_id);
+        end
+    }
+
+    fn fill_inner(&mut self, preset: &FillerPreset, kind: ItemKind, slot: &SlotSpec, start: DateTime<Utc>, target: Option<DateTime<Utc>>, group: i32) -> DateTime<Utc> {
         let tz = self.tz();
         let span_ms = match (target, preset.mode) {
             (Some(end), _) => Some((end - start).num_milliseconds()),
@@ -273,8 +333,8 @@ impl<'a> Builder<'a> {
     }
 
     /// Where a programme is interrupted by its slot's mid-roll (ms into it).
-    fn break_points(&self, slot: &SlotSpec, candidate: &Candidate) -> Vec<i64> {
-        let Some(mid) = slot.mid_filler else { return Vec::new() };
+    fn break_points(&self, slot: &SlotSpec, candidate: &Candidate, mid: Option<Uuid>) -> Vec<i64> {
+        let Some(mid) = mid else { return Vec::new() };
         if !self.input.fillers.get(&mid).is_some_and(|p| !p.files.is_empty()) {
             return Vec::new();
         }
@@ -306,9 +366,13 @@ impl<'a> Builder<'a> {
     fn bundle(&mut self, slot: &SlotSpec, candidate: &Candidate, start: DateTime<Utc>) -> DateTime<Utc> {
         let group = self.st.guide_group;
         let mut time = start;
-        // The station ident, when it is due.
-        if let Some((ident, every_ms)) = self.input.extras.ident
-            && self.st.last_ident.is_none_or(|last| (time - last).num_milliseconds() >= every_ms)
+        let kind = candidate.kind;
+        let extras = self.input.extras;
+        // The station ident, when it is due (Faza 33: by programme kind).
+        let every_ms = extras.ident.map_or(3_600_000, |(_, every)| every);
+        let has_ident = extras.ident.is_some() || !extras.ident_rules.is_empty();
+        if has_ident && self.st.last_ident.is_none_or(|last| (time - last).num_milliseconds() >= every_ms)
+            && let Some(ident) = self.resolve(&extras.ident_rules, extras.ident.map(|(id, _)| id), FillerPosition::Ident, kind, time)
         {
             let after = self.fill(ident, ItemKind::Ident, slot, time, None, group);
             if after > time {
@@ -316,9 +380,10 @@ impl<'a> Builder<'a> {
             }
             time = after;
         }
-        if let Some(pre) = slot.pre_filler {
+        if let Some(pre) = self.resolve(&slot.rules, slot.pre_filler, FillerPosition::Pre, kind, time) {
             time = self.fill(pre, ItemKind::Pre, slot, time, None, group);
         }
+        let mid = self.resolve(&slot.rules, slot.mid_filler, FillerPosition::Mid, kind, time);
         let title = slot.title_override.clone().filter(|t| !t.trim().is_empty()).unwrap_or_else(|| candidate.title.clone());
         // "Coming up: <title>", right before the programme.
         let next_up = self.input.extras.next_up_ms;
@@ -327,15 +392,15 @@ impl<'a> Builder<'a> {
         }
         // The programme, cut by its breaks (all parts share the guide group).
         let mut from = 0;
-        for point in self.break_points(slot, candidate) {
+        for point in self.break_points(slot, candidate, mid) {
             time = self.push(ItemKind::Content, slot, time, from, point, Some(candidate.id), None, title.clone(), candidate.subtitle.clone(), group);
-            if let Some(mid) = slot.mid_filler {
+            if let Some(mid) = mid {
                 time = self.fill(mid, ItemKind::Mid, slot, time, None, group);
             }
             from = point;
         }
         time = self.push(ItemKind::Content, slot, time, from, candidate.duration_ms, Some(candidate.id), None, title, candidate.subtitle.clone(), group);
-        if let Some(post) = slot.post_filler {
+        if let Some(post) = self.resolve(&slot.rules, slot.post_filler, FillerPosition::Post, kind, time) {
             let count = self.st.post_counts.entry(slot.id).or_insert(0);
             *count += 1;
             if (*count).is_multiple_of(u64::from(slot.post_every.max(1))) {
@@ -390,7 +455,7 @@ impl<'a> Builder<'a> {
                         break;
                     }
                 }
-                if let Some(tail) = slot.tail_filler {
+                if let Some(tail) = self.tail_of(slot, time) {
                     let group = self.st.guide_group;
                     time = self.fill(tail, ItemKind::Tail, slot, time, None, group);
                     self.st.guide_group += 1;
@@ -442,6 +507,13 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// The tail filler of a slot (Faza 33: rules by the kind of the slot's
+    /// programmes, taken from its first candidate).
+    fn tail_of(&mut self, slot: &SlotSpec, at: DateTime<Utc>) -> Option<Uuid> {
+        let kind = slot.candidates.first().map_or(ContentKind::Movie, |c| c.kind);
+        self.resolve(&slot.rules, slot.tail_filler, FillerPosition::Tail, kind, at)
+    }
+
     /// The rest of a slot's time that no item filled: a tail filler, or a
     /// gap. Returns the slot's end (not earlier than `time`).
     fn finish_gap(&mut self, slot: &SlotSpec, time: DateTime<Utc>, end: DateTime<Utc>) -> DateTime<Utc> {
@@ -449,7 +521,7 @@ impl<'a> Builder<'a> {
             return time;
         }
         if slot.tail_mode == TailMode::Filler
-            && let Some(tail) = slot.tail_filler
+            && let Some(tail) = self.tail_of(slot, time)
         {
             let group = self.st.guide_group;
             let filled = self.fill(tail, ItemKind::Tail, slot, time, Some(end), group);

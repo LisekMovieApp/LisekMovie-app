@@ -14,7 +14,6 @@ export type BookDetail = Schemas['BookDetail'];
 export type Chapter = Schemas['ChapterRow'];
 export type Bookmark = Schemas['BookmarkRow'];
 export type BookFile = Schemas['PlayerFile'];
-export type BookEdit = Schemas['AudiobookEdit'];
 
 export const BOOK_FILTERS = ['all', 'in_progress', 'unheard', 'finished'] as const;
 export type BookFilter = (typeof BOOK_FILTERS)[number];
@@ -60,8 +59,6 @@ export const updateBookmark = (token: string, id: string, note: string | null) =
 	request<void>(token, `/api/audiobooks/bookmarks/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ note }) });
 export const deleteBookmark = (token: string, id: string) =>
 	request<void>(token, `/api/audiobooks/bookmarks/${encodeURIComponent(id)}`, { method: 'DELETE' });
-export const editBook = (token: string, id: string, edit: BookEdit) =>
-	request<BookEdit>(token, `/api/admin/audiobooks/books/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(edit) });
 
 export const bookCover = (id: string, token: string) => imageUrl(`/api/audiobooks/books/${id}/cover`, token);
 export function fileStream(fileId: string, token: string, start = 0): string {

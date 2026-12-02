@@ -9,6 +9,8 @@
 //! ([`item_at`]). Everything survives a restart because the timeline and
 //! the engine state live in tables.
 
+/// Faza 33: JSON columns (filler rules) for the server crate, which has no sqlx.
+pub use sqlx::types::Json;
 use std::collections::HashMap;
 
 use chrono::{DateTime, Duration, NaiveTime, Utc};
@@ -77,6 +79,11 @@ pub struct Bumpers {
     pub ident_preset_id: Option<Uuid>,
     /// ...once at least this many minutes passed since the last one.
     pub ident_every_minutes: i32,
+    /// Faza 33: station idents by programme kind (position `ident`); they
+    /// win over `ident_preset_id` for their kind.
+    #[serde(default)]
+    #[schema(value_type = Vec<lisek_tv::FillerRule>)]
+    pub ident_rules: sqlx::types::Json<Vec<lisek_tv::FillerRule>>,
 }
 
 impl Bumpers {
@@ -85,6 +92,7 @@ impl Bumpers {
         lisek_tv::Extras {
             next_up_ms: i64::from(self.next_up_seconds.max(0)) * 1000,
             ident: self.ident_preset_id.map(|id| (id, i64::from(self.ident_every_minutes.max(1)) * 60_000)),
+            ident_rules: self.ident_rules.0.iter().filter(|r| r.position == lisek_tv::FillerPosition::Ident).cloned().collect(),
         }
     }
 
@@ -142,7 +150,7 @@ impl Default for Watermark {
 const CHANNEL_COLUMNS: &str = "id, number, name, group_title, (logo_path IS NOT NULL) AS has_logo, enabled, position, timezone, \
      quality, fallback_filler_id, keep_running, schedule_version, created_at, wm_enabled, wm_corner, wm_margin_pct, wm_size_pct, \
      wm_opacity, wm_delay_s, wm_hide_end_s, wm_fade_s, next_up_seconds, next_up_template, next_up_background, next_up_color, \
-     next_up_video_id, ident_preset_id, ident_every_minutes, timeshift_of, timeshift_minutes";
+     next_up_video_id, ident_preset_id, ident_every_minutes, ident_rules, timeshift_of, timeshift_minutes";
 
 /// The editable fields of a channel.
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
@@ -285,7 +293,7 @@ pub async fn set_watermark(pool: &PgPool, id: Uuid, w: &Watermark) -> Result<boo
 pub async fn set_bumpers(pool: &PgPool, id: Uuid, b: &Bumpers) -> Result<bool, DbError> {
     let done = sqlx::query(
         "UPDATE tv_channels SET next_up_seconds = $2, next_up_template = $3, next_up_background = $4, next_up_color = $5, \
-             next_up_video_id = $6, ident_preset_id = $7, ident_every_minutes = $8, schedule_version = schedule_version + 1, \
+             next_up_video_id = $6, ident_preset_id = $7, ident_every_minutes = $8, ident_rules = $9, schedule_version = schedule_version + 1, \
              updated_at = now() WHERE id = $1",
     )
     .bind(id)
@@ -296,6 +304,7 @@ pub async fn set_bumpers(pool: &PgPool, id: Uuid, b: &Bumpers) -> Result<bool, D
     .bind(b.next_up_video_id)
     .bind(b.ident_preset_id)
     .bind(b.ident_every_minutes)
+    .bind(&b.ident_rules)
     .execute(pool)
     .await?
     .rows_affected()
@@ -393,6 +402,10 @@ pub struct SlotInput {
     /// The post filler after every N-th programme (1: after each).
     #[serde(default = "one")]
     pub post_every: i32,
+    /// Faza 33: fillers by programme kind (film, episode, concert); for a
+    /// kind they win over the plain fields above (which count as "all").
+    #[serde(default)]
+    pub filler_rules: Vec<lisek_tv::FillerRule>,
 }
 
 fn mid_none() -> String {
@@ -437,11 +450,12 @@ struct SlotRow {
     mid_mode: String,
     mid_every_minutes: Option<i32>,
     post_every: i32,
+    filler_rules: sqlx::types::Json<Vec<lisek_tv::FillerRule>>,
 }
 
 const SLOT_COLUMNS: &str = "id, position, start_time, start_mode, days_of_week, source_kind, source_id, play_order, mode, count, \
      duration_minutes, tail_mode, pre_filler_id, mid_filler_id, post_filler_id, tail_filler_id, title_override, in_guide, mid_mode, \
-     mid_every_minutes, post_every";
+     mid_every_minutes, post_every, filler_rules";
 
 fn slot_from_row(r: SlotRow) -> (Uuid, i32, SlotInput) {
     (
@@ -467,6 +481,7 @@ fn slot_from_row(r: SlotRow) -> (Uuid, i32, SlotInput) {
             mid_mode: r.mid_mode,
             mid_every_minutes: r.mid_every_minutes,
             post_every: r.post_every,
+            filler_rules: r.filler_rules.0,
         },
     )
 }
@@ -507,8 +522,8 @@ async fn insert_slots(tx: &mut PgConnection, channel_id: Uuid, schedule_id: Uuid
         sqlx::query(
             "INSERT INTO tv_slots (channel_id, position, start_time, start_mode, days_of_week, source_kind, source_id, play_order, mode, \
                  count, duration_minutes, tail_mode, pre_filler_id, mid_filler_id, post_filler_id, tail_filler_id, title_override, in_guide, schedule_id, \
-                 mid_mode, mid_every_minutes, post_every) \
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)",
+                 mid_mode, mid_every_minutes, post_every, filler_rules) \
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)",
         )
         .bind(channel_id)
         .bind(position as i32)
@@ -532,6 +547,7 @@ async fn insert_slots(tx: &mut PgConnection, channel_id: Uuid, schedule_id: Uuid
         .bind(&s.mid_mode)
         .bind(if s.mid_mode == "interval" { s.mid_every_minutes } else { None })
         .bind(s.post_every)
+        .bind(sqlx::types::Json(&s.filler_rules))
         .execute(&mut *tx)
         .await?;
     }
@@ -890,6 +906,7 @@ fn placeholder_slot() -> SlotSpec {
         mid_filler: None,
         mid_breaks: lisek_tv::MidBreaks::None,
         post_every: 1,
+        rules: Vec::new(),
     }
 }
 
@@ -963,11 +980,12 @@ async fn source_label(conn: &mut PgConnection, kind: &str, id: Uuid) -> Result<O
     Ok(sqlx::query_scalar(sql).bind(id).fetch_optional(conn).await?)
 }
 
-type CandidateRow = (Uuid, Option<f64>, Option<i32>, Option<i32>, Option<i32>, String, Option<String>, Vec<i64>);
+type CandidateRow = (Uuid, Option<f64>, Option<i32>, Option<i32>, Option<i32>, String, Option<String>, Vec<i64>, String, Option<String>);
 
 const CANDIDATE_SELECT: &str = "SELECT m.id, m.duration_seconds, m.season_number, m.episode_number, m.year, m.title, \
          m.metadata->'provider_data'->'episode'->>'title', \
-         ARRAY(SELECT round(c.start_seconds * 1000)::bigint FROM media_chapters c WHERE c.media_item_id = m.id ORDER BY c.chapter_index) \
+         ARRAY(SELECT round(c.start_seconds * 1000)::bigint FROM media_chapters c WHERE c.media_item_id = m.id ORDER BY c.chapter_index), \
+         m.item_type, (SELECT lt.library_type FROM libraries lt WHERE lt.id = m.library_id) \
      FROM media_items m";
 
 /// Items matching a saved filter (`tv_filters`), as SQL conditions on `m`.
@@ -1006,6 +1024,14 @@ fn candidate_from_row(r: CandidateRow) -> Option<Candidate> {
         title: r.5,
         subtitle,
         chapters_ms: r.7,
+        // Faza 33: which filler rules apply.
+        kind: if r.8 == "episode" {
+            lisek_tv::ContentKind::Episode
+        } else if r.9.as_deref() == Some("concerts") {
+            lisek_tv::ContentKind::Concert
+        } else {
+            lisek_tv::ContentKind::Movie
+        },
     })
 }
 
@@ -1115,6 +1141,59 @@ pub struct FillerPresetRow {
     /// Faza 30: single files, besides folders and categories.
     #[serde(default)]
     pub file_ids: Vec<Uuid>,
+    /// Faza 33: how the set looks in the panel and what it is for.
+    #[serde(flatten, default)]
+    #[sqlx(flatten)]
+    pub look: PresetLook,
+}
+
+/// Faza 33: a set's colour, icon, description, the kind of programme it is
+/// for (a label: the slot rules decide what plays) and its place in the list.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, sqlx::FromRow, utoipa::ToSchema)]
+pub struct PresetLook {
+    /// `#RRGGBB`; none: the panel's colour for the set's position.
+    #[serde(default)]
+    pub color: Option<String>,
+    /// One emoji or a short sign.
+    #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+    /// `all`, `movie`, `episode` or `concert`.
+    #[serde(default = "all_kinds")]
+    pub content_kind: String,
+    #[serde(default)]
+    pub sort_order: i32,
+}
+
+fn all_kinds() -> String {
+    "all".into()
+}
+
+impl Default for PresetLook {
+    fn default() -> Self {
+        Self { color: None, icon: None, description: None, content_kind: all_kinds(), sort_order: 0 }
+    }
+}
+
+/// The columns of a preset row.
+const PRESET_COLUMNS: &str = "id, name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories, file_ids, \
+     color, icon, description, content_kind, sort_order";
+
+/// Faza 33: the files a set draws from. Its folders' files (narrowed to its
+/// categories when it has any) and its single files; a set with categories
+/// only takes those categories from every folder. Before Faza 33 folders,
+/// categories and files were added up, so a set with one folder and the
+/// category "ident" drew from every ident file of every folder.
+pub fn preset_takes(folders: &[Uuid], categories: &[String], file_ids: &[Uuid], file: Uuid, folder: Uuid, category: &str) -> bool {
+    if file_ids.contains(&file) {
+        return true;
+    }
+    let category_ok = categories.is_empty() || categories.iter().any(|c| c == category);
+    if !folders.is_empty() {
+        return folders.contains(&folder) && category_ok;
+    }
+    !categories.is_empty() && category_ok
 }
 
 fn shuffle() -> String {
@@ -1304,7 +1383,7 @@ pub async fn update_filler_file(pool: &PgPool, id: Uuid, s: &FillerFileSettings)
 }
 
 pub async fn list_presets(pool: &PgPool) -> Result<Vec<FillerPresetRow>, DbError> {
-    Ok(sqlx::query_as("SELECT id, name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories, file_ids FROM tv_filler_presets ORDER BY name")
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {PRESET_COLUMNS} FROM tv_filler_presets ORDER BY sort_order, name")))
         .fetch_all(pool)
         .await?)
 }
@@ -1321,11 +1400,11 @@ pub async fn save_preset(pool: &PgPool, preset: &FillerPresetRow) -> Result<Opti
         return Ok(None);
     }
     let row = if preset.id.is_nil() {
-        sqlx::query_as(
-            "INSERT INTO tv_filler_presets (name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories, file_ids) \
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) \
-             RETURNING id, name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories, file_ids",
-        )
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO tv_filler_presets (name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories, file_ids, \
+                 color, icon, description, content_kind, sort_order) \
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING {PRESET_COLUMNS}"
+        )))
         .bind(&preset.name)
         .bind(&preset.kind)
         .bind(&preset.mode)
@@ -1337,15 +1416,20 @@ pub async fn save_preset(pool: &PgPool, preset: &FillerPresetRow) -> Result<Opti
         .bind(preset.min_gap)
         .bind(&preset.categories)
         .bind(&preset.file_ids)
+        .bind(&preset.look.color)
+        .bind(&preset.look.icon)
+        .bind(&preset.look.description)
+        .bind(&preset.look.content_kind)
+        .bind(preset.look.sort_order)
         .fetch_one(pool)
         .await
         .map(Some)?
     } else {
-        sqlx::query_as(
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "UPDATE tv_filler_presets SET name=$2, kind=$3, mode=$4, count=$5, duration_seconds=$6, pad_minutes=$7, folder_ids=$8, pick=$9, \
-                 min_gap=$10, categories=$11, file_ids=$12 WHERE id=$1 \
-             RETURNING id, name, kind, mode, count, duration_seconds, pad_minutes, folder_ids, pick, min_gap, categories, file_ids",
-        )
+                 min_gap=$10, categories=$11, file_ids=$12, color=$13, icon=$14, description=$15, content_kind=$16, sort_order=$17 WHERE id=$1 \
+             RETURNING {PRESET_COLUMNS}"
+        )))
         .bind(preset.id)
         .bind(&preset.name)
         .bind(&preset.kind)
@@ -1358,6 +1442,11 @@ pub async fn save_preset(pool: &PgPool, preset: &FillerPresetRow) -> Result<Opti
         .bind(preset.min_gap)
         .bind(&preset.categories)
         .bind(&preset.file_ids)
+        .bind(&preset.look.color)
+        .bind(&preset.look.icon)
+        .bind(&preset.look.description)
+        .bind(&preset.look.content_kind)
+        .bind(preset.look.sort_order)
         .fetch_optional(pool)
         .await?
     };
@@ -1397,7 +1486,7 @@ pub(crate) async fn engine_fillers(conn: &mut PgConnection) -> Result<HashMap<Uu
         let Some(mode) = FillerMode::from_db(&mode) else { continue };
         let files = files
             .iter()
-            .filter(|f| folders.contains(&f.1) || categories.contains(&f.4) || file_ids.contains(&f.0))
+            .filter(|f| preset_takes(&folders, &categories, &file_ids, f.0, f.1, &f.4))
             .map(|f| {
                 let has_campaign = f.6.is_some() || f.7.is_some() || f.8 != 127 || f.9.is_some() || f.10.is_some();
                 EngineFile {
@@ -1639,6 +1728,7 @@ fn engine_slots(rows: Vec<(Uuid, i32, SlotInput)>, candidates: Vec<Vec<Candidate
                 _ => lisek_tv::MidBreaks::None,
             },
             post_every: s.post_every.max(1) as u32,
+            rules: s.filler_rules,
         })
         .collect()
 }
@@ -1731,7 +1821,7 @@ pub async fn rebuild(pool: &PgPool, channel_id: Uuid, mode: RebuildMode, now: Da
 
 pub(crate) async fn channel_extras(conn: &mut PgConnection, channel_id: Uuid) -> Result<lisek_tv::Extras, DbError> {
     let bumpers: Option<Bumpers> = sqlx::query_as(
-        "SELECT next_up_seconds, next_up_template, next_up_background, next_up_color, next_up_video_id, ident_preset_id, ident_every_minutes \
+        "SELECT next_up_seconds, next_up_template, next_up_background, next_up_color, next_up_video_id, ident_preset_id, ident_every_minutes, ident_rules \
          FROM tv_channels WHERE id = $1",
     )
     .bind(channel_id)
@@ -1791,6 +1881,7 @@ pub async fn preview_between(pool: &PgPool, channel_id: Uuid, from: DateTime<Utc
         guide_group: i.guide_group,
         in_guide: i.in_guide,
         schedule_id: owner.get(&i.slot_id).copied(),
+        preset_id: i.preset_id,
         path: None,
         origin_seconds: 0.0,
     }));
@@ -1800,8 +1891,8 @@ pub async fn preview_between(pool: &PgPool, channel_id: Uuid, from: DateTime<Utc
 async fn insert_items(tx: &mut PgConnection, channel_id: Uuid, items: &[PlannedItem]) -> Result<(), DbError> {
     for chunk in items.chunks(2000) {
         sqlx::query(
-            "INSERT INTO tv_playout_items (channel_id, starts_at, ends_at, kind, media_item_id, filler_file_id, in_ms, out_ms, title, subtitle, slot_id, guide_group, in_guide) \
-             SELECT $1, * FROM UNNEST($2::timestamptz[], $3::timestamptz[], $4::text[], $5::uuid[], $6::uuid[], $7::int[], $8::int[], $9::text[], $10::text[], $11::uuid[], $12::int[], $13::bool[])",
+            "INSERT INTO tv_playout_items (channel_id, starts_at, ends_at, kind, media_item_id, filler_file_id, in_ms, out_ms, title, subtitle, slot_id, guide_group, in_guide, preset_id) \
+             SELECT $1, * FROM UNNEST($2::timestamptz[], $3::timestamptz[], $4::text[], $5::uuid[], $6::uuid[], $7::int[], $8::int[], $9::text[], $10::text[], $11::uuid[], $12::int[], $13::bool[], $14::uuid[])",
         )
         .bind(channel_id)
         .bind(chunk.iter().map(|i| i.starts_at).collect::<Vec<_>>())
@@ -1816,6 +1907,7 @@ async fn insert_items(tx: &mut PgConnection, channel_id: Uuid, items: &[PlannedI
         .bind(chunk.iter().map(|i| Some(i.slot_id)).collect::<Vec<_>>())
         .bind(chunk.iter().map(|i| i.guide_group).collect::<Vec<_>>())
         .bind(chunk.iter().map(|i| i.in_guide).collect::<Vec<_>>())
+        .bind(chunk.iter().map(|i| i.preset_id).collect::<Vec<_>>())
         .execute(&mut *tx)
         .await?;
     }
@@ -1891,6 +1983,8 @@ pub struct PlayoutEntry {
     pub in_guide: bool,
     /// Faza 27: the schedule (ramówka) the entry comes from.
     pub schedule_id: Option<Uuid>,
+    /// Faza 33: the filler set of a filler entry (its colour in the panel).
+    pub preset_id: Option<Uuid>,
     /// The file to play; none when the film or ad is gone.
     #[serde(skip)]
     pub path: Option<String>,
@@ -1899,10 +1993,10 @@ pub struct PlayoutEntry {
     pub origin_seconds: f64,
 }
 
-type EntryRow = (DateTime<Utc>, DateTime<Utc>, String, String, Option<String>, Option<Uuid>, i32, i32, i32, bool, Option<String>, Option<f64>, Option<Uuid>);
+type EntryRow = (DateTime<Utc>, DateTime<Utc>, String, String, Option<String>, Option<Uuid>, i32, i32, i32, bool, Option<String>, Option<f64>, Option<Uuid>, Option<Uuid>);
 
 const ENTRY_SELECT: &str = "SELECT i.starts_at, i.ends_at, i.kind, i.title, i.subtitle, i.media_item_id, i.in_ms, i.out_ms, i.guide_group, i.in_guide, \
-         COALESCE(m.file_path, f.path), m.start_time_seconds, sl.schedule_id \
+         COALESCE(m.file_path, f.path), m.start_time_seconds, sl.schedule_id, i.preset_id \
      FROM tv_playout_items i \
      LEFT JOIN media_items m ON m.id = i.media_item_id \
      LEFT JOIN tv_filler_files f ON f.id = i.filler_file_id \
@@ -1921,6 +2015,7 @@ fn entry_from_row(r: EntryRow) -> PlayoutEntry {
         guide_group: r.8,
         in_guide: r.9,
         schedule_id: r.12,
+        preset_id: r.13,
         path: r.10,
         origin_seconds: r.11.unwrap_or(0.0),
     }
@@ -2106,6 +2201,7 @@ mod tests {
             guide_group: group,
             in_guide: true,
             schedule_id: None,
+            preset_id: None,
             path: None,
             origin_seconds: 0.0,
         }
@@ -2136,9 +2232,15 @@ mod tests {
     #[test]
     fn candidates_need_a_known_duration() {
         let id = Uuid::new_v4();
-        assert!(candidate_from_row((id, None, None, None, None, "x".into(), None, vec![])).is_none());
-        assert!(candidate_from_row((id, Some(0.0), None, None, None, "x".into(), None, vec![])).is_none());
-        let episode = candidate_from_row((id, Some(1500.4), Some(2), Some(5), Some(2019), "Show".into(), Some("Pilot".into()), vec![60_000])).unwrap();
+        assert!(candidate_from_row((id, None, None, None, None, "x".into(), None, vec![], "movie".into(), None)).is_none());
+        assert!(candidate_from_row((id, Some(0.0), None, None, None, "x".into(), None, vec![], "movie".into(), None)).is_none());
+        let episode = candidate_from_row((id, Some(1500.4), Some(2), Some(5), Some(2019), "Show".into(), Some("Pilot".into()), vec![60_000], "episode".into(), Some("tv_shows".into()))).unwrap();
         assert_eq!((episode.duration_ms, episode.subtitle.as_deref()), (1_500_400, Some("S02E05 Pilot")));
+        // Faza 33: the kind the filler rules go by.
+        assert_eq!(episode.kind, lisek_tv::ContentKind::Episode);
+        let concert = candidate_from_row((id, Some(60.0), None, None, None, "Live".into(), None, vec![], "movie".into(), Some("concerts".into()))).unwrap();
+        assert_eq!(concert.kind, lisek_tv::ContentKind::Concert);
+        let film = candidate_from_row((id, Some(60.0), None, None, None, "Film".into(), None, vec![], "movie".into(), Some("movies".into()))).unwrap();
+        assert_eq!(film.kind, lisek_tv::ContentKind::Movie);
     }
 }

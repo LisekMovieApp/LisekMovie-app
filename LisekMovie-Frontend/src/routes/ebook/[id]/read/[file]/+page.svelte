@@ -20,11 +20,18 @@
 	import ComicReader from '$lib/ebooks/readers/ComicReader.svelte';
 	import HtmlReader from '$lib/ebooks/readers/HtmlReader.svelte';
 	import ErrorFallback from '$lib/navigation/ErrorFallback.svelte';
-	import { reportBoundaryError } from '$lib/logs/clientLog';
+	import { reportBoundaryError, reportClientError } from '$lib/logs/clientLog';
 
 	let token = $state('');
 	let detail = $state<EbookDetail | null>(null);
-	let failed = $state<string | null>(null);
+	// Faza 33: was `failed`, which the error boundary's `{#snippet failed}`
+	// shadowed inside the boundary: every reader's onerror wrote to the
+	// snippet and the page stayed on an empty reader without a message.
+	let readerError = $state<string | null>(null);
+	/** Bumped by "Spróbuj ponownie": the reader mounts again. */
+	let attempt = $state(0);
+	/** A reader that shows nothing in this time is an error (Faza 33). */
+	const READER_TIMEOUT_MS = 30_000;
 	let settings = $state<ReaderSettings>(loadSettings());
 	let reader = $state<ReaderApi | null>(null);
 	let location = $state<Location | null>(null);
@@ -55,13 +62,34 @@
 		let alive = true;
 		fetchEbook(session, id)
 			.then((d) => alive && (detail = d))
-			.catch(() => alive && (failed = 'load_failed'));
+			.catch(() => alive && (readerError = 'load_failed'));
 		return () => {
 			alive = false;
 		};
 	});
 
 	$effect(() => storeSettings($state.snapshot(settings)));
+
+	// Faza 33: the reader must show something (its first position) or an
+	// error within 30 s, never an endless empty page.
+	let watchdog: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		if (!file || readerError) return;
+		void attempt;
+		const which = `${file.format}/${kind}`;
+		watchdog = setTimeout(() => {
+			if (location) return;
+			readerError = 'timeout';
+			reportClientError({ level: 'warn', kind: 'reader_timeout', message: `the ${which} reader showed nothing in ${READER_TIMEOUT_MS / 1000} s` });
+		}, READER_TIMEOUT_MS);
+		return () => clearTimeout(watchdog);
+	});
+
+	function retry() {
+		readerError = null;
+		location = null;
+		attempt += 1;
+	}
 
 	function save(keepalive = false) {
 		if (!detail || !location) return;
@@ -70,6 +98,7 @@
 
 	function onlocation(next: Location) {
 		location = next;
+		clearTimeout(watchdog);
 		clearTimeout(saveTimer);
 		saveTimer = setTimeout(() => save(), 3000);
 	}
@@ -112,7 +141,7 @@
 			detail.annotations = [...detail.annotations, row];
 			note = '';
 		} catch {
-			failed = null;
+			readerError = null;
 		}
 	}
 
@@ -159,21 +188,30 @@
 
 	<div class="relative flex min-h-0 flex-1">
 		<div class="relative min-w-0 flex-1">
-			{#if failed}
-				<p class="p-6 text-sm text-red-400" role="alert">{t(`ebooks.errors.${failed}`)}</p>
+			{#if readerError}
+				<div class="flex flex-col items-start gap-3 p-6" role="alert" data-testid="reader-error">
+					<p class="text-sm text-red-400">{t(`ebooks.errors.${readerError}`)}</p>
+					<div class="flex flex-wrap gap-2">
+						<button type="button" class="rounded-md bg-gold px-4 py-2 text-sm font-medium text-black" onclick={retry}>{t('common.retry')}</button>
+						{#if file}
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an API file download, not a page -->
+							<a class="rounded-md px-4 py-2 text-sm text-neutral-200 ring-1 ring-white/15 hover:text-gold" href={fileUrl(file.id, 'download', token)} download={file.name}>{t('ebooks.download_original')}</a>
+						{/if}
+					</div>
+				</div>
 			{:else if !detail || !file}
 				<p class="p-6 text-sm text-neutral-500">{t('player.loading')}</p>
 			{:else}
 				<svelte:boundary onerror={(error) => reportBoundaryError(error, `reader ${kind}`)}>
-				{#key `${fileId}|${kind}`}
+				{#key `${fileId}|${kind}|${attempt}`}
 					{#if kind === 'epub'}
-						<EpubReader bind:this={reader} {url} {token} {settings} {start} {onlocation} ontoc={(x) => (toc = x)} onerror={(c) => (failed = c)} onselect={(s) => (selection = s)} {highlights} />
+						<EpubReader bind:this={reader} {url} {token} {settings} {start} {onlocation} ontoc={(x) => (toc = x)} onerror={(c) => (readerError = c)} onselect={(s) => (selection = s)} {highlights} />
 					{:else if kind === 'pdf'}
-						<PdfReader bind:this={reader} {url} {token} {settings} {start} {onlocation} ontoc={(x) => (toc = x)} onerror={(c) => (failed = c)} />
+						<PdfReader bind:this={reader} {url} {token} {settings} {start} {onlocation} ontoc={(x) => (toc = x)} onerror={(c) => (readerError = c)} />
 					{:else if kind === 'comic'}
-						<ComicReader bind:this={reader} {url} {token} {settings} {start} {onlocation} ontoc={(x) => (toc = x)} onerror={(c) => (failed = c)} />
+						<ComicReader bind:this={reader} {url} {token} {settings} {start} {onlocation} ontoc={(x) => (toc = x)} onerror={(c) => (readerError = c)} />
 					{:else if kind === 'html' || kind === 'text'}
-						<HtmlReader bind:this={reader} {url} {token} {settings} {start} {onlocation} ontoc={(x) => (toc = x)} onerror={(c) => (failed = c)} text={kind === 'text'} />
+						<HtmlReader bind:this={reader} {url} {token} {settings} {start} {onlocation} ontoc={(x) => (toc = x)} onerror={(c) => (readerError = c)} text={kind === 'text'} />
 					{:else}
 						<p class="p-6 text-sm text-neutral-400">{t('ebooks.errors.not_readable')}</p>
 					{/if}

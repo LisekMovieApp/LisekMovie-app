@@ -50,6 +50,10 @@ pub struct BookInput {
     pub year: Option<i32>,
     pub description: Option<String>,
     pub genre: Option<String>,
+    /// Faza 33: from the tags when they have them.
+    pub language: Option<String>,
+    pub publisher: Option<String>,
+    pub isbn: Option<String>,
     pub cover_path: Option<String>,
     pub cover_embedded: bool,
     pub duration_seconds: f64,
@@ -60,7 +64,17 @@ pub struct BookInput {
 
 /// The fields an administrator can edit; an edited field is kept by
 /// later scans.
-pub const EDITABLE: [&str; 8] = ["title", "author", "narrator", "series", "series_index", "year", "description", "genre"];
+pub const EDITABLE: [&str; 11] = ["title", "author", "narrator", "series", "series_index", "year", "description", "genre", "language", "publisher", "isbn"];
+
+/// Faza 33: what the scan read, for "Przywróć z pliku" (and the chapters).
+fn scanned_of(book: &BookInput) -> serde_json::Value {
+    serde_json::json!({
+        "title": book.title, "author": book.author, "narrator": book.narrator, "series": book.series,
+        "series_index": book.series_index, "year": book.year, "description": book.description, "genre": book.genre,
+        "language": book.language, "publisher": book.publisher, "isbn": book.isbn,
+        "_chapters": book.chapters.iter().map(|(t, s)| serde_json::json!({"title": t, "start_seconds": s})).collect::<Vec<_>>(),
+    })
+}
 
 fn keep(field: &str) -> String {
     format!("{field} = CASE WHEN '{field}' = ANY(audiobooks.locked_fields) THEN audiobooks.{field} ELSE EXCLUDED.{field} END")
@@ -73,14 +87,14 @@ pub async fn persist(pool: &PgPool, library_id: Uuid, books: &[BookInput]) -> Re
     let updates = EDITABLE.iter().map(|f| keep(f)).collect::<Vec<_>>().join(", ");
     let sql = format!(
         "INSERT INTO audiobooks (library_id, source_path, title, author, narrator, series, series_index, year, description, genre, \
-             cover_path, cover_embedded, duration_seconds) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) \
+             cover_path, cover_embedded, duration_seconds, language, publisher, isbn, scanned) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) \
          ON CONFLICT (source_path) DO UPDATE SET library_id = EXCLUDED.library_id, {updates}, cover_path = EXCLUDED.cover_path, \
-             cover_embedded = EXCLUDED.cover_embedded, duration_seconds = EXCLUDED.duration_seconds, updated_at = now() \
-         RETURNING id"
+             cover_embedded = EXCLUDED.cover_embedded, duration_seconds = EXCLUDED.duration_seconds, scanned = EXCLUDED.scanned, updated_at = now() \
+         RETURNING id, chapters_locked"
     );
     for book in books {
-        let (id,): (Uuid,) = sqlx::query_as(sqlx::AssertSqlSafe(sql.clone()))
+        let (id, chapters_locked): (Uuid, bool) = sqlx::query_as(sqlx::AssertSqlSafe(sql.clone()))
             .bind(library_id)
             .bind(&book.source_path)
             .bind(&book.title)
@@ -94,6 +108,10 @@ pub async fn persist(pool: &PgPool, library_id: Uuid, books: &[BookInput]) -> Re
             .bind(&book.cover_path)
             .bind(book.cover_embedded)
             .bind(book.duration_seconds)
+            .bind(&book.language)
+            .bind(&book.publisher)
+            .bind(&book.isbn)
+            .bind(scanned_of(book))
             .fetch_one(&mut *tx)
             .await?;
         // Files keep their ids while their path stays (a player holds them).
@@ -124,15 +142,9 @@ pub async fn persist(pool: &PgPool, library_id: Uuid, books: &[BookInput]) -> Re
             .execute(&mut *tx)
             .await?;
         }
-        sqlx::query("DELETE FROM audiobook_chapters WHERE book_id = $1").bind(id).execute(&mut *tx).await?;
-        for (index, (title, start)) in book.chapters.iter().enumerate() {
-            sqlx::query("INSERT INTO audiobook_chapters (book_id, chapter_index, title, start_seconds) VALUES ($1, $2, $3, $4)")
-                .bind(id)
-                .bind(index as i32)
-                .bind(title)
-                .bind(start)
-                .execute(&mut *tx)
-                .await?;
+        // Faza 33: chapters edited by hand stay.
+        if !chapters_locked {
+            write_chapters(&mut tx, id, &book.chapters).await?;
         }
     }
     let sources: Vec<&str> = books.iter().map(|b| b.source_path.as_str()).collect();
@@ -171,7 +183,14 @@ pub struct AudiobookRow {
     pub year: Option<i32>,
     pub genre: Option<String>,
     pub description: Option<String>,
+    pub language: Option<String>,
+    pub publisher: Option<String>,
+    pub isbn: Option<String>,
     pub has_cover: bool,
+    /// Faza 33: the cover was chosen by hand.
+    pub custom_cover: bool,
+    /// Faza 33: the chapters were edited by hand.
+    pub chapters_locked: bool,
     pub duration_seconds: f64,
     pub file_count: i64,
     pub position_seconds: Option<f64>,
@@ -182,8 +201,8 @@ pub struct AudiobookRow {
     pub locked_fields: Vec<String>,
 }
 
-const BOOK_SELECT: &str = "SELECT b.id, b.library_id, b.title, b.author, b.narrator, b.series, b.series_index, b.year, b.genre, b.description, \
-        b.cover_path IS NOT NULL AS has_cover, b.duration_seconds, \
+const BOOK_SELECT: &str = "SELECT b.id, b.library_id, b.title, b.author, b.narrator, b.series, b.series_index, b.year, b.genre, b.description, b.language, b.publisher, b.isbn, \
+        (b.cover_path IS NOT NULL OR b.cover_custom IS NOT NULL) AS has_cover, b.cover_custom IS NOT NULL AS custom_cover, b.chapters_locked, b.duration_seconds, \
         (SELECT count(*) FROM audiobook_files f WHERE f.book_id = b.id) AS file_count, \
         p.position_seconds, coalesce(p.finished, false) AS finished, p.speed, p.updated_at AS listened_at, b.created_at, b.locked_fields \
     FROM audiobooks b LEFT JOIN audiobook_progress p ON p.book_id = b.id AND p.user_id = $1";
@@ -370,6 +389,62 @@ pub async fn delete_bookmark(pool: &PgPool, user_id: Uuid, bookmark_id: Uuid) ->
     Ok(sqlx::query("DELETE FROM audiobook_bookmarks WHERE id = $1 AND user_id = $2").bind(bookmark_id).bind(user_id).execute(pool).await?.rows_affected() > 0)
 }
 
+async fn write_chapters(tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, book_id: Uuid, chapters: &[(String, f64)]) -> Result<(), DbError> {
+    sqlx::query("DELETE FROM audiobook_chapters WHERE book_id = $1").bind(book_id).execute(&mut **tx).await?;
+    for (index, (title, start)) in chapters.iter().enumerate() {
+        sqlx::query("INSERT INTO audiobook_chapters (book_id, chapter_index, title, start_seconds) VALUES ($1, $2, $3, $4)")
+            .bind(book_id)
+            .bind(index as i32)
+            .bind(title)
+            .bind(start)
+            .execute(&mut **tx)
+            .await?;
+    }
+    Ok(())
+}
+
+/// Faza 33: chapters set by hand (already checked); later scans keep them.
+pub async fn save_chapters(pool: &PgPool, book_id: Uuid, chapters: &[(String, f64)]) -> Result<bool, DbError> {
+    let mut tx = pool.begin().await?;
+    if sqlx::query("UPDATE audiobooks SET chapters_locked = true, updated_at = now() WHERE id = $1").bind(book_id).execute(&mut *tx).await?.rows_affected() == 0 {
+        return Ok(false);
+    }
+    write_chapters(&mut tx, book_id, chapters).await?;
+    tx.commit().await?;
+    Ok(true)
+}
+
+/// Faza 33: the chapters the last scan read, unlocked again.
+pub async fn restore_chapters(pool: &PgPool, book_id: Uuid) -> Result<bool, DbError> {
+    let mut tx = pool.begin().await?;
+    let row: Option<(serde_json::Value,)> = sqlx::query_as("UPDATE audiobooks SET chapters_locked = false, updated_at = now() WHERE id = $1 RETURNING scanned")
+        .bind(book_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+    let Some((scanned,)) = row else { return Ok(false) };
+    if let Some(list) = scanned.get("_chapters").and_then(|v| v.as_array()) {
+        let chapters: Vec<(String, f64)> = list
+            .iter()
+            .filter_map(|c| Some((c.get("title")?.as_str()?.to_string(), c.get("start_seconds")?.as_f64()?)))
+            .collect();
+        write_chapters(&mut tx, book_id, &chapters).await?;
+    }
+    tx.commit().await?;
+    Ok(true)
+}
+
+/// Faza 33: where a book's pictures can come from: its folder (or the
+/// folder of a single file) and the files with a picture inside.
+pub async fn picture_sources(pool: &PgPool, book_id: Uuid) -> Result<Option<(String, Vec<(Uuid, String)>)>, DbError> {
+    let source: Option<(String,)> = sqlx::query_as("SELECT source_path FROM audiobooks WHERE id = $1").bind(book_id).fetch_optional(pool).await?;
+    let Some((source,)) = source else { return Ok(None) };
+    let files: Vec<(Uuid, String)> = sqlx::query_as("SELECT id, file_path FROM audiobook_files WHERE book_id = $1 AND has_picture ORDER BY position LIMIT 10")
+        .bind(book_id)
+        .fetch_all(pool)
+        .await?;
+    Ok(Some((source, files)))
+}
+
 /// The edit form's fields.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct AudiobookEdit {
@@ -381,26 +456,23 @@ pub struct AudiobookEdit {
     pub year: Option<i32>,
     pub description: Option<String>,
     pub genre: Option<String>,
+    #[serde(default)]
+    pub language: Option<String>,
+    #[serde(default)]
+    pub publisher: Option<String>,
+    /// ISBN or ASIN.
+    #[serde(default)]
+    pub isbn: Option<String>,
 }
 
-/// Stores an edit; every field becomes locked against later scans.
-pub async fn edit(pool: &PgPool, book_id: Uuid, edit: &AudiobookEdit) -> Result<bool, DbError> {
-    Ok(sqlx::query(
-        "UPDATE audiobooks SET title = $2, author = $3, narrator = $4, series = $5, series_index = $6, year = $7, description = $8, genre = $9, \
-             locked_fields = $10, updated_at = now() WHERE id = $1",
-    )
-    .bind(book_id)
-    .bind(&edit.title)
-    .bind(&edit.author)
-    .bind(&edit.narrator)
-    .bind(&edit.series)
-    .bind(edit.series_index)
-    .bind(edit.year)
-    .bind(&edit.description)
-    .bind(&edit.genre)
-    .bind(EDITABLE.iter().map(|f| f.to_string()).collect::<Vec<_>>())
-    .execute(pool)
-    .await?
-    .rows_affected()
-        > 0)
+/// Faza 33: stores an edit. A changed field is locked against later scans,
+/// a field in `restore` gets the value the last scan read and is unlocked.
+/// Returns the stored fields and the locked ones; `None` when the book is gone.
+pub async fn edit(pool: &PgPool, book_id: Uuid, edit: &AudiobookEdit, restore: &[String]) -> Result<Option<(AudiobookEdit, Vec<String>)>, DbError> {
+    let wanted = serde_json::to_value(edit).map_err(|e| DbError::Other(e.to_string()))?;
+    let Some(out) = crate::book_edit::apply(pool, crate::book_edit::BookTable::Audiobooks, book_id, wanted.as_object().unwrap_or(&serde_json::Map::new()), restore).await? else {
+        return Ok(None);
+    };
+    let stored: AudiobookEdit = serde_json::from_value(serde_json::Value::Object(out.values)).map_err(|e| DbError::Other(e.to_string()))?;
+    Ok(Some((stored, out.locked_fields)))
 }

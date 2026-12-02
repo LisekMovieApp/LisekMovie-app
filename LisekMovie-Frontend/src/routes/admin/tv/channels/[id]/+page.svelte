@@ -21,6 +21,8 @@
 	import ScheduleEditor from '$lib/tv/studio/ScheduleEditor.svelte';
 	import ProgramTimeline from '$lib/tv/studio/ProgramTimeline.svelte';
 	import SourceSearch from '$lib/tv/studio/SourceSearch.svelte';
+	import RulesEditor from '$lib/tv/RulesEditor.svelte';
+	import { isIdentSet, presetColor, presetsFor, simpleIdents, splitIdents, withSimpleIdents } from '$lib/tv/sets';
 	import {
 		AD_LEVELS,
 		CHANNEL_PRESETS,
@@ -153,7 +155,7 @@
 			fallback_filler_id: c.fallback_filler_id ?? null,
 			keep_running: c.keep_running,
 			watermark: { ...c.watermark },
-			bumpers: { ...c.bumpers, next_up_video_id: c.bumpers.next_up_video_id ?? null, ident_preset_id: c.bumpers.ident_preset_id ?? null },
+			bumpers: { ...c.bumpers, next_up_video_id: c.bumpers.next_up_video_id ?? null, ident_preset_id: c.bumpers.ident_preset_id ?? null, ident_rules: c.bumpers.ident_rules ?? [] },
 			timeshift_of: c.timeshift_of ?? null,
 			timeshift_minutes: c.timeshift_minutes,
 			epg_title: epg.title ?? '',
@@ -445,15 +447,69 @@
 		return Promise.all(schedules.map(async (s) => ({ schedule: s, slots: (await fetchScheduleSlots(token, s.id)).map((x) => x) })));
 	}
 
+	// Faza 33: the film and series idents ("before the item") of simple mode.
+	let identMovie = $state<string | null>(null);
+	let identEpisode = $state<string | null>(null);
+	let identsNow = $state<{ movie: string | null; episode: string | null } | null>(null);
+
 	$effect(() => {
 		if (mode !== 'simple' || !channel || !token) return;
 		allSlots()
 			.then((list) => {
-				currentAds = adLevelOf(list.flatMap((x) => x.slots));
+				const slots = list.flatMap((x) => x.slots);
+				currentAds = adLevelOf(slots);
 				adLevel = currentAds;
+				identsNow = slots.length > 0 ? simpleIdents(slots[0]) : { movie: null, episode: null };
+				identMovie = identsNow.movie;
+				identEpisode = identsNow.episode;
 			})
 			.catch(() => (currentAds = null));
 	});
+
+	const identSets = $derived(presetsFor(presets, 'pre').filter((p) => isIdentSet(p)));
+
+	async function applySlots(edit: (slots: ReturnType<typeof toInput>[]) => ReturnType<typeof toInput>[], summary: string, done: string) {
+		busy = true;
+		try {
+			for (const { schedule, slots } of await allSlots()) {
+				if (slots.length === 0) continue;
+				await saveScheduleSlots(token, schedule.id, edit(slots.map((s) => toInput(s))));
+			}
+			await rebuildChannel(token, channelId, 'refresh').catch(() => undefined);
+			await recordHistory(token, channelId, summary).catch(() => undefined);
+			notice = done;
+			await Promise.all([refreshSide(), refreshProgram()]);
+		} catch {
+			errorKey = 'tv_admin.errors.save_failed';
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function applySimpleIdents() {
+		await applySlots((slots) => slots.map((s) => withSimpleIdents(s, identMovie, identEpisode, presets)), t('tv_admin.studio.history_idents'), 'tv_admin.studio.idents_applied');
+		identsNow = { movie: identMovie, episode: identEpisode };
+	}
+
+	let splitResult = $state<number | null>(null);
+	async function splitAllIdents() {
+		let changed = 0;
+		let possible = true;
+		await applySlots(
+			(slots) => {
+				const out = splitIdents(slots, presets);
+				if (!out) {
+					possible = false;
+					return slots;
+				}
+				changed += out.changed;
+				return out.slots;
+			},
+			t('tv_admin.studio.history_split'),
+			'tv_admin.studio.split_done'
+		);
+		splitResult = possible ? changed : -1;
+	}
 
 	/** The default sets of ads (created when there are none yet). */
 	async function adSets(): Promise<{ post: string | null; mid: string | null; ident: string | null }> {
@@ -524,7 +580,12 @@
 	async function applyPreset() {
 		const p = presetPreview;
 		if (!p) return;
-		change((d) => Object.assign(d, p.draft));
+		change((d) => {
+			// A whole-channel preset sets the card and the ident, not the rules by kind.
+			const rules = d.bumpers.ident_rules ?? [];
+			Object.assign(d, p.draft);
+			d.bumpers.ident_rules = rules;
+		});
 		simpleTemplate = p.template;
 		pendingPreset = null;
 		await applyAdLevel(p.ads);
@@ -691,6 +752,20 @@
 								{t('tv_admin.studio.idents_on')}
 								{#if !presetIdent}<span class="text-xs text-amber-300">{t('tv_admin.filler_state.no_sets')}</span>{/if}
 							</label>
+							<div class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" data-testid="simple-idents">
+								{#each [['movie', identMovie, (v: string | null) => (identMovie = v)], ['episode', identEpisode, (v: string | null) => (identEpisode = v)]] as const as [kind, current, set] (kind)}
+									{@const chosen = presets.find((p) => p.id === current)}
+									<label class="flex flex-col gap-1 text-sm text-neutral-300">
+										<span class="flex items-center gap-2"><span class="size-3 rounded-full ring-1 ring-white/20" style:background-color={chosen ? presetColor(chosen) : 'transparent'} aria-hidden="true"></span>{t(`tv_admin.studio.ident_for.${kind}`)}</span>
+										<select class={field} value={current ?? ''} onchange={(e) => set(e.currentTarget.value || null)}>
+											<option value="">{t('tv_admin.rules.nothing')}</option>
+											{#each identSets as p (p.id)}<option value={p.id}>{p.icon ? `${p.icon} ` : ''}{p.name} · {t(`tv_admin.sets.for.${p.content_kind ?? 'all'}`)}</option>{/each}
+										</select>
+									</label>
+								{/each}
+								<button type="button" class={button} disabled={busy || (identsNow?.movie === identMovie && identsNow?.episode === identEpisode)} onclick={applySimpleIdents}>{t('tv_admin.studio.idents_apply')}</button>
+								<p class="text-xs text-neutral-500 sm:col-span-3">{t('tv_admin.studio.idents_hint')}</p>
+							</div>
 							<div>
 								<p class="text-sm font-medium text-neutral-200">{t('tv_admin.studio.presets')}</p>
 								<div class="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -769,7 +844,16 @@
 							</div>
 							<FillerPicker label={t('tv_admin.ident_preset')} kind="ident" value={draft.bumpers.ident_preset_id} {presets} {folders} {files} {token} noneLabel={t('tv_admin.ident_none')} onchange={(id) => change((d) => (d.bumpers.ident_preset_id = id))} oncreated={loadFillers} />
 							<label class={label}>{t('tv_admin.ident_every')}<input type="number" min="5" max="720" class={field} value={draft.bumpers.ident_every_minutes} oninput={(e) => change((d) => (d.bumpers.ident_every_minutes = Math.round(Number(e.currentTarget.value))))} /></label>
+							<div class="sm:col-span-2">
+								<RulesEditor rules={draft.bumpers.ident_rules ?? []} {presets} positions={['ident']} onchange={(next) => change((d) => (d.bumpers.ident_rules = next))} />
+							</div>
 							{#if bumpProblem}<p class="text-xs text-red-400 sm:col-span-2">{t(bumpProblem)}</p>{/if}
+						</div>
+						<div class="{card} flex flex-col gap-2" data-testid="split-idents">
+							<h2 class="text-lg font-semibold text-neutral-100">{t('tv_admin.studio.split_title')}</h2>
+							<p class="text-xs text-neutral-500">{t('tv_admin.studio.split_hint')}</p>
+							<div><button type="button" class={button} disabled={busy} onclick={splitAllIdents}>{t('tv_admin.studio.split_button')}</button></div>
+							{#if splitResult === -1}<p class="text-xs text-amber-300">{t('tv_admin.studio.split_missing')}</p>{:else if splitResult !== null}<p class="text-xs text-neutral-300">{t('tv_admin.studio.split_count', { count: splitResult })}</p>{/if}
 						</div>
 						<div class={card}>
 							<div class="flex flex-wrap items-center justify-between gap-2">
@@ -779,8 +863,10 @@
 							<p class="mt-1 text-xs text-neutral-500">{t('tv_admin.studio.sets_hint')}</p>
 							<ul class="mt-2 grid gap-2 sm:grid-cols-2">
 								{#each presets as p (p.id)}
-									<li class="rounded-md border border-white/10 px-3 py-2 text-sm">
-										<span class="text-neutral-100">{p.name}</span>
+									<li class="flex items-center gap-2 rounded-md border border-white/10 px-3 py-2 text-sm">
+										<span class="size-3 shrink-0 rounded-full" style:background-color={presetColor(p)} aria-hidden="true"></span>
+										<span class="text-neutral-100">{p.icon ? `${p.icon} ` : ''}{p.name}</span>
+										<span class="text-xs text-neutral-400">{t(`tv_admin.sets.for.${p.content_kind ?? 'all'}`)}</span>
 										<span class="ml-2 text-xs text-neutral-500">{t(`tv_admin.preset_kinds.${p.kind}`)}</span>
 									</li>
 								{:else}
@@ -795,10 +881,10 @@
 							</div>
 							<p class="mt-1 text-xs text-neutral-500">{t('tv_admin.studio.simulator_hint')}</p>
 							{#if simulated}
-								<div class="mt-3"><ProgramTimeline entries={simulated} from={simFrom} hours={1} rowHours={1} onselect={(e) => (picked = e)} selected={picked} /></div>
+								<div class="mt-3"><ProgramTimeline entries={simulated} from={simFrom} hours={1} rowHours={1} {presets} onselect={(e) => (picked = e)} selected={picked} /></div>
 								<ol class="mt-3 max-h-72 overflow-y-auto text-xs">
 									{#each simulated as e (e.starts_at + e.kind + e.title)}
-										<li class="flex gap-3 border-b border-white/5 py-1"><span class="w-24 text-neutral-500 tabular-nums">{clock(e.starts_at)}–{clock(e.ends_at)}</span><span class="w-24 text-neutral-400">{t(`tv_admin.entry_kind.${e.kind}`)}</span><span class="min-w-0 flex-1 truncate text-neutral-100">{e.title}</span></li>
+										<li class="flex items-center gap-3 border-b border-white/5 py-1"><span class="w-24 text-neutral-500 tabular-nums">{clock(e.starts_at)}–{clock(e.ends_at)}</span>{#if e.preset_id}{@const set = presets.find((p) => p.id === e.preset_id)}<span class="size-2.5 shrink-0 rounded-full" style:background-color={presetColor(set)} title={set?.name ?? ''}></span>{/if}<span class="w-24 text-neutral-400">{t(`tv_admin.entry_kind.${e.kind}`)}</span><span class="min-w-0 flex-1 truncate text-neutral-100">{e.title}</span></li>
 									{/each}
 								</ol>
 							{/if}
@@ -813,7 +899,7 @@
 								<button type="button" class="{button} {confirming === 'skip' ? 'border-amber-400 text-amber-300' : ''}" disabled={!nowEntry} onclick={skip}>{confirming === 'skip' ? t('tv_admin.studio.skip_confirm') : t('tv_admin.studio.skip')}</button>
 							</div>
 						</div>
-						<div class="mt-3"><ProgramTimeline entries={program} from={programFrom} hours={72} onselect={(e) => (picked = e)} selected={picked} /></div>
+						<div class="mt-3"><ProgramTimeline entries={program} from={programFrom} hours={72} {presets} onselect={(e) => (picked = e)} selected={picked} /></div>
 					</div>
 				{:else if section === 'quality'}
 					<div class="{card} grid gap-4 sm:grid-cols-2">
@@ -922,7 +1008,7 @@
 						<ul class="mt-2 flex flex-col gap-2" data-testid="health">
 							{#each health as h, i (i)}
 								<li class="rounded-md border px-2 py-1.5 text-xs {h.severity === 'error' ? 'border-red-500/40 text-red-200' : h.severity === 'warning' ? 'border-amber-400/40 text-amber-200' : 'border-white/10 text-neutral-300'}">
-									{t(`tv_admin.health.${h.code}`, h.params)}
+									{t(`tv_admin.health.${h.code}`, h.params.kind ? { ...h.params, kind: t(`tv_admin.sets.for.${h.params.kind}`) } : h.params)}
 									<button type="button" class="ml-1 text-gold underline" onclick={() => (h.code === 'short_horizon' ? rebuildChannel(token, channelId, 'continue').then(refreshSide) : go(h.section as Section))}>
 										{h.code === 'short_horizon' ? t('tv_admin.studio.fix') : t('tv_admin.studio.go_to')}
 									</button>
