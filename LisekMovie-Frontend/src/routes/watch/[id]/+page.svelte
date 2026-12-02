@@ -15,6 +15,8 @@
 	import { parseWatchQuery } from '$lib/media/details';
 	import { fetchRoom, normalizeCode } from '$lib/syncplay/room';
 	import { showToast } from '$lib/toast/toast.svelte';
+	import ErrorFallback from '$lib/navigation/ErrorFallback.svelte';
+	import { reportBoundaryError } from '$lib/logs/clientLog';
 
 	const id = $derived(page.params.id ?? '');
 	/** `?audio=&sub=&t=` from the detail page (streams, a scene). */
@@ -99,6 +101,7 @@
 <svelte:head><title>{item?.title ?? t('player.title')} · LisekMovie</title></svelte:head>
 
 {#if token !== null && roomChecked}
+	<svelte:boundary onerror={(error) => reportBoundaryError(error, 'Player')}>
 	{#key `${id}:${room?.code ?? ''}`}
 		<Player
 			{id}
@@ -115,6 +118,8 @@
 			roomStart={room ? { playing: room.playing, position: room.position } : null}
 		/>
 	{/key}
+		{#snippet failed(_error, reset)}<div class="fixed inset-0 z-[60]"><ErrorFallback {reset} dark /></div>{/snippet}
+	</svelte:boundary>
 {:else}
 	<div class="fixed inset-0 bg-black"></div>
 {/if}

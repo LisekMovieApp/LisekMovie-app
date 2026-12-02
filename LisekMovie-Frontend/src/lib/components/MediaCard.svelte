@@ -29,6 +29,7 @@
   "Kolekcja · N" badge.
 -->
 <script lang="ts">
+	import { isMissing, markMissing } from '$lib/media/missingImages';
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
 	import { t } from '$lib/i18n';
@@ -62,7 +63,9 @@
 		progress = null
 	}: Props = $props();
 
-	let imageFailed = $state(false);
+	// A card created for an item keeps its first answer (Faza 32).
+	// svelte-ignore state_referenced_locally
+	let imageFailed = $state(isMissing(item.backdrop_url));
 	const isCollection = $derived(item.item_type === 'collection');
 	const target = $derived(
 		href ??
@@ -87,7 +90,10 @@
 			src={imageUrl(item.backdrop_url, token)}
 			alt=""
 			loading="lazy"
-			onerror={() => (imageFailed = true)}
+			onerror={() => {
+				imageFailed = true;
+				markMissing(item.backdrop_url);
+			}}
 			class="size-full object-cover transition-transform duration-300 group-hover:scale-105 group-focus-visible:scale-105"
 		/>
 	{/if}

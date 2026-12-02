@@ -26,6 +26,7 @@
   the whole document, so moving on to the next episode keeps it.
 -->
 <script lang="ts">
+	import { safeCall, safeDispose } from '$lib/util/dispose';
 	import Hls, { type ErrorData } from 'hls.js';
 	import { onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
@@ -387,11 +388,15 @@
 
 	function detach() {
 		mediaReady = false;
-		hls?.destroy();
+		// Faza 32: teardown never throws (it runs while the router swaps pages).
+		safeDispose(hls, 'destroy');
 		hls = null;
-		if (video) {
-			video.removeAttribute('src');
-			video.load();
+		const element = video;
+		if (element) {
+			safeCall('video unload', () => {
+				element.removeAttribute('src');
+				element.load();
+			});
 		}
 		lines = [];
 		cueKey = '';
@@ -1194,12 +1199,12 @@
 		return () => {
 			destroyed = true;
 			opened++;
-			seeker.cancel();
-			void reporter?.stop();
+			safeDispose(seeker, 'cancel');
+			safeDispose(reporter, 'stop');
 			reporter = null;
 			detach();
-			unwatch();
-			sync?.close();
+			safeCall('text tracks', unwatch);
+			safeDispose(sync, 'close');
 			sync = null;
 			clearTimeout(hideTimer);
 			clearTimeout(osdTimer);

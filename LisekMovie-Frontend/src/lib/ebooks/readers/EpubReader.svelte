@@ -5,6 +5,7 @@
   search across chapters and highlights.
 -->
 <script lang="ts">
+	import { safeDispose } from '$lib/util/dispose';
 	import { onMount } from 'svelte';
 	import { buildAuthHeader } from '$lib/auth';
 	import { THEMES } from '../api';
@@ -87,10 +88,14 @@
 				if (alive) onerror(error instanceof BookLoadError ? error.code : 'bad_book');
 			}
 		})();
+		// Faza 32: epub.js can throw from destroy() on a book that is still
+		// opening; the teardown must not (it would stop the navigation).
 		return () => {
 			alive = false;
-			rendition?.destroy();
-			book?.destroy();
+			safeDispose(rendition, 'destroy');
+			safeDispose(book, 'destroy');
+			rendition = null;
+			book = null;
 		};
 	});
 

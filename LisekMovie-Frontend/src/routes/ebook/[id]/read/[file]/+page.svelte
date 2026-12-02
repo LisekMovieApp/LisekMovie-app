@@ -6,6 +6,7 @@
   from there; the look (theme, font, size) is remembered in this browser.
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
@@ -18,6 +19,8 @@
 	import PdfReader from '$lib/ebooks/readers/PdfReader.svelte';
 	import ComicReader from '$lib/ebooks/readers/ComicReader.svelte';
 	import HtmlReader from '$lib/ebooks/readers/HtmlReader.svelte';
+	import ErrorFallback from '$lib/navigation/ErrorFallback.svelte';
+	import { reportBoundaryError } from '$lib/logs/clientLog';
 
 	let token = $state('');
 	let detail = $state<EbookDetail | null>(null);
@@ -44,10 +47,13 @@
 
 	$effect(() => {
 		const id = page.params.id ?? '';
-		token = getSessionCookieClientSide() ?? '';
-		player.pause();
+		// Faza 32: read the session into a local; reading `token` after
+		// writing it made this effect run twice (two identical requests).
+		const session = getSessionCookieClientSide() ?? '';
+		token = session;
+		untrack(() => player.pause());
 		let alive = true;
-		fetchEbook(token, id)
+		fetchEbook(session, id)
 			.then((d) => alive && (detail = d))
 			.catch(() => alive && (failed = 'load_failed'));
 		return () => {
@@ -158,6 +164,7 @@
 			{:else if !detail || !file}
 				<p class="p-6 text-sm text-neutral-500">{t('player.loading')}</p>
 			{:else}
+				<svelte:boundary onerror={(error) => reportBoundaryError(error, `reader ${kind}`)}>
 				{#key `${fileId}|${kind}`}
 					{#if kind === 'epub'}
 						<EpubReader bind:this={reader} {url} {token} {settings} {start} {onlocation} ontoc={(x) => (toc = x)} onerror={(c) => (failed = c)} onselect={(s) => (selection = s)} {highlights} />
@@ -171,6 +178,8 @@
 						<p class="p-6 text-sm text-neutral-400">{t('ebooks.errors.not_readable')}</p>
 					{/if}
 				{/key}
+					{#snippet failed(_error, reset)}<ErrorFallback {reset} />{/snippet}
+				</svelte:boundary>
 				{#if kind !== 'comic'}
 					<button type="button" class="absolute top-1/2 left-1 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-black/40 text-neutral-200 hover:text-gold md:grid" aria-label={t('ebooks.previous_page')} onclick={() => reader?.prev()}><Icon name="chevron_left" class="size-6" /></button>
 					<button type="button" class="absolute top-1/2 right-1 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-black/40 text-neutral-200 hover:text-gold md:grid" aria-label={t('ebooks.next_page')} onclick={() => reader?.next()}><Icon name="chevron_right" class="size-6" /></button>

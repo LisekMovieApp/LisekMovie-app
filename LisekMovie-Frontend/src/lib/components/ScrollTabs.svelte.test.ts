@@ -54,4 +54,36 @@ describe('ScrollTabs', () => {
 		expect(screen.queryByTestId('scroll-right')).toBeNull();
 		expect(screen.getByTestId('scroll-left')).toBeTruthy();
 	});
+
+	it('a resize is measured in the next frame, not inside the observer (Faza 32)', async () => {
+		// Changing the arrows inside the ResizeObserver callback resized the
+		// strip again: "ResizeObserver loop completed with undelivered notifications".
+		let notify: () => void = () => {};
+		const RealObserver = globalThis.ResizeObserver;
+		globalThis.ResizeObserver = class {
+			constructor(cb: () => void) {
+				notify = cb;
+			}
+			observe() {}
+			disconnect() {}
+		} as unknown as typeof ResizeObserver;
+		const frames: FrameRequestCallback[] = [];
+		const raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => (frames.push(cb), frames.length));
+		try {
+			const { container } = render(ScrollTabs, { props: { children: items } });
+			const el = strip(container);
+			sized(el, 400, 1200);
+			notify();
+			notify();
+			flushSync();
+			expect(screen.queryByTestId('scroll-right')).toBeNull();
+			expect(frames).toHaveLength(1);
+			frames[0](0);
+			flushSync();
+			expect(screen.getByTestId('scroll-right')).toBeTruthy();
+		} finally {
+			raf.mockRestore();
+			globalThis.ResizeObserver = RealObserver;
+		}
+	});
 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { safeCall } from '$lib/util/dispose';
     import { onMount } from 'svelte';
     import { t } from '$lib/i18n';
     import { getSessionCookieClientSide } from '$lib/auth';
@@ -101,8 +102,8 @@
         };
         if (enabled) void register().then(() => { if (active) connect(); });
         return () => {
-            active = false; stop();
-            void registration?.getNotifications().then(items => items.filter(n => n.tag.startsWith('lisek-item-')).forEach(n => n.close()));
+            active = false; safeCall('notification socket', stop);
+            safeCall('notifications', () => registration?.getNotifications().then(items => items.filter(n => n.tag.startsWith('lisek-item-')).forEach(n => n.close())));
         };
     });
 </script>

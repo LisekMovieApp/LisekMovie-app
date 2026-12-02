@@ -44,6 +44,7 @@
   scale up inside the vertical padding the viewport keeps for them.
 -->
 <script lang="ts">
+	import { frameThrottle } from '$lib/util/frame';
 	import { t } from '$lib/i18n';
 	import { clampOffset, computeMaxOffset, pageOffset, revealOffset } from '$lib/carouselMath';
 	import { navGroup } from '$lib/spatial/spatial';
@@ -188,10 +189,15 @@
 	$effect(() => {
 		recomputeMaxOffset();
 		if (!viewportEl || !trackEl) return;
-		const observer = new ResizeObserver(() => recomputeMaxOffset());
+		// Faza 32: next frame, so a resize that moves the track does not loop.
+		const later = frameThrottle(recomputeMaxOffset);
+		const observer = new ResizeObserver(later.schedule);
 		observer.observe(viewportEl);
 		observer.observe(trackEl);
-		return () => observer.disconnect();
+		return () => {
+			observer.disconnect();
+			later.cancel();
+		};
 	});
 </script>
 

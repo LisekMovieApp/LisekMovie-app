@@ -5,7 +5,10 @@
 		"loading": "Loading…",
 		"retry": "Try again",
 		"load_failed": "The list could not be loaded.",
-		"request_timeout": "The server did not answer within 20 seconds. Check the connection and try again."
+		"request_timeout": "The server did not answer within 20 seconds. Check the connection and try again.",
+		"close": "Close",
+		"something_wrong": "Something went wrong.",
+		"navigation_stuck": "This page could not be opened. Try again – the page will be loaded afresh."
 	},
 	"setup": {
 		"wizard_title": "Welcome to LisekMovie",

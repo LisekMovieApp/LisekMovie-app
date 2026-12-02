@@ -28,6 +28,28 @@ def free_port():
         return s.getsockname()[1]
 
 
+def make_pdf(pages):
+    """A small valid PDF with `pages` pages of text (for the reader)."""
+    objs = ["<< /Type /Catalog /Pages 2 0 R >>", None, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    kids = []
+    for n in range(pages):
+        content = f"BT /F1 24 Tf 72 700 Td (Strona {n + 1}) Tj ET".encode()
+        objs.append(f"<< /Length {len(content)} >>\nstream\n{content.decode()}\nendstream")
+        objs.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents {len(objs)} 0 R /Resources << /Font << /F1 3 0 R >> >> >>")
+        kids.append(f"{len(objs)} 0 R")
+    objs[1] = f"<< /Type /Pages /Kids [{' '.join(kids)}] /Count {pages} >>"
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for i, body in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n{body}\nendobj\n".encode()
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
+    out += "".join(f"{o:010d} 00000 n \n" for o in offsets).encode()
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return bytes(out)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--server", required=True)
@@ -41,6 +63,9 @@ def main():
     ap.add_argument("--throttle-kbps", type=int, default=4000, help="browser download speed, 0 = unlimited")
     ap.add_argument("--book-seconds", type=int, default=900)
     ap.add_argument("--skips", type=int, default=4)
+    ap.add_argument("--scenario", choices=["audio", "ebook"], default="audio",
+                    help="audio: Faza 31 (play a book, browse); ebook: Faza 32 (open a PDF in the reader, leave after a moment)")
+    ap.add_argument("--leave-after-ms", type=int, default=2000)
     args = ap.parse_args()
 
     database = "lisek_p31_" + uuid.uuid4().hex[:12]
@@ -110,7 +135,10 @@ def main():
                     "admin_username": "admin", "admin_password": password, "ui_language": "en"})
             token = ok_json("/api/auth/login", "POST", {"username": "admin", "password": password, "client": "probe", "device": "probe", "device_id": "probe"})["token"]
             libs = {}
-            for name, kind, folder in (("Filmy", "movies", "movies"), ("Seriale", "tv_shows", "series"), ("Audiobooki", "audiobooks", "books")):
+            shelf = root / "ebooks"
+            shelf.mkdir()
+            (shelf / "Rowling - Harry Potter i Kamień Filozoficzny.pdf").write_bytes(make_pdf(12))
+            for name, kind, folder in (("Filmy", "movies", "movies"), ("Seriale", "tv_shows", "series"), ("Audiobooki", "audiobooks", "books"), ("E-booki", "ebooks", "ebooks")):
                 lib = ok_json("/api/admin/libraries", "POST", {"name": name, "library_type": kind, "root_paths": [str(root / folder)], "save_metadata_in_media_folder": False}, token)
                 scan(request, ok_json, token, lib["id"])
                 libs[name] = lib["id"]
@@ -148,7 +176,27 @@ def main():
                     now = time.time()
                     return sorted({f"{m} {urllib.parse.urlsplit(u).path} ({now - t:.1f}s)" for t, m, u in open_requests.values() if now - t >= older_than})
 
-                for title in ("Solaris", "Lalka"):
+                errors = []
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                if args.scenario == "ebook":
+                    book = ok_json(f"/api/ebooks/{libs['E-booki']}/books", token=token)[0]
+                    file_id = ok_json(f"/api/ebooks/books/{book['id']}", token=token)["files"][0]["id"]
+                    for i in range(args.rounds):
+                        page.goto(f"{web}/ebook/{book['id']}")
+                        page.get_by_role("link", name="Read").first.click()
+                        page.wait_for_url(f"**/read/{file_id}")
+                        page.wait_for_timeout(args.leave_after_ms + (i % 3) * 400)
+                        target = ["Seriale", "Filmy"][i % 2]
+                        start = time.time()
+                        page.locator("nav").get_by_role("link", name=target, exact=True).first.click()
+                        try:
+                            page.wait_for_url(f"**/library/{libs[target]}", timeout=5000)
+                            page.locator("main a[href^='/media/']").first.wait_for(timeout=8000)
+                            report["rounds"].append({"to": target, "ms": round((time.time() - start) * 1000)})
+                        except Exception:  # noqa: BLE001 - a stuck page is the finding
+                            report["stuck"].append({"round": i, "to": target, "url": page.url, "errors": errors[-3:], "open_requests": pending(1.0)})
+                    report["page_errors"] = sorted(set(errors))
+                for title in (("Solaris", "Lalka") if args.scenario == "audio" else ()):
                     page.goto(f"{web}/audiobook/{books[title]}")
                     page.get_by_role("button", name="Listen").click()
                     page.wait_for_timeout(2500)

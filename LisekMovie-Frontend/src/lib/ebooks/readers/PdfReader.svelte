@@ -8,12 +8,26 @@
 	import { onMount, tick } from 'svelte';
 	import { buildAuthHeader } from '$lib/auth';
 	import { BookLoadError, excerpt, fetchBook, type ReaderProps, type SearchHit, type TocEntry } from './types';
+	import { createCleanupStack, safeDispose } from '$lib/util/dispose';
 
 	let { url, token, settings, start, onlocation, ontoc, onerror }: ReaderProps = $props();
 
-	type Page = { getViewport(o: { scale: number }): { width: number; height: number }; render(o: object): { promise: Promise<void> }; getTextContent(): Promise<{ items: { str?: string }[] }> };
-	type Doc = { numPages: number; getPage(n: number): Promise<Page>; getOutline(): Promise<{ title: string; dest: unknown; items: unknown[] }[] | null>; getPageIndex(ref: unknown): Promise<number>; getDestination(name: string): Promise<unknown[] | null>; destroy(): Promise<void> };
+	// Faza 32: the shapes of pdf.js 6.5 as installed. A PDFDocumentProxy
+	// has no destroy() any more (cleanup() only frees caches): the loading
+	// task owns the worker and the document, and destroying it ends both.
+	// A render task is cancelled with cancel().
+	type RenderTask = { promise: Promise<void>; cancel?: () => void };
+	type Page = { getViewport(o: { scale: number }): { width: number; height: number }; render(o: object): RenderTask; getTextContent(): Promise<{ items: { str?: string }[] }> };
+	type Doc = { numPages: number; getPage(n: number): Promise<Page>; getOutline(): Promise<{ title: string; dest: unknown; items: unknown[] }[] | null>; getPageIndex(ref: unknown): Promise<number>; getDestination(name: string): Promise<unknown[] | null> };
+	type LoadingTask = { promise: Promise<unknown>; destroy?: () => Promise<void> };
 	let doc: Doc | null = null;
+	let task: LoadingTask | null = null;
+	/** False once the reader is gone: nothing loads or draws after that. */
+	let alive = true;
+	// Bookkeeping only, never rendered.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- not reactive state
+	const rendering = new Set<RenderTask>();
+	const cleanup = createCleanupStack();
 	let pages = $state(0);
 	let current = $state(1);
 	let host: HTMLDivElement;
@@ -31,8 +45,9 @@
 	}
 
 	async function draw(n: number, target: HTMLCanvasElement) {
-		if (!doc) return;
+		if (!doc || !alive) return;
 		const page = await doc.getPage(n);
+		if (!alive) return;
 		const base = page.getViewport({ scale: 1 });
 		const width = scroller?.clientWidth || window.innerWidth;
 		const height = scroller?.clientHeight || window.innerHeight;
@@ -44,7 +59,17 @@
 		target.style.width = `${viewport.width / ratio}px`;
 		target.style.height = `${viewport.height / ratio}px`;
 		const context = target.getContext('2d');
-		if (context) await page.render({ canvasContext: context, viewport, canvas: target }).promise;
+		if (!context) return;
+		const job = page.render({ canvasContext: context, viewport, canvas: target });
+		rendering.add(job);
+		try {
+			await job.promise;
+		} catch (error) {
+			// A render cancelled because the reader closed is not an error.
+			if (alive) throw error;
+		} finally {
+			rendering.delete(job);
+		}
 	}
 
 	async function show() {
@@ -59,7 +84,7 @@
 						if (e.isIntersecting) {
 							if (!drawn.has(n)) {
 								drawn.add(n);
-								void draw(n, e.target as HTMLCanvasElement);
+								void draw(n, e.target as HTMLCanvasElement).catch(() => undefined);
 							}
 							if (e.intersectionRatio > 0.3 && n !== current) {
 								current = n;
@@ -79,7 +104,6 @@
 	}
 
 	onMount(() => {
-		let alive = true;
 		(async () => {
 			try {
 				// Faza 31: our own fetch, then pdf.js reads the bytes. Handing
@@ -88,10 +112,16 @@
 				if (!alive) return;
 				const pdfjs = await import('pdfjs-dist');
 				const worker = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
-				pdfjs.GlobalWorkerOptions.workerSrc = worker;
-				const task = pdfjs.getDocument({ data: new Uint8Array(data), enableXfa: false });
-				doc = (await task.promise) as unknown as Doc;
+				// Left while pdf.js was loading: do not start the worker at all.
 				if (!alive) return;
+				pdfjs.GlobalWorkerOptions.workerSrc = worker;
+				const loading = pdfjs.getDocument({ data: new Uint8Array(data), enableXfa: false }) as unknown as LoadingTask;
+				task = loading;
+				const loaded = (await loading.promise) as Doc;
+				// A document that arrives after the reader closed is dropped
+				// (its loading task was already destroyed by the cleanup).
+				if (!alive) return;
+				doc = loaded;
 				pages = doc.numPages;
 				const wanted = start?.startsWith('page:') ? Number(start.slice(5)) : 1;
 				current = Math.min(Math.max(1, wanted || 1), pages);
@@ -111,16 +141,24 @@
 					}
 				};
 				await walk(outline, 0);
-				ontoc(toc);
+				if (alive) ontoc(toc);
 			} catch (error) {
 				if (alive) onerror(error instanceof BookLoadError ? error.code : 'bad_book');
 			}
 		})();
-		return () => {
-			alive = false;
-			observer?.disconnect();
-			void doc?.destroy();
-		};
+		cleanup.add('pdf.js loading task', () => {
+			const loading = task;
+			task = null;
+			doc = null;
+			safeDispose(loading, 'destroy');
+		});
+		cleanup.add('page renders', () => {
+			for (const job of rendering) safeDispose(job, 'cancel');
+			rendering.clear();
+		});
+		cleanup.add('page observer', () => observer?.disconnect());
+		cleanup.add('stop', () => (alive = false));
+		return () => cleanup.run();
 	});
 
 	let lastKey = '';
@@ -128,7 +166,9 @@
 		const key = `${settings.flow}|${settings.fit}`;
 		if (doc && key !== lastKey) {
 			lastKey = key;
-			void tick().then(show);
+			void tick()
+				.then(show)
+				.catch(() => undefined);
 		} else lastKey = key;
 	});
 

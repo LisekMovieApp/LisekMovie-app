@@ -13,6 +13,7 @@
 	import type { Snippet } from 'svelte';
 	import { t } from '$lib/i18n';
 	import Icon from './Icon.svelte';
+	import { frameThrottle } from '$lib/util/frame';
 
 	let {
 		children,
@@ -42,15 +43,20 @@
 	$effect(() => {
 		if (!scroller) return;
 		measure();
-		const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+		// Faza 32: the arrows that `measure` shows or hides change the strip's
+		// size; measuring inside the ResizeObserver callback looped ("ResizeObserver
+		// loop completed with undelivered notifications"). Next frame instead.
+		const later = frameThrottle(measure);
+		const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(later.schedule);
 		resize?.observe(scroller);
-		const items = typeof MutationObserver === 'undefined' ? null : new MutationObserver(measure);
+		const items = typeof MutationObserver === 'undefined' ? null : new MutationObserver(later.schedule);
 		items?.observe(scroller, { childList: true, subtree: true, characterData: true });
-		window.addEventListener('resize', measure);
+		window.addEventListener('resize', later.schedule);
 		return () => {
 			resize?.disconnect();
 			items?.disconnect();
-			window.removeEventListener('resize', measure);
+			window.removeEventListener('resize', later.schedule);
+			later.cancel();
 		};
 	});
 

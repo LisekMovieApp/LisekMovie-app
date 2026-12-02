@@ -63,6 +63,18 @@ export function describeError(error: unknown): { message: string; stack?: string
 	}
 }
 
+/** Faza 32: a stack of at most 20 lines / 3000 characters is enough to find the place. */
+export function trimStack(stack: string | undefined): string | undefined {
+	if (!stack) return stack;
+	return stack.split('\n').slice(0, 20).join('\n').slice(0, 3000);
+}
+
+/** An error a <svelte:boundary> caught (the component shows its fallback). */
+export function reportBoundaryError(error: unknown, where: string): void {
+	const { message, stack } = describeError(error);
+	reportClientError({ level: 'error', kind: 'boundary', message: `${message} (${where})`, stack });
+}
+
 export function reportClientError(report: ClientReport, fetchImpl: typeof fetch = fetch): void {
 	try {
 		if (!report.message.trim() || !shouldSend(report)) return;
@@ -75,7 +87,7 @@ export function reportClientError(report: ClientReport, fetchImpl: typeof fetch 
 		const body: ClientReport = {
 			...report,
 			message: report.message.slice(0, 2000),
-			stack: report.stack?.slice(0, 8000),
+			stack: trimStack(report.stack),
 			url: report.url ?? (typeof location !== 'undefined' ? location.href : undefined)
 		};
 		void fetchImpl(CLIENT_LOG_ENDPOINT, {

@@ -4,6 +4,9 @@
 	import Navbar from '$lib/components/Navbar.svelte';
 	import Toaster from '$lib/components/Toaster.svelte';
 	import PlayerBar from '$lib/player/PlayerBar.svelte';
+	import NavigationGuard from '$lib/navigation/NavigationGuard.svelte';
+	import ErrorFallback from '$lib/navigation/ErrorFallback.svelte';
+	import { reportBoundaryError } from '$lib/logs/clientLog';
 	import { player } from '$lib/player/player.svelte';
 	import { page } from '$app/state';
 	import { setLocale } from '$lib/i18n';
@@ -76,6 +79,15 @@
 {/if}
 {@render children()}
 {#if data.user && !data.user.must_change_password && !watching}
-	<PlayerBar />
+	<!-- Faza 32: a failing bar must not take the page (or the router) with it. -->
+	<svelte:boundary onerror={(error) => reportBoundaryError(error, 'PlayerBar')}>
+		<PlayerBar />
+		{#snippet failed(_error, reset)}
+			<div class="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-base/95"><ErrorFallback {reset} /></div>
+		{/snippet}
+	</svelte:boundary>
+{/if}
+{#if data.user}
+	<NavigationGuard />
 {/if}
 <Toaster />

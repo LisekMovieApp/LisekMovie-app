@@ -6,6 +6,7 @@
   switches channels in place; leaving stops the stream on the server.
 -->
 <script lang="ts">
+	import { safeCall, safeDispose } from '$lib/util/dispose';
 	import Hls from 'hls.js';
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
@@ -92,11 +93,15 @@
 	}
 
 	function teardown() {
-		hls?.destroy();
+		// Faza 32: never throws (it also runs while the router leaves the page).
+		safeDispose(hls, 'destroy');
 		hls = null;
-		if (video) {
-			video.removeAttribute('src');
-			video.load();
+		const element = video;
+		if (element) {
+			safeCall('video unload', () => {
+				element.removeAttribute('src');
+				element.load();
+			});
 		}
 		if (session) void stopLive(token, session.session_id, true);
 		session = null;

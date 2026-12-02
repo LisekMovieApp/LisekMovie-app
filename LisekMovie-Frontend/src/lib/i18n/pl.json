@@ -5,7 +5,10 @@
 		"loading": "Ładowanie…",
 		"retry": "Spróbuj ponownie",
 		"load_failed": "Nie udało się wczytać listy.",
-		"request_timeout": "Serwer nie odpowiedział w ciągu 20 sekund. Sprawdź połączenie i spróbuj ponownie."
+		"request_timeout": "Serwer nie odpowiedział w ciągu 20 sekund. Sprawdź połączenie i spróbuj ponownie.",
+		"close": "Zamknij",
+		"something_wrong": "Coś poszło nie tak.",
+		"navigation_stuck": "Nie udało się otworzyć tej strony. Spróbuj ponownie – strona zostanie wczytana od nowa."
 	},
 	"setup": {
 		"wizard_title": "Witaj w LisekMovie",

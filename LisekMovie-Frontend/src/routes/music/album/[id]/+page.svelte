@@ -21,11 +21,14 @@
 
 	$effect(() => {
 		const id = page.params.id ?? '';
-		token = getSessionCookieClientSide() ?? '';
+		// Faza 32: read the session into a local; reading `token` after
+		// writing it made this effect run twice (two identical requests).
+		const session = getSessionCookieClientSide() ?? '';
+		token = session;
 		let alive = true;
 		detail = null;
 		failed = false;
-		fetchAlbum(token, id)
+		fetchAlbum(session, id)
 			.then((d) => alive && (detail = d))
 			.catch(() => alive && (failed = true));
 		return () => {

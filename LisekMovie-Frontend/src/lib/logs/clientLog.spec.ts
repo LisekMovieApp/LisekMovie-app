@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	CLIENT_LOG_ENDPOINT,
 	describeError,
+	trimStack,
 	installErrorReporting,
 	reportClientError,
 	resetClientLog,
@@ -80,5 +81,16 @@ describe('browser error reports', () => {
 		stop();
 		target.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: 'later' }));
 		expect(fetchMock).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe('stacks sent to the server (Faza 32)', () => {
+	it('keep at most 20 lines and 3000 characters', () => {
+		const long = Array.from({ length: 80 }, (_, i) => `    at frame${i} (http://x/_app/immutable/chunks/a.js:1:${i})`).join('\n');
+		const trimmed = trimStack(long) ?? '';
+		expect(trimmed.split('\n')).toHaveLength(20);
+		expect(trimmed.length).toBeLessThanOrEqual(3000);
+		expect(trimStack('x'.repeat(9000))).toHaveLength(3000);
+		expect(trimStack(undefined)).toBeUndefined();
 	});
 });

@@ -29,6 +29,7 @@
   resumes showing any scan that is still running.
 -->
 <script lang="ts">
+	import { safeDispose } from '$lib/util/dispose';
 	import { onDestroy, onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
@@ -105,7 +106,7 @@
 	});
 
 	onDestroy(() => {
-		for (const watch of Object.values(watches)) watch.stop();
+		for (const watch of Object.values(watches)) safeDispose(watch, 'stop');
 	});
 
 	function follow(token: string, job: ScanJob) {
