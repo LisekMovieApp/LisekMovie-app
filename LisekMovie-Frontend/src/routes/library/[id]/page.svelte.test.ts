@@ -138,9 +138,9 @@ describe('/library/[id] page', () => {
 
 		render(LibraryPage);
 
-		await waitFor(() => expect(fetchLibraryRecent).toHaveBeenCalledWith('test-token', 'lib-a'));
-		expect(fetchLibraryRecommended).toHaveBeenCalledWith('test-token', 'lib-a');
-		expect(fetchLibraryPopular).toHaveBeenCalledWith('test-token', 'lib-a');
+		await waitFor(() => expect(fetchLibraryRecent).toHaveBeenCalledWith('test-token', 'lib-a', expect.any(AbortSignal)));
+		expect(fetchLibraryRecommended).toHaveBeenCalledWith('test-token', 'lib-a', expect.any(AbortSignal));
+		expect(fetchLibraryPopular).toHaveBeenCalledWith('test-token', 'lib-a', expect.any(AbortSignal));
 		expect(await screen.findByRole('heading', { level: 1, name: 'Filmy' })).toBeTruthy();
 	});
 
@@ -166,7 +166,7 @@ describe('/library/[id] page', () => {
 			mockParams.id = 'lib-b';
 		});
 
-		expect(fetchLibraryRecent).toHaveBeenCalledWith('test-token', 'lib-b');
+		expect(fetchLibraryRecent).toHaveBeenCalledWith('test-token', 'lib-b', expect.any(AbortSignal));
 		// The core assertion: Filmy's title is gone from the DOM the
 		// instant the id changed — BEFORE lib-b's request has resolved at
 		// all. A page that only changed the URL without re-fetching, or

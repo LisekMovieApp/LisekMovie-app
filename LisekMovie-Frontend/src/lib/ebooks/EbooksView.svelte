@@ -3,6 +3,7 @@
   filters (in progress, unread, read), sorting and search.
 -->
 <script lang="ts">
+	import ListError from '$lib/components/ListError.svelte';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
 	import Icon from '$lib/components/Icon.svelte';
@@ -13,7 +14,8 @@
 	let { libraryId, name, subtitle = null, token }: { libraryId: string; name: string; subtitle?: string | null; token: string } = $props();
 
 	let books = $state<Ebook[] | null>(null);
-	let failed = $state(false);
+	let failed = $state<unknown>(null);
+	let attempt = $state(0);
 	let filter = $state<EbookFilter>('all');
 	let sort = $state<EbookSort>('title');
 	let group = $state<'none' | 'author' | 'series'>('none');
@@ -24,11 +26,12 @@
 
 	$effect(() => {
 		const [id, f, s, text] = [libraryId, filter, sort, search];
+		void attempt;
 		let alive = true;
-		failed = false;
+		failed = null;
 		fetchEbooks(token, id, f, s, text)
 			.then((r) => alive && (books = r))
-			.catch(() => alive && (failed = true));
+			.catch((error) => alive && (failed = error ?? true));
 		return () => {
 			alive = false;
 		};
@@ -75,7 +78,7 @@
 
 	<div class="mt-6">
 		{#if failed}
-			<p class="text-sm text-red-400" role="alert">{t('ebooks.load_failed')}</p>
+			<ListError error={failed} message={t('ebooks.load_failed')} onretry={() => attempt++} />
 		{:else if books === null}
 			<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6" aria-busy="true">
 				{#each { length: 12 } as _, i (i)}<div class="aspect-[2/3] animate-pulse rounded-lg bg-surface"></div>{/each}

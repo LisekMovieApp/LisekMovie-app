@@ -180,6 +180,11 @@ class Player {
 		this.failed = false;
 		this.#startOffset = item.native ? 0 : start;
 		this.time = start;
+		// Faza 31: a paused element (a restored queue) only reads the
+		// header; it downloads when it plays. The other element lets go of
+		// a next item that is no longer next.
+		el.preload = autoplay ? 'auto' : 'metadata';
+		this.#dropPreload();
 		el.src = this.#url(item, start);
 		el.playbackRate = this.mode === 'book' ? this.speed : 1;
 		if (item.native && start > 0) {
@@ -189,7 +194,6 @@ class Player {
 			};
 			el.addEventListener('loadedmetadata', seek);
 		}
-		this.#preloadedKey = null;
 		if (autoplay) void el.play().catch(() => (this.playing = false));
 		this.#session();
 		this.#persist();
@@ -231,10 +235,35 @@ class Player {
 		const item = this.items[this.order[next]];
 		if (!item || this.#preloadedKey === item.key) return;
 		const other = this.#audios[1 - this.#active];
+		other.preload = 'auto';
 		other.src = this.#url(item, 0);
 		other.playbackRate = this.mode === 'book' ? this.speed : 1;
 		other.load();
 		this.#preloadedKey = item.key;
+	}
+
+	/**
+	 * Faza 31: an element that is not going to play next gives its download
+	 * back. `removeAttribute('src')` alone keeps the old resource (and its
+	 * connection) until the element is garbage; `load()` ends it. A
+	 * finished part, a skipped preload and a cleared queue all go this way,
+	 * so the bar never holds more than the playing file and the next one.
+	 */
+	#release(el: HTMLAudioElement | undefined) {
+		if (!el || !el.getAttribute('src')) return;
+		el.removeAttribute('src');
+		el.load();
+	}
+
+	#dropPreload() {
+		if (this.#audios.length < 2) return;
+		this.#release(this.#audios[1 - this.#active]);
+		this.#preloadedKey = null;
+	}
+
+	/** For tests: what the two elements are loading. */
+	get loadingSources(): string[] {
+		return this.#audios.map((el) => el.getAttribute('src') ?? '').filter(Boolean);
 	}
 
 	#ended() {
@@ -250,8 +279,9 @@ class Player {
 		const item = this.items[this.order[next]];
 		this.at = next;
 		if (this.#preloadedKey === item.key) {
-			this.#el().removeAttribute('src');
+			const finished = this.#el();
 			this.#active = 1 - this.#active;
+			this.#release(finished);
 			this.#startOffset = 0;
 			this.time = 0;
 			this.#preloadedKey = null;
@@ -285,7 +315,7 @@ class Player {
 		this.items = [...this.items, ...tracks.map(fromTrack)];
 		const added = tracks.map((_, i) => base + i);
 		this.order = next ? [...this.order.slice(0, this.at + 1), ...added, ...this.order.slice(this.at + 1)] : [...this.order, ...added];
-		this.#preloadedKey = null;
+		this.#dropPreload();
 		this.#persist();
 	}
 
@@ -300,14 +330,14 @@ class Player {
 		}
 		this.order = this.order.filter((_, i) => i !== at);
 		if (at < this.at) this.at -= 1;
-		this.#preloadedKey = null;
+		this.#dropPreload();
 		this.#persist();
 	}
 
 	move(from: number, to: number) {
 		this.order = moveItem(this.order, from, to);
 		this.at = followMove(this.at, from, to);
-		this.#preloadedKey = null;
+		this.#dropPreload();
 		this.#persist();
 	}
 
@@ -323,7 +353,7 @@ class Player {
 		const current = this.index;
 		this.order = this.shuffle ? shuffledOrder(this.items.length, current) : [...this.items.keys()];
 		this.at = this.order.indexOf(current);
-		this.#preloadedKey = null;
+		this.#dropPreload();
 		this.#persist();
 	}
 
@@ -342,6 +372,7 @@ class Player {
 		if (!this.current) return;
 		const el = this.#el();
 		if (!el?.getAttribute('src')) return this.#load(this.time, true);
+		el.preload = 'auto';
 		if (el.paused) void el.play().catch(() => (this.playing = false));
 		else el.pause();
 	}

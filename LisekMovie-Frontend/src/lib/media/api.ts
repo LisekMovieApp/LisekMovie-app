@@ -5,6 +5,7 @@
 // View. See `lisek-server/src/media.rs` for the exact response shapes both
 // mirror — both endpoints return the same `MediaItemResponse` shape.
 
+import { timedFetch } from '$lib/net/timeout';
 import { buildAuthHeader } from '$lib/auth';
 
 export interface MediaItem {
@@ -141,6 +142,8 @@ export interface FetchLibraryItemsOptions {
 	/** Faza 6: show the films of each collection (two or more here) as
 	 * one `'collection'` card. Ignored by the backend with a letter. */
 	groupCollections?: boolean;
+	/** Faza 31: aborts the request (a newer navigation). */
+	signal?: AbortSignal;
 }
 
 export interface LibraryItems {
@@ -180,14 +183,15 @@ export async function fetchLibraryItems(
 	const query = params.toString();
 	const url = `/api/libraries/${encodeURIComponent(libraryId)}/items${query ? `?${query}` : ''}`;
 
-	const response = await fetch(url, { headers: buildAuthHeader(token) });
-	if (response.status === 404) {
-		throw new LibraryNotFoundError();
-	}
-	if (!response.ok) {
-		throw new Error(`GET ${url} failed with status ${response.status}`);
-	}
-	return (await response.json()) as LibraryItems;
+	return timedFetch(url, { headers: buildAuthHeader(token), signal: options.signal }, async (response) => {
+		if (response.status === 404) {
+			throw new LibraryNotFoundError();
+		}
+		if (!response.ok) {
+			throw new Error(`GET ${url} failed with status ${response.status}`);
+		}
+		return (await response.json()) as LibraryItems;
+	});
 }
 
 /** Faza 12: where a letter's first title sits in the unfiltered grid
@@ -204,17 +208,18 @@ export interface LibraryLetter {
 export async function fetchLibraryLetters(
 	token: string,
 	libraryId: string,
-	options: { sort?: LibrarySort; groupCollections?: boolean } = {}
+	options: { sort?: LibrarySort; groupCollections?: boolean; signal?: AbortSignal } = {}
 ): Promise<LibraryLetter[]> {
 	const params = new URLSearchParams();
 	if (options.sort !== undefined) params.set('sort', options.sort);
 	if (options.groupCollections) params.set('group_collections', 'true');
 	const query = params.toString();
 	const url = `/api/libraries/${encodeURIComponent(libraryId)}/letters${query ? `?${query}` : ''}`;
-	const response = await fetch(url, { headers: buildAuthHeader(token) });
-	if (response.status === 404) throw new LibraryNotFoundError();
-	if (!response.ok) throw new Error(`GET ${url} failed with status ${response.status}`);
-	return ((await response.json()) as { letters: LibraryLetter[] }).letters;
+	return timedFetch(url, { headers: buildAuthHeader(token), signal: options.signal }, async (response) => {
+		if (response.status === 404) throw new LibraryNotFoundError();
+		if (!response.ok) throw new Error(`GET ${url} failed with status ${response.status}`);
+		return ((await response.json()) as { letters: LibraryLetter[] }).letters;
+	});
 }
 
 /** One library's "Ostatnio dodane"/"Polecane dla Ciebie"/"Popularne teraz"
@@ -229,23 +234,25 @@ export interface LibraryRowItems {
 async function fetchLibraryRow(
 	token: string,
 	libraryId: string,
-	segment: 'recent' | 'recommended' | 'popular' | 'collections'
+	segment: 'recent' | 'recommended' | 'popular' | 'collections',
+	signal?: AbortSignal
 ): Promise<LibraryRowItems> {
 	const url = `/api/libraries/${encodeURIComponent(libraryId)}/${segment}`;
-	const response = await fetch(url, { headers: buildAuthHeader(token) });
-	if (response.status === 404) {
-		throw new LibraryNotFoundError();
-	}
-	if (!response.ok) {
-		throw new Error(`GET ${url} failed with status ${response.status}`);
-	}
-	return (await response.json()) as LibraryRowItems;
+	return timedFetch(url, { headers: buildAuthHeader(token), signal }, async (response) => {
+		if (response.status === 404) {
+			throw new LibraryNotFoundError();
+		}
+		if (!response.ok) {
+			throw new Error(`GET ${url} failed with status ${response.status}`);
+		}
+		return (await response.json()) as LibraryRowItems;
+	});
 }
 
 /** `/library/[id]`'s "Ostatnio dodane" row — the home feed's own
  * `list_recently_added` logic, scoped to this library (Runda 10). */
-export function fetchLibraryRecent(token: string, libraryId: string): Promise<LibraryRowItems> {
-	return fetchLibraryRow(token, libraryId, 'recent');
+export function fetchLibraryRecent(token: string, libraryId: string, signal?: AbortSignal): Promise<LibraryRowItems> {
+	return fetchLibraryRow(token, libraryId, 'recent', signal);
 }
 
 /** `/library/[id]`'s "Polecane dla Ciebie" row — the home feed's own
@@ -253,24 +260,26 @@ export function fetchLibraryRecent(token: string, libraryId: string): Promise<Li
  * in another library's items. */
 export function fetchLibraryRecommended(
 	token: string,
-	libraryId: string
+	libraryId: string,
+	signal?: AbortSignal
 ): Promise<LibraryRowItems> {
-	return fetchLibraryRow(token, libraryId, 'recommended');
+	return fetchLibraryRow(token, libraryId, 'recommended', signal);
 }
 
 /** `/library/[id]`'s "Popularne teraz" row — the home feed's own
  * `list_popular` logic, scoped to this library (Runda 10). */
-export function fetchLibraryPopular(token: string, libraryId: string): Promise<LibraryRowItems> {
-	return fetchLibraryRow(token, libraryId, 'popular');
+export function fetchLibraryPopular(token: string, libraryId: string, signal?: AbortSignal): Promise<LibraryRowItems> {
+	return fetchLibraryRow(token, libraryId, 'popular', signal);
 }
 
 /** `/library/[id]`'s "Kolekcje" row (Faza 6): collections with two or
  * more films in this library, as `'collection'` cards. */
 export function fetchLibraryCollections(
 	token: string,
-	libraryId: string
+	libraryId: string,
+	signal?: AbortSignal
 ): Promise<LibraryRowItems> {
-	return fetchLibraryRow(token, libraryId, 'collections');
+	return fetchLibraryRow(token, libraryId, 'collections', signal);
 }
 
 /** One collection ("box set") with its films in release order — mirrors

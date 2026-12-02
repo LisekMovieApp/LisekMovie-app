@@ -77,6 +77,7 @@
 	import PosterCard from './PosterCard.svelte';
 	import AlphaPicker from './AlphaPicker.svelte';
 	import Icon from './Icon.svelte';
+	import ListError from './ListError.svelte';
 
 	interface Props {
 		libraryId: string;
@@ -108,6 +109,8 @@
 	let total = $state<number | null>(null);
 	let pageSize = $state(100);
 	let error = $state(false);
+	/** Faza 31: why the page did not load (a timeout reads differently). */
+	let failure = $state<unknown>(null);
 
 	/** The alpha picker's jump table and the letter it highlights. */
 	let letters = $state<LibraryLetter[]>([]);
@@ -122,7 +125,11 @@
 
 	async function loadPage(id: string, p: number, s: LibrarySort, mySeq: number) {
 		const sessionToken = getSessionCookieClientSide();
-		if (!sessionToken) return;
+		if (!sessionToken) {
+			error = true;
+			items = [];
+			return;
+		}
 		token = sessionToken;
 
 		try {
@@ -142,6 +149,7 @@
 			if (err instanceof LibraryNotFoundError) {
 				onNotFound?.();
 			}
+			failure = err;
 			error = true;
 			items = [];
 		}
@@ -183,6 +191,7 @@
 		if (next < 1) return;
 		pageNum = next;
 		items = null;
+		error = false;
 		const mySeq = ++loadSeq;
 		loadPage(libraryId, next, sort, mySeq);
 	}
@@ -297,7 +306,7 @@
 	</h2>
 
 	{#if error}
-		<p class="text-sm text-red-400">{t('library.items_failed')}</p>
+		<ListError error={failure} message={t('library.items_failed')} onretry={() => goToPage(pageNum)} />
 	{:else if total === null}
 		<div class="grid gap-x-3 gap-y-5 {columns}">
 			{#each { length: 12 } as _, i (i)}

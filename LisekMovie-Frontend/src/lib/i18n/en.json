@@ -2,7 +2,10 @@
 	"common": {
 		"next": "Next",
 		"back": "Back",
-		"loading": "Loading…"
+		"loading": "Loading…",
+		"retry": "Try again",
+		"load_failed": "The list could not be loaded.",
+		"request_timeout": "The server did not answer within 20 seconds. Check the connection and try again."
 	},
 	"setup": {
 		"wizard_title": "Welcome to LisekMovie",
@@ -2408,8 +2411,11 @@
 			"bad_book": "The file is damaged or in an unsupported format.",
 			"converter_missing": "The server lacks a tool to convert this format. Download the original.",
 			"not_readable": "This format cannot be read in the browser. Download the original.",
-			"no_pages": "This comic has no pages."
-		}
+			"no_pages": "This comic has no pages.",
+			"page_failed": "Page {n} could not be loaded.",
+			"file_too_large": "The file is too large to read in the browser. Download the original."
+		},
+		"retry": "Try again"
 	},
 	"dialog": {
 		"close": "Close",

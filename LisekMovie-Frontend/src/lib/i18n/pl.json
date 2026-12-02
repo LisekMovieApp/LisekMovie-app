@@ -2,7 +2,10 @@
 	"common": {
 		"next": "Dalej",
 		"back": "Wstecz",
-		"loading": "Ładowanie…"
+		"loading": "Ładowanie…",
+		"retry": "Spróbuj ponownie",
+		"load_failed": "Nie udało się wczytać listy.",
+		"request_timeout": "Serwer nie odpowiedział w ciągu 20 sekund. Sprawdź połączenie i spróbuj ponownie."
 	},
 	"setup": {
 		"wizard_title": "Witaj w LisekMovie",
@@ -2408,8 +2411,11 @@
 			"bad_book": "Plik jest uszkodzony albo ma nieobsługiwany format.",
 			"converter_missing": "Na serwerze brakuje narzędzia do konwersji tego formatu. Pobierz oryginał.",
 			"not_readable": "Tego formatu nie da się czytać w przeglądarce. Pobierz oryginał.",
-			"no_pages": "Ten komiks nie ma stron."
-		}
+			"no_pages": "Ten komiks nie ma stron.",
+			"page_failed": "Nie udało się wczytać strony {n}.",
+			"file_too_large": "Plik jest za duży, żeby go czytać w przeglądarce. Pobierz oryginał."
+		},
+		"retry": "Spróbuj ponownie"
 	},
 	"dialog": {
 		"close": "Zamknij",

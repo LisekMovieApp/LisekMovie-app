@@ -313,6 +313,19 @@ def check_music_audiobooks_ebooks(request, ok_json, sql, token, other_token, roo
         assert mobi["reader"] == "convert"
         assert request(f"/api/ebooks/files/{mobi['id']}/epub?token={token}")[0] in (200, 422, 501)
         assert request(f"/api/ebooks/files/{mobi['id']}/download?token={token}")[0] == 200, "tier 3: always downloadable"
+        # Faza 31: the reader files are shown (inline), only "Pobierz" saves.
+        pdf_id = detail["files"][1]["id"]
+        for fid, ctype in ((epub_id, "application/epub+zip"), (pdf_id, "application/pdf"), (fb2["id"], "text/html"), (html["id"], "text/html"), (txt["id"], "text/plain")):
+            status, _, headers = request(f"/api/ebooks/files/{fid}/content?token={token}")
+            assert status == 200 and headers["Content-Type"].startswith(ctype), (fid, status, headers)
+            assert headers["Content-Disposition"].startswith("inline;"), (ctype, headers)
+            assert headers["X-Content-Type-Options"] == "nosniff", (ctype, headers)
+            policy = headers["Content-Security-Policy"]
+            assert ("sandbox" not in policy) if ctype == "application/pdf" else ("sandbox" in policy), (ctype, policy)
+            status, _, headers = request(f"/api/ebooks/files/{fid}/download?token={token}")
+            assert status == 200 and headers["Content-Disposition"].startswith("attachment;") and "sandbox" in headers["Content-Security-Policy"], headers
+        status, _, headers = request(f"/api/ebooks/files/{comic['id']}/page/0?token={token}")
+        assert status == 200 and headers["Content-Type"] == "image/png" and "Content-Disposition" not in headers, headers
         bomb = next((b for t, b in listed.items() if t == "bomba"), None)
         if bomb:
             bfile = ok_json(f"/api/ebooks/books/{bomb['id']}", token=token)["files"][0]

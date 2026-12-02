@@ -3,6 +3,7 @@
   the video), artist chips to filter, sorting by the concert date or year.
 -->
 <script lang="ts">
+	import ListError from '$lib/components/ListError.svelte';
 	import { resolve } from '$app/paths';
 	import { getLocale, t } from '$lib/i18n';
 	import { imageUrl } from '$lib/media/api';
@@ -12,18 +13,20 @@
 	let { libraryId, name, subtitle = null, token }: { libraryId: string; name: string; subtitle?: string | null; token: string } = $props();
 
 	let list = $state<ConcertList | null>(null);
-	let failed = $state(false);
+	let failed = $state<unknown>(null);
+	let attempt = $state(0);
 	let artist = $state<string | null>(null);
 	let sort = $state<ConcertSort>('date_desc');
 	let broken = $state<Record<string, number>>({});
 
 	$effect(() => {
 		const [id, who, order] = [libraryId, artist, sort];
+		void attempt;
 		let alive = true;
-		failed = false;
+		failed = null;
 		fetchConcerts(token, id, who, order)
 			.then((data) => alive && (list = data))
-			.catch(() => alive && (failed = true));
+			.catch((error) => alive && (failed = error ?? true));
 		return () => {
 			alive = false;
 		};
@@ -50,7 +53,7 @@
 	</div>
 
 	{#if failed}
-		<p class="mt-6 text-sm text-red-400">{t('concerts.load_failed')}</p>
+		<div class="mt-6"><ListError error={failed} message={t('concerts.load_failed')} onretry={() => attempt++} /></div>
 	{:else if list === null}
 		<div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
 			{#each { length: 6 } as _, i (i)}<div class="aspect-video animate-pulse rounded-lg bg-surface"></div>{/each}

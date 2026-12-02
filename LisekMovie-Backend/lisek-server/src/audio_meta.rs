@@ -238,8 +238,36 @@ pub fn browser_native(path: &Path, codec: Option<&str>) -> bool {
     }
 }
 
+/// How a served file is meant to be shown (Faza 31). The reader endpoints
+/// say `inline` and the "Pobierz" button `attachment`: before this the
+/// reader files had no `Content-Disposition` at all and every response
+/// carried `CSP: sandbox`, which Firefox answers by saving a PDF instead
+/// of showing it whenever the file itself is opened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Disposition<'a> {
+    /// Nothing said (audio streams).
+    Unset,
+    /// Shown in the browser / the reader, under this file name.
+    Inline(&'a str),
+    /// Saved as this file name.
+    Attachment(&'a str),
+}
+
+/// The `Content-Security-Policy` of a file served as it is: a sandbox (no
+/// scripts, no plugins, nothing loaded) for everything except a PDF shown
+/// inline. Firefox's PDF viewer does not run in a sandboxed document and
+/// falls back to a download, so an inline PDF only may not be framed by
+/// other sites; `nosniff` and the exact type keep it from ever being HTML.
+pub fn file_policy(content_type: &str, disposition: Disposition<'_>) -> &'static str {
+    if content_type == "application/pdf" && matches!(disposition, Disposition::Inline(_)) {
+        "frame-ancestors 'self'"
+    } else {
+        "sandbox; default-src 'none'"
+    }
+}
+
 /// Serves a file as it is, with byte ranges (seeking).
-pub async fn serve_file(path: &Path, headers: &HeaderMap, content_type: &str, disposition: Option<&str>) -> Response {
+pub async fn serve_file(path: &Path, headers: &HeaderMap, content_type: &str, disposition: Disposition<'_>) -> Response {
     let Ok(mut file) = tokio::fs::File::open(path).await else {
         return (StatusCode::NOT_FOUND, axum::Json(serde_json::json!({ "error_code": "file_unavailable" }))).into_response();
     };
@@ -265,24 +293,35 @@ pub async fn serve_file(path: &Path, headers: &HeaderMap, content_type: &str, di
         .header(header::ACCEPT_RANGES, "bytes")
         .header(header::CACHE_CONTROL, "private, max-age=600")
         .header("X-Content-Type-Options", "nosniff")
-        .header("Content-Security-Policy", "sandbox; default-src 'none'");
+        .header("Content-Security-Policy", file_policy(content_type, disposition));
     if let Some(range) = range {
         builder = builder.header(header::CONTENT_RANGE, format!("bytes {}-{}/{length}", range.start, range.end));
     }
-    if let Some(name) = disposition {
-        builder = builder.header(header::CONTENT_DISPOSITION, attachment(name));
+    match disposition {
+        Disposition::Unset => {}
+        Disposition::Inline(name) => builder = builder.header(header::CONTENT_DISPOSITION, inline(name)),
+        Disposition::Attachment(name) => builder = builder.header(header::CONTENT_DISPOSITION, attachment(name)),
     }
     builder.body(Body::from_stream(ReaderStream::new(file.take(count)))).expect("static response headers")
 }
 
 /// `attachment; filename*=UTF-8''...` with the name percent-encoded.
 pub fn attachment(name: &str) -> String {
+    disposition_value("attachment", name)
+}
+
+/// `inline; filename*=UTF-8''...`: shown, not saved (Faza 31).
+pub fn inline(name: &str) -> String {
+    disposition_value("inline", name)
+}
+
+fn disposition_value(kind: &str, name: &str) -> String {
     let ascii: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || ".-_ ".contains(c) { c } else { '_' }).collect();
     let encoded: String = name
         .bytes()
         .map(|b| if b.is_ascii_alphanumeric() || b"-._".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
         .collect();
-    format!("attachment; filename=\"{ascii}\"; filename*=UTF-8''{encoded}")
+    format!("{kind}; filename=\"{ascii}\"; filename*=UTF-8''{encoded}")
 }
 
 /// Plays a file a browser cannot decode: ffmpeg converts it to MP3
@@ -394,5 +433,33 @@ mod tests {
         assert!(!browser_native(Path::new("a.ape"), None));
         assert_eq!(image_type(&[0x89, b'P', b'N', b'G', 0]), "image/png");
         assert_eq!(attachment("Żółw.epub"), "attachment; filename=\"___w.epub\"; filename*=UTF-8''%C5%BB%C3%B3%C5%82w.epub");
+        assert_eq!(inline("Lalka.pdf"), "inline; filename=\"Lalka.pdf\"; filename*=UTF-8''Lalka.pdf");
+    }
+
+    #[test]
+    fn only_an_inline_pdf_leaves_the_sandbox() {
+        assert_eq!(file_policy("application/pdf", Disposition::Inline("a.pdf")), "frame-ancestors 'self'");
+        assert!(file_policy("application/pdf", Disposition::Attachment("a.pdf")).starts_with("sandbox"));
+        assert!(file_policy("application/epub+zip", Disposition::Inline("a.epub")).starts_with("sandbox"));
+        assert!(file_policy("audio/mpeg", Disposition::Unset).starts_with("sandbox"));
+    }
+
+    #[tokio::test]
+    async fn served_files_say_inline_or_attachment() {
+        let dir = std::env::temp_dir().join(format!("lisek-disp-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("Lalka.pdf");
+        std::fs::write(&path, b"%PDF-1.4\n%%EOF\n").unwrap();
+        let shown = serve_file(&path, &HeaderMap::new(), "application/pdf", Disposition::Inline("Lalka.pdf")).await;
+        assert_eq!(shown.status(), StatusCode::OK);
+        assert_eq!(shown.headers()[header::CONTENT_TYPE], "application/pdf");
+        assert!(shown.headers()[header::CONTENT_DISPOSITION].to_str().unwrap().starts_with("inline;"));
+        assert_eq!(shown.headers()["x-content-type-options"], "nosniff");
+        let saved = serve_file(&path, &HeaderMap::new(), "application/octet-stream", Disposition::Attachment("Lalka.pdf")).await;
+        assert!(saved.headers()[header::CONTENT_DISPOSITION].to_str().unwrap().starts_with("attachment;"));
+        assert!(saved.headers()["content-security-policy"].to_str().unwrap().starts_with("sandbox"));
+        let audio = serve_file(&path, &HeaderMap::new(), "audio/mpeg", Disposition::Unset).await;
+        assert!(!audio.headers().contains_key(header::CONTENT_DISPOSITION));
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

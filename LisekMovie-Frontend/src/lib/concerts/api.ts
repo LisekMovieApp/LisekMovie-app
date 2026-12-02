@@ -2,6 +2,7 @@
  * Faza 28 — concerts: video files with an artist, tour, venue and date,
  * shown as 16:9 cards with an artist filter and a set list.
  */
+import { timedFetch } from '$lib/net/timeout';
 import { buildAuthHeader } from '$lib/auth';
 import type { components } from '$lib/api/schema';
 import { assertOk } from '$lib/admin/api';
@@ -16,9 +17,10 @@ export const CONCERT_SORTS = ['date_desc', 'date_asc', 'artist', 'title', 'recen
 export type ConcertSort = (typeof CONCERT_SORTS)[number];
 
 async function get<T>(token: string, path: string): Promise<T> {
-	const response = await fetch(path, { headers: buildAuthHeader(token), cache: 'no-store' });
-	await assertOk(response);
-	return (await response.json()) as T;
+	return timedFetch(path, { headers: buildAuthHeader(token), cache: 'no-store' }, async (response) => {
+		await assertOk(response);
+		return (await response.json()) as T;
+	});
 }
 
 export function fetchConcerts(token: string, libraryId: string, artist: string | null, sort: ConcertSort): Promise<ConcertList> {

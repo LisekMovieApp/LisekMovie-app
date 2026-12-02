@@ -80,6 +80,7 @@
 	import MediaRow from '$lib/components/MediaRow.svelte';
 	import LibraryAllSection from '$lib/components/LibraryAllSection.svelte';
 	import SkeletonCard from '$lib/components/SkeletonCard.svelte';
+	import ListError from '$lib/components/ListError.svelte';
 	import LibraryTitle from '$lib/libraries/LibraryTitle.svelte';
 	import MusicView from '$lib/music/MusicView.svelte';
 	import AudiobooksView from '$lib/audiobooks/AudiobooksView.svelte';
@@ -94,6 +95,10 @@
 	/** Only ever true once every row fetch for the current `libraryId` has
 	 * settled with nothing usable — see `maybeGiveUp` below. */
 	let loadFailed = $state(false);
+	/** Faza 31: the last row error (a timeout reads differently). */
+	let failure = $state<unknown>(null);
+	/** Faza 31: aborts the requests of a page the user has left. */
+	let controller: AbortController | null = null;
 
 	let recentItems: MediaItem[] | null = $state(null);
 	let recentError = $state(false);
@@ -105,11 +110,11 @@
 	 * skeleton or an error line. */
 	let collectionItems: MediaItem[] = $state([]);
 
-	async function loadCollections(id: string, mySeq: number) {
+	async function loadCollections(id: string, mySeq: number, signal: AbortSignal) {
 		const sessionToken = getSessionCookieClientSide();
 		if (!sessionToken) return;
 		try {
-			const result = await fetchLibraryCollections(sessionToken, id);
+			const result = await fetchLibraryCollections(sessionToken, id, signal);
 			if (mySeq === loadSeq) collectionItems = result.items;
 		} catch {
 			// No row.
@@ -147,16 +152,19 @@
 	async function loadRow(
 		id: string,
 		mySeq: number,
-		fetcher: (sessionToken: string, libraryId: string) => Promise<LibraryRowItems>,
+		fetcher: (sessionToken: string, libraryId: string, signal?: AbortSignal) => Promise<LibraryRowItems>,
 		setItems: (items: MediaItem[]) => void,
-		setError: (value: boolean) => void
+		setError: (value: boolean) => void,
+		signal: AbortSignal
 	) {
 		const sessionToken = getSessionCookieClientSide();
-		if (!sessionToken) return;
-		token = sessionToken;
+		token = sessionToken ?? '';
 
 		try {
-			const result = await fetcher(sessionToken, id);
+			// Faza 31: without a session this used to return before
+			// `rowsSettled` counted the row, leaving the skeleton forever.
+			if (!sessionToken) throw new Error('no_session');
+			const result = await fetcher(sessionToken, id, signal);
 			if (mySeq !== loadSeq) return; // superseded — discard
 			setItems(result.items);
 			setError(false);
@@ -166,6 +174,7 @@
 			if (err instanceof LibraryNotFoundError) {
 				handleNotFound();
 			} else {
+				failure = err;
 				setError(true);
 				setItems([]);
 			}
@@ -179,6 +188,10 @@
 
 	function triggerLoad(id: string) {
 		const mySeq = ++loadSeq;
+		controller?.abort();
+		controller = new AbortController();
+		const signal = controller.signal;
+		failure = null;
 		// Reset SYNCHRONOUSLY, before any fetch starts, so the previous
 		// library's content is never visible under the new URL, even for
 		// one frame.
@@ -193,28 +206,31 @@
 		popularError = false;
 		collectionItems = [];
 		rowsSettled = 0;
-		loadCollections(id, mySeq);
+		loadCollections(id, mySeq, signal);
 
 		loadRow(
 			id,
 			mySeq,
 			fetchLibraryRecent,
 			(v) => (recentItems = v),
-			(v) => (recentError = v)
+			(v) => (recentError = v),
+			signal
 		);
 		loadRow(
 			id,
 			mySeq,
 			fetchLibraryRecommended,
 			(v) => (recommendedItems = v),
-			(v) => (recommendedError = v)
+			(v) => (recommendedError = v),
+			signal
 		);
 		loadRow(
 			id,
 			mySeq,
 			fetchLibraryPopular,
 			(v) => (popularItems = v),
-			(v) => (popularError = v)
+			(v) => (popularError = v),
+			signal
 		);
 	}
 
@@ -222,6 +238,9 @@
 		const id = libraryId; // read synchronously — this is what Svelte tracks
 		triggerLoad(id);
 	});
+
+	// Leaving the page gives the browser its connections back.
+	$effect(() => () => controller?.abort());
 </script>
 
 <main class="min-h-screen bg-base pt-24 pb-16">
@@ -237,14 +256,7 @@
 		</div>
 	{:else if loadFailed}
 		<div class="flex flex-col items-center gap-4 pt-16 text-center">
-			<p class="text-sm text-red-400">{t('library.load_failed')}</p>
-			<button
-				type="button"
-				onclick={() => triggerLoad(libraryId)}
-				class="rounded-md border border-neutral-700 px-4 py-2 text-sm text-neutral-200 transition-colors hover:border-gold-dim"
-			>
-				{t('home.retry')}
-			</button>
+			<ListError error={failure} message={t('library.load_failed')} onretry={() => triggerLoad(libraryId)} />
 		</div>
 	{:else if library === null}
 		<div class="mx-auto max-w-6xl px-4 md:px-8">

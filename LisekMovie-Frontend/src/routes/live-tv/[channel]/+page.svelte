@@ -24,6 +24,19 @@
 		type LiveSession
 	} from '$lib/livetv/api';
 	import Icon from '$lib/components/Icon.svelte';
+	import VolumeControl from '$lib/player/VolumeControl.svelte';
+	import {
+		applyVolume,
+		KEY_STEP,
+		loadVideoVolume,
+		readVolume,
+		saveVideoVolume,
+		setLevel,
+		stepVolume,
+		toggleMuted,
+		wheelDelta,
+		type VolumeState
+	} from '$lib/player/volume';
 
 	const channelId = $derived(page.params.channel ?? '');
 
@@ -35,7 +48,12 @@
 	let status = $state<'starting' | 'playing' | 'error'>('starting');
 	let errorKey = $state<string | null>(null);
 	let paused = $state(false);
-	let muted = $state(false);
+	// Faza 31: the same volume as the film player (slider, keys, wheel),
+	// remembered across channels, fullscreen and reloads.
+	let sound = $state<VolumeState>({ volume: 1, muted: false });
+	let soundReady = false;
+	let soundFlash = $state<number | null>(null);
+	let soundTimer: ReturnType<typeof setTimeout> | undefined;
 	let listOpen = $state(false);
 	let controls = $state(true);
 	let now = $state(Date.now());
@@ -140,6 +158,36 @@
 		element.play().catch(() => (paused = true));
 	}
 
+	/** What the viewer asked for: onto the element; `volumechange` stores it. */
+	function changeSound(next: VolumeState, show = false) {
+		sound = next;
+		if (video) applyVolume(video, next);
+		if (show) {
+			soundFlash = next.muted ? 0 : next.volume;
+			clearTimeout(soundTimer);
+			soundTimer = setTimeout(() => (soundFlash = null), 1200);
+		}
+		poke();
+	}
+
+	function onVolumeChange() {
+		if (!video || !soundReady) return;
+		sound = readVolume(video);
+		saveVideoVolume(sound);
+	}
+
+	function onWheel(event: WheelEvent) {
+		if (event.target instanceof Element && event.target.closest('aside')) return;
+		const delta = wheelDelta(event);
+		if (delta !== 0) changeSound(stepVolume(sound, delta), true);
+	}
+
+	// A new <video> (first mount) gets the remembered level before it plays.
+	$effect(() => {
+		const element = video;
+		if (element) untrack(() => applyVolume(element, sound));
+	});
+
 	function togglePlay() {
 		if (!video) return;
 		if (video.paused) void video.play().catch(() => {});
@@ -165,7 +213,14 @@
 			event.preventDefault();
 			togglePlay();
 		} else if (event.key === 'f') toggleFullscreen();
-		else if (event.key === 'm' && video) video.muted = !video.muted;
+		else if (event.key === 'm' || event.key === 'M' || event.key === 'AudioVolumeMute')
+			changeSound(toggleMuted(sound), true);
+		else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && !listOpen) {
+			// The focused slider moves by itself; the page must not scroll.
+			if (event.target instanceof HTMLInputElement) return poke();
+			event.preventDefault();
+			changeSound(stepVolume(sound, event.key === 'ArrowUp' ? KEY_STEP : -KEY_STEP), true);
+		}
 		else if (event.key === 'ChannelUp' || event.key === 'PageUp') zap(-1);
 		else if (event.key === 'ChannelDown' || event.key === 'PageDown') zap(1);
 		poke();
@@ -181,6 +236,9 @@
 
 	onMount(() => {
 		token = getSessionCookieClientSide() ?? '';
+		sound = loadVideoVolume();
+		if (video) applyVolume(video, sound);
+		soundReady = true;
 		fetchChannels(token)
 			.then((list) => (channels = list))
 			.catch(() => {});
@@ -199,6 +257,7 @@
 			clearInterval(refresh);
 			clearTimeout(hideTimer);
 			clearTimeout(bannerTimer);
+			clearTimeout(soundTimer);
 			window.removeEventListener('pagehide', onLeave);
 			teardown();
 		};
@@ -214,6 +273,7 @@
 	role="application"
 	aria-label={t('livetv.player')}
 	onpointermove={poke}
+	onwheel={onWheel}
 >
 	<video
 		bind:this={video}
@@ -227,7 +287,7 @@
 		}}
 		onpause={() => (paused = true)}
 		onplay={() => (paused = false)}
-		onvolumechange={() => (muted = video?.muted ?? false)}
+		onvolumechange={onVolumeChange}
 	></video>
 
 	{#if status === 'starting'}
@@ -253,6 +313,17 @@
 					>
 				</div>
 			</div>
+		</div>
+	{/if}
+
+	{#if soundFlash !== null}
+		<div
+			class="pointer-events-none absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-xl bg-black/70 px-5 py-3 text-xl font-semibold tabular-nums"
+			role="status"
+			data-testid="volume-osd"
+		>
+			<Icon name={soundFlash === 0 ? 'muted' : 'volume'} class="size-7" />
+			{Math.round(soundFlash * 100)}%
 		</div>
 	{/if}
 
@@ -338,14 +409,15 @@
 				>
 					<Icon name="chevron_right" class="size-6" />
 				</button>
-				<button
-					type="button"
-					class="ctl"
-					aria-label={muted ? t('player.unmute') : t('player.mute')}
-					onclick={() => video && (video.muted = !video.muted)}
-				>
-					<Icon name={muted ? 'muted' : 'volume'} class="size-6" />
-				</button>
+				<VolumeControl
+					volume={sound.volume}
+					muted={sound.muted}
+					onlevel={(value) => changeSound(setLevel(value))}
+					ontoggle={() => changeSound(toggleMuted(sound))}
+					buttonClass="ctl"
+					sliderClass="w-20 md:w-28"
+					iconClass="size-6"
+				/>
 				{#if channel?.next}
 					<p class="ml-2 hidden min-w-0 truncate text-sm text-neutral-400 md:block">
 						{t('livetv.next_up', {

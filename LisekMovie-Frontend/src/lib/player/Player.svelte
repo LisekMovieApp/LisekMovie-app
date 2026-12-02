@@ -31,6 +31,8 @@
 	import { fade } from 'svelte/transition';
 	import { getLocale, t } from '$lib/i18n';
 	import Icon, { type IconName } from '$lib/components/Icon.svelte';
+	import VolumeControl from './VolumeControl.svelte';
+	import { applyVolume, readVolume, setLevel, stepVolume, toggleMuted } from './volume';
 	import {
 		ApiError,
 		fetchNextEpisode,
@@ -230,9 +232,6 @@
 		return end ? formatClock(end, getLocale()) : null;
 	});
 	const title = $derived(heading ?? session?.title ?? '');
-	const volumeIcon = $derived<IconName>(
-		muted || volume === 0 ? 'muted' : volume < 0.5 ? 'volume_low' : 'volume'
-	);
 	const showChrome = $derived(controls || paused || menu !== null || phase !== 'ready' || ended);
 
 	const seeker = new SeekAccumulator(
@@ -736,20 +735,18 @@
 
 	function setVolume(value: number) {
 		if (!video) return;
-		video.volume = Math.min(1, Math.max(0, Math.round(value * 100) / 100));
-		video.muted = video.volume === 0;
+		applyVolume(video, setLevel(value));
 	}
 
 	function changeVolume(delta: number) {
 		if (!video) return;
-		setVolume((video.muted ? 0 : video.volume) + delta);
+		applyVolume(video, stepVolume(readVolume(video), delta));
 		flash(video.volume === 0 ? 'muted' : 'volume', `${Math.round(video.volume * 100)}%`);
 	}
 
 	function toggleMute() {
 		if (!video) return;
-		video.muted = !video.muted;
-		if (!video.muted && video.volume === 0) video.volume = 0.5;
+		applyVolume(video, toggleMuted(readVolume(video)));
 		flash(video.muted ? 'muted' : 'volume');
 	}
 
@@ -1564,26 +1561,14 @@
 				>
 					<Icon name="forward" class="size-7" />
 				</button>
-				<div class="group/volume flex items-center">
-					<button
-						type="button"
-						class={button}
-						aria-label={muted ? t('player.unmute') : t('player.mute')}
-						onclick={toggleMute}
-					>
-						<Icon name={volumeIcon} class="size-7" />
-					</button>
-					<input
-						type="range"
-						min="0"
-						max="1"
-						step="0.05"
-						value={muted ? 0 : volume}
-						aria-label={t('player.volume')}
-						class="volume hidden w-24 pointer-fine:block"
-						oninput={(event) => setVolume(Number(event.currentTarget.value))}
-					/>
-				</div>
+				<VolumeControl
+					{volume}
+					{muted}
+					onlevel={setVolume}
+					ontoggle={toggleMute}
+					buttonClass={button}
+					sliderClass="hidden w-24 pointer-fine:block"
+				/>
 				<span class="ml-2 hidden text-sm text-neutral-100 tabular-nums sm:inline md:text-[1rem]">
 					{formatTime(pending ?? currentTime)} / {formatTime(total)}
 				</span>
@@ -1705,9 +1690,6 @@
 		from {
 			opacity: 0;
 		}
-	}
-	.volume {
-		accent-color: var(--color-gold);
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.osd {

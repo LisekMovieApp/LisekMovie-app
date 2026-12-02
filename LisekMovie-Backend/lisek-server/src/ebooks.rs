@@ -451,22 +451,28 @@ pub async fn cover(auth: AuthUser, State(state): State<SharedState>, UrlPath(boo
 pub async fn download(auth: AuthUser, State(state): State<SharedState>, UrlPath(file_id): UrlPath<Uuid>, headers: HeaderMap) -> Result<Response, EbookError> {
     let pool = pool(&state)?;
     let (_, path, _) = visible_file(&pool, &auth, file_id).await?;
-    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("book").to_string();
-    Ok(audio_meta::serve_file(&path, &headers, "application/octet-stream", Some(&name)).await)
+    let name = file_name(&path);
+    Ok(audio_meta::serve_file(&path, &headers, "application/octet-stream", audio_meta::Disposition::Attachment(&name)).await)
+}
+
+/// The file's own name, for `Content-Disposition`.
+fn file_name(path: &Path) -> String {
+    path.file_name().and_then(|n| n.to_str()).unwrap_or("book").to_string()
 }
 
 /// A page of HTML from a book: cleaned, no scripts, nothing loaded from
 /// elsewhere, only inline styles and `data:` pictures.
-fn html_response(html: String) -> Response {
+fn html_response(html: String, name: &str) -> Response {
     let page = format!(
         "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"></head><body>{html}</body></html>"
     );
     (
         [
-            (header::CONTENT_TYPE, "text/html; charset=utf-8"),
-            (header::CONTENT_SECURITY_POLICY, "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'"),
-            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-            (header::CACHE_CONTROL, "private, max-age=600"),
+            (header::CONTENT_TYPE, "text/html; charset=utf-8".to_string()),
+            (header::CONTENT_SECURITY_POLICY, "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'".to_string()),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+            (header::CACHE_CONTROL, "private, max-age=600".to_string()),
+            (header::CONTENT_DISPOSITION, audio_meta::inline(name)),
         ],
         page,
     )
@@ -479,9 +485,11 @@ fn html_response(html: String) -> Response {
 pub async fn content(auth: AuthUser, State(state): State<SharedState>, UrlPath(file_id): UrlPath<Uuid>, headers: HeaderMap) -> Result<Response, EbookError> {
     let pool = pool(&state)?;
     let (_, path, format) = visible_file(&pool, &auth, file_id).await?;
+    let name = file_name(&path);
+    let shown = audio_meta::Disposition::Inline(&name);
     match format.as_str() {
-        "epub" => Ok(audio_meta::serve_file(&path, &headers, "application/epub+zip", None).await),
-        "pdf" => Ok(audio_meta::serve_file(&path, &headers, "application/pdf", None).await),
+        "epub" => Ok(audio_meta::serve_file(&path, &headers, "application/epub+zip", shown).await),
+        "pdf" => Ok(audio_meta::serve_file(&path, &headers, "application/pdf", shown).await),
         "fb2" | "fb2.zip" => {
             let html = tokio::task::spawn_blocking(move || {
                 let bytes = formats::decode_xml(&formats::fb2_bytes(&path).ok()?);
@@ -491,19 +499,28 @@ pub async fn content(auth: AuthUser, State(state): State<SharedState>, UrlPath(f
             .ok()
             .flatten()
             .ok_or(EbookError(StatusCode::UNPROCESSABLE_ENTITY, "bad_book"))?;
-            Ok(html_response(html))
+            Ok(html_response(html, &name))
         }
-        "html" | "txt" => {
+        "html" | "htm" | "txt" => {
             let meta = tokio::fs::metadata(&path).await.map_err(|_| not_found())?;
             if meta.len() > 32 * 1024 * 1024 {
                 return Err(EbookError(StatusCode::PAYLOAD_TOO_LARGE, "file_too_large"));
             }
             let text = formats::decode_text(&tokio::fs::read(&path).await.map_err(|_| not_found())?);
             if format == "txt" {
-                return Ok(([(header::CONTENT_TYPE, "text/plain; charset=utf-8"), (header::X_CONTENT_TYPE_OPTIONS, "nosniff")], text).into_response());
+                return Ok((
+                    [
+                        (header::CONTENT_TYPE, "text/plain; charset=utf-8".to_string()),
+                        (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+                        (header::CONTENT_SECURITY_POLICY, "sandbox; default-src 'none'".to_string()),
+                        (header::CONTENT_DISPOSITION, audio_meta::inline(&name)),
+                    ],
+                    text,
+                )
+                    .into_response());
             }
             let body = text.find("<body").and_then(|s| text[s..].find('>').map(|e| s + e + 1)).map(|s| &text[s..text.rfind("</body").unwrap_or(text.len()).max(s)]).unwrap_or(&text);
-            Ok(html_response(formats::sanitize_html(body)))
+            Ok(html_response(formats::sanitize_html(body), &name))
         }
         _ => Err(EbookError(StatusCode::UNSUPPORTED_MEDIA_TYPE, "not_readable")),
     }
@@ -515,7 +532,10 @@ pub async fn convert(auth: AuthUser, State(state): State<SharedState>, UrlPath(f
     let pool = pool(&state)?;
     let (_, path, format) = visible_file(&pool, &auth, file_id).await?;
     match converted(file_id, &path, &format).await {
-        Ok((out, ext)) => Ok(audio_meta::serve_file(&out, &headers, if ext == "pdf" { "application/pdf" } else { "application/epub+zip" }, None).await),
+        Ok((out, ext)) => {
+            let name = format!("{}.{ext}", path.file_stem().and_then(|n| n.to_str()).unwrap_or("book"));
+            Ok(audio_meta::serve_file(&out, &headers, if ext == "pdf" { "application/pdf" } else { "application/epub+zip" }, audio_meta::Disposition::Inline(&name)).await)
+        }
         Err("converter_missing") => Err(EbookError(StatusCode::NOT_IMPLEMENTED, "converter_missing")),
         Err("not_convertible") => Err(EbookError(StatusCode::UNSUPPORTED_MEDIA_TYPE, "not_convertible")),
         Err(code) => Err(EbookError(StatusCode::UNPROCESSABLE_ENTITY, code)),

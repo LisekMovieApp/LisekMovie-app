@@ -7,7 +7,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { buildAuthHeader } from '$lib/auth';
-	import { excerpt, type ReaderProps, type SearchHit, type TocEntry } from './types';
+	import { BookLoadError, excerpt, fetchBook, type ReaderProps, type SearchHit, type TocEntry } from './types';
 
 	let { url, token, settings, start, onlocation, ontoc, onerror }: ReaderProps = $props();
 
@@ -82,10 +82,14 @@
 		let alive = true;
 		(async () => {
 			try {
+				// Faza 31: our own fetch, then pdf.js reads the bytes. Handing
+				// pdf.js the URL left the loading to its own range requests.
+				const data = await fetchBook(url, buildAuthHeader(token), 'buffer');
+				if (!alive) return;
 				const pdfjs = await import('pdfjs-dist');
 				const worker = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
 				pdfjs.GlobalWorkerOptions.workerSrc = worker;
-				const task = pdfjs.getDocument({ url, httpHeaders: buildAuthHeader(token), enableXfa: false });
+				const task = pdfjs.getDocument({ data: new Uint8Array(data), enableXfa: false });
 				doc = (await task.promise) as unknown as Doc;
 				if (!alive) return;
 				pages = doc.numPages;
@@ -108,8 +112,8 @@
 				};
 				await walk(outline, 0);
 				ontoc(toc);
-			} catch {
-				onerror('bad_book');
+			} catch (error) {
+				if (alive) onerror(error instanceof BookLoadError ? error.code : 'bad_book');
 			}
 		})();
 		return () => {

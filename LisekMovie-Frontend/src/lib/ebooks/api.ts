@@ -2,6 +2,7 @@
  * Faza 28 — e-book libraries: books (one per title, several formats),
  * the reader's files, the account's reading position and annotations.
  */
+import { timedFetch } from '$lib/net/timeout';
 import { buildAuthHeader } from '$lib/auth';
 import type { components } from '$lib/api/schema';
 import { assertOk } from '$lib/admin/api';
@@ -22,14 +23,15 @@ export const EBOOK_SORTS = ['title', 'author', 'series', 'recent', 'read'] as co
 export type EbookSort = (typeof EBOOK_SORTS)[number];
 
 async function request<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
-	const response = await fetch(path, {
-		...init,
-		cache: 'no-store',
-		headers: { ...buildAuthHeader(token), ...(init.body ? { 'Content-Type': 'application/json' } : {}) }
-	});
-	await assertOk(response);
-	if (response.status === 204) return undefined as T;
-	return (await response.json()) as T;
+	return timedFetch(
+		path,
+		{ ...init, cache: 'no-store', headers: { ...buildAuthHeader(token), ...(init.body ? { 'Content-Type': 'application/json' } : {}) } },
+		async (response) => {
+			await assertOk(response);
+			if (response.status === 204) return undefined as T;
+			return (await response.json()) as T;
+		}
+	);
 }
 
 export function fetchEbooks(token: string, libraryId: string, filter: EbookFilter, sort: EbookSort, q = ''): Promise<Ebook[]> {

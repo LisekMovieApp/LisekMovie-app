@@ -3,6 +3,7 @@
  * playlists. Streams and covers carry `?token=` because `<audio>` and
  * `<img>` cannot send the header.
  */
+import { timedFetch } from '$lib/net/timeout';
 import { buildAuthHeader } from '$lib/auth';
 import type { components } from '$lib/api/schema';
 import { assertOk } from '$lib/admin/api';
@@ -23,14 +24,15 @@ export const ALBUM_SORTS = ['title', 'artist', 'year', 'recent'] as const;
 export type AlbumSort = (typeof ALBUM_SORTS)[number];
 
 async function request<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
-	const response = await fetch(path, {
-		...init,
-		cache: 'no-store',
-		headers: { ...buildAuthHeader(token), ...(init.body ? { 'Content-Type': 'application/json' } : {}) }
-	});
-	await assertOk(response);
-	if (response.status === 204) return undefined as T;
-	return (await response.json()) as T;
+	return timedFetch(
+		path,
+		{ ...init, cache: 'no-store', headers: { ...buildAuthHeader(token), ...(init.body ? { 'Content-Type': 'application/json' } : {}) } },
+		async (response) => {
+			await assertOk(response);
+			if (response.status === 204) return undefined as T;
+			return (await response.json()) as T;
+		}
+	);
 }
 
 function query(params: Record<string, string | number | boolean | null | undefined>): string {

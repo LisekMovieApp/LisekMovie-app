@@ -2,6 +2,7 @@
  * Faza 28 — audiobook libraries: books, their files and chapters, the
  * account's position (synced through the server) and bookmarks.
  */
+import { timedFetch } from '$lib/net/timeout';
 import { buildAuthHeader } from '$lib/auth';
 import type { components } from '$lib/api/schema';
 import { assertOk } from '$lib/admin/api';
@@ -21,14 +22,15 @@ export const BOOK_SORTS = ['title', 'author', 'series', 'recent', 'listened'] as
 export type BookSort = (typeof BOOK_SORTS)[number];
 
 async function request<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
-	const response = await fetch(path, {
-		...init,
-		cache: 'no-store',
-		headers: { ...buildAuthHeader(token), ...(init.body ? { 'Content-Type': 'application/json' } : {}) }
-	});
-	await assertOk(response);
-	if (response.status === 204) return undefined as T;
-	return (await response.json()) as T;
+	return timedFetch(
+		path,
+		{ ...init, cache: 'no-store', headers: { ...buildAuthHeader(token), ...(init.body ? { 'Content-Type': 'application/json' } : {}) } },
+		async (response) => {
+			await assertOk(response);
+			if (response.status === 204) return undefined as T;
+			return (await response.json()) as T;
+		}
+	);
 }
 
 export function fetchBooks(token: string, libraryId: string, filter: BookFilter, sort: BookSort, q = ''): Promise<Book[]> {

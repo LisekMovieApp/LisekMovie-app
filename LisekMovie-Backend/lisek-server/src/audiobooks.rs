@@ -315,7 +315,7 @@ pub async fn stream(auth: AuthUser, State(state): State<SharedState>, UrlPath(fi
     }
     let path = PathBuf::from(path);
     if audio_meta::browser_native(&path, codec.as_deref()) {
-        return Ok(audio_meta::serve_file(&path, &headers, audio_meta::content_type(&path), None).await);
+        return Ok(audio_meta::serve_file(&path, &headers, audio_meta::content_type(&path), audio_meta::Disposition::Unset).await);
     }
     Ok(audio_meta::transcode(&path, q.start.unwrap_or(0.0).clamp(0.0, 86_400.0), &lisek_db::playback::settings(&pool).await?))
 }

@@ -4,6 +4,7 @@
   the current tab (case and Polish letters do not matter).
 -->
 <script lang="ts">
+	import ListError from '$lib/components/ListError.svelte';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
 	import Icon from '$lib/components/Icon.svelte';
@@ -37,7 +38,8 @@
 	let q = $state('');
 	let sort = $state<AlbumSort>('title');
 	let genre = $state<string | null>(null);
-	let failed = $state(false);
+	let failed = $state<unknown>(null);
+	let attempt = $state(0);
 	let loading = $state(true);
 	let albums = $state<Album[]>([]);
 	let artists = $state<Artist[]>([]);
@@ -57,9 +59,10 @@
 
 	$effect(() => {
 		const [id, current, text, order, g] = [libraryId, tab, search, sort, genre];
+		void attempt;
 		let alive = true;
 		loading = true;
-		failed = false;
+		failed = null;
 		const job: Promise<unknown> =
 			current === 'albums'
 				? fetchAlbums(token, id, { sort: order, q: text, genre: g ?? undefined }).then((r) => alive && (albums = r))
@@ -74,7 +77,7 @@
 								: current === 'playlists'
 									? fetchPlaylists(token).then((r) => alive && (playlists = r))
 									: fetchLiked(token).then((r) => alive && (tracks = r));
-		job.catch(() => alive && (failed = true)).finally(() => alive && (loading = false));
+		job.catch((error) => alive && (failed = error ?? true)).finally(() => alive && (loading = false));
 		return () => {
 			alive = false;
 		};
@@ -135,7 +138,7 @@
 
 	<div class="mt-5" role="tabpanel">
 		{#if failed}
-			<p class="text-sm text-red-400" role="alert">{t('music.load_failed')}</p>
+			<ListError error={failed} message={t('music.load_failed')} onretry={() => attempt++} />
 		{:else if loading}
 			<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6" aria-busy="true">
 				{#each { length: 12 } as _, i (i)}<div class="aspect-square animate-pulse rounded-lg bg-surface"></div>{/each}

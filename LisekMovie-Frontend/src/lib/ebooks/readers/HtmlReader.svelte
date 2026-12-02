@@ -8,7 +8,7 @@
 	import { onMount } from 'svelte';
 	import { buildAuthHeader } from '$lib/auth';
 	import { THEMES } from '../api';
-	import { excerpt, type ReaderProps, type SearchHit, type TocEntry } from './types';
+	import { BookLoadError, excerpt, fetchBook, type ReaderProps, type SearchHit, type TocEntry } from './types';
 
 	let { url, token, settings, start, onlocation, ontoc, onerror, text = false }: ReaderProps & { text?: boolean } = $props();
 
@@ -70,17 +70,15 @@
 	});
 
 	onMount(() => {
-		fetch(url, { headers: buildAuthHeader(token) })
-			.then(async (r) => {
-				if (!r.ok) return onerror('load_failed');
-				const content = await r.text();
+		fetchBook(url, buildAuthHeader(token), 'text')
+			.then((content) => {
 				if (text) body = `<pre>${escape(content)}</pre>`;
 				else {
 					const parsed = new DOMParser().parseFromString(content, 'text/html');
 					body = parsed.body.innerHTML;
 				}
 			})
-			.catch(() => onerror('load_failed'));
+			.catch((error) => onerror(error instanceof BookLoadError ? error.code : 'load_failed'));
 	});
 
 	function page(direction: 1 | -1) {

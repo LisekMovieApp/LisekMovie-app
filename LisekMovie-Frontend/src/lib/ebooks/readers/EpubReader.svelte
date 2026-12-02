@@ -8,7 +8,7 @@
 	import { onMount } from 'svelte';
 	import { buildAuthHeader } from '$lib/auth';
 	import { THEMES } from '../api';
-	import { excerpt, type ReaderProps, type SearchHit } from './types';
+	import { BookLoadError, excerpt, fetchBook, type ReaderProps, type SearchHit } from './types';
 
 	let { url, token, settings, start, onlocation, ontoc, onerror, onselect, highlights = [] }: ReaderProps = $props();
 
@@ -55,9 +55,7 @@
 		let alive = true;
 		(async () => {
 			try {
-				const response = await fetch(url, { headers: buildAuthHeader(token) });
-				if (!response.ok) return onerror(response.status === 501 ? 'converter_missing' : 'load_failed');
-				const data = await response.arrayBuffer();
+				const data = await fetchBook(url, buildAuthHeader(token), 'buffer');
 				const { default: ePub } = await import('epubjs');
 				if (!alive) return;
 				book = (ePub as unknown as (data: ArrayBuffer) => Book)(data);
@@ -85,8 +83,8 @@
 				ontoc(flat);
 				// Percentages across the whole book (in the background).
 				book.locations.generate(1600).then(() => (locationsReady = true)).catch(() => undefined);
-			} catch {
-				onerror('bad_book');
+			} catch (error) {
+				if (alive) onerror(error instanceof BookLoadError ? error.code : 'bad_book');
 			}
 		})();
 		return () => {

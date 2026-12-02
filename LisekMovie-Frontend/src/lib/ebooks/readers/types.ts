@@ -51,3 +51,37 @@ export function excerpt(text: string, at: number, length: number): string {
 	const end = Math.min(text.length, at + length + 60);
 	return `${start > 0 ? '…' : ''}${text.slice(start, end).replace(/\s+/g, ' ').trim()}${end < text.length ? '…' : ''}`;
 }
+
+/**
+ * Faza 31 — every reader gets its file through `fetch` (an ArrayBuffer or
+ * text) and renders it inside the app. Nothing navigates to a file URL or
+ * hands it to the browser's own viewer, which in Firefox ends in a
+ * download (no PDF viewer in a sandboxed document, no EPUB viewer at all).
+ * The error is a reader error code (`ebooks.errors.*`).
+ */
+export class BookLoadError extends Error {
+	constructor(readonly code: string) {
+		super(code);
+	}
+}
+
+export function bookErrorCode(status: number): string {
+	if (status === 501) return 'converter_missing';
+	if (status === 415) return 'not_readable';
+	if (status === 413) return 'file_too_large';
+	if (status === 422) return 'bad_book';
+	return 'load_failed';
+}
+
+export async function fetchBook(url: string, headers: Record<string, string>, as: 'buffer'): Promise<ArrayBuffer>;
+export async function fetchBook(url: string, headers: Record<string, string>, as: 'text'): Promise<string>;
+export async function fetchBook(url: string, headers: Record<string, string>, as: 'buffer' | 'text'): Promise<ArrayBuffer | string> {
+	let response: Response;
+	try {
+		response = await fetch(url, { headers, credentials: 'same-origin' });
+	} catch {
+		throw new BookLoadError('load_failed');
+	}
+	if (!response.ok) throw new BookLoadError(bookErrorCode(response.status));
+	return as === 'buffer' ? response.arrayBuffer() : response.text();
+}
