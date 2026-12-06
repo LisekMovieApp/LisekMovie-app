@@ -1,5 +1,5 @@
 <!--
-  Inline SVG icons on a 24×24 grid, stroked or filled with `currentColor`,
+  Inline SVG icons on a 24x24 grid, stroked or filled with `currentColor`,
   so they follow text colour, hover and focus states. Decorative: the
   button around an icon carries the accessible name.
 -->
@@ -59,7 +59,12 @@
 		| 'repeat'
 		| 'queue'
 		| 'bookmark'
-		| 'moon';
+		| 'moon'
+		| 'chevron_up'
+		| 'chevron_down'
+		| 'undo'
+		| 'redo'
+		| 'alert';
 
 	interface Shape {
 		d: string;
@@ -90,6 +95,11 @@
 		back: { d: 'M19 12H5M11 18l-6-6 6-6' },
 		chevron_left: { d: 'M15 5l-7 7 7 7' },
 		chevron_right: { d: 'M9 5l7 7-7 7' },
+		chevron_up: { d: 'M5 15l7-7 7 7' },
+		chevron_down: { d: 'M5 9l7 7 7-7' },
+		undo: { d: 'M9 14L4.5 9.5 9 5M4.5 9.5h10a5 5 0 0 1 0 10H11' },
+		redo: { d: 'M15 14l4.5-4.5L15 5M19.5 9.5h-10a5 5 0 0 0 0 10H13' },
+		alert: { d: 'M12 4l9 15.5H3zM12 10v4.5M12 17.5v.5' },
 		check: { d: 'M5 12.5l4.5 4.5L19 7.5' },
 		info: { d: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.5v.5' },
 		close: { d: 'M6 6l12 12M18 6L6 18' },

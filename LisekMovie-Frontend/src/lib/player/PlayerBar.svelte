@@ -113,7 +113,7 @@
 							{#each player.upNext as entry (entry.at + ':' + entry.item.key)}
 								<li class="group flex items-center gap-2 rounded px-2 py-1 {entry.at === player.at ? 'bg-white/10' : 'hover:bg-white/5'}">
 									<button type="button" class="flex min-w-0 flex-1 items-center gap-3 text-left text-sm" onclick={() => player.jumpTo(entry.at)}>
-										<span class="w-6 shrink-0 text-right text-xs text-neutral-500 tabular-nums">{entry.at === player.at ? '▶' : entry.at + 1}</span>
+										<span class="flex w-6 shrink-0 justify-end text-xs text-neutral-500 tabular-nums">{#if entry.at === player.at}<Icon name="play" class="size-3.5 text-gold" />{:else}{entry.at + 1}{/if}</span>
 										<span class="min-w-0 flex-1 truncate {entry.at === player.at ? 'text-gold' : 'text-neutral-100'}">{entry.item.title}</span>
 										<span class="hidden min-w-0 max-w-[30%] truncate text-xs text-neutral-400 sm:block">{entry.item.subtitle}</span>
 										<span class="text-xs text-neutral-500 tabular-nums">{clock(entry.item.duration)}</span>
@@ -138,7 +138,7 @@
 							{#each lyrics.lines as line, i (i)}
 								<li>
 									<button type="button" class="text-left text-sm {i === lyricLine ? 'font-semibold text-gold' : 'text-neutral-400 hover:text-neutral-200'}" onclick={() => player.seek(line.time)}>
-										{line.text || '♪'}
+										{#if line.text}{line.text}{:else}<Icon name="music" class="inline size-4 opacity-60" />{/if}
 									</button>
 								</li>
 							{/each}

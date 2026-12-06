@@ -102,6 +102,7 @@ fn user() -> OpenApiRouter<SharedState> {
         .routes(routes!(media::list_libraries))
         .routes(routes!(media::library_items))
         .routes(routes!(media::library_letters))
+        .routes(routes!(media::library_random))
         .routes(routes!(media::library_recent))
         .routes(routes!(media::library_recommended))
         .routes(routes!(media::library_popular))

@@ -10933,6 +10933,67 @@
         ]
       }
     },
+    "/api/libraries/{library_id}/random": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "Faza 36: the library's \"Shuffle\" — a random film, or a random series\nand one of its episodes, to play right away (`/watch/{item_id}`).",
+        "operationId": "library_random",
+        "parameters": [
+          {
+            "name": "library_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "prefer_unwatched",
+            "in": "path",
+            "description": "Titles the account has not watched first (default true).",
+            "required": true,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RandomPick"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": "library_not_found / nothing_to_shuffle"
+          },
+          "500": {
+            "description": ""
+          },
+          "503": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/libraries/{library_id}/recent": {
       "get": {
         "tags": [
@@ -23157,6 +23218,37 @@
           "subtitle_in_nav": {
             "type": "boolean",
             "description": "Whether the side navigation shows the subtitle."
+          }
+        }
+      },
+      "RandomPick": {
+        "type": "object",
+        "description": "Faza 36: what the library's \"Shuffle\" button plays.",
+        "required": [
+          "item_id",
+          "item_type",
+          "title"
+        ],
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A film (or concert) or an episode: `/watch/{item_id}`."
+          },
+          "item_type": {
+            "type": "string",
+            "description": "`movie` or `episode`."
+          },
+          "series_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "The film's title, or the series' title for an episode."
           }
         }
       },

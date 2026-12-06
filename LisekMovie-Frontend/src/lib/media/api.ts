@@ -7,6 +7,7 @@
 
 import { timedFetch } from '$lib/net/timeout';
 import { buildAuthHeader } from '$lib/auth';
+import type { components } from '$lib/api/schema';
 
 export interface MediaItem {
 	id: string;
@@ -382,4 +383,29 @@ export function imageUrl(path: string, token: string): string {
 	// Chapter thumbnails already carry `?v=` (Faza 9).
 	const separator = path.includes('?') ? '&' : '?';
 	return `${path}${separator}token=${encodeURIComponent(token)}`;
+}
+
+/** Faza 36: what the library's "Shuffle" plays. */
+export type RandomPick = components['schemas']['RandomPick'];
+
+export class NothingToShuffleError extends Error {
+	constructor() {
+		super('nothing_to_shuffle');
+	}
+}
+
+/** A random film, or a random series' episode, of a library (unwatched first by default). */
+export async function fetchRandomPick(token: string, libraryId: string, preferUnwatched = true): Promise<RandomPick> {
+	const url = `/api/libraries/${encodeURIComponent(libraryId)}/random?prefer_unwatched=${preferUnwatched}`;
+	return timedFetch(url, { headers: buildAuthHeader(token) }, async (response) => {
+		if (response.status === 404) {
+			const code = await response
+				.json()
+				.then((d: { error_code?: string }) => d.error_code)
+				.catch(() => undefined);
+			throw code === 'library_not_found' ? new LibraryNotFoundError() : new NothingToShuffleError();
+		}
+		if (!response.ok) throw new Error(`GET ${url} failed with status ${response.status}`);
+		return (await response.json()) as RandomPick;
+	});
 }

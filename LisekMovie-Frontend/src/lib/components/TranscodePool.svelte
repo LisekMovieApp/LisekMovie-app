@@ -13,6 +13,7 @@
   form below reload.
 -->
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { t } from '$lib/i18n';
 	import { getSessionCookieClientSide } from '$lib/auth';
@@ -273,8 +274,13 @@
 								onclick={() => toggleCodec(i, 'encode_codecs', codec)}
 							>
 								{t(`hardware.codecs.${codec}`)}
-								{#if tested === true}<span class="ml-1 text-emerald-300">✓</span
-									>{:else if tested === false}<span class="ml-1 text-red-300">✗</span>{/if}
+								{#if tested === true}<span
+										class="ml-1 inline-flex text-emerald-300"
+										title={t('hardware.works')}><Icon name="check" class="size-3.5" /></span
+									>{:else if tested === false}<span
+										class="ml-1 inline-flex text-red-300"
+										title={t('hardware.fails')}><Icon name="close" class="size-3.5" /></span
+									>{/if}
 							</button>
 						{/each}
 					</div>

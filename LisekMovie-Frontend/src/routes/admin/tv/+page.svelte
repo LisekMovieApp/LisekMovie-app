@@ -576,14 +576,14 @@
 									class={button}
 									disabled={index === 0}
 									aria-label={t('tv_admin.move_up')}
-									onclick={() => move(index, index - 1)}>↑</button
+									onclick={() => move(index, index - 1)}><Icon name="chevron_up" class="size-4" /></button
 								>
 								<button
 									type="button"
 									class={button}
 									disabled={index === channels.length - 1}
 									aria-label={t('tv_admin.move_down')}
-									onclick={() => move(index, index + 1)}>↓</button
+									onclick={() => move(index, index + 1)}><Icon name="chevron_down" class="size-4" /></button
 								>
 								<a href={resolve('/admin/tv/channels/[id]', { id: channel.id })} class="{button} border-gold/60 text-gold">
 									{t('tv_admin.studio.open')}

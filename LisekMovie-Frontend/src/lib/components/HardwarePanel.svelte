@@ -11,6 +11,7 @@
   on the CPU), so a broken VAAPI/QSV device is visible here.
 -->
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { onMount } from 'svelte';
 	import { t } from '$lib/i18n';
 	import { getSessionCookieClientSide } from '$lib/auth';
@@ -254,9 +255,13 @@
 								<td class="p-2.5 text-xs text-neutral-300">{test.device ?? '–'}</td>
 								<td class="p-2.5 text-xs">
 									{#if test.ok}
-										<span class="text-emerald-300">✓ {t('hardware.works')}</span>
+										<span class="inline-flex items-center gap-1 text-emerald-300"
+											><Icon name="check" class="size-3.5" />{t('hardware.works')}</span
+										>
 									{:else}
-										<span class="text-red-300">✗ {t('hardware.fails')}</span>
+										<span class="inline-flex items-center gap-1 text-red-300"
+											><Icon name="close" class="size-3.5" />{t('hardware.fails')}</span
+										>
 										{#if test.error}<span class="mt-0.5 block break-all text-neutral-500"
 												>{test.error}</span
 											>{/if}

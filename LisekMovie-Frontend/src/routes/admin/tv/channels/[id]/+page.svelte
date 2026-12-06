@@ -639,7 +639,7 @@
 	{:else if failed || !channel}
 		<div class="p-6">
 			<p class="text-sm text-red-400" role="alert">{t('admin.load_failed')}</p>
-			<a href={resolve('/admin/tv')} class="mt-2 inline-block text-sm text-gold">← {t('tv_admin.back_to_channels')}</a>
+			<a href={resolve('/admin/tv')} class="mt-2 inline-flex items-center gap-1 text-sm text-gold"><Icon name="back" class="size-4" />{t('tv_admin.back_to_channels')}</a>
 		</div>
 	{:else}
 		<!-- The top bar -->
@@ -655,10 +655,10 @@
 				{/each}
 			</div>
 			<div class="ml-auto flex flex-wrap items-center gap-2">
-				{#if dirty}<span class="text-xs text-amber-300" data-testid="unsaved">● {t('tv_admin.unsaved')}</span>{/if}
+				{#if dirty}<span class="inline-flex items-center gap-1.5 text-xs text-amber-300" data-testid="unsaved"><span class="size-2 rounded-full bg-amber-300" aria-hidden="true"></span>{t('tv_admin.unsaved')}</span>{/if}
 				{#key historyTick}
-					<button type="button" class={button} disabled={!undo.canUndo} onclick={doUndo} title={SHORTCUTS['Ctrl+Z']} aria-label={t('tv_admin.studio.undo')}>↶</button>
-					<button type="button" class={button} disabled={!undo.canRedo} onclick={doRedo} title={SHORTCUTS['Ctrl+Y']} aria-label={t('tv_admin.studio.redo')}>↷</button>
+					<button type="button" class={button} disabled={!undo.canUndo} onclick={doUndo} title={SHORTCUTS['Ctrl+Z']} aria-label={t('tv_admin.studio.undo')}><Icon name="undo" class="size-4" /></button>
+					<button type="button" class={button} disabled={!undo.canRedo} onclick={doRedo} title={SHORTCUTS['Ctrl+Y']} aria-label={t('tv_admin.studio.redo')}><Icon name="redo" class="size-4" /></button>
 				{/key}
 				<button type="button" class={button} disabled={!dirty || busy} onclick={discard}>{t('tv_admin.discard')}</button>
 				<a class={button} href={resolve('/live-tv/[channel]', { channel: `tv-${channel.id}` })} target="_blank" rel="noopener">{t('tv_admin.studio.live_preview')}</a>
@@ -781,7 +781,7 @@
 										<p class="font-medium text-neutral-100">{t('tv_admin.studio.preset_preview')}</p>
 										<ul class="mt-1 list-inside list-disc text-xs text-neutral-300">
 											<li>{t('tv_admin.studio.preset_ads', { level: t(`tv_admin.studio.ads.${presetPreview.ads}`) })}</li>
-											{#each presetPreview.diff as d (d.field)}<li>{t(`tv_admin.studio.field.${d.field.split('.')[0]}`)} · {d.field.split('.').slice(1).join('.') || ''}: {d.from || '–'} → {d.to || '–'}</li>{/each}
+											{#each presetPreview.diff as d (d.field)}<li>{t(`tv_admin.studio.field.${d.field.split('.')[0]}`)} · {d.field.split('.').slice(1).join('.') || ''}: {d.from || '–'} <Icon name="chevron_right" class="inline size-3.5 align-[-2px]" /> {d.to || '–'}</li>{/each}
 										</ul>
 										<div class="mt-2 flex gap-2">
 											<button type="button" class="rounded-md bg-gold px-3 py-1.5 text-sm font-medium text-black disabled:opacity-50" disabled={busy} onclick={applyPreset}>{t('tv_admin.studio.preset_apply')}</button>

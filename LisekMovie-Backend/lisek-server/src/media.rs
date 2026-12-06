@@ -481,6 +481,30 @@ pub async fn library_items(
     }))
 }
 
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+pub struct RandomQuery {
+    /// Titles the account has not watched first (default true).
+    pub prefer_unwatched: Option<bool>,
+}
+
+/// Faza 36: the library's "Shuffle" — a random film, or a random series
+/// and one of its episodes, to play right away (`/watch/{item_id}`).
+#[utoipa::path(get,path="/api/libraries/{library_id}/random",tag="media",params(("library_id"=uuid::Uuid,Path),RandomQuery),responses((status=200,body=lisek_db::RandomPick),(status=401),(status=404,description="library_not_found / nothing_to_shuffle"),(status=500),(status=503)),security(("lisek_auth"=[])))]
+pub async fn library_random(
+    auth: AuthUser,
+    State(state): State<SharedState>,
+    Path(library_id): Path<Uuid>,
+    Query(query): Query<RandomQuery>,
+) -> Result<Json<lisek_db::RandomPick>, MediaError> {
+    let pool = state.pool().ok_or(MediaError::ServerNotReady)?;
+    visible_library(&pool, &auth, library_id).await?;
+    lisek_db::random_pick(&pool, library_id, auth.user.id, query.prefer_unwatched.unwrap_or(true), &auth.access)
+        .await
+        .map_err(|_| MediaError::Internal)?
+        .map(Json)
+        .ok_or(MediaError::NothingToShuffle)
+}
+
 #[derive(Debug, Deserialize)]
 pub struct LibraryLettersQuery {
     /// Same values as the items endpoint (`title_asc`, `title_desc`,
@@ -1005,6 +1029,8 @@ pub enum MediaError {
     /// so the `/library/[id]` page can tell "this library doesn't exist"
     /// apart from "this media item doesn't exist" if it ever needs to.
     LibraryNotFound,
+    /// Faza 36: the library has nothing the shuffle could play.
+    NothingToShuffle,
     Internal,
 }
 
@@ -1020,6 +1046,11 @@ impl IntoResponse for MediaError {
                 StatusCode::NOT_FOUND,
                 "not_found",
                 "No such media item exists.",
+            ),
+            MediaError::NothingToShuffle => (
+                StatusCode::NOT_FOUND,
+                "nothing_to_shuffle",
+                "This library has nothing to play.",
             ),
             MediaError::LibraryNotFound => (
                 StatusCode::NOT_FOUND,

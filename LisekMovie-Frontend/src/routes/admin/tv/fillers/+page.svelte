@@ -7,6 +7,7 @@
   when a channel has nothing to play.
 -->
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { onMount } from 'svelte';
 	import { getLocale, t } from '$lib/i18n';
 	import { getSessionCookieClientSide } from '$lib/auth';
@@ -366,7 +367,7 @@
 										<li class="border-b border-white/5 py-1 last:border-0">
 											<div class="flex items-center justify-between gap-3">
 												<input type="checkbox" aria-label={file.path} checked={chosen.includes(file.id)} onchange={(e) => (chosen = e.currentTarget.checked ? [...chosen, file.id] : chosen.filter((id) => id !== file.id))} />
-												<span class="text-emerald-400" title={t('tv_admin.state_indexed')}>✓</span>
+												<span class="inline-flex text-emerald-400" title={t('tv_admin.state_indexed')}><Icon name="check" class="size-4" /></span>
 												<span class="min-w-0 flex-1 truncate font-mono">{file.path}</span>
 												<span class="rounded bg-white/10 px-1.5 py-0.5 {file.category_manual ? 'text-gold' : 'text-neutral-400'}" title={file.category_manual ? t('tv_admin.category_manual') : t('tv_admin.category_auto')}>{t(`tv_admin.category.${file.effective_category}`)}</span>
 												{#if file.weight !== 1}<span class="text-gold">{t('tv_admin.weight_short', { weight: file.weight })}</span>{/if}
@@ -421,7 +422,7 @@
 									{/each}
 									{#each opened.problems as problem (problem.path)}
 										<li class="flex items-center gap-3 border-b border-white/5 py-1 text-red-300 last:border-0">
-											<span title={t('tv_admin.state_error')}>✕</span>
+											<span class="inline-flex" title={t('tv_admin.state_error')}><Icon name="close" class="size-4" /></span>
 											<span class="min-w-0 flex-1 truncate font-mono">{problem.path}</span>
 											<span class="whitespace-nowrap">{t(problemKey(problem.reason))}</span>
 										</li>

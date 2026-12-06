@@ -1030,3 +1030,61 @@ mod tests {
         );
     }
 }
+
+/// Faza 36: what the library's "Shuffle" button plays.
+#[derive(Debug, Clone, serde::Serialize, sqlx::FromRow, utoipa::ToSchema)]
+pub struct RandomPick {
+    /// A film (or concert) or an episode: `/watch/{item_id}`.
+    pub item_id: Uuid,
+    /// `movie` or `episode`.
+    pub item_type: String,
+    /// The film's title, or the series' title for an episode.
+    pub title: String,
+    pub series_id: Option<Uuid>,
+}
+
+/// A random film of the library, or — in a library of series — a random
+/// series and one of its episodes (so long series are not favoured).
+/// With `prefer_unwatched`, titles the account has not watched come first
+/// (a series counts as unwatched while any episode is); when everything
+/// has been watched, anything goes. Respects the account's restrictions.
+pub async fn random_pick(
+    pool: &PgPool,
+    library_id: Uuid,
+    user_id: Uuid,
+    prefer_unwatched: bool,
+    access: &Restrictions,
+) -> Result<Option<RandomPick>, DbError> {
+    let (libraries, max_age, block_unrated) = access.binds();
+    Ok(sqlx::query_as::<_, RandomPick>(
+        "WITH films AS ( \
+             SELECT m.id, m.title, COALESCE(st.watched, false) AS watched \
+             FROM media_items m LEFT JOIN user_media_state st ON st.item_id = m.id AND st.user_id = $5 \
+             WHERE m.library_id = $1 AND m.item_type = 'movie' AND lisek_visible(m.library_id, m.age_rating, $2, $3, $4)), \
+         episodes AS ( \
+             SELECT m.id, x.id AS series_id, x.title, COALESCE(st.watched, false) AS watched \
+             FROM media_items m JOIN episodes e ON e.media_item_id = m.id JOIN series x ON x.id = e.series_id \
+             JOIN media_items r ON r.id = x.representative_item_id \
+             LEFT JOIN user_media_state st ON st.item_id = m.id AND st.user_id = $5 \
+             WHERE m.library_id = $1 AND m.item_type = 'episode' AND lisek_visible(x.library_id, r.age_rating, $2, $3, $4)), \
+         one_series AS ( \
+             SELECT series_id FROM episodes GROUP BY series_id \
+             ORDER BY CASE WHEN $6 AND bool_and(watched) THEN 1 ELSE 0 END, random() LIMIT 1) \
+         SELECT * FROM ( \
+         SELECT id AS item_id, 'movie' AS item_type, title, NULL::uuid AS series_id FROM ( \
+             SELECT * FROM films ORDER BY CASE WHEN $6 AND watched THEN 1 ELSE 0 END, random() LIMIT 1) f \
+         UNION ALL \
+         SELECT id, 'episode', title, series_id FROM ( \
+             SELECT * FROM episodes WHERE series_id = (SELECT series_id FROM one_series) \
+             ORDER BY CASE WHEN $6 AND watched THEN 1 ELSE 0 END, random() LIMIT 1) e) u \
+         ORDER BY random() LIMIT 1",
+    )
+    .bind(library_id)
+    .bind(libraries)
+    .bind(max_age)
+    .bind(block_unrated)
+    .bind(user_id)
+    .bind(prefer_unwatched)
+    .fetch_optional(pool)
+    .await?)
+}

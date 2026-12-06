@@ -27,32 +27,65 @@ describe('ScrollTabs', () => {
 		expect(screen.queryByTestId('scroll-right')).toBeNull();
 	});
 
-	it('shows the arrow towards the hidden side and scrolls by most of the width', async () => {
-		const { container } = render(ScrollTabs, { props: { children: items } });
-		const el = strip(container);
-		sized(el, 400, 1200);
-		const scrollBy = vi.fn((options: ScrollToOptions) => {
-			el.scrollLeft += options.left ?? 0;
-		});
-		el.scrollBy = scrollBy as unknown as HTMLElement['scrollBy'];
-		el.scrollLeft = 0;
-		await fireEvent.scroll(el);
-		expect(screen.queryByTestId('scroll-left')).toBeNull();
-		const right = screen.getByTestId('scroll-right');
-		expect(right.getAttribute('aria-label')).toMatch(/prawo|right/);
+	it('Faza 36: the arrows keep their place and fade at the edges; a click glides to the next stop', async () => {
+		const frames: FrameRequestCallback[] = [];
+		const raf = vi
+			.spyOn(globalThis, 'requestAnimationFrame')
+			.mockImplementation((cb) => (frames.push(cb), frames.length));
+		try {
+			const { container } = render(ScrollTabs, { props: { children: items } });
+			const el = strip(container);
+			sized(el, 400, 1200);
+			el.scrollLeft = 0;
+			await fireEvent.scroll(el);
+			const left = screen.getByTestId('scroll-left');
+			const right = screen.getByTestId('scroll-right');
+			// at the start the left arrow is there (no layout jump) but hidden and inert
+			expect(left.getAttribute('aria-hidden')).toBe('true');
+			expect((left as HTMLButtonElement).disabled).toBe(true);
+			expect(left.className).toContain('opacity-0');
+			expect(right.getAttribute('aria-hidden')).toBe('false');
+			expect(right.getAttribute('aria-label')).toMatch(/prawo|right/);
 
-		await fireEvent.click(right);
-		expect(scrollBy).toHaveBeenCalledWith({ left: 400 * 0.65, behavior: 'smooth' });
-		await fireEvent.scroll(el);
-		expect(screen.getByTestId('scroll-left')).toBeTruthy();
-		expect(screen.getByTestId('scroll-right')).toBeTruthy();
+			await fireEvent.click(right);
+			// our own animation, not the browser's smooth scroll
+			expect(frames.length).toBeGreaterThan(0);
+			let now = performance.now();
+			for (let i = 0; i < 60 && frames.length; i++) {
+				now += 16;
+				frames.splice(0).forEach((cb) => cb(now));
+			}
+			// no items with a size in jsdom: the step goes to the end, not past it
+			expect(el.scrollLeft).toBe(800);
+			await fireEvent.scroll(el);
+			flushSync();
+			expect(screen.getByTestId('scroll-right').getAttribute('aria-hidden')).toBe('true');
+			expect(screen.getByTestId('scroll-left').getAttribute('aria-hidden')).toBe('false');
+		} finally {
+			raf.mockRestore();
+		}
+	});
 
-		// At the right edge only the left arrow is left.
-		el.scrollLeft = 800;
-		await fireEvent.scroll(el);
-		flushSync();
-		expect(screen.queryByTestId('scroll-right')).toBeNull();
-		expect(screen.getByTestId('scroll-left')).toBeTruthy();
+	it('Faza 36: a wheel stops the animation at once', async () => {
+		const frames: FrameRequestCallback[] = [];
+		const raf = vi
+			.spyOn(globalThis, 'requestAnimationFrame')
+			.mockImplementation((cb) => (frames.push(cb), frames.length));
+		const caf = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => {});
+		try {
+			const { container } = render(ScrollTabs, { props: { children: items } });
+			const el = strip(container);
+			sized(el, 400, 1200);
+			el.scrollLeft = 0;
+			await fireEvent.scroll(el);
+			await fireEvent.click(screen.getByTestId('scroll-right'));
+			expect(frames.length).toBe(1);
+			await fireEvent.wheel(el);
+			expect(caf).toHaveBeenCalled();
+		} finally {
+			raf.mockRestore();
+			caf.mockRestore();
+		}
 	});
 
 	it('a resize is measured in the next frame, not inside the observer (Faza 32)', async () => {
@@ -68,7 +101,9 @@ describe('ScrollTabs', () => {
 			disconnect() {}
 		} as unknown as typeof ResizeObserver;
 		const frames: FrameRequestCallback[] = [];
-		const raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => (frames.push(cb), frames.length));
+		const raf = vi
+			.spyOn(globalThis, 'requestAnimationFrame')
+			.mockImplementation((cb) => (frames.push(cb), frames.length));
 		try {
 			const { container } = render(ScrollTabs, { props: { children: items } });
 			const el = strip(container);

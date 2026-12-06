@@ -57,7 +57,6 @@
 		"home": "Strona główna",
 		"my_list": "Moja lista",
 		"games": "Gry",
-		"coming_soon": "Wkrótce",
 		"account_menu": "Menu konta",
 		"admin_panel": "Panel administratora",
 		"menu": "Menu",
@@ -101,7 +100,7 @@
 	"detail": {
 		"load_failed": "Nie udało się wczytać tego tytułu. Spróbuj ponownie.",
 		"not_found": "Nie znaleziono tego tytułu.",
-		"back_to_home": "← Strona główna",
+		"back_to_home": "Strona główna",
 		"seasons_title": "Sezony",
 		"season_label": "Sezon {number}",
 		"episode_label": "Odcinek {number}",
@@ -130,7 +129,13 @@
 		"view_comfortable": "Widok komfortowy",
 		"view_compact": "Widok kompaktowy",
 		"shuffle": "Losuj",
-		"playback_unavailable": "Odtwarzanie nie jest jeszcze dostępne."
+		"shuffle_empty": "W tej bibliotece nie ma jeszcze nic do odtworzenia.",
+		"shuffle_failed": "Nie udało się wylosować tytułu. Spróbuj ponownie.",
+		"shuffle_hint_unwatched": "Losuj: odtwórz losowy tytuł (najpierw nieobejrzane)",
+		"shuffle_hint_all": "Losuj: odtwórz losowy tytuł z całej biblioteki",
+		"shuffle_options": "Opcje losowania",
+		"shuffle_unwatched": "Najpierw nieobejrzane",
+		"shuffle_all": "Z całej biblioteki"
 	},
 	"admin": {
 		"tab_plugins": "Wtyczki",
@@ -198,7 +203,7 @@
 		"reorder_failed": "Nie udało się zmienić kolejności. Spróbuj ponownie.",
 		"tab_fallback": "Ostrzeżenia",
 		"browse_items": "Przeglądaj",
-		"back_to_libraries": "← Biblioteki",
+		"back_to_libraries": "Biblioteki",
 		"items_title": "Elementy — {name}",
 		"items_subtitle": "Wszystkie pozycje znalezione podczas skanowania tej biblioteki. Otwórz jedną, aby ręcznie edytować jej metadane.",
 		"items_loading": "Wczytywanie pozycji…",
@@ -2331,7 +2336,8 @@
 		"rename": "Zmień nazwę",
 		"reorder": "Zmień kolejność",
 		"delete_playlist": "Usuń playlistę",
-		"delete_confirm": "Na pewno usunąć"
+		"delete_confirm": "Na pewno usunąć",
+		"playing_now": "Teraz gra"
 	},
 	"audiobooks": {
 		"filter": "Filtr",

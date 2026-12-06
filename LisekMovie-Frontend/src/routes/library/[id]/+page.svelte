@@ -63,6 +63,7 @@
   logic: a library without collections simply shows no row.
 -->
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
@@ -251,7 +252,7 @@
 				href={resolve('/')}
 				class="rounded-md border border-neutral-700 px-4 py-2 text-sm text-neutral-200 transition-colors hover:border-gold-dim"
 			>
-				{t('detail.back_to_home')}
+				<Icon name="back" class="mr-1.5 inline size-4 align-[-3px]" />{t('detail.back_to_home')}
 			</a>
 		</div>
 	{:else if loadFailed}

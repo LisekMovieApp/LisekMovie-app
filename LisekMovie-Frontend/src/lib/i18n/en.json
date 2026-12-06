@@ -57,7 +57,6 @@
 		"home": "Home",
 		"my_list": "My List",
 		"games": "Games",
-		"coming_soon": "Coming soon",
 		"account_menu": "Account menu",
 		"admin_panel": "Admin Panel",
 		"menu": "Menu",
@@ -101,7 +100,7 @@
 	"detail": {
 		"load_failed": "Couldn't load this title. Please try again.",
 		"not_found": "This title couldn't be found.",
-		"back_to_home": "← Home",
+		"back_to_home": "Home",
 		"seasons_title": "Seasons",
 		"season_label": "Season {number}",
 		"episode_label": "Episode {number}",
@@ -130,7 +129,13 @@
 		"view_comfortable": "Comfortable view",
 		"view_compact": "Compact view",
 		"shuffle": "Shuffle",
-		"playback_unavailable": "Playback isn't available yet."
+		"shuffle_empty": "There is nothing to play in this library yet.",
+		"shuffle_failed": "Could not pick a title. Try again.",
+		"shuffle_hint_unwatched": "Shuffle: play a random title (unwatched first)",
+		"shuffle_hint_all": "Shuffle: play a random title from the whole library",
+		"shuffle_options": "Shuffle options",
+		"shuffle_unwatched": "Unwatched first",
+		"shuffle_all": "From the whole library"
 	},
 	"admin": {
 		"tab_plugins": "Plugins",
@@ -198,7 +203,7 @@
 		"reorder_failed": "Couldn't change the order. Please try again.",
 		"tab_fallback": "Warnings",
 		"browse_items": "Browse",
-		"back_to_libraries": "← Libraries",
+		"back_to_libraries": "Libraries",
 		"items_title": "Items — {name}",
 		"items_subtitle": "Every item this library's scans have found. Open one to edit its metadata by hand.",
 		"items_loading": "Loading items…",
@@ -2331,7 +2336,8 @@
 		"rename": "Rename",
 		"reorder": "Reorder",
 		"delete_playlist": "Delete playlist",
-		"delete_confirm": "Really delete"
+		"delete_confirm": "Really delete",
+		"playing_now": "Playing now"
 	},
 	"audiobooks": {
 		"filter": "Filter",

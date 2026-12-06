@@ -8,6 +8,7 @@
   the artwork and locks the item, so later scans keep the fix.
 -->
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { lockScroll } from './Modal.svelte';
 	import { onMount } from 'svelte';
 	import { t } from '$lib/i18n';
@@ -304,7 +305,7 @@
 								{#if selected}
 									<span
 										class="flex size-7 shrink-0 items-center justify-center self-center rounded-full bg-gold text-sm font-bold text-black"
-										aria-hidden="true">✓</span
+										aria-hidden="true"><Icon name="check" class="size-4" /></span
 									>
 								{/if}
 							</button>

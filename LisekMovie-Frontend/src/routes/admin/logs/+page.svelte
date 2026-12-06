@@ -6,6 +6,7 @@
   unless the admin scrolled up to read.
 -->
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { onMount, tick } from 'svelte';
 	import { t } from '$lib/i18n';
 	import { getSessionCookieClientSide } from '$lib/auth';
@@ -306,7 +307,7 @@
 							>
 							{#if fields.length > 0}
 								<span class="shrink-0 text-neutral-600 group-hover:text-neutral-400"
-									>{expanded[index] ? '▾' : '▸'}</span
+									><Icon name={expanded[index] ? 'chevron_down' : 'chevron_right'} class="size-4" /></span
 								>
 							{/if}
 						</button>

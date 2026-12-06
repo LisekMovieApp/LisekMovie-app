@@ -48,7 +48,7 @@
 			<li class="group relative flex items-center gap-3 rounded-md px-2 py-1.5 hover:bg-white/5 {playingKey === track.id ? 'bg-white/5' : ''}">
 				<button type="button" class="flex min-w-0 flex-1 items-center gap-3 text-left" onclick={() => player.playTracks(tracks, i)} aria-label={t('music.play_track', { title: track.title })}>
 					<span class="w-7 shrink-0 text-right text-xs text-neutral-500 tabular-nums">
-						{#if playingKey === track.id}<span class="text-gold">♪</span>{:else}{numbers ? (track.track_number ?? '–') : i + 1}{/if}
+						{#if playingKey === track.id}<span class="inline-flex text-gold" title={t('music.playing_now')}><Icon name="volume" class="size-4" /></span>{:else}{numbers ? (track.track_number ?? '–') : i + 1}{/if}
 					</span>
 					<span class="min-w-0 flex-1">
 						<span class="block truncate text-sm {playingKey === track.id ? 'text-gold' : 'text-neutral-100'}">{track.title}</span>

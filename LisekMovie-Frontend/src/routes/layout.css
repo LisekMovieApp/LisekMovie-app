@@ -23,3 +23,81 @@
 		@apply rounded-sm outline-2 outline-offset-2 outline-gold;
 	}
 }
+
+/* Faza 36: ScrollTabs' edge fade (1: nothing more that way) — registered,
+   so a change fades instead of snapping. */
+@property --tabs-left {
+	syntax: '<number>';
+	inherits: false;
+	initial-value: 1;
+}
+@property --tabs-right {
+	syntax: '<number>';
+	inherits: false;
+	initial-value: 1;
+}
+
+/*
+ * Faza 36: scrollbars in Lisek's colours — a thin, muted gold thumb on a
+ * dark track, brighter gold on hover / while dragged. The page keeps the
+ * scrollbar's place (`scrollbar-gutter`), so opening a dialog (which locks
+ * the page scroll) does not shift the layout. Strips that hide their bar
+ * on purpose (ScrollTabs, the letter picker) keep it hidden: their own
+ * rules are more specific.
+ *
+ * Chromium ignores `::-webkit-scrollbar` once the standard properties are
+ * set, so those go only to browsers without it (Firefox); Chromium and
+ * Safari get the `::-webkit-scrollbar` styles. Touch screens keep their
+ * overlay scrollbars (no fixed width forced on them).
+ */
+@layer base {
+	:root {
+		color-scheme: dark;
+	}
+
+	html {
+		scrollbar-gutter: stable;
+	}
+
+	@supports not selector(::-webkit-scrollbar) {
+		* {
+			scrollbar-width: thin;
+			scrollbar-color: var(--color-gold-dim) transparent;
+		}
+		html {
+			scrollbar-color: var(--color-gold-dim) var(--color-base);
+		}
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		::-webkit-scrollbar {
+			width: 11px;
+			height: 11px;
+		}
+		::-webkit-scrollbar-track {
+			background: transparent;
+		}
+		html::-webkit-scrollbar-track {
+			background: var(--color-base);
+		}
+		::-webkit-scrollbar-thumb {
+			min-width: 32px;
+			min-height: 32px;
+			border: 3px solid transparent;
+			border-radius: 9999px;
+			background-color: var(--color-gold-dim);
+			background-clip: padding-box;
+		}
+		::-webkit-scrollbar-thumb:hover {
+			border-width: 2px;
+			background-color: var(--color-gold);
+		}
+		::-webkit-scrollbar-thumb:active {
+			border-width: 2px;
+			background-color: var(--color-gold);
+		}
+		::-webkit-scrollbar-corner {
+			background: transparent;
+		}
+	}
+}

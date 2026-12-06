@@ -3,6 +3,7 @@
   phones). Errors are announced assertively and stay until closed.
 -->
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { t } from '$lib/i18n';
 	import { dismissToast, toasts } from '$lib/toast/toast.svelte';
 
@@ -24,9 +25,16 @@
 				toast.kind
 			]}"
 		>
-			<span aria-hidden="true" class="mt-0.5">
-				{toast.kind === 'success' ? '✓' : toast.kind === 'warning' ? '!' : '✕'}
-			</span>
+			<Icon
+				name={toast.kind === 'success'
+					? 'check'
+					: toast.kind === 'warning'
+						? 'alert'
+						: toast.kind === 'error'
+							? 'close'
+							: 'info'}
+				class="mt-0.5 size-4 shrink-0"
+			/>
 			<p class="min-w-0 flex-1 break-words">{toast.message}</p>
 			<button
 				type="button"
@@ -34,7 +42,7 @@
 				onclick={() => dismissToast(toast.id)}
 				class="-m-1 rounded p-1 opacity-70 hover:opacity-100"
 			>
-				✕
+				<Icon name="close" class="size-4" />
 			</button>
 		</div>
 	{/each}

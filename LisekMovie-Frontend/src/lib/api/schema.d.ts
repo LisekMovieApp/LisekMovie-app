@@ -2848,6 +2848,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/libraries/{library_id}/random": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Faza 36: the library's "Shuffle" — a random film, or a random series
+         *     and one of its episodes, to play right away (`/watch/{item_id}`).
+         */
+        get: operations["library_random"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/libraries/{library_id}/recent": {
         parameters: {
             query?: never;
@@ -7125,6 +7145,20 @@ export interface components {
             subtitle?: string | null;
             /** @description Whether the side navigation shows the subtitle. */
             subtitle_in_nav: boolean;
+        };
+        /** @description Faza 36: what the library's "Shuffle" button plays. */
+        RandomPick: {
+            /**
+             * Format: uuid
+             * @description A film (or concert) or an episode: `/watch/{item_id}`.
+             */
+            item_id: string;
+            /** @description `movie` or `episode`. */
+            item_type: string;
+            /** Format: uuid */
+            series_id?: string | null;
+            /** @description The film's title, or the series' title for an episode. */
+            title: string;
         };
         Range: {
             /** @description Every bucket start (local time) for charts over time. */
@@ -16949,6 +16983,54 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    library_random: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: string;
+                /** @description Titles the account has not watched first (default true). */
+                prefer_unwatched: boolean | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RandomPick"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description library_not_found / nothing_to_shuffle */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -3,9 +3,8 @@
   paginated, sortable, letter-filterable grid, functionally inspired by
   Jellyfin's own library browse view but NOT copying its markup — a
   scaled-down, honestly-scoped version of it (real pagination/counter/
-  prev-next/sort/letter-filter/view-density toggle; Shuffle is present but
-  honestly disabled, same convention as every other Play button in this
-  app, since no playback engine exists yet). See the Runda 10 plan for the
+  prev-next/sort/letter-filter/view-density toggle; Faza 36: Shuffle plays
+  a random title, see `ShuffleButton`). See the Runda 10 plan for the
   deliberate, documented scope limits: only 3 sort options, plain ASCII A-Z
   letter buttons (a title starting with a non-Latin character isn't
   reachable by any single letter button — only "Wszystkie" reaches it — an
@@ -77,6 +76,7 @@
 	import PosterCard from './PosterCard.svelte';
 	import AlphaPicker from './AlphaPicker.svelte';
 	import Icon from './Icon.svelte';
+	import ShuffleButton from '$lib/media/ShuffleButton.svelte';
 	import ListError from './ListError.svelte';
 
 	interface Props {
@@ -329,7 +329,7 @@
 					aria-label={t('library.prev')}
 					class={pagerButton}
 				>
-					←
+					<Icon name="chevron_left" class="size-4" />
 				</button>
 				<button
 					type="button"
@@ -338,18 +338,11 @@
 					aria-label={t('library.next')}
 					class={pagerButton}
 				>
-					→
+					<Icon name="chevron_right" class="size-4" />
 				</button>
 			</div>
 
-			<button
-				type="button"
-				disabled
-				title={t('library.playback_unavailable')}
-				class="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 disabled:cursor-not-allowed disabled:opacity-50"
-			>
-				🔀 {t('library.shuffle')}
-			</button>
+			<ShuffleButton {libraryId} {total} />
 
 			<select
 				value={sort}
@@ -432,7 +425,7 @@
 							aria-label={t('library.prev')}
 							class={pagerButton}
 						>
-							←
+							<Icon name="chevron_left" class="size-4" />
 						</button>
 						<p class="text-sm text-neutral-400 tabular-nums">
 							{t('library.showing_range', { from: rangeFrom, to: rangeTo, total })}
@@ -444,7 +437,7 @@
 							aria-label={t('library.next')}
 							class={pagerButton}
 						>
-							→
+							<Icon name="chevron_right" class="size-4" />
 						</button>
 					</div>
 				{/if}

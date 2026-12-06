@@ -90,7 +90,7 @@
 			href={resolve('/admin/libraries')}
 			class="text-sm text-neutral-400 transition-colors hover:text-gold"
 		>
-			{t('admin.back_to_libraries')}
+			<Icon name="back" class="mr-1.5 inline size-4 align-[-3px]" />{t('admin.back_to_libraries')}
 		</a>
 
 		<h1 class="mt-2 text-2xl font-semibold text-neutral-100">
@@ -165,7 +165,7 @@
 									<span
 										class="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-xs text-neutral-400"
 									>
-										🔒 {t('admin.item_locked_badge')}
+										<Icon name="lock" class="mr-1 inline size-3 align-[-2px]" />{t('admin.item_locked_badge')}
 									</span>
 								{/if}
 								{#if item.metadata_fallback}

@@ -29,6 +29,7 @@
   resumes showing any scan that is still running.
 -->
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import { safeDispose } from '$lib/util/dispose';
 	import { onDestroy, onMount } from 'svelte';
 	import { resolve } from '$app/paths';
@@ -292,7 +293,7 @@
 									title={t('admin.move_up')}
 									class="rounded-md border border-neutral-700 px-2 py-1.5 text-sm text-neutral-200 transition-colors hover:border-gold-dim disabled:cursor-not-allowed disabled:opacity-30"
 								>
-									↑
+									<Icon name="chevron_up" class="size-4" />
 								</button>
 								<button
 									type="button"
@@ -302,7 +303,7 @@
 									title={t('admin.move_down')}
 									class="rounded-md border border-neutral-700 px-2 py-1.5 text-sm text-neutral-200 transition-colors hover:border-gold-dim disabled:cursor-not-allowed disabled:opacity-30"
 								>
-									↓
+									<Icon name="chevron_down" class="size-4" />
 								</button>
 								{#if library.library_type !== 'live_tv'}
 								<a

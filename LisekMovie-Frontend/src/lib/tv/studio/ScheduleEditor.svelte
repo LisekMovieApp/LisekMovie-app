@@ -8,6 +8,7 @@
   libraries to add one. Saving replans the channel.
 -->
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import FillerPicker from '$lib/tv/FillerPicker.svelte';
 	import RulesEditor from '$lib/tv/RulesEditor.svelte';
 	import { SLOT_POSITIONS } from '$lib/tv/sets';
@@ -604,8 +605,8 @@
 <div class={embedded ? '' : 'min-h-screen bg-base px-4 py-8 md:px-8'}>
 	<div class={embedded ? '' : 'mx-auto max-w-5xl'}>
 		{#if !embedded}
-			<a href={resolve('/admin/tv')} class="text-sm text-neutral-400 hover:text-gold">
-				← {t('tv_admin.back_to_channels')}
+			<a href={resolve('/admin/tv')} class="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-gold">
+				<Icon name="back" class="size-4" />{t('tv_admin.back_to_channels')}
 			</a>
 		{/if}
 		{#if loading}
@@ -858,9 +859,9 @@
 									</span>
 									<span class="min-w-0 flex-1 truncate font-medium text-neutral-100">{row.label}</span>
 									<button type="button" class={button} disabled={index === 0} aria-label={t('tv_admin.move_up')}
-										onclick={() => (rows = moveItem(rows, index, index - 1))}>↑</button>
+										onclick={() => (rows = moveItem(rows, index, index - 1))}><Icon name="chevron_up" class="size-4" /></button>
 									<button type="button" class={button} disabled={index === rows.length - 1} aria-label={t('tv_admin.move_down')}
-										onclick={() => (rows = moveItem(rows, index, index + 1))}>↓</button>
+										onclick={() => (rows = moveItem(rows, index, index + 1))}><Icon name="chevron_down" class="size-4" /></button>
 									<button type="button" class={button} onclick={() => (rows = rows.filter((_, i) => i !== index))}>
 										{t('tv_admin.remove_slot')}
 									</button>
