@@ -460,7 +460,15 @@
 			"audiobooks": "audiobooks: {n}",
 			"ebooks": "e-books: {n}",
 			"live_tv": "channels: {n}"
-		}
+		},
+		"plugin_groups": {
+			"video": "Films & series",
+			"anime": "Anime",
+			"music_videos": "Music videos",
+			"music": "Music",
+			"games": "Games"
+		},
+		"plugins_attribution": "Metadata comes from third-party services; their names and logos belong to their owners."
 	},
 	"errors": {
 		"database_connection_failed": "Couldn't connect to the database. Check the connection details and try again.",
@@ -1380,7 +1388,8 @@
 		"menu": {
 			"signed_in_as": "Signed in as:",
 			"role": "Role: {role}",
-			"settings": "Profile settings"
+			"settings": "Profile settings",
+			"about": "About"
 		},
 		"avatar": {
 			"change": "Change avatar",
@@ -2606,5 +2615,20 @@
 			"invalid_merge": "These books cannot be merged.",
 			"invalid_split": "The only format of a book cannot be split off."
 		}
+	},
+	"providers": {
+		"logo_alt": "{name} logo",
+		"open_site": "{name} website, opens in a new tab"
+	},
+	"about": {
+		"title": "About",
+		"intro": "LisekMovie is a home media server: films, series, anime, music, audiobooks, e-books and TV from your own library.",
+		"sources_title": "Metadata sources",
+		"sources_link": "Metadata sources and required notices",
+		"sources_intro": "Descriptions, posters, cast and other metadata can come from the services below. Which ones the server actually uses is set by the administrator in the Plugins panel.",
+		"tmdb_translation": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+		"tvdb_translation": "Metadata provided by TheTVDB. Please consider adding missing information or subscribing.",
+		"tvdb_subscribe": "Subscribe to TheTVDB",
+		"trademarks": "Service names and logos are trademarks of their respective owners and are used only to identify the source of the data. LisekMovie is not affiliated with or endorsed by these services."
 	}
 }

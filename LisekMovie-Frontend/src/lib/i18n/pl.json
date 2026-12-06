@@ -460,7 +460,15 @@
 			"audiobooks": "audiobooki: {n}",
 			"ebooks": "e-booki: {n}",
 			"live_tv": "kanały: {n}"
-		}
+		},
+		"plugin_groups": {
+			"video": "Filmy i seriale",
+			"anime": "Anime",
+			"music_videos": "Wideoklipy",
+			"music": "Muzyka",
+			"games": "Gry"
+		},
+		"plugins_attribution": "Metadane pochodzą z serwisów zewnętrznych; ich nazwy i loga należą do właścicieli."
 	},
 	"errors": {
 		"database_connection_failed": "Nie udało się połączyć z bazą danych. Sprawdź dane połączenia i spróbuj ponownie.",
@@ -1380,7 +1388,8 @@
 		"menu": {
 			"signed_in_as": "Zalogowany jako:",
 			"role": "Rola: {role}",
-			"settings": "Ustawienia profilu"
+			"settings": "Ustawienia profilu",
+			"about": "O aplikacji"
 		},
 		"avatar": {
 			"change": "Zmień avatar",
@@ -2606,5 +2615,20 @@
 			"invalid_merge": "Tych książek nie da się połączyć.",
 			"invalid_split": "Nie można odłączyć jedynego formatu książki."
 		}
+	},
+	"providers": {
+		"logo_alt": "Logo {name}",
+		"open_site": "Strona {name}, otwiera się w nowej karcie"
+	},
+	"about": {
+		"title": "O aplikacji",
+		"intro": "LisekMovie to domowy serwer multimediów: filmy, seriale, anime, muzyka, audiobooki, e-booki i telewizja z Twojej własnej biblioteki.",
+		"sources_title": "Źródła metadanych",
+		"sources_link": "Źródła metadanych i wymagane informacje",
+		"sources_intro": "Opisy, plakaty, obsada i inne metadane mogą pochodzić z poniższych serwisów. To, z których serwer faktycznie korzysta, ustala administrator w panelu Wtyczki.",
+		"tmdb_translation": "Ten produkt korzysta z API TMDB, ale nie jest wspierany ani certyfikowany przez TMDB.",
+		"tvdb_translation": "Metadane dostarcza TheTVDB. Rozważ uzupełnienie brakujących informacji lub wykupienie subskrypcji.",
+		"tvdb_subscribe": "Subskrypcja TheTVDB",
+		"trademarks": "Nazwy i loga serwisów są znakami towarowymi ich właścicieli i służą tu wyłącznie do wskazania źródła danych. LisekMovie nie jest powiązany z tymi serwisami ani przez nie wspierany."
 	}
 }

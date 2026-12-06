@@ -98,11 +98,14 @@
 		hidden={!open}
 		class="menu-panel absolute right-0 z-50 mt-3 w-72 origin-top-right overflow-hidden rounded-2xl border border-white/10 bg-surface/95 shadow-2xl shadow-black/60 backdrop-blur-xl"
 	>
-		<div class="flex items-center gap-3 border-b border-white/10 bg-gradient-to-br from-gold/10 to-transparent px-4 py-4">
+		<div
+			class="flex items-center gap-3 border-b border-white/10 bg-gradient-to-br from-gold/10 to-transparent px-4 py-4"
+		>
 			<Avatar {username} url={avatarUrl} class="size-12 text-lg" />
 			<div class="min-w-0">
 				<p class="truncate text-sm text-neutral-300">
-					{t('profile.menu.signed_in_as')} <strong class="font-semibold text-white">{username}</strong>
+					{t('profile.menu.signed_in_as')}
+					<strong class="font-semibold text-white">{username}</strong>
 				</p>
 				<p class="mt-0.5 flex items-center gap-1 text-xs font-light text-neutral-400">
 					{#if isAdmin}<Icon name="shield" class="size-3.5 text-gold" />{/if}
@@ -118,18 +121,31 @@
 				<Icon name="settings" class="size-4.5 shrink-0 text-neutral-400" />
 				{t('profile.menu.settings')}
 			</a>
-			{#key page.data.user?.id}<BrowserNotifications userId={page.data.user?.id ?? username} />{/key}
+			<a href={resolve('/about')} class={ITEM}>
+				<Icon name="info" class="size-4.5 shrink-0 text-neutral-400" />
+				{t('profile.menu.about')}
+			</a>
+			{#key page.data.user?.id}<BrowserNotifications
+					userId={page.data.user?.id ?? username}
+				/>{/key}
 			{#if install.available}
 				<button type="button" onclick={() => promptInstall()} class={ITEM}>
 					<Icon name="download" class="size-4.5 shrink-0 text-gold" />
 					{t('pwa.install')}
 				</button>
 			{:else if install.ios}
-				<button type="button" onclick={() => (iosHelp = !iosHelp)} aria-expanded={iosHelp} class={ITEM}>
+				<button
+					type="button"
+					onclick={() => (iosHelp = !iosHelp)}
+					aria-expanded={iosHelp}
+					class={ITEM}
+				>
 					<Icon name="download" class="size-4.5 shrink-0 text-gold" />
 					{t('pwa.install_ios')}
 				</button>
-				{#if iosHelp}<p class="px-3 pb-1 pl-10.5 text-xs text-neutral-400">{t('pwa.install_ios_hint')}</p>{/if}
+				{#if iosHelp}<p class="px-3 pb-1 pl-10.5 text-xs text-neutral-400">
+						{t('pwa.install_ios_hint')}
+					</p>{/if}
 			{/if}
 			{#if isAdmin}
 				<a href={resolve('/admin/plugins')} class={ITEM}>

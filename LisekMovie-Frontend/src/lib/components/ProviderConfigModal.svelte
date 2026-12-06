@@ -4,6 +4,10 @@
   or displays the current key — the backend has no "read the key back"
   endpoint at all (see `lisek-server/src/admin.rs`'s doc comment on
   `set_provider_key`), so this modal only ever writes, never reads, one.
+
+  Faza 34: the provider's logo (a link to its home page) heads the dialog;
+  the "get an API key" link below goes to the key/API page the backend
+  sends as `website`.
 -->
 <script lang="ts">
 	import { lockScroll } from './Modal.svelte';
@@ -14,6 +18,7 @@
 		clearProviderApiKey,
 		type ProviderConfig
 	} from '$lib/admin/providers';
+	import ProviderLogo from './ProviderLogo.svelte';
 
 	interface Props {
 		provider: ProviderConfig;
@@ -107,8 +112,15 @@
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="provider-config-title"
-		class="w-full max-w-sm rounded-lg border border-white/10 bg-surface p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain"
+		class="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-lg border border-white/10 bg-surface p-6"
 	>
+		<ProviderLogo
+			provider={provider.provider_key}
+			name={provider.display_name}
+			size="lg"
+			link
+			class="mb-4"
+		/>
 		<h2 id="provider-config-title" class="mb-2 text-lg font-semibold text-neutral-100">
 			{t('admin.config_modal_title', { provider: provider.display_name })}
 		</h2>
