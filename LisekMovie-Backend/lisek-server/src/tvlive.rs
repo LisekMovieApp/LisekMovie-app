@@ -194,6 +194,12 @@ impl TvSessions {
         (session_id, ticket)
     }
 
+    /// Faza 35: viewers that fetched their stream within `fresh` (the
+    /// statistics count them as watching).
+    pub fn watching(&self, fresh: Duration) -> Vec<Uuid> {
+        self.viewers().iter().filter(|(_, v)| v.last_access.elapsed() <= fresh).map(|(id, _)| *id).collect()
+    }
+
     pub fn stop_viewer(&self, session_id: Uuid, user_id: Uuid) -> bool {
         let mut viewers = self.viewers();
         if viewers.get(&session_id).is_none_or(|v| v.user_id != user_id) {

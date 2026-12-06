@@ -4,6 +4,296 @@
  */
 
 export interface paths {
+    "/api/activity/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The audio player reports what it plays (every ~30 s, on pause, at the end). */
+        post: operations["heartbeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["alerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["content_section"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["devices_section"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/item": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["item"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["library_section"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["live"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overview_section"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["server_section"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The newest sessions of the filter (where each one stopped). */
+        get: operations["sessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_settings"];
+        put: operations["put_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/tv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tv_section"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["users_section"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["user_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["views"];
+        put?: never;
+        post: operations["add_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/views/{view_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_view"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/api-keys": {
         parameters: {
             query?: never;
@@ -4001,6 +4291,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Active accounts: in the last day, 7 and 30 days before `f.to`. */
+        ActiveUsers: {
+            /** Format: int64 */
+            dau: number;
+            /** Format: int64 */
+            mau: number;
+            /** Format: int64 */
+            wau: number;
+        };
         AdminChannel: components["schemas"]["TvChannel"] & {
             /** Format: date-time */
             built_until?: string | null;
@@ -4084,6 +4383,14 @@ export interface components {
             /** Format: int32 */
             year?: number | null;
         };
+        /** @description Something worth a look. `code` names the rule; numbers in `values`. */
+        Alert: {
+            /** @description `transcode_spike`, `inactive_users`, `idle_library`. */
+            code: string;
+            /** @description `warning` or `info`. */
+            level: string;
+            values: unknown;
+        };
         AnnotationRequest: {
             color?: string | null;
             kind?: string | null;
@@ -4159,6 +4466,15 @@ export interface components {
         ArtworkUrl: {
             /** @description An `http(s)` link to the picture. */
             url: string;
+        };
+        /** @description Things worth a look: counts, and a few examples of each. */
+        Attention: {
+            /** Format: int64 */
+            count: number;
+            examples: string[];
+            /** @description `no_metadata`, `probe_failed`, `no_cover`, `duplicate`. */
+            issue: string;
+            kind: string;
         };
         AudioOption: {
             /** Format: int32 */
@@ -4291,6 +4607,31 @@ export interface components {
             /** Format: double */
             position_seconds: number;
         };
+        /**
+         * @description Ad blocks / idents of a channel: viewers the minute before a block
+         *     and the minute after it ended (summed over the blocks).
+         */
+        BreakRow: {
+            /** Format: int64 */
+            blocks: number;
+            /** Format: uuid */
+            channel_id: string;
+            name?: string | null;
+            /** Format: int64 */
+            viewers_after: number;
+            /** Format: int64 */
+            viewers_before: number;
+        };
+        /** @description One slice of a breakdown. */
+        Breakdown: {
+            key: string;
+            /** Format: double */
+            seconds: number;
+            /** Format: int64 */
+            sessions: number;
+            /** Format: int64 */
+            users: number;
+        };
         /** @description A channel's generated "Coming up: <title>" card and its station ident. */
         Bumpers: {
             /**
@@ -4343,6 +4684,11 @@ export interface components {
             /** @description A Vulkan device opens, so `libplacebo` can tone map on the GPU. */
             vulkan_available: boolean;
         };
+        /**
+         * @description What a ranking ranks.
+         * @enum {string}
+         */
+        Category: "movies" | "series" | "episodes" | "concerts" | "tracks" | "albums" | "artists" | "audiobooks" | "ebooks" | "channels";
         ChangePassword: {
             current_password?: string | null;
             new_password: string;
@@ -4378,6 +4724,18 @@ export interface components {
             logo_url?: string | null;
             next?: null | components["schemas"]["LiveProgram"];
             now?: null | components["schemas"]["LiveProgram"];
+        };
+        ChannelRow: {
+            /** Format: uuid */
+            channel_id: string;
+            kind: string;
+            /** Format: int64 */
+            minutes: number;
+            name?: string | null;
+            /** Format: int64 */
+            peak_viewers: number;
+            /** Format: int64 */
+            viewers: number;
         };
         ChannelSettings: {
             enabled: boolean;
@@ -4508,6 +4866,18 @@ export interface components {
             pages: number;
             right_to_left: boolean;
         };
+        /** @description Completion per kind: sessions and how many reached the end. */
+        Completion: {
+            /** Format: int64 */
+            abandoned: number;
+            /** Format: int64 */
+            completed: number;
+            kind: string;
+            /** Format: int64 */
+            plays: number;
+            /** Format: int64 */
+            sessions: number;
+        };
         ConcertCard: components["schemas"]["ConcertInfo"] & {
             /** Format: double */
             duration_seconds?: number | null;
@@ -4540,6 +4910,17 @@ export interface components {
         ConcertList: {
             artists: components["schemas"]["ArtistCount"][];
             items: components["schemas"]["ConcertCard"][];
+        };
+        ContentResponse: {
+            abandoned: components["schemas"]["Ranked"][];
+            completion: components["schemas"]["Completion"][];
+            games: components["schemas"]["GameRounds"][];
+            genres: components["schemas"]["Share"][];
+            longest: components["schemas"]["Ranked"][];
+            range: components["schemas"]["Range"];
+            top: components["schemas"]["RankingGroup"][];
+            unwatched: components["schemas"]["UnwatchedSummary"];
+            years: components["schemas"]["Share"][];
         };
         /** @description What can turn which formats into something the reader opens. */
         Converters: {
@@ -4698,6 +5079,19 @@ export interface components {
             /** Format: double */
             watched_seconds: number;
         };
+        /** @description Seconds per local day (sparklines of the totals). */
+        DayValue: {
+            /** Format: date */
+            day: string;
+            /** Format: int64 */
+            plays: number;
+            /** Format: double */
+            seconds: number;
+            /** Format: int64 */
+            sessions: number;
+            /** Format: int64 */
+            users: number;
+        };
         DefaultFileRequest: {
             /**
              * Format: uuid
@@ -4753,6 +5147,21 @@ export interface components {
             transcodes: number;
             /** Format: int32 */
             weight: number;
+        };
+        DevicesResponse: {
+            audio_codecs: components["schemas"]["Breakdown"][];
+            browsers: components["schemas"]["Breakdown"][];
+            clients: components["schemas"]["Breakdown"][];
+            device_types: components["schemas"]["Breakdown"][];
+            methods: components["schemas"]["Breakdown"][];
+            /** @description Video sessions per play method over time. */
+            methods_over_time: components["schemas"]["Point"][];
+            platforms: components["schemas"]["Breakdown"][];
+            quality: components["schemas"]["VideoQuality"];
+            range: components["schemas"]["Range"];
+            reasons: components["schemas"]["Breakdown"][];
+            resolutions: components["schemas"]["Breakdown"][];
+            video_codecs: components["schemas"]["Breakdown"][];
         };
         DownloadTicketResponse: {
             /**
@@ -5252,6 +5661,17 @@ export interface components {
         GameConfig: {
             enabled: boolean;
         };
+        /** @description Rounds of the browser games in the range (from the saved scores). */
+        GameRounds: {
+            /** Format: int32 */
+            best: number;
+            game_key: string;
+            name: string;
+            /** Format: int64 */
+            players: number;
+            /** Format: int64 */
+            rounds: number;
+        };
         GenreRow: {
             /** Format: int64 */
             album_count: number;
@@ -5289,6 +5709,11 @@ export interface components {
             /** @description `nvidia`, `intel`, `amd` or `other`. */
             vendor: string;
         };
+        /**
+         * @description Grouping of charts over time.
+         * @enum {string}
+         */
+        Granularity: "hour" | "day" | "week" | "month";
         GuideChannel: {
             /** Format: uuid */
             channel_id: string;
@@ -5422,6 +5847,34 @@ export interface components {
             /** @description The running server's version (`1.0.0-beta`). */
             version: string;
         };
+        HeartbeatRequest: {
+            /** Format: double */
+            duration_seconds?: number | null;
+            /** @description The player let go of it (next track, closed). */
+            ended?: boolean;
+            /** @description `music` (other kinds are recorded by the server itself). */
+            kind: string;
+            /** @description Playing now (false: paused). */
+            playing: boolean;
+            /** Format: double */
+            position_seconds: number;
+            /**
+             * Format: uuid
+             * @description The track.
+             */
+            subject_id: string;
+        };
+        /** @description Weekday (1 = Monday) × hour (0–23) in the statistics zone. */
+        HeatCell: {
+            /** Format: int32 */
+            hour: number;
+            /** Format: double */
+            seconds: number;
+            /** Format: int64 */
+            sessions: number;
+            /** Format: int32 */
+            weekday: number;
+        };
         HistoryEntry: {
             /** Format: date-time */
             created_at: string;
@@ -5481,6 +5934,25 @@ export interface components {
             /** @description What was left out or changed, one line each. */
             warnings: string[];
         };
+        ItemDay: {
+            /** Format: date */
+            day: string;
+            /** Format: double */
+            seconds: number;
+            /** Format: int64 */
+            sessions: number;
+        };
+        /** @description One title's details: its activity over time, who and how. */
+        ItemDetail: {
+            days: components["schemas"]["ItemDay"][];
+            /** @description Abandoned sessions per tenth of the title (index 0: 0–10 %). */
+            dropoff: number[];
+            image?: string | null;
+            sessions: components["schemas"]["ItemSession"][];
+            subtitle?: string | null;
+            title?: string | null;
+            viewers: components["schemas"]["ItemViewer"][];
+        };
         ItemDetailsResponse: {
             audio_tracks: components["schemas"]["AudioOption"][];
             chapters: components["schemas"]["ChapterResponse"][];
@@ -5522,6 +5994,64 @@ export interface components {
         ItemPeopleResponse: {
             /** @description Directors, writers, then the cast in billing order. */
             items: components["schemas"]["CreditResponse"][];
+        };
+        ItemSession: {
+            /** Format: double */
+            active_seconds: number;
+            /** Format: int64 */
+            avatar_version?: number | null;
+            browser?: string | null;
+            device_type: string;
+            /** Format: double */
+            duration_seconds: number;
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            /** @description `completed`, `watching` or `abandoned`. */
+            outcome: string;
+            platform: string;
+            play_method: string;
+            /** Format: double */
+            position_seconds: number;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: uuid */
+            subject_id: string;
+            subtitle?: string | null;
+            title?: string | null;
+            /** Format: uuid */
+            user_id: string;
+            username: string;
+        };
+        ItemViewer: {
+            /** Format: int64 */
+            avatar_version?: number | null;
+            /** Format: int64 */
+            completed: number;
+            /** Format: date-time */
+            last_at: string;
+            /** Format: double */
+            seconds: number;
+            /** Format: int64 */
+            sessions: number;
+            /** Format: uuid */
+            user_id: string;
+            username: string;
+        };
+        Kpis: {
+            /** Format: int64 */
+            completed: number;
+            /** Format: int64 */
+            plays: number;
+            /** Format: double */
+            seconds: number;
+            /** Format: int64 */
+            sessions: number;
+            /**
+             * Format: int64
+             * @description Different accounts with any activity.
+             */
+            users: number;
         };
         LibraryItemsResponse: {
             items: components["schemas"]["MediaItemResponse"][];
@@ -5567,6 +6097,32 @@ export interface components {
             subtitle?: string | null;
             subtitle_in_nav: boolean;
         };
+        LibraryRow: {
+            /** Format: double */
+            duration_seconds: number;
+            /**
+             * Format: int64
+             * @description Series (TV shows), albums (music).
+             */
+            groups: number;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int64
+             * @description Films / episodes / concerts, tracks, audiobooks, e-books, channels.
+             */
+            items: number;
+            library_type: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Artists (music), authors (books).
+             */
+            people: number;
+            /** Format: int64 */
+            size_bytes: number;
+            subtitle?: string | null;
+        };
         /**
          * @description Response shape shared by [`library_recent`]/[`library_recommended`]/
          *     [`library_popular`] (Runda 10) — deliberately identical to
@@ -5580,6 +6136,20 @@ export interface components {
         LibraryRowResponse: {
             items: components["schemas"]["MediaItemResponse"][];
             library: components["schemas"]["PublicLibraryResponse"];
+        };
+        LibraryShare: {
+            /** Format: uuid */
+            library_id?: string | null;
+            library_type?: string | null;
+            name?: string | null;
+            /** Format: double */
+            seconds: number;
+        };
+        LibraryStatsResponse: {
+            attention: components["schemas"]["Attention"][];
+            formats: components["schemas"]["Breakdown"][];
+            libraries: components["schemas"]["LibraryRow"][];
+            scans: components["schemas"]["ScanRow"][];
         };
         /** @description Progress of one library. */
         LibraryTrickplayStats: {
@@ -5620,6 +6190,35 @@ export interface components {
             starts_at: string;
             subtitle?: string | null;
             title: string;
+        };
+        /** @description Someone listening, reading or watching right now. */
+        LiveRow: {
+            /** Format: double */
+            active_seconds: number;
+            /** Format: int64 */
+            avatar_version?: number | null;
+            browser?: string | null;
+            client?: string | null;
+            device_type: string;
+            /** Format: double */
+            duration_seconds: number;
+            image?: string | null;
+            kind: string;
+            platform: string;
+            play_method: string;
+            /** Format: double */
+            position_seconds: number;
+            /** Format: uuid */
+            session_id: string;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: uuid */
+            subject_id: string;
+            subtitle?: string | null;
+            title?: string | null;
+            /** Format: uuid */
+            user_id: string;
+            username: string;
         };
         LiveTvSource: {
             /** Format: int32 */
@@ -5920,8 +6519,49 @@ export interface components {
             subtitle?: string | null;
             title: string;
         };
+        /** @description Every account for the user filter. */
+        OptionUser: {
+            /** Format: int64 */
+            avatar_version?: number | null;
+            disabled: boolean;
+            /** Format: uuid */
+            id: string;
+            username: string;
+        };
+        OptionsResponse: {
+            browsers: string[];
+            device_types: string[];
+            libraries: components["schemas"]["LibraryRow"][];
+            platforms: string[];
+            settings: components["schemas"]["StatsSettings"];
+            timezone: string;
+            /**
+             * Format: int64
+             * @description Own TV channels (the `tv` source).
+             */
+            tv_channels: number;
+            users: components["schemas"]["OptionUser"][];
+        };
         OrderBody: {
             ids: string[];
+        };
+        OverviewResponse: {
+            active: components["schemas"]["ActiveUsers"];
+            /** @description Per local day (sparklines), this and the previous period. */
+            days: components["schemas"]["DayValue"][];
+            heatmap: components["schemas"]["HeatCell"][];
+            kinds: components["schemas"]["Breakdown"][];
+            kpis: components["schemas"]["Kpis"];
+            /**
+             * Format: int64
+             * @description Sessions going on right now (no filter).
+             */
+            online: number;
+            previous: components["schemas"]["Kpis"];
+            previous_days: components["schemas"]["DayValue"][];
+            range: components["schemas"]["Range"];
+            /** @description Per bucket and family (video, music, audiobook, ebook, tv). */
+            series: components["schemas"]["Point"][];
         };
         /** @enum {string} */
         Period: "daily" | "weekly";
@@ -6302,6 +6942,22 @@ export interface components {
             subtitle?: string | null;
             title: string;
         };
+        /** @description One point of a series: local start of the bucket and the value. */
+        Point: {
+            /**
+             * Format: date-time
+             * @description Local date-time of the bucket start (`YYYY-MM-DDTHH:MM:SS`).
+             */
+            bucket: string;
+            /** @description `video`, `music`, `audiobook`, `ebook`, `tv` (series) or a key. */
+            key: string;
+            /** Format: double */
+            seconds: number;
+            /** Format: int64 */
+            sessions: number;
+            /** Format: int64 */
+            users: number;
+        };
         PoolRequest: {
             /** @description The whole pool as the admin panel shows it (enabled and disabled). */
             devices: components["schemas"]["HardwareDevice"][];
@@ -6357,6 +7013,16 @@ export interface components {
             title: string;
             /** Format: int32 */
             year?: number | null;
+        };
+        ProgrammeRow: {
+            channel?: string | null;
+            /** Format: uuid */
+            channel_id: string;
+            /** Format: int64 */
+            minutes: number;
+            programme: string;
+            /** Format: int64 */
+            viewers: number;
         };
         /** @description What the server answers a report with. */
         ProgressAck: {
@@ -6460,6 +7126,54 @@ export interface components {
             /** @description Whether the side navigation shows the subtitle. */
             subtitle_in_nav: boolean;
         };
+        Range: {
+            /** @description Every bucket start (local time) for charts over time. */
+            buckets: string[];
+            /** Format: date-time */
+            from: string;
+            granularity: components["schemas"]["Granularity"];
+            /** Format: date-time */
+            previous_from: string;
+            /** Format: date-time */
+            previous_to: string;
+            timezone: string;
+            /** Format: date-time */
+            to: string;
+        };
+        /** @description A title in a ranking. */
+        Ranked: {
+            /** Format: int64 */
+            abandoned: number;
+            /** Format: int64 */
+            completed: number;
+            /**
+             * Format: uuid
+             * @description The film / episode / series / track / album / artist / book / channel.
+             */
+            id: string;
+            image?: string | null;
+            /** @description Kind of the sessions (`movie`, `episode`, `music`, `tv`, ...). */
+            kind: string;
+            /** Format: date-time */
+            last_at: string;
+            /** Format: int64 */
+            plays: number;
+            /** Format: double */
+            seconds: number;
+            /** Format: int64 */
+            sessions: number;
+            subtitle?: string | null;
+            title?: string | null;
+            /**
+             * Format: int64
+             * @description Different accounts.
+             */
+            users: number;
+        };
+        RankingGroup: {
+            category: components["schemas"]["Category"];
+            rows: components["schemas"]["Ranked"][];
+        };
         ReaderFile: components["schemas"]["EbookFileRow"] & {
             /** @description For `convert`: the server has the tool (else download only). */
             convertible: boolean;
@@ -6526,6 +7240,34 @@ export interface components {
             /** Format: int32 */
             max_width: number;
         };
+        Sample: {
+            /** Format: date-time */
+            at: string;
+            /** Format: float */
+            cpu_percent?: number | null;
+            /** Format: int64 */
+            disk_total_bytes?: number | null;
+            /** Format: int64 */
+            disk_used_bytes?: number | null;
+            /** Format: int32 */
+            ffmpeg_processes?: number | null;
+            /** Format: int64 */
+            mem_total_bytes?: number | null;
+            /** Format: int64 */
+            mem_used_bytes?: number | null;
+            /** Format: double */
+            rx_bytes_per_second?: number | null;
+            /** Format: double */
+            tx_bytes_per_second?: number | null;
+        };
+        SavedView: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            query: string;
+        };
         /** @description One scan, as stored and as reported to clients (HTTP and WebSocket). */
         ScanJob: {
             /** Format: date-time */
@@ -6567,6 +7309,27 @@ export interface components {
          * @enum {string}
          */
         ScanPhase: "queued" | "walking" | "saving" | "enriching" | "probing" | "done";
+        ScanRow: {
+            /** Format: date-time */
+            created_at: string;
+            error?: string | null;
+            /** Format: int32 */
+            files_found: number;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: uuid */
+            id: string;
+            library: string;
+            /** Format: uuid */
+            library_id: string;
+            /** Format: int32 */
+            metadata_matched: number;
+            /** Format: int32 */
+            probe_failed: number;
+            status: string;
+            /** Format: int32 */
+            unrecognized: number;
+        };
         /**
          * @description Documents the values of [`ScanJob::status`] in the API schema (the
          *     column itself is plain text, constrained by a CHECK).
@@ -6741,6 +7504,16 @@ export interface components {
             /** Format: int32 */
             season: number;
         };
+        ServerResponse: {
+            latest?: null | components["schemas"]["Sample"];
+            range: components["schemas"]["Range"];
+            samples: components["schemas"]["Sample"][];
+            /**
+             * Format: int64
+             * @description Transcoding sessions running now.
+             */
+            transcodes: number;
+        };
         /** @description One playback session as the admin quality view shows it. */
         SessionQuality: {
             /** @description Reported within the last two minutes and not ended. */
@@ -6827,6 +7600,24 @@ export interface components {
             m3u_url: string;
             /** @description XMLTV guide (optional; `.xml` or `.xml.gz`). */
             xmltv_url?: string | null;
+        };
+        SettingsRequest: {
+            anonymize: boolean;
+            /**
+             * Format: int32
+             * @description 30–3650, or null to keep every session.
+             */
+            retention_days?: number | null;
+            /** @description IANA zone, or empty / null for the server's. */
+            timezone?: string | null;
+        };
+        /** @description A genre or a year with the time spent on it. */
+        Share: {
+            key: string;
+            /** Format: double */
+            seconds: number;
+            /** Format: int64 */
+            titles: number;
         };
         /** @description One slice of a breakdown (platform, device type, content type). */
         Slice: {
@@ -7015,6 +7806,13 @@ export interface components {
              */
             time_offset_seconds: number;
             title: string;
+        };
+        StatsSettings: {
+            anonymize: boolean;
+            /** Format: int32 */
+            retention_days?: number | null;
+            /** @description Set by the admin; `None`: the server's zone. */
+            timezone?: string | null;
         };
         StatsSummary: {
             by_content: components["schemas"]["SummaryContent"][];
@@ -7385,6 +8183,53 @@ export interface components {
             /** @description Live HLS playlist (no headers needed). */
             stream_url: string;
         };
+        TvResponse: {
+            range: components["schemas"]["Range"];
+            /** @description Busiest channels over time (`sessions`: most viewers at once). */
+            series: components["schemas"]["Point"][];
+            summary: components["schemas"]["TvSummary"];
+        };
+        TvSummary: {
+            breaks: components["schemas"]["BreakRow"][];
+            channels: components["schemas"]["ChannelRow"][];
+            /** Format: int64 */
+            iptv_minutes: number;
+            /** Format: int64 */
+            minutes: number;
+            /**
+             * Format: int64
+             * @description Minutes on own channels and on IPTV.
+             */
+            own_minutes: number;
+            /** Format: date-time */
+            peak_at?: string | null;
+            /**
+             * Format: int64
+             * @description Most viewers watching at the same minute.
+             */
+            peak_viewers: number;
+            programmes: components["schemas"]["ProgrammeRow"][];
+            /** Format: int64 */
+            viewers: number;
+        };
+        /** @description Titles in the selected libraries nobody ever played. */
+        Unwatched: {
+            /** Format: date-time */
+            added_at: string;
+            /** Format: uuid */
+            id: string;
+            image?: string | null;
+            kind: string;
+            /** Format: uuid */
+            library_id: string;
+            title: string;
+        };
+        UnwatchedSummary: {
+            /** @description How many titles of each kind were never played. */
+            counts: components["schemas"]["Breakdown"][];
+            /** @description The oldest ones first. */
+            oldest: components["schemas"]["Unwatched"][];
+        };
         /** @description Faza 25: what the "Edytuj" modal sends. Fields left out stay as they are. */
         UpdateLibraryRequest: {
             name?: string | null;
@@ -7505,6 +8350,65 @@ export interface components {
             ui_language: string;
             username: string;
         };
+        UserActivity: {
+            /**
+             * Format: int64
+             * @description Local days with any activity.
+             */
+            active_days: number;
+            /** Format: int64 */
+            avatar_version?: number | null;
+            /** Format: int64 */
+            completed: number;
+            /**
+             * Format: date-time
+             * @description Start of the newest active hour.
+             */
+            last_active: string;
+            /** Format: int64 */
+            plays: number;
+            /** Format: double */
+            seconds: number;
+            /** Format: int64 */
+            sessions: number;
+            /** Format: uuid */
+            user_id: string;
+            username: string;
+        };
+        /** @description One account in detail. */
+        UserDetail: {
+            /** Format: int64 */
+            avatar_version?: number | null;
+            /**
+             * Format: int64
+             * @description Days in a row with activity, ending today or yesterday (all time).
+             */
+            current_streak: number;
+            devices: components["schemas"]["Breakdown"][];
+            genres: components["schemas"]["Share"][];
+            heatmap: components["schemas"]["HeatCell"][];
+            /** @description Newest 50 sessions in the period. */
+            history: components["schemas"]["ItemSession"][];
+            kinds: components["schemas"]["Breakdown"][];
+            /**
+             * Format: date-time
+             * @description Newest activity ever (any period).
+             */
+            last_active?: string | null;
+            libraries: components["schemas"]["LibraryShare"][];
+            /** Format: int64 */
+            longest_streak: number;
+            /** Format: int64 */
+            plays: number;
+            /** Format: double */
+            seconds: number;
+            /** Format: int64 */
+            sessions: number;
+            top: components["schemas"]["Ranked"][];
+            /** Format: uuid */
+            user_id: string;
+            username: string;
+        };
         UserRank: {
             /** Format: date-time */
             last_watched_at: string;
@@ -7526,12 +8430,28 @@ export interface components {
             /** @description `false` for an administrator: administrators always see everything. */
             enforced: boolean;
         };
+        UsersResponse: {
+            previous: components["schemas"]["UserActivity"][];
+            range: components["schemas"]["Range"];
+            users: components["schemas"]["UserActivity"][];
+        };
         /** @description VA-API capabilities of one render node (`vainfo`). */
         VaapiDevice: {
             decode: string[];
             driver?: string | null;
             encode: string[];
             render_node: string;
+        };
+        /** @description Average source bitrate (kb/s) and stalls of the video sessions. */
+        VideoQuality: {
+            /** Format: double */
+            avg_bitrate_kbps?: number | null;
+            /** Format: int64 */
+            sessions: number;
+            /** Format: int64 */
+            stalls: number;
+            /** Format: int64 */
+            transcoded: number;
         };
         /** @description The picture, as one line ("4K HEVC HDR"). */
         VideoSummary: {
@@ -7541,6 +8461,11 @@ export interface components {
             label: string;
             /** @description `"4K"`, `"1080p"`, `"720p"`, `"SD"`. */
             resolution?: string | null;
+        };
+        ViewRequest: {
+            name: string;
+            /** @description The page's filter query string. */
+            query: string;
         };
         /** @description The channel logo drawn over programmes (Faza 27). */
         Watermark: {
@@ -7592,6 +8517,984 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    heartbeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HeartbeatRequest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    alerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Alert"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    content_section: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`. */
+                range: string | null;
+                /** @description First day (local, inclusive), `YYYY-MM-DD`. */
+                from: string | null;
+                /** @description Last day (local, inclusive). */
+                to: string | null;
+                /** @description Account ids, comma-separated. */
+                users: string | null;
+                /** @description Library ids and `tv` (own channels), comma-separated. */
+                sources: string | null;
+                /** @description movie, episode, concert, music, audiobook, ebook, tv, iptv. */
+                kinds: string | null;
+                platforms: string | null;
+                devices: string | null;
+                browsers: string | null;
+                /** @description direct_play, remux, transcode. */
+                methods: string | null;
+                /** @description hour, day, week, month (default: from the range). */
+                granularity: string | null;
+                /** @description Rows per ranking, 1–100 (default 10). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    devices_section: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`. */
+                range: string | null;
+                /** @description First day (local, inclusive), `YYYY-MM-DD`. */
+                from: string | null;
+                /** @description Last day (local, inclusive). */
+                to: string | null;
+                /** @description Account ids, comma-separated. */
+                users: string | null;
+                /** @description Library ids and `tv` (own channels), comma-separated. */
+                sources: string | null;
+                /** @description movie, episode, concert, music, audiobook, ebook, tv, iptv. */
+                kinds: string | null;
+                platforms: string | null;
+                devices: string | null;
+                browsers: string | null;
+                /** @description direct_play, remux, transcode. */
+                methods: string | null;
+                /** @description hour, day, week, month (default: from the range). */
+                granularity: string | null;
+                /** @description Rows per ranking, 1–100 (default 10). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevicesResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`. */
+                range: string | null;
+                /** @description First day (local, inclusive), `YYYY-MM-DD`. */
+                from: string | null;
+                /** @description Last day (local, inclusive). */
+                to: string | null;
+                /** @description Account ids, comma-separated. */
+                users: string | null;
+                /** @description Library ids and `tv` (own channels), comma-separated. */
+                sources: string | null;
+                /** @description movie, episode, concert, music, audiobook, ebook, tv, iptv. */
+                kinds: string | null;
+                platforms: string | null;
+                devices: string | null;
+                browsers: string | null;
+                /** @description direct_play, remux, transcode. */
+                methods: string | null;
+                /** @description hour, day, week, month (default: from the range). */
+                granularity: string | null;
+                /** @description Rows per ranking, 1–100 (default 10). */
+                limit: number | null;
+                /** @description overview, content, users, devices, tv, library, sessions. */
+                section: string;
+                /** @description `csv` (default) or `json`. */
+                format: string | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV or JSON file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_section / invalid_format */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`. */
+                range: string | null;
+                /** @description First day (local, inclusive), `YYYY-MM-DD`. */
+                from: string | null;
+                /** @description Last day (local, inclusive). */
+                to: string | null;
+                /** @description Account ids, comma-separated. */
+                users: string | null;
+                /** @description Library ids and `tv` (own channels), comma-separated. */
+                sources: string | null;
+                /** @description movie, episode, concert, music, audiobook, ebook, tv, iptv. */
+                kinds: string | null;
+                platforms: string | null;
+                devices: string | null;
+                browsers: string | null;
+                /** @description direct_play, remux, transcode. */
+                methods: string | null;
+                /** @description hour, day, week, month (default: from the range). */
+                granularity: string | null;
+                /** @description Rows per ranking, 1–100 (default 10). */
+                limit: number | null;
+                /** @description movies, series, episodes, concerts, tracks, albums, artists, audiobooks, ebooks, channels. */
+                category: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    library_section: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`. */
+                range: string | null;
+                /** @description First day (local, inclusive), `YYYY-MM-DD`. */
+                from: string | null;
+                /** @description Last day (local, inclusive). */
+                to: string | null;
+                /** @description Account ids, comma-separated. */
+                users: string | null;
+                /** @description Library ids and `tv` (own channels), comma-separated. */
+                sources: string | null;
+                /** @description movie, episode, concert, music, audiobook, ebook, tv, iptv. */
+                kinds: string | null;
+                platforms: string | null;
+                devices: string | null;
+                browsers: string | null;
+                /** @description direct_play, remux, transcode. */
+                methods: string | null;
+                /** @description hour, day, week, month (default: from the range). */
+                granularity: string | null;
+                /** @description Rows per ranking, 1–100 (default 10). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryStatsResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    live: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRow"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionsResponse"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    overview_section: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`. */
+                range: string | null;
+                /** @description First day (local, inclusive), `YYYY-MM-DD`. */
+                from: string | null;
+                /** @description Last day (local, inclusive). */
+                to: string | null;
+                /** @description Account ids, comma-separated. */
+                users: string | null;
+                /** @description Library ids and `tv` (own channels), comma-separated. */
+                sources: string | null;
+                /** @description movie, episode, concert, music, audiobook, ebook, tv, iptv. */
+                kinds: string | null;
+                platforms: string | null;
+                devices: string | null;
+                browsers: string | null;
+                /** @description direct_play, remux, transcode. */
+                methods: string | null;
+                /** @description hour, day, week, month (default: from the range). */
+                granularity: string | null;
+                /** @description Rows per ranking, 1–100 (default 10). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    server_section: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`. */
+                range: string | null;
+                /** @description First day (local, inclusive), `YYYY-MM-DD`. */
+                from: string | null;
+                /** @description Last day (local, inclusive). */
+                to: string | null;
+                /** @description Account ids, comma-separated. */
+                users: string | null;
+                /** @description Library ids and `tv` (own channels), comma-separated. */
+                sources: string | null;
+                /** @description movie, episode, concert, music, audiobook, ebook, tv, iptv. */
+                kinds: string | null;
+                platforms: string | null;
+                devices: string | null;
+                browsers: string | null;
+                /** @description direct_play, remux, transcode. */
+                methods: string | null;
+                /** @description hour, day, week, month (default: from the range). */
+                granularity: string | null;
+                /** @description Rows per ranking, 1–100 (default 10). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`. */
+                range: string | null;
+                /** @description First day (local, inclusive), `YYYY-MM-DD`. */
+                from: string | null;
+                /** @description Last day (local, inclusive). */
+                to: string | null;
+                /** @description Account ids, comma-separated. */
+                users: string | null;
+                /** @description Library ids and `tv` (own channels), comma-separated. */
+                sources: string | null;
+                /** @description movie, episode, concert, music, audiobook, ebook, tv, iptv. */
+                kinds: string | null;
+                platforms: string | null;
+                devices: string | null;
+                browsers: string | null;
+                /** @description direct_play, remux, transcode. */
+                methods: string | null;
+                /** @description hour, day, week, month (default: from the range). */
+                granularity: string | null;
+                /** @description Rows per ranking, 1–100 (default 10). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemSession"][];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsSettings"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsSettings"];
+                };
+            };
+            /** @description invalid_timezone / invalid_retention */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    tv_section: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`. */
+                range: string | null;
+                /** @description First day (local, inclusive), `YYYY-MM-DD`. */
+                from: string | null;
+                /** @description Last day (local, inclusive). */
+                to: string | null;
+                /** @description Account ids, comma-separated. */
+                users: string | null;
+                /** @description Library ids and `tv` (own channels), comma-separated. */
+                sources: string | null;
+                /** @description movie, episode, concert, music, audiobook, ebook, tv, iptv. */
+                kinds: string | null;
+                platforms: string | null;
+                devices: string | null;
+                browsers: string | null;
+                /** @description direct_play, remux, transcode. */
+                methods: string | null;
+                /** @description hour, day, week, month (default: from the range). */
+                granularity: string | null;
+                /** @description Rows per ranking, 1–100 (default 10). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TvResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    users_section: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`. */
+                range: string | null;
+                /** @description First day (local, inclusive), `YYYY-MM-DD`. */
+                from: string | null;
+                /** @description Last day (local, inclusive). */
+                to: string | null;
+                /** @description Account ids, comma-separated. */
+                users: string | null;
+                /** @description Library ids and `tv` (own channels), comma-separated. */
+                sources: string | null;
+                /** @description movie, episode, concert, music, audiobook, ebook, tv, iptv. */
+                kinds: string | null;
+                platforms: string | null;
+                devices: string | null;
+                browsers: string | null;
+                /** @description direct_play, remux, transcode. */
+                methods: string | null;
+                /** @description hour, day, week, month (default: from the range). */
+                granularity: string | null;
+                /** @description Rows per ranking, 1–100 (default 10). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsersResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    user_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+                /** @description `today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`. */
+                range: string | null;
+                /** @description First day (local, inclusive), `YYYY-MM-DD`. */
+                from: string | null;
+                /** @description Last day (local, inclusive). */
+                to: string | null;
+                /** @description Account ids, comma-separated. */
+                users: string | null;
+                /** @description Library ids and `tv` (own channels), comma-separated. */
+                sources: string | null;
+                /** @description movie, episode, concert, music, audiobook, ebook, tv, iptv. */
+                kinds: string | null;
+                platforms: string | null;
+                devices: string | null;
+                browsers: string | null;
+                /** @description direct_play, remux, transcode. */
+                methods: string | null;
+                /** @description hour, day, week, month (default: from the range). */
+                granularity: string | null;
+                /** @description Rows per ranking, 1–100 (default 10). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDetail"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    views: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedView"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ViewRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedView"];
+                };
+            };
+            /** @description invalid_name / invalid_query / too_many_views */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                view_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list: {
         parameters: {
             query?: never;
@@ -17687,6 +19590,17 @@ export interface operations {
                 format: string | null;
                 /** @description Language of the Discord texts: `pl` (default) or `en`. */
                 lang: string | null;
+                /**
+                 * @description Faza 35: start of a custom range (RFC 3339), instead of `period`'s
+                 *     day or week before `until`; at most 1100 days.
+                 */
+                from: string | null;
+                /** @description Faza 35: only these libraries (ids, comma-separated). */
+                library: string | null;
+                /** @description Faza 35: only this account. */
+                user_id: string | null;
+                /** @description Faza 35: `movie` or `series`. */
+                content: string | null;
             };
             cookie?: never;
         };
@@ -17701,6 +19615,7 @@ export interface operations {
                     "application/json": components["schemas"]["StatsSummary"];
                 };
             };
+            /** @description invalid_range / invalid_library / invalid_content / invalid_timezone / invalid_format */
             400: {
                 headers: {
                     [name: string]: unknown;

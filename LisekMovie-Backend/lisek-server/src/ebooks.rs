@@ -615,13 +615,15 @@ pub struct ProgressRequest {
 }
 
 #[utoipa::path(put,path="/api/ebooks/books/{book_id}/progress",tag="ebooks",params(("book_id"=Uuid,Path)),request_body=ProgressRequest,responses((status=204),(status=400),(status=401),(status=404)),security(("lisek_auth"=[])))]
-pub async fn progress(auth: AuthUser, State(state): State<SharedState>, UrlPath(book_id): UrlPath<Uuid>, Json(body): Json<ProgressRequest>) -> Result<StatusCode, EbookError> {
+pub async fn progress(auth: AuthUser, State(state): State<SharedState>, headers: axum::http::HeaderMap, UrlPath(book_id): UrlPath<Uuid>, Json(body): Json<ProgressRequest>) -> Result<StatusCode, EbookError> {
     let pool = pool(&state)?;
     visible_book(&pool, &auth, book_id).await?;
     if !body.fraction.is_finite() || !(0.0..=1.0).contains(&body.fraction) || body.locator.chars().count() > 2000 {
         return Err(EbookError(StatusCode::BAD_REQUEST, "invalid_progress"));
     }
     db::save_progress(&pool, auth.user.id, book_id, body.file_id, &body.locator, body.fraction, body.finished).await?;
+    // Faza 35: reading time for the statistics.
+    crate::analytics::book_progress(&pool, &auth, lisek_db::analytics::collect::ActivityKind::Ebook, book_id, f64::from(body.fraction), body.finished == Some(true), &headers).await;
     Ok(StatusCode::NO_CONTENT)
 }
 

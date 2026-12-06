@@ -508,6 +508,7 @@ pub struct PlayResponse {
 pub async fn play(
     auth: AuthUser,
     State(state): State<SharedState>,
+    headers: axum::http::HeaderMap,
     Path(channel_id): Path<Uuid>,
     body: Option<Json<PlayRequest>>,
 ) -> Result<Json<PlayResponse>, LiveError> {
@@ -526,6 +527,7 @@ pub async fn play(
     // One channel per account: switching replaces the earlier one.
     let (session_id, ticket) = state.tv.add_viewer(auth.user.id, channel.id);
     tracing::info!(channel = %channel.name, user = %auth.user.username, transcode = request.transcode, "live stream opened");
+    crate::analytics::tv_opened(&pool, session_id, auth.user.id, true, channel.id, Some(channel.library_id), &channel.name, &headers).await;
     Ok(Json(PlayResponse {
         stream_url: format!("/api/tv/stream/{session_id}/{ticket}/index.m3u8"),
         session_id,
@@ -539,7 +541,12 @@ pub async fn play(
 /// is left.
 #[utoipa::path(delete,path="/api/livetv/sessions/{session_id}",tag="media",params(("session_id"=Uuid,Path)),responses((status=204),(status=401),(status=404)),security(("lisek_auth"=[])))]
 pub async fn stop(auth: AuthUser, State(state): State<SharedState>, Path(session_id): Path<Uuid>) -> StatusCode {
-    if state.tv.stop_viewer(session_id, auth.user.id) { StatusCode::NO_CONTENT } else { StatusCode::NOT_FOUND }
+    if state.tv.stop_viewer(session_id, auth.user.id) {
+        crate::analytics::tv_closed(&state, session_id).await;
+        StatusCode::NO_CONTENT
+    } else {
+        StatusCode::NOT_FOUND
+    }
 }
 
 

@@ -66,6 +66,8 @@ pub struct StatsFilter {
     pub content: Option<Content>,
     /// A film or episode id, or a series id: that title only.
     pub item: Option<Uuid>,
+    /// Faza 35: these libraries only (empty: all).
+    pub libraries: Vec<Uuid>,
 }
 
 impl StatsFilter {
@@ -78,12 +80,13 @@ impl StatsFilter {
             device_type: None,
             content: None,
             item: None,
+            libraries: Vec::new(),
         }
     }
 }
 
-/// The filtered sessions. Binds `$1`..`$7` are the filter (see [`bind`]);
-/// queries add their own from `$8`.
+/// The filtered sessions. Binds `$1`..`$8` are the filter (see
+/// `bind_filter!`); queries add their own from `$9`.
 const BASE: &str = "WITH s AS ( \
     SELECT p.id, p.user_id, p.item_id, p.started_at, p.ended_at, p.last_heartbeat_at, \
            p.watched_seconds, p.position_seconds, p.duration_seconds, p.completed, \
@@ -96,7 +99,8 @@ const BASE: &str = "WITH s AS ( \
       AND ($4::text IS NULL OR p.platform = $4) \
       AND ($5::text IS NULL OR p.device_type = $5) \
       AND ($6::text IS NULL OR (CASE WHEN m.item_type = 'episode' THEN 'series' ELSE 'movie' END) = $6) \
-      AND ($7::uuid IS NULL OR p.item_id = $7 OR e.series_id = $7)) ";
+      AND ($7::uuid IS NULL OR p.item_id = $7 OR e.series_id = $7) \
+      AND (cardinality($8::uuid[]) = 0 OR m.library_id = ANY($8))) ";
 
 /// "Abandoned": not completed and no longer playing.
 const ABANDONED: &str = "NOT s.completed AND (s.ended_at IS NOT NULL OR s.last_heartbeat_at <= now() - interval '2 minutes')";
@@ -117,6 +121,7 @@ macro_rules! bind_filter {
             .bind($filter.device_type.as_deref())
             .bind($filter.content.map(Content::as_str))
             .bind($filter.item)
+            .bind(&$filter.libraries)
     };
 }
 
@@ -162,7 +167,7 @@ pub async fn by_day(
     timezone: &str,
 ) -> Result<Vec<DayStats>, DbError> {
     let q = sql(&format!(
-        "SELECT (s.started_at AT TIME ZONE $8)::date AS day, sum(s.watched_seconds)::float8 AS watched_seconds, \
+        "SELECT (s.started_at AT TIME ZONE $9)::date AS day, sum(s.watched_seconds)::float8 AS watched_seconds, \
                 count(*) FILTER (WHERE s.watched_seconds >= {MIN_PLAY_SECONDS}) AS plays, \
                 count(DISTINCT s.user_id) AS users \
          FROM s GROUP BY 1 ORDER BY 1"
@@ -187,7 +192,7 @@ pub async fn by_hour(
     timezone: &str,
 ) -> Result<Vec<HourStats>, DbError> {
     let q = sql(
-        "SELECT extract(hour FROM s.started_at AT TIME ZONE $8)::int AS hour, \
+        "SELECT extract(hour FROM s.started_at AT TIME ZONE $9)::int AS hour, \
                 sum(s.watched_seconds)::float8 AS watched_seconds, count(*) AS sessions \
          FROM s GROUP BY 1 ORDER BY 1",
     );
@@ -256,7 +261,7 @@ pub async fn top_users(
                 count(*) FILTER (WHERE s.watched_seconds >= {MIN_PLAY_SECONDS}) AS plays, \
                 count(DISTINCT s.item_id) AS titles, max(s.started_at) AS last_watched_at \
          FROM s JOIN users u ON u.id = s.user_id \
-         GROUP BY u.id, u.username ORDER BY watched_seconds DESC, u.username LIMIT $8"
+         GROUP BY u.id, u.username ORDER BY watched_seconds DESC, u.username LIMIT $9"
     ));
     Ok(bind_filter!(sqlx::query_as::<_, UserRank>(q), f)
         .bind(limit)
@@ -291,7 +296,7 @@ pub async fn top_movies(
                 count(*) FILTER (WHERE s.watched_seconds >= {MIN_PLAY_SECONDS}) AS plays, \
                 count(DISTINCT s.user_id) AS users, count(*) FILTER (WHERE s.completed) AS completed \
          FROM s JOIN media_items m ON m.id = s.item_id WHERE s.item_type = 'movie' \
-         GROUP BY m.id, m.title, m.year ORDER BY watched_seconds DESC, plays DESC, m.title LIMIT $8"
+         GROUP BY m.id, m.title, m.year ORDER BY watched_seconds DESC, plays DESC, m.title LIMIT $9"
     ));
     Ok(bind_filter!(sqlx::query_as::<_, TitleRank>(q), f)
         .bind(limit)
@@ -311,7 +316,7 @@ pub async fn top_series(
                 count(DISTINCT s.user_id) AS users, count(*) FILTER (WHERE s.completed) AS completed \
          FROM s JOIN series x ON x.id = s.series_id JOIN media_items m ON m.id = s.item_id \
          GROUP BY x.id, x.title, x.representative_item_id \
-         ORDER BY watched_seconds DESC, plays DESC, x.title LIMIT $8"
+         ORDER BY watched_seconds DESC, plays DESC, x.title LIMIT $9"
     ));
     Ok(bind_filter!(sqlx::query_as::<_, TitleRank>(q), f)
         .bind(limit)
@@ -379,7 +384,7 @@ pub async fn sessions(
                 s.platform, s.device_type, s.browser, s.watched_seconds, s.position_seconds, s.duration_seconds, \
                 CASE WHEN s.completed THEN 'completed' WHEN {ABANDONED} THEN 'abandoned' ELSE 'watching' END AS outcome \
          FROM s JOIN users u ON u.id = s.user_id JOIN media_items m ON m.id = s.item_id \
-         ORDER BY s.started_at DESC, s.id LIMIT $8 OFFSET $9"
+         ORDER BY s.started_at DESC, s.id LIMIT $9 OFFSET $10"
     ));
     Ok(bind_filter!(sqlx::query_as::<_, SessionRow>(q), f)
         .bind(limit)

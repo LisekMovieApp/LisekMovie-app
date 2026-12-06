@@ -28,7 +28,7 @@ use crate::openapi::ApiDoc;
 use crate::state::SharedState;
 use crate::{
     book_edit,
-    admin, api_keys, auth, iptv, browser_notifications, collections, details, download, editor, games, hardware, identify, livetv, logging, media,
+    admin, analytics, api_keys, auth, iptv, browser_notifications, collections, details, download, editor, games, hardware, identify, livetv, logging, media,
     notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks, tv_studio,
 };
 
@@ -166,6 +166,7 @@ fn user() -> OpenApiRouter<SharedState> {
         .routes(routes!(music::cover))
         .routes(routes!(music::artist))
         .routes(routes!(music::stream))
+        .routes(routes!(analytics::heartbeat))
         .routes(routes!(music::lyrics))
         .routes(routes!(music::like))
         .routes(routes!(music::liked))
@@ -237,6 +238,24 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(telemetry::recent_sessions))
         .routes(routes!(stats::dashboard))
         .routes(routes!(stats::sessions))
+        // Faza 35: the statistics dashboard.
+        .routes(routes!(analytics::options))
+        .routes(routes!(analytics::overview_section))
+        .routes(routes!(analytics::content_section))
+        .routes(routes!(analytics::item))
+        .routes(routes!(analytics::users_section))
+        .routes(routes!(analytics::user_detail))
+        .routes(routes!(analytics::devices_section))
+        .routes(routes!(analytics::tv_section))
+        .routes(routes!(analytics::library_section))
+        .routes(routes!(analytics::server_section))
+        .routes(routes!(analytics::live))
+        .routes(routes!(analytics::sessions))
+        .routes(routes!(analytics::alerts))
+        .routes(routes!(analytics::export))
+        .routes(routes!(analytics::get_settings, analytics::put_settings))
+        .routes(routes!(analytics::views, analytics::add_view))
+        .routes(routes!(analytics::delete_view))
         .routes(routes!(api_keys::list, api_keys::create))
         .routes(routes!(api_keys::rename, api_keys::delete))
         .routes(routes!(hardware::diagnostics))

@@ -335,7 +335,7 @@ pub struct ProgressRequest {
 }
 
 #[utoipa::path(put,path="/api/audiobooks/books/{book_id}/progress",tag="audiobooks",params(("book_id"=Uuid,Path)),request_body=ProgressRequest,responses((status=204),(status=400),(status=401),(status=404)),security(("lisek_auth"=[])))]
-pub async fn progress(auth: AuthUser, State(state): State<SharedState>, UrlPath(book_id): UrlPath<Uuid>, Json(body): Json<ProgressRequest>) -> Result<StatusCode, BookError> {
+pub async fn progress(auth: AuthUser, State(state): State<SharedState>, headers: axum::http::HeaderMap, UrlPath(book_id): UrlPath<Uuid>, Json(body): Json<ProgressRequest>) -> Result<StatusCode, BookError> {
     let pool = pool(&state)?;
     visible_book(&pool, &auth, book_id).await?;
     if !body.position_seconds.is_finite() || body.position_seconds < 0.0 || body.speed.is_some_and(|s| !(0.5..=3.0).contains(&s)) {
@@ -343,6 +343,10 @@ pub async fn progress(auth: AuthUser, State(state): State<SharedState>, UrlPath(
     }
     let position = if body.finished == Some(false) && body.position_seconds == 0.0 { 0.0 } else { body.position_seconds.min(1e7) };
     db::save_progress(&pool, auth.user.id, book_id, position, body.finished, body.speed).await?;
+    // Faza 35: listening time for the statistics (not for "mark as unheard").
+    if !(body.finished == Some(false) && position == 0.0) {
+        crate::analytics::book_progress(&pool, &auth, lisek_db::analytics::collect::ActivityKind::Audiobook, book_id, position, body.finished == Some(true), &headers).await;
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 

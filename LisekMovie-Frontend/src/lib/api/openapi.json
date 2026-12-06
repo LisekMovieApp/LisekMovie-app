@@ -10,6 +10,2301 @@
     "version": "1.0.0-beta"
   },
   "paths": {
+    "/api/activity/heartbeat": {
+      "post": {
+        "tags": [
+          "media"
+        ],
+        "summary": "The audio player reports what it plays (every ~30 s, on pause, at the end).",
+        "operationId": "heartbeat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HeartbeatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/alerts": {
+      "get": {
+        "operationId": "alerts",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Alert"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/content": {
+      "get": {
+        "operationId": "content_section",
+        "parameters": [
+          {
+            "name": "range",
+            "in": "path",
+            "description": "`today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "description": "First day (local, inclusive), `YYYY-MM-DD`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "description": "Last day (local, inclusive).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "users",
+            "in": "path",
+            "description": "Account ids, comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sources",
+            "in": "path",
+            "description": "Library ids and `tv` (own channels), comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "kinds",
+            "in": "path",
+            "description": "movie, episode, concert, music, audiobook, ebook, tv, iptv.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "platforms",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "devices",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "browsers",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "methods",
+            "in": "path",
+            "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "path",
+            "description": "hour, day, week, month (default: from the range).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Rows per ranking, 1–100 (default 10).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/devices": {
+      "get": {
+        "operationId": "devices_section",
+        "parameters": [
+          {
+            "name": "range",
+            "in": "path",
+            "description": "`today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "description": "First day (local, inclusive), `YYYY-MM-DD`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "description": "Last day (local, inclusive).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "users",
+            "in": "path",
+            "description": "Account ids, comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sources",
+            "in": "path",
+            "description": "Library ids and `tv` (own channels), comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "kinds",
+            "in": "path",
+            "description": "movie, episode, concert, music, audiobook, ebook, tv, iptv.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "platforms",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "devices",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "browsers",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "methods",
+            "in": "path",
+            "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "path",
+            "description": "hour, day, week, month (default: from the range).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Rows per ranking, 1–100 (default 10).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevicesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/export": {
+      "get": {
+        "operationId": "export",
+        "parameters": [
+          {
+            "name": "range",
+            "in": "path",
+            "description": "`today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "description": "First day (local, inclusive), `YYYY-MM-DD`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "description": "Last day (local, inclusive).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "users",
+            "in": "path",
+            "description": "Account ids, comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sources",
+            "in": "path",
+            "description": "Library ids and `tv` (own channels), comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "kinds",
+            "in": "path",
+            "description": "movie, episode, concert, music, audiobook, ebook, tv, iptv.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "platforms",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "devices",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "browsers",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "methods",
+            "in": "path",
+            "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "path",
+            "description": "hour, day, week, month (default: from the range).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Rows per ranking, 1–100 (default 10).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "section",
+            "in": "path",
+            "description": "overview, content, users, devices, tv, library, sessions.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "path",
+            "description": "`csv` (default) or `json`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV or JSON file"
+          },
+          "400": {
+            "description": "invalid_section / invalid_format"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/item": {
+      "get": {
+        "operationId": "item",
+        "parameters": [
+          {
+            "name": "range",
+            "in": "path",
+            "description": "`today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "description": "First day (local, inclusive), `YYYY-MM-DD`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "description": "Last day (local, inclusive).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "users",
+            "in": "path",
+            "description": "Account ids, comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sources",
+            "in": "path",
+            "description": "Library ids and `tv` (own channels), comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "kinds",
+            "in": "path",
+            "description": "movie, episode, concert, music, audiobook, ebook, tv, iptv.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "platforms",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "devices",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "browsers",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "methods",
+            "in": "path",
+            "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "path",
+            "description": "hour, day, week, month (default: from the range).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Rows per ranking, 1–100 (default 10).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "category",
+            "in": "path",
+            "description": "movies, series, episodes, concerts, tracks, albums, artists, audiobooks, ebooks, channels.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/library": {
+      "get": {
+        "operationId": "library_section",
+        "parameters": [
+          {
+            "name": "range",
+            "in": "path",
+            "description": "`today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "description": "First day (local, inclusive), `YYYY-MM-DD`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "description": "Last day (local, inclusive).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "users",
+            "in": "path",
+            "description": "Account ids, comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sources",
+            "in": "path",
+            "description": "Library ids and `tv` (own channels), comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "kinds",
+            "in": "path",
+            "description": "movie, episode, concert, music, audiobook, ebook, tv, iptv.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "platforms",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "devices",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "browsers",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "methods",
+            "in": "path",
+            "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "path",
+            "description": "hour, day, week, month (default: from the range).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Rows per ranking, 1–100 (default 10).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryStatsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/live": {
+      "get": {
+        "operationId": "live",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LiveRow"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/options": {
+      "get": {
+        "operationId": "options",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/overview": {
+      "get": {
+        "operationId": "overview_section",
+        "parameters": [
+          {
+            "name": "range",
+            "in": "path",
+            "description": "`today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "description": "First day (local, inclusive), `YYYY-MM-DD`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "description": "Last day (local, inclusive).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "users",
+            "in": "path",
+            "description": "Account ids, comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sources",
+            "in": "path",
+            "description": "Library ids and `tv` (own channels), comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "kinds",
+            "in": "path",
+            "description": "movie, episode, concert, music, audiobook, ebook, tv, iptv.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "platforms",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "devices",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "browsers",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "methods",
+            "in": "path",
+            "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "path",
+            "description": "hour, day, week, month (default: from the range).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Rows per ranking, 1–100 (default 10).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/server": {
+      "get": {
+        "operationId": "server_section",
+        "parameters": [
+          {
+            "name": "range",
+            "in": "path",
+            "description": "`today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "description": "First day (local, inclusive), `YYYY-MM-DD`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "description": "Last day (local, inclusive).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "users",
+            "in": "path",
+            "description": "Account ids, comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sources",
+            "in": "path",
+            "description": "Library ids and `tv` (own channels), comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "kinds",
+            "in": "path",
+            "description": "movie, episode, concert, music, audiobook, ebook, tv, iptv.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "platforms",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "devices",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "browsers",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "methods",
+            "in": "path",
+            "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "path",
+            "description": "hour, day, week, month (default: from the range).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Rows per ranking, 1–100 (default 10).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/sessions": {
+      "get": {
+        "summary": "The newest sessions of the filter (where each one stopped).",
+        "operationId": "sessions",
+        "parameters": [
+          {
+            "name": "range",
+            "in": "path",
+            "description": "`today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "description": "First day (local, inclusive), `YYYY-MM-DD`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "description": "Last day (local, inclusive).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "users",
+            "in": "path",
+            "description": "Account ids, comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sources",
+            "in": "path",
+            "description": "Library ids and `tv` (own channels), comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "kinds",
+            "in": "path",
+            "description": "movie, episode, concert, music, audiobook, ebook, tv, iptv.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "platforms",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "devices",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "browsers",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "methods",
+            "in": "path",
+            "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "path",
+            "description": "hour, day, week, month (default: from the range).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Rows per ranking, 1–100 (default 10).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ItemSession"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/settings": {
+      "get": {
+        "operationId": "get_settings",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "put_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_timezone / invalid_retention"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/tv": {
+      "get": {
+        "operationId": "tv_section",
+        "parameters": [
+          {
+            "name": "range",
+            "in": "path",
+            "description": "`today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "description": "First day (local, inclusive), `YYYY-MM-DD`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "description": "Last day (local, inclusive).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "users",
+            "in": "path",
+            "description": "Account ids, comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sources",
+            "in": "path",
+            "description": "Library ids and `tv` (own channels), comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "kinds",
+            "in": "path",
+            "description": "movie, episode, concert, music, audiobook, ebook, tv, iptv.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "platforms",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "devices",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "browsers",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "methods",
+            "in": "path",
+            "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "path",
+            "description": "hour, day, week, month (default: from the range).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Rows per ranking, 1–100 (default 10).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TvResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/users": {
+      "get": {
+        "operationId": "users_section",
+        "parameters": [
+          {
+            "name": "range",
+            "in": "path",
+            "description": "`today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "description": "First day (local, inclusive), `YYYY-MM-DD`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "description": "Last day (local, inclusive).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "users",
+            "in": "path",
+            "description": "Account ids, comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sources",
+            "in": "path",
+            "description": "Library ids and `tv` (own channels), comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "kinds",
+            "in": "path",
+            "description": "movie, episode, concert, music, audiobook, ebook, tv, iptv.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "platforms",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "devices",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "browsers",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "methods",
+            "in": "path",
+            "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "path",
+            "description": "hour, day, week, month (default: from the range).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Rows per ranking, 1–100 (default 10).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsersResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/users/{user_id}": {
+      "get": {
+        "operationId": "user_detail",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "range",
+            "in": "path",
+            "description": "`today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "description": "First day (local, inclusive), `YYYY-MM-DD`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "description": "Last day (local, inclusive).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "users",
+            "in": "path",
+            "description": "Account ids, comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sources",
+            "in": "path",
+            "description": "Library ids and `tv` (own channels), comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "kinds",
+            "in": "path",
+            "description": "movie, episode, concert, music, audiobook, ebook, tv, iptv.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "platforms",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "devices",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "browsers",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "methods",
+            "in": "path",
+            "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "path",
+            "description": "hour, day, week, month (default: from the range).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Rows per ranking, 1–100 (default 10).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/views": {
+      "get": {
+        "operationId": "views",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SavedView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "add_view",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_name / invalid_query / too_many_views"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/views/{view_id}": {
+      "delete": {
+        "operationId": "delete_view",
+        "parameters": [
+          {
+            "name": "view_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/api-keys": {
       "get": {
         "tags": [
@@ -11844,6 +14139,56 @@
                 "null"
               ]
             }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "description": "Faza 35: start of a custom range (RFC 3339), instead of `period`'s\nday or week before `until`; at most 1100 days.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "library",
+            "in": "path",
+            "description": "Faza 35: only these libraries (ids, comma-separated).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "Faza 35: only this account.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "content",
+            "in": "path",
+            "description": "Faza 35: `movie` or `series`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -11858,7 +14203,7 @@
             }
           },
           "400": {
-            "description": ""
+            "description": "invalid_range / invalid_library / invalid_content / invalid_timezone / invalid_format"
           },
           "401": {
             "description": "No admin session and no valid X-Lisek-Api-Key"
@@ -12717,6 +15062,29 @@
   },
   "components": {
     "schemas": {
+      "ActiveUsers": {
+        "type": "object",
+        "description": "Active accounts: in the last day, 7 and 30 days before `f.to`.",
+        "required": [
+          "dau",
+          "wau",
+          "mau"
+        ],
+        "properties": {
+          "dau": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mau": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "wau": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "AdminChannel": {
         "allOf": [
           {
@@ -12992,6 +15360,26 @@
           }
         }
       },
+      "Alert": {
+        "type": "object",
+        "description": "Something worth a look. `code` names the rule; numbers in `values`.",
+        "required": [
+          "code",
+          "level",
+          "values"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "`transcode_spike`, `inactive_users`, `idle_library`."
+          },
+          "level": {
+            "type": "string",
+            "description": "`warning` or `info`."
+          },
+          "values": {}
+        }
+      },
       "AnnotationRequest": {
         "type": "object",
         "properties": {
@@ -13225,6 +15613,35 @@
           "url": {
             "type": "string",
             "description": "An `http(s)` link to the picture."
+          }
+        }
+      },
+      "Attention": {
+        "type": "object",
+        "description": "Things worth a look: counts, and a few examples of each.",
+        "required": [
+          "issue",
+          "kind",
+          "count",
+          "examples"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "issue": {
+            "type": "string",
+            "description": "`no_metadata`, `probe_failed`, `no_cover`, `duplicate`."
+          },
+          "kind": {
+            "type": "string"
           }
         }
       },
@@ -13726,6 +16143,67 @@
           }
         }
       },
+      "BreakRow": {
+        "type": "object",
+        "description": "Ad blocks / idents of a channel: viewers the minute before a block\nand the minute after it ended (summed over the blocks).",
+        "required": [
+          "channel_id",
+          "blocks",
+          "viewers_before",
+          "viewers_after"
+        ],
+        "properties": {
+          "blocks": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "viewers_after": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "viewers_before": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Breakdown": {
+        "type": "object",
+        "description": "One slice of a breakdown.",
+        "required": [
+          "key",
+          "seconds",
+          "sessions",
+          "users"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "users": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Bumpers": {
         "type": "object",
         "description": "A channel's generated \"Coming up: <title>\" card and its station ident.",
@@ -13848,6 +16326,22 @@
             "description": "A Vulkan device opens, so `libplacebo` can tone map on the GPU."
           }
         }
+      },
+      "Category": {
+        "type": "string",
+        "description": "What a ranking ranks.",
+        "enum": [
+          "movies",
+          "series",
+          "episodes",
+          "concerts",
+          "tracks",
+          "albums",
+          "artists",
+          "audiobooks",
+          "ebooks",
+          "channels"
+        ]
       },
       "ChangePassword": {
         "type": "object",
@@ -13999,6 +16493,43 @@
             }
           }
         ]
+      },
+      "ChannelRow": {
+        "type": "object",
+        "required": [
+          "channel_id",
+          "kind",
+          "minutes",
+          "viewers",
+          "peak_viewers"
+        ],
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "peak_viewers": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "viewers": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "ChannelSettings": {
         "type": "object",
@@ -14304,6 +16835,38 @@
           }
         }
       },
+      "Completion": {
+        "type": "object",
+        "description": "Completion per kind: sessions and how many reached the end.",
+        "required": [
+          "kind",
+          "sessions",
+          "plays",
+          "completed",
+          "abandoned"
+        ],
+        "properties": {
+          "abandoned": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "completed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "plays": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "ConcertCard": {
         "allOf": [
           {
@@ -14432,6 +16995,70 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ConcertCard"
+            }
+          }
+        }
+      },
+      "ContentResponse": {
+        "type": "object",
+        "required": [
+          "range",
+          "top",
+          "abandoned",
+          "longest",
+          "completion",
+          "genres",
+          "years",
+          "unwatched",
+          "games"
+        ],
+        "properties": {
+          "abandoned": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ranked"
+            }
+          },
+          "completion": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Completion"
+            }
+          },
+          "games": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameRounds"
+            }
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Share"
+            }
+          },
+          "longest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ranked"
+            }
+          },
+          "range": {
+            "$ref": "#/components/schemas/Range"
+          },
+          "top": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RankingGroup"
+            }
+          },
+          "unwatched": {
+            "$ref": "#/components/schemas/UnwatchedSummary"
+          },
+          "years": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Share"
             }
           }
         }
@@ -14930,6 +17557,39 @@
           }
         }
       },
+      "DayValue": {
+        "type": "object",
+        "description": "Seconds per local day (sparklines of the totals).",
+        "required": [
+          "day",
+          "seconds",
+          "sessions",
+          "plays",
+          "users"
+        ],
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "plays": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "users": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "DefaultFileRequest": {
         "type": "object",
         "properties": {
@@ -15092,6 +17752,92 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          }
+        }
+      },
+      "DevicesResponse": {
+        "type": "object",
+        "required": [
+          "range",
+          "platforms",
+          "device_types",
+          "browsers",
+          "methods",
+          "clients",
+          "reasons",
+          "resolutions",
+          "video_codecs",
+          "audio_codecs",
+          "quality",
+          "methods_over_time"
+        ],
+        "properties": {
+          "audio_codecs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            }
+          },
+          "browsers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            }
+          },
+          "clients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            }
+          },
+          "device_types": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            }
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            }
+          },
+          "methods_over_time": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "description": "Video sessions per play method over time."
+          },
+          "platforms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            }
+          },
+          "quality": {
+            "$ref": "#/components/schemas/VideoQuality"
+          },
+          "range": {
+            "$ref": "#/components/schemas/Range"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            }
+          },
+          "resolutions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            }
+          },
+          "video_codecs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            }
           }
         }
       },
@@ -16702,6 +19448,37 @@
           }
         }
       },
+      "GameRounds": {
+        "type": "object",
+        "description": "Rounds of the browser games in the range (from the saved scores).",
+        "required": [
+          "game_key",
+          "name",
+          "rounds",
+          "players",
+          "best"
+        ],
+        "properties": {
+          "best": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "game_key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "players": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rounds": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "GenreRow": {
         "type": "object",
         "required": [
@@ -16809,6 +19586,16 @@
             "description": "`nvidia`, `intel`, `amd` or `other`."
           }
         }
+      },
+      "Granularity": {
+        "type": "string",
+        "description": "Grouping of charts over time.",
+        "enum": [
+          "hour",
+          "day",
+          "week",
+          "month"
+        ]
       },
       "GuideChannel": {
         "type": "object",
@@ -17110,6 +19897,73 @@
           }
         }
       },
+      "HeartbeatRequest": {
+        "type": "object",
+        "required": [
+          "kind",
+          "subject_id",
+          "position_seconds",
+          "playing"
+        ],
+        "properties": {
+          "duration_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ended": {
+            "type": "boolean",
+            "description": "The player let go of it (next track, closed)."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`music` (other kinds are recorded by the server itself)."
+          },
+          "playing": {
+            "type": "boolean",
+            "description": "Playing now (false: paused)."
+          },
+          "position_seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The track."
+          }
+        }
+      },
+      "HeatCell": {
+        "type": "object",
+        "description": "Weekday (1 = Monday) × hour (0–23) in the statistics zone.",
+        "required": [
+          "weekday",
+          "hour",
+          "seconds",
+          "sessions"
+        ],
+        "properties": {
+          "hour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "weekday": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "HistoryEntry": {
         "type": "object",
         "required": [
@@ -17303,6 +20157,84 @@
           }
         }
       },
+      "ItemDay": {
+        "type": "object",
+        "required": [
+          "day",
+          "seconds",
+          "sessions"
+        ],
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ItemDetail": {
+        "type": "object",
+        "description": "One title's details: its activity over time, who and how.",
+        "required": [
+          "days",
+          "viewers",
+          "sessions",
+          "dropoff"
+        ],
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemDay"
+            }
+          },
+          "dropoff": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Abandoned sessions per tenth of the title (index 0: 0–10 %)."
+          },
+          "image": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemSession"
+            }
+          },
+          "subtitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "viewers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemViewer"
+            }
+          }
+        }
+      },
       "ItemDetailsResponse": {
         "type": "object",
         "required": [
@@ -17456,6 +20388,174 @@
           }
         }
       },
+      "ItemSession": {
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "username",
+          "kind",
+          "subject_id",
+          "started_at",
+          "active_seconds",
+          "position_seconds",
+          "duration_seconds",
+          "outcome",
+          "platform",
+          "device_type",
+          "play_method"
+        ],
+        "properties": {
+          "active_seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "avatar_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "browser": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device_type": {
+            "type": "string"
+          },
+          "duration_seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "description": "`completed`, `watching` or `abandoned`."
+          },
+          "platform": {
+            "type": "string"
+          },
+          "play_method": {
+            "type": "string"
+          },
+          "position_seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subtitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "ItemViewer": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "username",
+          "seconds",
+          "sessions",
+          "completed",
+          "last_at"
+        ],
+        "properties": {
+          "avatar_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "completed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "Kpis": {
+        "type": "object",
+        "required": [
+          "seconds",
+          "sessions",
+          "plays",
+          "completed",
+          "users"
+        ],
+        "properties": {
+          "completed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "plays": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "users": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Different accounts with any activity."
+          }
+        }
+      },
       "LibraryItemsResponse": {
         "type": "object",
         "required": [
@@ -17577,6 +20677,60 @@
           }
         }
       },
+      "LibraryRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "library_type",
+          "items",
+          "groups",
+          "people",
+          "size_bytes",
+          "duration_seconds"
+        ],
+        "properties": {
+          "duration_seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "groups": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Series (TV shows), albums (music)."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Films / episodes / concerts, tracks, audiobooks, e-books, channels."
+          },
+          "library_type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "people": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Artists (music), authors (books)."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "subtitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "LibraryRowResponse": {
         "type": "object",
         "description": "Response shape shared by [`library_recent`]/[`library_recommended`]/\n[`library_popular`] (Runda 10) — deliberately identical to\n[`LibraryItemsResponse`]'s `library`+`items` fields minus the pagination\nones, since these three are small curated rows, not a paginated grid.\nEach of the three handlers independently looks up the library (rather\nthan sharing one earlier lookup) so a failure in one section's request\ncan never take another section down with it — see the Runda 10 plan's\nreasoning for three separate endpoints instead of one bundled response.",
@@ -17593,6 +20747,72 @@
           },
           "library": {
             "$ref": "#/components/schemas/PublicLibraryResponse"
+          }
+        }
+      },
+      "LibraryShare": {
+        "type": "object",
+        "required": [
+          "seconds"
+        ],
+        "properties": {
+          "library_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "library_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "LibraryStatsResponse": {
+        "type": "object",
+        "required": [
+          "libraries",
+          "formats",
+          "scans",
+          "attention"
+        ],
+        "properties": {
+          "attention": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attention"
+            }
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            }
+          },
+          "libraries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryRow"
+            }
+          },
+          "scans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScanRow"
+            }
           }
         }
       },
@@ -17722,6 +20942,106 @@
             ]
           },
           "title": {
+            "type": "string"
+          }
+        }
+      },
+      "LiveRow": {
+        "type": "object",
+        "description": "Someone listening, reading or watching right now.",
+        "required": [
+          "session_id",
+          "user_id",
+          "username",
+          "kind",
+          "subject_id",
+          "started_at",
+          "platform",
+          "device_type",
+          "play_method",
+          "position_seconds",
+          "duration_seconds",
+          "active_seconds"
+        ],
+        "properties": {
+          "active_seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "avatar_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "browser": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device_type": {
+            "type": "string"
+          },
+          "duration_seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "image": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "play_method": {
+            "type": "string"
+          },
+          "position_seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subtitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
             "type": "string"
           }
         }
@@ -18487,6 +21807,90 @@
           }
         }
       },
+      "OptionUser": {
+        "type": "object",
+        "description": "Every account for the user filter.",
+        "required": [
+          "id",
+          "username",
+          "disabled"
+        ],
+        "properties": {
+          "avatar_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "OptionsResponse": {
+        "type": "object",
+        "required": [
+          "libraries",
+          "tv_channels",
+          "users",
+          "platforms",
+          "device_types",
+          "browsers",
+          "timezone",
+          "settings"
+        ],
+        "properties": {
+          "browsers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "device_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "libraries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryRow"
+            }
+          },
+          "platforms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "settings": {
+            "$ref": "#/components/schemas/StatsSettings"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "tv_channels": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Own TV channels (the `tv` source)."
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OptionUser"
+            }
+          }
+        }
+      },
       "OrderBody": {
         "type": "object",
         "required": [
@@ -18499,6 +21903,72 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "OverviewResponse": {
+        "type": "object",
+        "required": [
+          "range",
+          "kpis",
+          "previous",
+          "days",
+          "previous_days",
+          "series",
+          "active",
+          "heatmap",
+          "kinds",
+          "online"
+        ],
+        "properties": {
+          "active": {
+            "$ref": "#/components/schemas/ActiveUsers"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayValue"
+            },
+            "description": "Per local day (sparklines), this and the previous period."
+          },
+          "heatmap": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeatCell"
+            }
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            }
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/Kpis"
+          },
+          "online": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Sessions going on right now (no filter)."
+          },
+          "previous": {
+            "$ref": "#/components/schemas/Kpis"
+          },
+          "previous_days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayValue"
+            }
+          },
+          "range": {
+            "$ref": "#/components/schemas/Range"
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "description": "Per bucket and family (video, music, audiobook, ebook, tv)."
           }
         }
       },
@@ -19214,6 +22684,40 @@
           }
         }
       },
+      "Point": {
+        "type": "object",
+        "description": "One point of a series: local start of the bucket and the value.",
+        "required": [
+          "bucket",
+          "key",
+          "seconds",
+          "sessions",
+          "users"
+        ],
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Local date-time of the bucket start (`YYYY-MM-DDTHH:MM:SS`)."
+          },
+          "key": {
+            "type": "string",
+            "description": "`video`, `music`, `audiobook`, `ebook`, `tv` (series) or a key."
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "users": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "PoolRequest": {
         "type": "object",
         "required": [
@@ -19363,6 +22867,38 @@
               "null"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "ProgrammeRow": {
+        "type": "object",
+        "required": [
+          "programme",
+          "channel_id",
+          "minutes",
+          "viewers"
+        ],
+        "properties": {
+          "channel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "programme": {
+            "type": "string"
+          },
+          "viewers": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -19624,6 +23160,141 @@
           }
         }
       },
+      "Range": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "previous_from",
+          "previous_to",
+          "timezone",
+          "granularity",
+          "buckets"
+        ],
+        "properties": {
+          "buckets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Every bucket start (local time) for charts over time."
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "granularity": {
+            "$ref": "#/components/schemas/Granularity"
+          },
+          "previous_from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "previous_to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Ranked": {
+        "type": "object",
+        "description": "A title in a ranking.",
+        "required": [
+          "id",
+          "kind",
+          "seconds",
+          "sessions",
+          "plays",
+          "users",
+          "completed",
+          "abandoned",
+          "last_at"
+        ],
+        "properties": {
+          "abandoned": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "completed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The film / episode / series / track / album / artist / book / channel."
+          },
+          "image": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "description": "Kind of the sessions (`movie`, `episode`, `music`, `tv`, ...)."
+          },
+          "last_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "plays": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "subtitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "users": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Different accounts."
+          }
+        }
+      },
+      "RankingGroup": {
+        "type": "object",
+        "required": [
+          "category",
+          "rows"
+        ],
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/Category"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ranked"
+            }
+          }
+        }
+      },
       "ReaderFile": {
         "allOf": [
           {
@@ -19837,6 +23508,99 @@
           }
         }
       },
+      "Sample": {
+        "type": "object",
+        "required": [
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cpu_percent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "disk_total_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "disk_used_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "ffmpeg_processes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "mem_total_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "mem_used_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "rx_bytes_per_second": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "tx_bytes_per_second": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "SavedView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "query",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          }
+        }
+      },
       "ScanJob": {
         "type": "object",
         "description": "One scan, as stored and as reported to clients (HTTP and WebSocket).",
@@ -19949,6 +23713,69 @@
           "probing",
           "done"
         ]
+      },
+      "ScanRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "library_id",
+          "library",
+          "status",
+          "files_found",
+          "unrecognized",
+          "probe_failed",
+          "metadata_matched",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "files_found": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "library": {
+            "type": "string"
+          },
+          "library_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "metadata_matched": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "probe_failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "unrecognized": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "ScanStatus": {
         "type": "string",
@@ -20498,6 +24325,40 @@
           }
         }
       },
+      "ServerResponse": {
+        "type": "object",
+        "required": [
+          "range",
+          "samples",
+          "transcodes"
+        ],
+        "properties": {
+          "latest": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Sample"
+              }
+            ]
+          },
+          "range": {
+            "$ref": "#/components/schemas/Range"
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Sample"
+            }
+          },
+          "transcodes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Transcoding sessions running now."
+          }
+        }
+      },
       "SessionQuality": {
         "type": "object",
         "description": "One playback session as the admin quality view shows it.",
@@ -20738,6 +24599,54 @@
               "null"
             ],
             "description": "XMLTV guide (optional; `.xml` or `.xml.gz`)."
+          }
+        }
+      },
+      "SettingsRequest": {
+        "type": "object",
+        "required": [
+          "anonymize"
+        ],
+        "properties": {
+          "anonymize": {
+            "type": "boolean"
+          },
+          "retention_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "30–3650, or null to keep every session."
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "IANA zone, or empty / null for the server's."
+          }
+        }
+      },
+      "Share": {
+        "type": "object",
+        "description": "A genre or a year with the time spent on it.",
+        "required": [
+          "key",
+          "seconds",
+          "titles"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "titles": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -21208,6 +25117,31 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "StatsSettings": {
+        "type": "object",
+        "required": [
+          "anonymize"
+        ],
+        "properties": {
+          "anonymize": {
+            "type": "boolean"
+          },
+          "retention_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "timezone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Set by the admin; `None`: the server's zone."
           }
         }
       },
@@ -22263,6 +26197,151 @@
           }
         }
       },
+      "TvResponse": {
+        "type": "object",
+        "required": [
+          "range",
+          "summary",
+          "series"
+        ],
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/Range"
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "description": "Busiest channels over time (`sessions`: most viewers at once)."
+          },
+          "summary": {
+            "$ref": "#/components/schemas/TvSummary"
+          }
+        }
+      },
+      "TvSummary": {
+        "type": "object",
+        "required": [
+          "minutes",
+          "viewers",
+          "peak_viewers",
+          "own_minutes",
+          "iptv_minutes",
+          "channels",
+          "programmes",
+          "breaks"
+        ],
+        "properties": {
+          "breaks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BreakRow"
+            }
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelRow"
+            }
+          },
+          "iptv_minutes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "own_minutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Minutes on own channels and on IPTV."
+          },
+          "peak_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "peak_viewers": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Most viewers watching at the same minute."
+          },
+          "programmes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgrammeRow"
+            }
+          },
+          "viewers": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Unwatched": {
+        "type": "object",
+        "description": "Titles in the selected libraries nobody ever played.",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "library_id",
+          "added_at"
+        ],
+        "properties": {
+          "added_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "image": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "library_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "UnwatchedSummary": {
+        "type": "object",
+        "required": [
+          "counts",
+          "oldest"
+        ],
+        "properties": {
+          "counts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            },
+            "description": "How many titles of each kind were never played."
+          },
+          "oldest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Unwatched"
+            },
+            "description": "The oldest ones first."
+          }
+        }
+      },
       "UpdateLibraryRequest": {
         "type": "object",
         "description": "Faza 25: what the \"Edytuj\" modal sends. Fields left out stay as they are.",
@@ -22583,6 +26662,169 @@
           }
         }
       },
+      "UserActivity": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "username",
+          "seconds",
+          "sessions",
+          "plays",
+          "completed",
+          "active_days",
+          "last_active"
+        ],
+        "properties": {
+          "active_days": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Local days with any activity."
+          },
+          "avatar_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "completed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_active": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the newest active hour."
+          },
+          "plays": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "UserDetail": {
+        "type": "object",
+        "description": "One account in detail.",
+        "required": [
+          "user_id",
+          "username",
+          "seconds",
+          "sessions",
+          "plays",
+          "kinds",
+          "libraries",
+          "genres",
+          "devices",
+          "heatmap",
+          "top",
+          "history",
+          "current_streak",
+          "longest_streak"
+        ],
+        "properties": {
+          "avatar_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "current_streak": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Days in a row with activity, ending today or yesterday (all time)."
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            }
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Share"
+            }
+          },
+          "heatmap": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeatCell"
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemSession"
+            },
+            "description": "Newest 50 sessions in the period."
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            }
+          },
+          "last_active": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Newest activity ever (any period)."
+          },
+          "libraries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryShare"
+            }
+          },
+          "longest_streak": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "plays": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "top": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ranked"
+            }
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
       "UserRank": {
         "type": "object",
         "required": [
@@ -22639,6 +26881,31 @@
         ],
         "description": "An account's access restrictions (parental controls) as the admin\neditor shows them."
       },
+      "UsersResponse": {
+        "type": "object",
+        "required": [
+          "range",
+          "users",
+          "previous"
+        ],
+        "properties": {
+          "previous": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserActivity"
+            }
+          },
+          "range": {
+            "$ref": "#/components/schemas/Range"
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserActivity"
+            }
+          }
+        }
+      },
       "VaapiDevice": {
         "type": "object",
         "description": "VA-API capabilities of one render node (`vainfo`).",
@@ -22671,6 +26938,36 @@
           }
         }
       },
+      "VideoQuality": {
+        "type": "object",
+        "description": "Average source bitrate (kb/s) and stalls of the video sessions.",
+        "required": [
+          "sessions",
+          "transcoded",
+          "stalls"
+        ],
+        "properties": {
+          "avg_bitrate_kbps": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stalls": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "transcoded": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "VideoSummary": {
         "type": "object",
         "description": "The picture, as one line (\"4K HEVC HDR\").",
@@ -22700,6 +26997,22 @@
               "null"
             ],
             "description": "`\"4K\"`, `\"1080p\"`, `\"720p\"`, `\"SD\"`."
+          }
+        }
+      },
+      "ViewRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "query"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string",
+            "description": "The page's filter query string."
           }
         }
       },

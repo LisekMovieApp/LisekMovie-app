@@ -136,6 +136,7 @@ async fn parse(pool: &lisek_db::PgPool, q: &DashboardQuery) -> Result<Parsed, Pl
             device_type,
             content,
             item: q.item,
+            libraries: Vec::new(),
         },
         timezone,
         limit: q.limit.unwrap_or(10).clamp(1, 50),
@@ -271,6 +272,15 @@ pub struct SummaryQuery {
     /// Language of the Discord texts: `pl` (default) or `en`.
     #[param(value_type = Option<String>)]
     pub lang: Option<Lang>,
+    /// Faza 35: start of a custom range (RFC 3339), instead of `period`'s
+    /// day or week before `until`; at most 1100 days.
+    pub from: Option<DateTime<Utc>>,
+    /// Faza 35: only these libraries (ids, comma-separated).
+    pub library: Option<String>,
+    /// Faza 35: only this account.
+    pub user_id: Option<Uuid>,
+    /// Faza 35: `movie` or `series`.
+    pub content: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
@@ -349,7 +359,7 @@ fn titles(rows: Vec<db::TitleRank>) -> Vec<SummaryTitle> {
         .collect()
 }
 
-#[utoipa::path(get, path = "/api/stats/summary", params(SummaryQuery), responses((status = 200, body = StatsSummary, description = "JSON summary, or with format=discord a Discord webhook payload"), (status = 400), (status = 401, description = "No admin session and no valid X-Lisek-Api-Key")), security(("lisek_auth" = [])))]
+#[utoipa::path(get, path = "/api/stats/summary", params(SummaryQuery), responses((status = 200, body = StatsSummary, description = "JSON summary, or with format=discord a Discord webhook payload"), (status = 400, description = "invalid_range / invalid_library / invalid_content / invalid_timezone / invalid_format"), (status = 401, description = "No admin session and no valid X-Lisek-Api-Key")), security(("lisek_auth" = [])))]
 pub async fn summary(
     _reader: StatsReader,
     State(state): State<SharedState>,
@@ -358,11 +368,23 @@ pub async fn summary(
     let pool = pool(&state).await?;
     let period = query.period.unwrap_or(Period::Daily);
     let to = query.until.unwrap_or_else(Utc::now);
-    let from = to
-        - match period {
+    let from = query.from.unwrap_or(
+        to - match period {
             Period::Daily => TimeDelta::days(1),
             Period::Weekly => TimeDelta::days(7),
-        };
+        },
+    );
+    if from >= to || to - from > TimeDelta::days(MAX_RANGE_DAYS) {
+        return Err(bad("invalid_range"));
+    }
+    let mut libraries = Vec::new();
+    for id in query.library.as_deref().unwrap_or("").split(',').map(str::trim).filter(|v| !v.is_empty()).take(100) {
+        libraries.push(Uuid::parse_str(id).map_err(|_| bad("invalid_library"))?);
+    }
+    let content = match query.content.as_deref().filter(|v| !v.is_empty()) {
+        Some(v) => Some(Content::parse(v).ok_or(bad("invalid_content"))?),
+        None => None,
+    };
     let limit = query.limit.unwrap_or(5).clamp(1, 25);
     let timezone = query
         .tz
@@ -377,7 +399,7 @@ pub async fn summary(
         Some("discord") => true,
         Some(_) => return Err(bad("invalid_format")),
     };
-    let f = StatsFilter::range(from, to);
+    let f = StatsFilter { user_id: query.user_id, content, libraries, ..StatsFilter::range(from, to) };
     // The last day of the week is the one before `to`'s midnight.
     let last_day = to - TimeDelta::seconds(1);
     let (totals, users, content, movies, series, first_label, last_label, generated_label) = tokio::try_join!(
@@ -391,8 +413,8 @@ pub async fn summary(
         db::date_time(&pool, to, &timezone),
     )?;
     let label = match period {
-        Period::Daily => last_label,
-        Period::Weekly => format!("{first_label} - {last_label}"),
+        Period::Daily if query.from.is_none() || first_label == last_label => last_label,
+        _ => format!("{first_label} - {last_label}"),
     };
     let summary = StatsSummary {
         period,

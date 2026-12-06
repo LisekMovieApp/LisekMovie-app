@@ -16,8 +16,24 @@
 import { getSessionCookieClientSide } from '$lib/auth';
 import { imageUrl } from '$lib/media/api';
 import { coverUrl, lookupTracks, streamUrl, type Track } from '$lib/music/api';
-import { fetchBook, fileStream, locate, chapterAt, saveProgress, bookCover, type BookDetail } from '$lib/audiobooks/api';
-import { followMove, moveItem, nextPosition, previousPosition, shuffledOrder, type Repeat } from '$lib/music/queue';
+import {
+	fetchBook,
+	fileStream,
+	locate,
+	chapterAt,
+	saveProgress,
+	bookCover,
+	type BookDetail
+} from '$lib/audiobooks/api';
+import { BEAT_INTERVAL_MS, reportListening } from '$lib/stats/listening';
+import {
+	followMove,
+	moveItem,
+	nextPosition,
+	previousPosition,
+	shuffledOrder,
+	type Repeat
+} from '$lib/music/queue';
 
 const STORAGE_KEY = 'lisek.player.v1';
 const SKIP_KEY = 'lisek.player.skips';
@@ -53,7 +69,8 @@ function fromTrack(t: Track): QueueItem {
 	};
 }
 
-export type Sleep = { kind: 'minutes'; until: number } | { kind: 'chapter'; chapter: number } | null;
+export type Sleep =
+	{ kind: 'minutes'; until: number } | { kind: 'chapter'; chapter: number } | null;
 
 function storage(): Storage | null {
 	try {
@@ -93,6 +110,10 @@ class Player {
 	#token = '';
 	#lastSave = 0;
 	#restored = false;
+	/** Faza 35: the track the statistics heard about last, and when. */
+	#beatKey: string | null = null;
+	#beatAt = 0;
+	#beatTime = 0;
 
 	get index(): number {
 		return this.order[this.at] ?? -1;
@@ -131,15 +152,22 @@ class Player {
 			const el = new Audio();
 			el.preload = 'auto';
 			el.addEventListener('timeupdate', () => el === this.#el() && this.#onTime());
-			el.addEventListener('play', () => el === this.#el() && ((this.playing = true), this.#session()));
+			el.addEventListener(
+				'play',
+				() => el === this.#el() && ((this.playing = true), this.#session(), this.#beat(true))
+			);
 			el.addEventListener('pause', () => {
 				if (el !== this.#el()) return;
 				this.playing = false;
 				this.#saveBook(true);
 				this.#session();
+				this.#beat(false);
 			});
 			el.addEventListener('waiting', () => el === this.#el() && (this.loading = true));
-			el.addEventListener('playing', () => el === this.#el() && ((this.loading = false), (this.failed = false)));
+			el.addEventListener(
+				'playing',
+				() => el === this.#el() && ((this.loading = false), (this.failed = false))
+			);
 			el.addEventListener('ended', () => el === this.#el() && this.#ended());
 			el.addEventListener('error', () => {
 				if (el !== this.#el() || !el.getAttribute('src')) return;
@@ -152,7 +180,10 @@ class Player {
 		this.#applyVolume();
 		this.#mediaSession();
 		try {
-			const skips = JSON.parse(storage()?.getItem(SKIP_KEY) ?? 'null') as { back?: number; forward?: number } | null;
+			const skips = JSON.parse(storage()?.getItem(SKIP_KEY) ?? 'null') as {
+				back?: number;
+				forward?: number;
+			} | null;
 			if (skips?.back) this.skipBack = skips.back;
 			if (skips?.forward) this.skipForward = skips.forward;
 		} catch {
@@ -160,6 +191,7 @@ class Player {
 		}
 		if (typeof window !== 'undefined') {
 			window.addEventListener('pagehide', () => {
+				this.#endBeat(true);
 				this.#saveBook(true, true);
 				this.#persist();
 			});
@@ -176,6 +208,7 @@ class Player {
 		this.#ensure();
 		const item = this.current;
 		if (!item) return;
+		if (this.#beatKey && this.#beatKey !== item.key) this.#endBeat();
 		const el = this.#el();
 		this.failed = false;
 		this.#startOffset = item.native ? 0 : start;
@@ -213,12 +246,20 @@ class Player {
 			this.pause();
 		}
 		if (this.mode === 'book' && Date.now() - this.#lastSave > 15_000) this.#saveBook(false);
+		if (this.mode === 'music') {
+			this.#beatTime = this.time;
+			if (this.playing && Date.now() - this.#beatAt > BEAT_INTERVAL_MS) this.#beat(true);
+		}
 		// Load the next item in the other element shortly before the end.
 		const left = (item.duration || el.duration || 0) - this.time;
 		if (left > 0 && left < 20) this.#preload();
 		if ('mediaSession' in navigator && Number.isFinite(item.duration) && item.duration > 0) {
 			try {
-				navigator.mediaSession.setPositionState({ duration: item.duration, position: Math.min(this.time, item.duration), playbackRate: el.playbackRate });
+				navigator.mediaSession.setPositionState({
+					duration: item.duration,
+					position: Math.min(this.time, item.duration),
+					playbackRate: el.playbackRate
+				});
 			} catch {
 				/* not supported */
 			}
@@ -226,7 +267,12 @@ class Player {
 	}
 
 	#nextAt(auto: boolean): number | null {
-		return nextPosition(this.at, this.order.length, this.mode === 'book' ? 'off' : this.repeat, auto);
+		return nextPosition(
+			this.at,
+			this.order.length,
+			this.mode === 'book' ? 'off' : this.repeat,
+			auto
+		);
 	}
 
 	#preload() {
@@ -267,11 +313,14 @@ class Player {
 	}
 
 	#ended() {
+		this.#endBeat();
 		const next = this.#nextAt(true);
 		if (next === null) {
 			this.playing = false;
 			if (this.mode === 'book' && this.book) {
-				void saveProgress(this.#token, this.book.book.id, this.bookDuration, { finished: true }).catch(() => undefined);
+				void saveProgress(this.#token, this.book.book.id, this.bookDuration, {
+					finished: true
+				}).catch(() => undefined);
 				this.book.book.finished = true;
 			}
 			return;
@@ -285,7 +334,9 @@ class Player {
 			this.#startOffset = 0;
 			this.time = 0;
 			this.#preloadedKey = null;
-			void this.#el().play().catch(() => (this.playing = false));
+			void this.#el()
+				.play()
+				.catch(() => (this.playing = false));
 			this.#session();
 			this.#persist();
 		} else {
@@ -314,7 +365,9 @@ class Player {
 		const base = this.items.length;
 		this.items = [...this.items, ...tracks.map(fromTrack)];
 		const added = tracks.map((_, i) => base + i);
-		this.order = next ? [...this.order.slice(0, this.at + 1), ...added, ...this.order.slice(this.at + 1)] : [...this.order, ...added];
+		this.order = next
+			? [...this.order.slice(0, this.at + 1), ...added, ...this.order.slice(this.at + 1)]
+			: [...this.order, ...added];
 		this.#dropPreload();
 		this.#persist();
 	}
@@ -382,7 +435,12 @@ class Player {
 	}
 
 	next() {
-		const next = nextPosition(this.at, this.order.length, this.repeat === 'one' ? 'all' : this.repeat, false);
+		const next = nextPosition(
+			this.at,
+			this.order.length,
+			this.repeat === 'one' ? 'all' : this.repeat,
+			false
+		);
 		if (next === null) return;
 		this.at = next;
 		this.#load(0, true);
@@ -399,7 +457,10 @@ class Player {
 	seek(seconds: number) {
 		const item = this.current;
 		if (!item) return;
-		const target = Math.max(0, Math.min(seconds, item.duration > 0 ? item.duration - 0.25 : seconds));
+		const target = Math.max(
+			0,
+			Math.min(seconds, item.duration > 0 ? item.duration - 0.25 : seconds)
+		);
 		const el = this.#el();
 		if (item.native && el.getAttribute('src')) {
 			el.currentTime = target;
@@ -430,6 +491,7 @@ class Player {
 	}
 
 	clear() {
+		this.#endBeat();
 		this.#saveBook(true);
 		for (const el of this.#audios) {
 			el.pause();
@@ -506,13 +568,17 @@ class Player {
 	setSpeed(speed: number) {
 		this.speed = Math.max(0.5, Math.min(3, speed));
 		for (const el of this.#audios) el.playbackRate = this.speed;
-		if (this.book) void saveProgress(this.#token, this.book.book.id, this.position, { speed: this.speed }).catch(() => undefined);
+		if (this.book)
+			void saveProgress(this.#token, this.book.book.id, this.position, { speed: this.speed }).catch(
+				() => undefined
+			);
 	}
 
 	/** `minutes`, `'chapter'` (end of the current chapter) or null (off). */
 	setSleep(value: number | 'chapter' | null) {
 		if (value === null) this.sleep = null;
-		else if (value === 'chapter') this.sleep = { kind: 'chapter', chapter: Math.max(0, this.chapterIndex) };
+		else if (value === 'chapter')
+			this.sleep = { kind: 'chapter', chapter: Math.max(0, this.chapterIndex) };
 		else this.sleep = { kind: 'minutes', until: Date.now() + value * 60_000 };
 	}
 
@@ -533,7 +599,12 @@ class Player {
 	setFinished(finished: boolean) {
 		if (!this.book) return;
 		this.book.book.finished = finished;
-		void saveProgress(this.#token, this.book.book.id, finished ? this.bookDuration : this.position, { finished }).catch(() => undefined);
+		void saveProgress(
+			this.#token,
+			this.book.book.id,
+			finished ? this.bookDuration : this.position,
+			{ finished }
+		).catch(() => undefined);
 	}
 
 	#saveBook(force: boolean, keepalive = false) {
@@ -541,13 +612,49 @@ class Player {
 		if (!force && Date.now() - this.#lastSave < 2000) return;
 		this.#lastSave = Date.now();
 		this.book.book.position_seconds = this.position;
-		void saveProgress(this.#token, this.book.book.id, this.position, {}, keepalive).catch(() => undefined);
+		void saveProgress(this.#token, this.book.book.id, this.position, {}, keepalive).catch(
+			() => undefined
+		);
 	}
 
 	#leaveBook() {
 		if (this.mode === 'book') this.#saveBook(true);
 		this.book = null;
 		this.sleep = null;
+	}
+
+	// Listening statistics (Faza 35) ---------------------------------------------
+
+	#beat(playing: boolean) {
+		const item = this.current;
+		if (this.mode !== 'music' || !item || !this.#token) return;
+		this.#beatKey = item.key;
+		this.#beatAt = Date.now();
+		this.#beatTime = this.time;
+		void reportListening(this.#token, {
+			trackId: item.key,
+			position: this.time,
+			duration: item.duration,
+			playing
+		});
+	}
+
+	/** The track the statistics know about is over (ended, skipped, page closed). */
+	#endBeat(keepalive = false) {
+		if (!this.#beatKey || !this.#token) return;
+		const item = this.items.find((i) => i.key === this.#beatKey);
+		void reportListening(
+			this.#token,
+			{
+				trackId: this.#beatKey,
+				position: this.#beatTime,
+				duration: item?.duration ?? 0,
+				playing: false,
+				ended: true
+			},
+			keepalive
+		);
+		this.#beatKey = null;
 	}
 
 	// Persistence and the OS media controls ----------------------------------
@@ -558,11 +665,22 @@ class Player {
 		try {
 			if (!this.active) return s.removeItem(STORAGE_KEY);
 			const common = { volume: this.volume, shuffle: this.shuffle, repeat: this.repeat };
-			if (this.mode === 'book' && this.book) s.setItem(STORAGE_KEY, JSON.stringify({ ...common, mode: 'book', book: this.book.book.id }));
+			if (this.mode === 'book' && this.book)
+				s.setItem(
+					STORAGE_KEY,
+					JSON.stringify({ ...common, mode: 'book', book: this.book.book.id })
+				);
 			else
 				s.setItem(
 					STORAGE_KEY,
-					JSON.stringify({ ...common, mode: 'music', ids: this.items.map((i) => i.key).slice(0, 2000), order: this.order.slice(0, 2000), at: this.at, time: Math.floor(this.time) })
+					JSON.stringify({
+						...common,
+						mode: 'music',
+						ids: this.items.map((i) => i.key).slice(0, 2000),
+						order: this.order.slice(0, 2000),
+						at: this.at,
+						time: Math.floor(this.time)
+					})
 				);
 		} catch {
 			/* storage full or blocked: the queue is just not remembered */
@@ -575,7 +693,17 @@ class Player {
 		this.#restored = true;
 		const token = getSessionCookieClientSide();
 		if (!token) return;
-		let saved: { mode?: string; ids?: string[]; order?: number[]; at?: number; time?: number; book?: string; volume?: number; shuffle?: boolean; repeat?: Repeat } | null = null;
+		let saved: {
+			mode?: string;
+			ids?: string[];
+			order?: number[];
+			at?: number;
+			time?: number;
+			book?: string;
+			volume?: number;
+			shuffle?: boolean;
+			repeat?: Repeat;
+		} | null = null;
 		try {
 			saved = JSON.parse(storage()?.getItem(STORAGE_KEY) ?? 'null');
 		} catch {
@@ -597,7 +725,10 @@ class Player {
 			if (tracks.length === 0) return;
 			this.mode = 'music';
 			this.items = tracks.map(fromTrack);
-			const valid = Array.isArray(saved.order) && saved.order.length === tracks.length && tracks.length === ids.length;
+			const valid =
+				Array.isArray(saved.order) &&
+				saved.order.length === tracks.length &&
+				tracks.length === ids.length;
 			this.order = valid ? (saved.order as number[]) : [...tracks.keys()];
 			this.at = Math.min(Math.max(saved.at ?? 0, 0), this.order.length - 1);
 			this.#load(valid ? (saved.time ?? 0) : 0, false);
@@ -609,7 +740,10 @@ class Player {
 	#artwork(): string | null {
 		const item = this.current;
 		if (!item || typeof location === 'undefined') return null;
-		if (this.mode === 'book' && this.book) return this.book.book.has_cover ? new URL(bookCover(this.book.book.id, this.#token), location.origin).href : null;
+		if (this.mode === 'book' && this.book)
+			return this.book.book.has_cover
+				? new URL(bookCover(this.book.book.id, this.#token), location.origin).href
+				: null;
 		return item.albumId ? new URL(coverUrl(item.albumId, this.#token), location.origin).href : null;
 	}
 
@@ -654,7 +788,11 @@ class Player {
 export const player = new Player();
 
 /** For cover pictures in the bar. */
-export function itemCover(item: QueueItem | null, book: BookDetail | null, token: string): string | null {
+export function itemCover(
+	item: QueueItem | null,
+	book: BookDetail | null,
+	token: string
+): string | null {
 	if (book) return book.book.has_cover ? bookCover(book.book.id, token) : null;
 	return item?.albumId ? imageUrl(`/api/music/albums/${item.albumId}/cover`, token) : null;
 }

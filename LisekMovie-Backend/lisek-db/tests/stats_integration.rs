@@ -311,6 +311,13 @@ async fn statistics_over_known_sessions() {
         ..week.clone()
     };
     assert_eq!(stats::dropoff(pool, &f).await.unwrap()[2], 1);
+    // Faza 35: a library filter (the bot summary's `library`).
+    let f = StatsFilter {
+        libraries: vec![tv],
+        ..week.clone()
+    };
+    assert_eq!(stats::totals(pool, &f).await.unwrap().sessions, 2);
+    assert!(stats::top_movies(pool, &f, 5).await.unwrap().is_empty());
 
     let days = stats::by_day(pool, &week, "Europe/Warsaw").await.unwrap();
     assert_eq!(

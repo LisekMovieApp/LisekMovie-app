@@ -519,6 +519,8 @@ pub async fn start(auth: AuthUser, State(state): State<SharedState>, Path(item_i
             .filter(|s| s.kind == StreamKind::Video)
             .find_map(|s| s.height.and_then(|h| u32::try_from(h).ok()).filter(|h| *h > 0)),
     };
+    // Faza 35: how this session is delivered, for the statistics.
+    record_delivery(&pool, session_id, &probe, &plan.reasons).await;
     if plan.method == PlayMethod::DirectPlay {
         return Ok(Json(response));
     }
@@ -602,6 +604,23 @@ pub async fn start(auth: AuthUser, State(state): State<SharedState>, Path(item_i
 }
 
 /// The session row's view of the client (Faza 13 statistics).
+/// Faza 35: why a session is transcoded and what its source is (for the
+/// statistics; a failure here never stops the playback).
+async fn record_delivery(pool: &lisek_db::PgPool, session_id: Uuid, probe: &lisek_core::media_probe::MediaProbe, reasons: &[TranscodeReason]) {
+    let video = probe.streams.iter().find(|s| s.kind == StreamKind::Video);
+    let audio = probe.streams.iter().find(|s| s.kind == StreamKind::Audio);
+    let delivery = lisek_db::analytics::collect::Delivery {
+        reasons: reasons.iter().filter_map(|r| serde_json::to_value(r).ok()).filter_map(|v| v.as_str().map(str::to_owned)).collect(),
+        video_codec: video.and_then(|v| v.codec.as_deref()),
+        audio_codec: audio.and_then(|a| a.codec.as_deref()),
+        height: video.and_then(|v| v.height),
+        bitrate_kbps: probe.bitrate_kbps,
+    };
+    if let Err(error) = lisek_db::analytics::collect::record_delivery(pool, session_id, &delivery).await {
+        tracing::debug!(%error, "recording the delivery of a session failed");
+    }
+}
+
 fn session_client(info: &lisek_telemetry::client::ClientInfo) -> db::SessionClient<'_> {
     db::SessionClient {
         user_agent: info.user_agent.as_deref(),

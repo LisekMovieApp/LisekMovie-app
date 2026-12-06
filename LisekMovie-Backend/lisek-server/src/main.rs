@@ -9,6 +9,7 @@
 //! that output (`npm run gen:api`).
 
 mod admin;
+mod analytics;
 mod api_keys;
 mod auth;
 mod users;
@@ -135,6 +136,9 @@ async fn main() {
     tokio::spawn(livetv::run(state.clone()));
     tokio::spawn(tv::run_builder(state.clone()));
     tokio::spawn(tvlive::run_reaper(state.clone()));
+    // Faza 35: statistics aggregates, server samples, TV viewers.
+    tokio::spawn(analytics::run(state.clone()));
+    tokio::spawn(analytics::run_tv(state.clone()));
     tokio::spawn(async {
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(30)).await;
