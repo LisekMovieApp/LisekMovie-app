@@ -16,16 +16,11 @@ import {
 } from './api';
 
 describe('imageUrl', () => {
-	it('appends the token as a query param', () => {
-		expect(imageUrl('/api/media/abc/poster', 'tok123')).toBe('/api/media/abc/poster?token=tok123');
+	// Faza 37: the session travels in the cookie, never in the address.
+	it('keeps the session token out of the address', () => {
+		expect(imageUrl('/api/media/abc/poster', 'tok123')).toBe('/api/media/abc/poster');
 		expect(imageUrl('/api/media/abc/chapters/1/image?v=4000', 'tok123')).toBe(
-			'/api/media/abc/chapters/1/image?v=4000&token=tok123'
-		);
-	});
-
-	it('encodes characters a token could contain', () => {
-		expect(imageUrl('/api/media/abc/poster', 'a+b/c')).toBe(
-			'/api/media/abc/poster?token=a%2Bb%2Fc'
+			'/api/media/abc/chapters/1/image?v=4000'
 		);
 	});
 });
@@ -55,7 +50,7 @@ describe('fetchHomeFeed', () => {
 		expect(result).toEqual(feed);
 		const [url, options] = fetchMock.mock.calls[0];
 		expect(url).toBe('/api/home');
-		expect(options.headers.Authorization).toBe('LisekMovie Token=tok123');
+		expect(options.headers.Authorization).toMatch(/^LisekMovie Client="Web".*Token=tok123$/);
 	});
 
 	it('throws on a non-ok response', async () => {
@@ -87,7 +82,7 @@ describe('fetchLibraries', () => {
 		expect(result).toEqual(libraries);
 		const [url, options] = fetchMock.mock.calls[0];
 		expect(url).toBe('/api/libraries');
-		expect(options.headers.Authorization).toBe('LisekMovie Token=tok123');
+		expect(options.headers.Authorization).toMatch(/^LisekMovie Client="Web".*Token=tok123$/);
 	});
 
 	it('throws on a non-ok response', async () => {
@@ -125,7 +120,7 @@ describe('fetchLibraryItems', () => {
 		expect(result).toEqual(body);
 		const [url, options] = fetchMock.mock.calls[0];
 		expect(url).toBe('/api/libraries/lib%20id%2Fx/items');
-		expect(options.headers.Authorization).toBe('LisekMovie Token=tok123');
+		expect(options.headers.Authorization).toMatch(/^LisekMovie Client="Web".*Token=tok123$/);
 	});
 
 	it('builds a query string from page/sort/letter when given', async () => {
@@ -203,7 +198,7 @@ describe('fetchLibraryRecent / fetchLibraryRecommended / fetchLibraryPopular', (
 			expect(result).toEqual(body);
 			const [url, options] = fetchMock.mock.calls[0];
 			expect(url).toBe(`/api/libraries/lib%20id%2Fx/${segment}`);
-			expect(options.headers.Authorization).toBe('LisekMovie Token=tok123');
+			expect(options.headers.Authorization).toMatch(/^LisekMovie Client="Web".*Token=tok123$/);
 		});
 
 		it(`${name} throws LibraryNotFoundError specifically for a 404`, async () => {

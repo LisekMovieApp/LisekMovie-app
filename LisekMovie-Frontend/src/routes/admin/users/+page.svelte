@@ -9,6 +9,7 @@
     import { listRestricted } from '$lib/users/restrictions';
     import { fetchLibraries, type Library } from '$lib/admin/libraries';
     import UserRestrictions from '$lib/components/UserRestrictions.svelte';
+    import UserDevicesPanel from '$lib/devices/UserDevicesPanel.svelte';
     import Icon from '$lib/components/Icon.svelte';
     import { SvelteSet } from 'svelte/reactivity';
     import Avatar from '$lib/components/Avatar.svelte';
@@ -174,6 +175,7 @@
                     </form>
                     {#key selected.id}
                         <UserRestrictions userId={selected.id} isAdmin={selected.is_admin} {libraries} {token} disabled={signedOut} onchange={(on) => selected && markRestricted(selected.id, on)} />
+                        <UserDevicesPanel userId={selected.id} {token} disabled={signedOut} />
                     {/key}
                 {/if}
             </div>

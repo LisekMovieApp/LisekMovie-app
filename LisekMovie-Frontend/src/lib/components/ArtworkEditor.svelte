@@ -49,8 +49,9 @@
 	let dragging = $state(false);
 	let fileInput: HTMLInputElement | undefined = $state();
 
+	// Faza 37: no session token in the address; the browser sends the session cookie (same origin) and the server accepts it for images and media files.
 	function withToken(path: string) {
-		return `${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
+		return path;
 	}
 
 	onMount(() => {

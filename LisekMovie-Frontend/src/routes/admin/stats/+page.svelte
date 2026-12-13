@@ -11,7 +11,7 @@
     play methods; grouping of the charts). Everything is in the URL, so
     a view can be linked and saved ("Saved views");
   - sections in tabs (also in the URL): Overview, Content, Users, When,
-    Devices, Live TV, Libraries, Server. Each loads its own
+    Devices, Apps (Faza 37), Sign-ins (Faza 37), Live TV, Libraries, Server. Each loads its own
     `/api/admin/analytics/<section>` and shows a skeleton, an empty
     message or an error with "Try again";
   - drill-down: a title from any ranking and an account from any list
@@ -42,6 +42,8 @@
 	import UsersSection from '$lib/stats/sections/UsersSection.svelte';
 	import WhenSection from '$lib/stats/sections/WhenSection.svelte';
 	import DevicesSection from '$lib/stats/sections/DevicesSection.svelte';
+	import AppsSection from '$lib/stats/sections/AppsSection.svelte';
+	import LoginsSection from '$lib/stats/sections/LoginsSection.svelte';
 	import TvSection from '$lib/stats/sections/TvSection.svelte';
 	import LibrarySection from '$lib/stats/sections/LibrarySection.svelte';
 	import ServerSection from '$lib/stats/sections/ServerSection.svelte';
@@ -155,7 +157,7 @@
 		(item = { category, id: row.id, title: row.title ?? '' });
 	const openUser = (id: string) => ((item = null), (user = id));
 	const filterBy = (
-		key: 'platforms' | 'devices' | 'browsers' | 'methods' | 'kinds',
+		key: 'platforms' | 'devices' | 'browsers' | 'methods' | 'kinds' | 'apps',
 		value: string
 	) => setQuery({ ...q, [key]: toggle(q[key], value) });
 
@@ -275,6 +277,10 @@
 			<WhenSection {token} {query} />
 		{:else if tab === 'devices'}
 			<DevicesSection {token} {query} onfilter={filterBy} />
+		{:else if tab === 'apps'}
+			<AppsSection {token} {query} onfilter={filterBy} />
+		{:else if tab === 'logins'}
+			<LoginsSection {token} {q} />
 		{:else if tab === 'tv'}
 			<TvSection
 				{token}

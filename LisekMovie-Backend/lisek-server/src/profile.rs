@@ -267,19 +267,6 @@ impl Presence {
         touched.insert(token_hash.to_owned(), now);
         true
     }
-
-    pub fn touch(&self, pool: &lisek_db::PgPool, token_hash: &str) {
-        if !self.due(token_hash) {
-            return;
-        }
-        let pool = pool.clone();
-        let token_hash = token_hash.to_owned();
-        tokio::spawn(async move {
-            if let Err(e) = db::touch_session(&pool, &token_hash).await {
-                tracing::debug!(error = %e, "marking session as seen failed");
-            }
-        });
-    }
 }
 
 /// One account in the admin user list.

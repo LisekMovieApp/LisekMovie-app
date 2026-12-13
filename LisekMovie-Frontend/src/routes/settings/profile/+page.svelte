@@ -22,6 +22,7 @@
 	import { showToast } from '$lib/toast/toast.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import MyDevices from '$lib/devices/MyDevices.svelte';
 
 	const user = $derived(page.data.user);
 
@@ -300,6 +301,8 @@
 				</p>
 			</div>
 		</section>
+
+		<MyDevices />
 	{/if}
 </main>
 

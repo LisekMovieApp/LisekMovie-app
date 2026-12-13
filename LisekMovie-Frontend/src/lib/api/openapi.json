@@ -79,6 +79,196 @@
         ]
       }
     },
+    "/api/admin/analytics/apps": {
+      "get": {
+        "summary": "Faza 37: applications and devices.",
+        "operationId": "apps_section",
+        "parameters": [
+          {
+            "name": "range",
+            "in": "path",
+            "description": "`today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "description": "First day (local, inclusive), `YYYY-MM-DD`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "description": "Last day (local, inclusive).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "users",
+            "in": "path",
+            "description": "Account ids, comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sources",
+            "in": "path",
+            "description": "Library ids and `tv` (own channels), comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "kinds",
+            "in": "path",
+            "description": "movie, episode, concert, music, audiobook, ebook, tv, iptv.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "platforms",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "devices",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "browsers",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "methods",
+            "in": "path",
+            "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "apps",
+            "in": "path",
+            "description": "Faza 37: web, android, androidtv, desktop, ios, api, unknown.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "path",
+            "description": "hour, day, week, month (default: from the range).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Rows per ranking, 1–100 (default 10).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/analytics/content": {
       "get": {
         "operationId": "content_section",
@@ -194,6 +384,18 @@
             "name": "methods",
             "in": "path",
             "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "apps",
+            "in": "path",
+            "description": "Faza 37: web, android, androidtv, desktop, ios, api, unknown.",
             "required": true,
             "schema": {
               "type": [
@@ -380,6 +582,18 @@
             }
           },
           {
+            "name": "apps",
+            "in": "path",
+            "description": "Faza 37: web, android, androidtv, desktop, ios, api, unknown.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
             "name": "granularity",
             "in": "path",
             "description": "hour, day, week, month (default: from the range).",
@@ -548,6 +762,18 @@
             "name": "methods",
             "in": "path",
             "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "apps",
+            "in": "path",
+            "description": "Faza 37: web, android, androidtv, desktop, ios, api, unknown.",
             "required": true,
             "schema": {
               "type": [
@@ -748,6 +974,18 @@
             }
           },
           {
+            "name": "apps",
+            "in": "path",
+            "description": "Faza 37: web, android, androidtv, desktop, ios, api, unknown.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
             "name": "granularity",
             "in": "path",
             "description": "hour, day, week, month (default: from the range).",
@@ -934,6 +1172,18 @@
             "name": "methods",
             "in": "path",
             "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "apps",
+            "in": "path",
+            "description": "Faza 37: web, android, androidtv, desktop, ios, api, unknown.",
             "required": true,
             "schema": {
               "type": [
@@ -1179,6 +1429,18 @@
             }
           },
           {
+            "name": "apps",
+            "in": "path",
+            "description": "Faza 37: web, android, androidtv, desktop, ios, api, unknown.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
             "name": "granularity",
             "in": "path",
             "description": "hour, day, week, month (default: from the range).",
@@ -1347,6 +1609,18 @@
             "name": "methods",
             "in": "path",
             "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "apps",
+            "in": "path",
+            "description": "Faza 37: web, android, androidtv, desktop, ios, api, unknown.",
             "required": true,
             "schema": {
               "type": [
@@ -1525,6 +1799,18 @@
             "name": "methods",
             "in": "path",
             "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "apps",
+            "in": "path",
+            "description": "Faza 37: web, android, androidtv, desktop, ios, api, unknown.",
             "required": true,
             "schema": {
               "type": [
@@ -1781,6 +2067,18 @@
             }
           },
           {
+            "name": "apps",
+            "in": "path",
+            "description": "Faza 37: web, android, androidtv, desktop, ios, api, unknown.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
             "name": "granularity",
             "in": "path",
             "description": "hour, day, week, month (default: from the range).",
@@ -1949,6 +2247,18 @@
             "name": "methods",
             "in": "path",
             "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "apps",
+            "in": "path",
+            "description": "Faza 37: web, android, androidtv, desktop, ios, api, unknown.",
             "required": true,
             "schema": {
               "type": [
@@ -2135,6 +2445,18 @@
             "name": "methods",
             "in": "path",
             "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "apps",
+            "in": "path",
+            "description": "Faza 37: web, android, androidtv, desktop, ios, api, unknown.",
             "required": true,
             "schema": {
               "type": [
@@ -2618,6 +2940,67 @@
         ]
       }
     },
+    "/api/admin/clients/settings": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_settings",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientSettings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "put_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/concerts/items/{item_id}": {
       "put": {
         "tags": [
@@ -2665,6 +3048,89 @@
           },
           "403": {
             "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/devices/{device_id}/blocked": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Blocks a device (its sessions end and it cannot sign in) or unblocks it.",
+        "operationId": "admin_block_device",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/devices/{device_id}/sessions": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Ends every session of a device.",
+        "operationId": "admin_sign_out_device",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOut"
+                }
+              }
+            }
           },
           "404": {
             "description": ""
@@ -3793,6 +4259,146 @@
             "description": ""
           },
           "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/logins": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The sign-in log with filters; `format=csv` downloads it.",
+        "operationId": "admin_logins",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "path",
+            "description": "RFC 3339.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "users",
+            "in": "path",
+            "description": "Comma-separated account ids.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "apps",
+            "in": "path",
+            "description": "Comma-separated `web`, `android`, `androidtv`, `desktop`, `ios`, `api`, `unknown`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "platforms",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "result",
+            "in": "path",
+            "description": "`success` or `failure`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "before",
+            "in": "path",
+            "description": "Rows older than this id (paging).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "format",
+            "in": "path",
+            "description": "`csv` for a file.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginsResponse"
+                }
+              }
+            }
+          },
+          "400": {
             "description": ""
           }
         },
@@ -5061,6 +5667,46 @@
             "description": ""
           },
           "503": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/sessions/{session_id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Ends one session of any account.",
+        "operationId": "admin_sign_out_session",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOut"
+                }
+              }
+            }
+          },
+          "404": {
             "description": ""
           }
         },
@@ -8582,6 +9228,80 @@
         ]
       }
     },
+    "/api/admin/users/{user_id}/devices": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "An account's devices, sessions and latest sign-ins.",
+        "operationId": "admin_user_devices",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminDevicesResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/users/{user_id}/sessions": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Ends every session of an account.",
+        "operationId": "admin_sign_out_user",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/webhooks": {
       "get": {
         "operationId": "list",
@@ -9434,12 +10154,276 @@
         ]
       }
     },
+    "/api/auth/device/approve": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Approves (or declines) a code for the signed-in account.",
+        "operationId": "approve",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceCodeApproveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "invalid_code"
+          },
+          "429": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/auth/device/lookup": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "The waiting device behind a code, for the \"is this you?\" screen.",
+        "operationId": "lookup",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "description": "What the person typed (`ABCD-EFGH`, any case, dash optional).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceCodeInfo"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "invalid_code"
+          },
+          "429": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/auth/device/start": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Starts a sign-in with a code.",
+        "operationId": "start",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceCodeStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceCodeStartResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": ""
+          },
+          "503": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/auth/device/token": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Polls a code. 400 with `authorization_pending` / `slow_down` /\n`access_denied` / `expired_token` until it is approved; then the session.",
+        "operationId": "token",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceCodeTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "authorization_pending, slow_down, access_denied, expired_token"
+          },
+          "403": {
+            "description": "device_blocked"
+          }
+        }
+      }
+    },
+    "/api/auth/devices": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "The account's devices and their sessions.",
+        "operationId": "my_devices",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyDevicesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/auth/devices/{device_id}": {
+      "put": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "rename_device",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Signs a device of the account out (every session on it).",
+        "operationId": "sign_out_device",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "tags": [
           "auth"
         ],
-        "summary": "Failed attempts are limited per client address and per username (see\n`rate_limit`); a blocked client gets 429 with `Retry-After` before any\npassword hashing happens.",
+        "summary": "Failed attempts are limited per client address and per username (see\n`rate_limit`); a blocked client gets 429 with `Retry-After` before any\npassword hashing happens. Faza 37: every attempt is logged, repeated\nfailures lock the name or address for a while and slow the answer down,\nand the device is recorded.",
         "operationId": "login",
         "requestBody": {
           "content": {
@@ -9468,8 +10452,14 @@
           "401": {
             "description": ""
           },
+          "403": {
+            "description": "device_blocked"
+          },
+          "426": {
+            "description": "client_update_required"
+          },
           "429": {
-            "description": "Too many failed attempts; see Retry-After"
+            "description": "too_many_attempts or account_locked; see Retry-After"
           },
           "500": {
             "description": ""
@@ -9558,6 +10548,35 @@
         ]
       }
     },
+    "/api/auth/media-token": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "A short-lived token for resources a browser or player fetches without\nheaders (`<img>`, `<audio>`), so the session token stays out of URLs,\nproxy logs and history.",
+        "operationId": "media_token",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaTokenResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/auth/password": {
       "post": {
         "tags": [
@@ -9604,6 +10623,133 @@
             "lisek_auth": []
           }
         ]
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Faza 37: trades a refresh token for a new access token and a new refresh\ntoken (the old one is spent). Presenting a spent token again signs the\nsession out everywhere it was copied to.",
+        "operationId": "refresh",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalid_refresh_token, refresh_token_reused, session_expired"
+          },
+          "403": {
+            "description": "device_blocked"
+          },
+          "429": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/auth/sessions/revoke-others": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "\"Wyloguj wszystkie inne\": every session except this one.",
+        "operationId": "sign_out_others",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/auth/sessions/{session_id}": {
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Ends one session of the account.",
+        "operationId": "sign_out_session",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/client/hello": {
+      "get": {
+        "tags": [
+          "clients"
+        ],
+        "summary": "Public handshake for apps: is this a LisekMovie server, what can it do,\nand is the calling app's version supported. No session needed; nothing\nprivate in it.",
+        "operationId": "hello",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HelloResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/collections/{collection_id}": {
@@ -13581,7 +14727,7 @@
         "operationId": "socket",
         "responses": {
           "101": {
-            "description": "WebSocket. First frame: JSON {token:string}. Server sends ready, then library_changed with items; administrators also receive scan_progress with the full scan job. Requires an active login; closes when revoked."
+            "description": "WebSocket. First frame: JSON {token:string}. Server sends ready, then library_changed with items; administrators also receive scan_progress with the full scan job. Faza 37: new_device (a new device signed in to this account) and signed_out (this session was ended; the socket closes). Requires an active login."
           },
           "503": {
             "description": ""
@@ -14419,6 +15565,27 @@
         }
       }
     },
+    "/api/system/info": {
+      "get": {
+        "tags": [
+          "clients"
+        ],
+        "summary": "The same handshake under the path the desktop app asks first\n(`proposals/SERVER_TODO.md` P1-1).",
+        "operationId": "system_info",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HelloResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/telemetry/playback-progress": {
       "post": {
         "operationId": "playback_progress",
@@ -15220,6 +16387,28 @@
           }
         ]
       },
+      "AdminDevicesResponse": {
+        "type": "object",
+        "required": [
+          "devices",
+          "logins"
+        ],
+        "properties": {
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeviceEntry"
+            }
+          },
+          "logins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoginEntry"
+            },
+            "description": "The latest sign-ins of the account (successful and failed)."
+          }
+        }
+      },
       "AdminLiveChannel": {
         "type": "object",
         "description": "A channel as the administrator edits it (Faza 26): what the provider\nsays and what the administrator overrode.",
@@ -15334,6 +16523,32 @@
           }
         ],
         "description": "One account in the admin user list."
+      },
+      "AdoptionPoint": {
+        "type": "object",
+        "required": [
+          "bucket",
+          "app",
+          "version",
+          "devices"
+        ],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "bucket": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "devices": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Devices that played something with this version in the bucket."
+          },
+          "version": {
+            "type": "string"
+          }
+        }
       },
       "AlbumDetail": {
         "type": "object",
@@ -15540,6 +16755,95 @@
           }
         }
       },
+      "App": {
+        "type": "string",
+        "description": "The application family, the dimension of the statistics.",
+        "enum": [
+          "web",
+          "android",
+          "androidtv",
+          "desktop",
+          "ios",
+          "api",
+          "unknown"
+        ]
+      },
+      "AppMethod": {
+        "type": "object",
+        "required": [
+          "app",
+          "method",
+          "seconds",
+          "sessions"
+        ],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "description": "`direct_play`, `remux`, `transcode`."
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AppReason": {
+        "type": "object",
+        "required": [
+          "app",
+          "reason",
+          "sessions"
+        ],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AppVersion": {
+        "type": "object",
+        "required": [
+          "app",
+          "version",
+          "devices",
+          "users",
+          "last_seen"
+        ],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "devices": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_seen": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "users": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
       "AppliesTo": {
         "type": "string",
         "description": "Faza 33: which programmes a filler rule is for.",
@@ -15549,6 +16853,85 @@
           "episode",
           "concert"
         ]
+      },
+      "AppsResponse": {
+        "type": "object",
+        "required": [
+          "range",
+          "apps",
+          "previous",
+          "series",
+          "versions",
+          "adoption",
+          "architectures",
+          "systems",
+          "methods",
+          "reasons"
+        ],
+        "properties": {
+          "adoption": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdoptionPoint"
+            },
+            "description": "Versions over time (adoption of new releases)."
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            },
+            "description": "Time, sessions and people per application."
+          },
+          "architectures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            }
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppMethod"
+            },
+            "description": "Direct play vs remux vs transcoding per application."
+          },
+          "previous": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            }
+          },
+          "range": {
+            "$ref": "#/components/schemas/Range"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppReason"
+            }
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "description": "Activity per application over time."
+          },
+          "systems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Breakdown"
+            }
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VersionRow"
+            },
+            "description": "Versions in use (devices seen in the range), with the verdict of\nthe administrator's policy (`ok`, `update_recommended`, `update_required`)."
+          }
+        }
       },
       "ArtistCount": {
         "type": "object",
@@ -16123,6 +17506,17 @@
           "mode": {
             "type": "string",
             "description": "The `hardware_acceleration` setting: `none`, `nvenc`, `qsv`, `vaapi` or `pool`."
+          }
+        }
+      },
+      "BlockRequest": {
+        "type": "object",
+        "required": [
+          "blocked"
+        ],
+        "properties": {
+          "blocked": {
+            "type": "boolean"
           }
         }
       },
@@ -16825,6 +18219,109 @@
               "null"
             ],
             "description": "The page the error happened on."
+          }
+        }
+      },
+      "ClientSettings": {
+        "type": "object",
+        "required": [
+          "server_id",
+          "server_name",
+          "client_versions",
+          "discovery_enabled",
+          "login_retention_days",
+          "store_full_ip",
+          "notify_new_device",
+          "stats_hide_devices"
+        ],
+        "properties": {
+          "client_versions": {
+            "type": "object",
+            "description": "`{\"android\": {\"min\": \"…\", \"recommended\": \"…\", \"url\": \"…\", \"message\": \"…\"}}`.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "discovery_enabled": {
+            "type": "boolean"
+          },
+          "login_retention_days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notify_new_device": {
+            "type": "boolean"
+          },
+          "server_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "server_name": {
+            "type": "string"
+          },
+          "stats_hide_devices": {
+            "type": "boolean"
+          },
+          "store_full_ip": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ClientSettingsRequest": {
+        "type": "object",
+        "required": [
+          "server_name",
+          "client_versions",
+          "discovery_enabled",
+          "login_retention_days",
+          "store_full_ip",
+          "notify_new_device",
+          "stats_hide_devices"
+        ],
+        "properties": {
+          "client_versions": {
+            "type": "object",
+            "description": "`{\"android\": {\"min\": \"0.3.0\", \"recommended\": \"0.5.0\", \"url\": \"https://…\", \"message\": \"…\"}}`\nfor `android`, `androidtv`, `desktop`, `ios`, `web`.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "discovery_enabled": {
+            "type": "boolean"
+          },
+          "login_retention_days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notify_new_device": {
+            "type": "boolean"
+          },
+          "server_name": {
+            "type": "string"
+          },
+          "stats_hide_devices": {
+            "type": "boolean"
+          },
+          "store_full_ip": {
+            "type": "boolean"
           }
         }
       },
@@ -17732,6 +19229,288 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          }
+        }
+      },
+      "DeviceCodeApproveRequest": {
+        "type": "object",
+        "required": [
+          "code",
+          "approve"
+        ],
+        "properties": {
+          "approve": {
+            "type": "boolean",
+            "description": "`false` declines (the device gets `access_denied`)."
+          },
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "DeviceCodeInfo": {
+        "type": "object",
+        "required": [
+          "id",
+          "user_code",
+          "app",
+          "client",
+          "platform",
+          "created_at",
+          "expires_at",
+          "status"
+        ],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "app_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "device_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "platform": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "user_code": {
+            "type": "string"
+          }
+        }
+      },
+      "DeviceCodeStartRequest": {
+        "type": "object",
+        "properties": {
+          "arch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Like the login body; the `X-Lisek-*` headers win."
+          },
+          "client_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "os_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "platform": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "DeviceCodeStartResponse": {
+        "type": "object",
+        "required": [
+          "device_code",
+          "user_code",
+          "verification_uri",
+          "verification_uri_complete",
+          "expires_in",
+          "interval"
+        ],
+        "properties": {
+          "device_code": {
+            "type": "string",
+            "description": "Secret of the device; send it when polling. Never show it."
+          },
+          "expires_in": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "interval": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Seconds between polls."
+          },
+          "user_code": {
+            "type": "string",
+            "description": "What the person types: `ABCD-EFGH`."
+          },
+          "verification_uri": {
+            "type": "string",
+            "description": "The page where it is typed (absolute when the request said its host)."
+          },
+          "verification_uri_complete": {
+            "type": "string",
+            "description": "The same with the code filled in: put this in the QR code."
+          }
+        }
+      },
+      "DeviceCodeTokenRequest": {
+        "type": "object",
+        "required": [
+          "device_code"
+        ],
+        "properties": {
+          "device_code": {
+            "type": "string"
+          },
+          "refresh": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Refresh tokens (default: yes — the device cannot type a password)."
+          }
+        }
+      },
+      "DeviceEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "name",
+          "app",
+          "client",
+          "platform",
+          "guessed",
+          "first_seen_at",
+          "last_seen_at",
+          "blocked",
+          "sessions"
+        ],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "app_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "arch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "blocked": {
+            "type": "boolean"
+          },
+          "browser": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client": {
+            "type": "string"
+          },
+          "first_seen_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "guessed": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "last_ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_ip_local": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string",
+            "description": "The owner's name for it; empty: `reported_name`."
+          },
+          "os_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "platform": {
+            "type": "string"
+          },
+          "reported_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionEntry"
+            }
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -20025,6 +21804,166 @@
           }
         }
       },
+      "HelloAuth": {
+        "type": "object",
+        "required": [
+          "access_ttl_seconds",
+          "refresh_ttl_seconds",
+          "device_code_ttl_seconds",
+          "media_token_ttl_seconds",
+          "link_path"
+        ],
+        "properties": {
+          "access_ttl_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "device_code_ttl_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "link_path": {
+            "type": "string",
+            "description": "Where a person approves a device code (`{server}/link?code=…`)."
+          },
+          "media_token_ttl_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "refresh_ttl_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "HelloClient": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/VersionVerdict"
+          },
+          {
+            "type": "object",
+            "required": [
+              "app",
+              "platform"
+            ],
+            "properties": {
+              "app": {
+                "$ref": "#/components/schemas/App",
+                "description": "How the server sees the caller."
+              },
+              "platform": {
+                "type": "string"
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "HelloResponse": {
+        "type": "object",
+        "required": [
+          "product",
+          "server_name",
+          "version",
+          "api_version",
+          "min_api_version",
+          "features",
+          "library_types",
+          "setup_required",
+          "https",
+          "auth",
+          "client",
+          "clients",
+          "discovery"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "auth": {
+            "$ref": "#/components/schemas/HelloAuth"
+          },
+          "client": {
+            "$ref": "#/components/schemas/HelloClient",
+            "description": "The caller's version against the administrator's policy."
+          },
+          "clients": {
+            "type": "object",
+            "description": "The policy per application: `{\"android\": {\"min\", \"recommended\", \"url\"}}`.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "discovery": {
+            "type": "boolean",
+            "description": "The local network announcement (`_lisek._tcp`) is on."
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "https": {
+            "type": "boolean",
+            "description": "The request arrived over HTTPS (directly or through a proxy that said so)."
+          },
+          "library_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "min_api_version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "product": {
+            "type": "string",
+            "description": "Always `lisek-server`: \"this is a LisekMovie server\"."
+          },
+          "server_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Stable id of this installation (the same server under two addresses)."
+          },
+          "server_name": {
+            "type": "string"
+          },
+          "setup_required": {
+            "type": "boolean",
+            "description": "The First-Run Wizard has not been finished."
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
       "HistoryEntry": {
         "type": "object",
         "required": [
@@ -21022,12 +22961,23 @@
           "play_method",
           "position_seconds",
           "duration_seconds",
-          "active_seconds"
+          "active_seconds",
+          "app"
         ],
         "properties": {
           "active_seconds": {
             "type": "number",
             "format": "double"
+          },
+          "app": {
+            "type": "string",
+            "description": "Faza 37: the application and the device."
+          },
+          "app_version": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "avatar_version": {
             "type": [
@@ -21043,6 +22993,12 @@
             ]
           },
           "client": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device_name": {
             "type": [
               "string",
               "null"
@@ -21284,6 +23240,124 @@
           }
         }
       },
+      "LoginDay": {
+        "type": "object",
+        "required": [
+          "day",
+          "succeeded",
+          "failed",
+          "failing_addresses"
+        ],
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "failing_addresses": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Distinct addresses with a failure that day."
+          },
+          "succeeded": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LoginEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "at",
+          "username",
+          "known_user",
+          "success",
+          "method",
+          "app",
+          "client",
+          "platform"
+        ],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "app_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "client": {
+            "type": "string"
+          },
+          "device_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "device_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ip_local": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "known_user": {
+            "type": "boolean"
+          },
+          "method": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string",
+            "description": "The account's current name, else the name that was typed."
+          }
+        }
+      },
       "LoginRequest": {
         "type": "object",
         "required": [
@@ -21291,20 +23365,41 @@
           "password"
         ],
         "properties": {
+          "arch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`x86`, `x64`, `arm`, `arm64`."
+          },
           "client": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Free-text identity for the `sessions` table (a future \"your active\nsessions\" screen), never validated against anything — absent fields\njust fall back to \"unknown\"."
+            "description": "Who is signing in (Faza 3: free text; Faza 37: also read from the\n`X-Lisek-*` headers, which win). Absent fields are \"unknown\"."
           },
-          "device": {
+          "client_version": {
             "type": [
               "string",
               "null"
             ]
           },
+          "device": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The device's name (\"Salon - Shield TV\")."
+          },
           "device_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A random id the app generated once for this installation."
+          },
+          "os_version": {
             "type": [
               "string",
               "null"
@@ -21312,6 +23407,17 @@
           },
           "password": {
             "type": "string"
+          },
+          "platform": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`android`, `androidtv`, `windows`, `linux`, `macos`, `ios`, `web`."
+          },
+          "refresh": {
+            "type": "boolean",
+            "description": "Faza 37: `true` asks for a 1-hour access token and a refresh token\n(see `/api/auth/refresh`). Absent: the 30-day token of old clients."
           },
           "username": {
             "type": "string"
@@ -21325,11 +23431,73 @@
           "user"
         ],
         "properties": {
+          "device_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "expires_in": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Seconds until `token` expires.",
+            "minimum": 0
+          },
+          "refresh_expires_in": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Seconds until `refresh_token` expires unused.",
+            "minimum": 0
+          },
+          "refresh_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Faza 37, only when asked for (`refresh: true`): one-time token for\n`/api/auth/refresh`. Store it like a password."
+          },
+          "session_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "token": {
-            "type": "string"
+            "type": "string",
+            "description": "The access token: `Authorization: LisekMovie Token=\"…\"`."
           },
           "user": {
             "$ref": "#/components/schemas/User"
+          }
+        }
+      },
+      "LoginsResponse": {
+        "type": "object",
+        "required": [
+          "logins",
+          "days"
+        ],
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoginDay"
+            },
+            "description": "Per local day: successes, failures, failing addresses."
+          },
+          "logins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoginEntry"
+            }
           }
         }
       },
@@ -21624,6 +23792,24 @@
           }
         }
       },
+      "MediaTokenResponse": {
+        "type": "object",
+        "required": [
+          "media_token",
+          "expires_in"
+        ],
+        "properties": {
+          "expires_in": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "media_token": {
+            "type": "string",
+            "description": "Put in `?token=` of images, audio and book files instead of the\nsession token. Read-only, ends with the session."
+          }
+        }
+      },
       "Member": {
         "type": "object",
         "required": [
@@ -21748,6 +23934,35 @@
           "restricted": {
             "type": "boolean",
             "description": "Parental controls limit what this account sees."
+          }
+        }
+      },
+      "MyDevicesResponse": {
+        "type": "object",
+        "required": [
+          "devices"
+        ],
+        "properties": {
+          "current_device": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The device and session of this request."
+          },
+          "current_session": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeviceEntry"
+            }
           }
         }
       },
@@ -23474,6 +25689,29 @@
           }
         }
       },
+      "RefreshRequest": {
+        "type": "object",
+        "required": [
+          "refresh_token"
+        ],
+        "properties": {
+          "refresh_token": {
+            "type": "string"
+          }
+        }
+      },
+      "RenameRequest": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Up to 64 characters; empty: back to the name the app reported."
+          }
+        }
+      },
       "ResetPassword": {
         "type": "object",
         "properties": {
@@ -24451,6 +26689,43 @@
           }
         }
       },
+      "SessionEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "last_seen_at",
+          "expires_at",
+          "login_method",
+          "refreshing"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the session ends without use (refresh sessions: moved by each refresh)."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "login_method": {
+            "type": "string"
+          },
+          "refreshing": {
+            "type": "boolean",
+            "description": "Uses refresh tokens (else an older 30-day token)."
+          }
+        }
+      },
       "SessionQuality": {
         "type": "object",
         "description": "One playback session as the admin quality view shows it.",
@@ -24739,6 +27014,20 @@
           "titles": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "SignedOut": {
+        "type": "object",
+        "required": [
+          "sessions"
+        ],
+        "properties": {
+          "sessions": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Sessions ended.",
+            "minimum": 0
           }
         }
       },
@@ -27027,6 +29316,62 @@
           },
           "render_node": {
             "type": "string"
+          }
+        }
+      },
+      "VersionRow": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AppVersion"
+          },
+          {
+            "type": "object",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "VersionVerdict": {
+        "type": "object",
+        "description": "How a client's version compares with the administrator's policy.",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A message for the user (Polish), when an update is recommended or required."
+          },
+          "min_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recommended_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "`ok`, `update_recommended`, `update_required` or `unknown`."
+          },
+          "update_url": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },

@@ -54,7 +54,7 @@ describe('fetchLibraryItems', () => {
 		expect(result).toEqual(items);
 		const [url, options] = fetchMock.mock.calls[0];
 		expect(url).toBe('/api/admin/libraries/lib-1/items');
-		expect(options.headers.Authorization).toBe('LisekMovie Token=tok123');
+		expect(options.headers.Authorization).toMatch(/^LisekMovie Client="Web".*Token=tok123$/);
 	});
 
 	it('throws AdminApiError with the status on a non-ok response', async () => {

@@ -79,15 +79,15 @@ pub async fn refresh(pool: &PgPool, timezone: &str) -> Result<Refreshed, DbError
     if !hours.is_empty() {
         sqlx::query("DELETE FROM stats_hourly WHERE bucket = ANY($1)").bind(&hours).execute(&mut *tx).await?;
         sqlx::query(sql(format!(
-            "INSERT INTO stats_hourly (bucket, user_id, library_key, kind, platform, device_type, browser, play_method, seconds, sessions, plays, completed) \
+            "INSERT INTO stats_hourly (bucket, user_id, library_key, kind, platform, device_type, browser, play_method, app, seconds, sessions, plays, completed) \
              SELECT date_trunc('hour', s.started_at), s.user_id, COALESCE(s.library_id, {NO_LIBRARY}), s.kind, s.platform, s.device_type, \
-                    COALESCE(s.browser, 'unknown'), s.play_method, sum(s.active_seconds), count(*), \
+                    COALESCE(s.browser, 'unknown'), s.play_method, s.app, sum(s.active_seconds), count(*), \
                     count(*) FILTER (WHERE s.active_seconds >= {MIN_PLAY_SECONDS}), count(*) FILTER (WHERE s.completed) \
              FROM stat_sessions s \
              WHERE s.started_at >= (SELECT min(h) FROM unnest($1::timestamptz[]) h) \
                AND s.started_at < (SELECT max(h) FROM unnest($1::timestamptz[]) h) + interval '1 hour' \
                AND date_trunc('hour', s.started_at) = ANY($1) AND s.active_seconds > 0 \
-             GROUP BY 1, 2, 3, 4, 5, 6, 7, 8"
+             GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9"
         )))
         .bind(&hours)
         .execute(&mut *tx)
@@ -97,15 +97,15 @@ pub async fn refresh(pool: &PgPool, timezone: &str) -> Result<Refreshed, DbError
         sqlx::query("DELETE FROM stats_daily_items WHERE day = ANY($1)").bind(&days).execute(&mut *tx).await?;
         sqlx::query("DELETE FROM stats_daily WHERE day = ANY($1)").bind(&days).execute(&mut *tx).await?;
         sqlx::query(sql(format!(
-            "INSERT INTO stats_daily (day, user_id, library_key, kind, platform, device_type, browser, play_method, seconds, sessions, plays, completed, last_at) \
+            "INSERT INTO stats_daily (day, user_id, library_key, kind, platform, device_type, browser, play_method, app, seconds, sessions, plays, completed, last_at) \
              SELECT (s.started_at AT TIME ZONE $2)::date, s.user_id, COALESCE(s.library_id, {NO_LIBRARY}), s.kind, s.platform, s.device_type, \
-                    COALESCE(s.browser, 'unknown'), s.play_method, sum(s.active_seconds), count(*), \
+                    COALESCE(s.browser, 'unknown'), s.play_method, s.app, sum(s.active_seconds), count(*), \
                     count(*) FILTER (WHERE s.active_seconds >= {MIN_PLAY_SECONDS}), count(*) FILTER (WHERE s.completed), max(s.last_heartbeat_at) \
              FROM stat_sessions s \
              WHERE s.started_at >= ((SELECT min(d) FROM unnest($1::date[]) d)::timestamp AT TIME ZONE $2) \
                AND s.started_at < (((SELECT max(d) FROM unnest($1::date[]) d) + 1)::timestamp AT TIME ZONE $2) \
                AND (s.started_at AT TIME ZONE $2)::date = ANY($1) AND s.active_seconds > 0 \
-             GROUP BY 1, 2, 3, 4, 5, 6, 7, 8"
+             GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9"
         )))
         .bind(&days)
         .bind(timezone)

@@ -15,6 +15,23 @@
 	import SessionTable from './SessionTable.svelte';
 	import { Loader } from './loader.svelte';
 	import { avatarUrl, fetchUser, type Ranked, type UserDetail } from './api';
+	import Icon from '$lib/components/Icon.svelte';
+	import LoginHistory from '$lib/devices/LoginHistory.svelte';
+	import type { LoginEntry } from '$lib/devices/api';
+	import { appIcon, clientName } from '$lib/devices/labels';
+
+	/** Faza 37: the drill-down also lists the account's apps, devices and sign-ins. */
+	interface AppDevice {
+		device_id: string | null;
+		app: string;
+		platform: string;
+		name: string | null;
+		app_version: string | null;
+		seconds: number;
+		sessions: number;
+		last_at: string | null;
+	}
+	type Drill = UserDetail & { app_devices?: AppDevice[]; logins?: LoginEntry[] };
 	import { KIND_ICONS, kindColor, libraryLook, paletteColor } from './colors';
 	import { formatDateTime, formatDuration, formatNumber } from './format';
 	import { browserLabel, categoryOf, deviceLabel, kindLabel, platformLabel } from './labels';
@@ -33,7 +50,7 @@
 		onitem: (category: string, row: Ranked) => void;
 	} = $props();
 
-	const data = new Loader<UserDetail>((qs) => fetchUser(token, qs, id));
+	const data = new Loader<Drill>((qs) => fetchUser(token, qs, id) as Promise<Drill>);
 	$effect(() => {
 		void data.load(query);
 	});
@@ -176,6 +193,32 @@
 						color: paletteColor(i)
 					}))}
 				/>
+			</StatsCard>
+		</div>
+		<div class="stats-grid grid gap-5">
+			<StatsCard
+				title={t('analytics_apps.user_devices')}
+				{loading}
+				error={data.error}
+				onretry={data.retry}
+				empty={(d?.app_devices ?? []).length === 0}
+				skeleton="list"
+			>
+				<ul class="flex flex-col gap-2 text-sm">
+					{#each d?.app_devices ?? [] as x, i (`${x.device_id}-${x.app}`)}
+						<li class="flex items-center justify-between gap-3">
+							<span class="inline-flex min-w-0 items-center gap-1.5 truncate">
+								<Icon name={appIcon(x.app)} class="size-4 shrink-0 text-gold" />
+								{clientName(x.app, x.platform)}{x.name ? ` · ${x.name}` : ''}{x.app_version ? ` ${x.app_version}` : ''}
+								{#if i === 0}<span class="rounded-full bg-gold/15 px-1.5 text-xs text-gold">{t('analytics_apps.favourite')}</span>{/if}
+							</span>
+							<span class="shrink-0 text-neutral-400 tabular-nums">{formatDuration(x.seconds)}</span>
+						</li>
+					{/each}
+				</ul>
+			</StatsCard>
+			<StatsCard title={t('analytics_apps.user_logins')} {loading} error={data.error} onretry={data.retry} skeleton="list">
+				<LoginHistory logins={(d?.logins ?? []).slice(0, 10)} />
 			</StatsCard>
 		</div>
 		<StatsCard

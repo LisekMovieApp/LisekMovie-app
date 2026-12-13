@@ -178,14 +178,14 @@ describe('trickplay and next episode', () => {
 		expect(thumbnailAt(manifest, 0, 't')).toMatchObject({
 			x: 0,
 			y: 0,
-			url: '/api/media/x/trickplay/0?v=1&token=t'
+			url: '/api/media/x/trickplay/0?v=1'
 		});
 		// 1234 s: thumbnail 123 -> sheet 1, cell 23 -> column 3, row 2.
 		expect(thumbnailAt(manifest, 1234, 't')).toMatchObject({
 			x: 960,
 			y: 360,
 			sheetWidth: 3200,
-			url: '/api/media/x/trickplay/1?v=1&token=t'
+			url: '/api/media/x/trickplay/1?v=1'
 		});
 		// Past the end: the last thumbnail, not a blank tile.
 		expect(thumbnailAt(manifest, 99999, 't')?.url).toContain('/trickplay/2?');

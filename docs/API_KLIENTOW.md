@@ -1,0 +1,258 @@
+# API dla aplikacji klienckich (wersja API 1)
+
+Kontrakt serwera LisekMovie dla aplikacji: Android i Android TV, Desktop
+(Windows, Linux, macOS), iOS, panel web i własne skrypty. Pełny, generowany
+opis wszystkich endpointów: `GET /api/openapi.json` (OpenAPI 3.1, ta sama
+treść co `LisekMovie-Frontend/src/lib/api/openapi.json`).
+
+## 1. Zasady zgodności
+
+- **Wersja API** to liczba całkowita. Obecnie `1`. Serwer podaje ją:
+  - w nagłówku `X-Lisek-Api-Version` każdej odpowiedzi `/api/*`;
+  - w `GET /api/client/hello` (`api_version`, `min_api_version`).
+- **Zmiany dodające nie podnoszą wersji.** Nowe endpointy, nowe pola
+  w odpowiedziach i nowe opcjonalne pola w żądaniach nie zmieniają numeru.
+  Klient ignoruje nieznane pola i nieznane flagi w `features`.
+- **Zmiany łamiące podnoszą wersję.** Usunięcie lub zmiana znaczenia pola
+  albo endpointu podnosi `api_version`. Stara ścieżka działa jeszcze przez co
+  najmniej jedno wydanie (`min_api_version` mówi, od której wersji serwer
+  rozmawia).
+- **Stary klient zawsze działa.** Klient bez nowych nagłówków i pól
+  logował się, logowanie hasłem zwraca token 30-dniowy, `?token=` przy
+  obrazach i plikach działa. Brak informacji o kliencie oznacza wpis
+  „Nieznany klient”, nigdy błąd.
+- **Twarda blokada starej wersji aplikacji** jest możliwa tylko wtedy, gdy
+  administrator ustawi minimalną wersję (Panel → Aplikacje). Aplikacja, która
+  nie podaje wersji, nigdy nie jest blokowana.
+
+## 2. Przedstawienie się klienta
+
+Każde żądanie może nieść nagłówki (wszystkie opcjonalne):
+
+| Nagłówek | Przykład | Uwagi |
+|---|---|---|
+| `X-Lisek-Client` | `LisekMovie Android TV` | nazwa aplikacji |
+| `X-Lisek-Client-Version` | `0.5.0` | wersja aplikacji |
+| `X-Lisek-Platform` | `androidtv` | `android`, `androidtv`, `windows`, `linux`, `macos`, `ios`, `web` |
+| `X-Lisek-OS-Version` | `14` | wersja systemu |
+| `X-Lisek-Arch` | `arm64` | `x86`, `x64`, `arm`, `arm64` |
+| `X-Lisek-Device-Id` | UUID | losowy, wygenerowany raz przy pierwszym uruchomieniu; nie identyfikator sprzętu |
+| `X-Lisek-Device-Name` | `Salon - Shield TV` | tylko ASCII; nazwę z polskimi literami wyślij w ciele logowania (`device`) |
+
+Kolejność źródeł: najpierw nagłówki `X-Lisek-*`, potem pola nagłówka
+`Authorization` (`Client`, `Device`, `DeviceId`, `Version`, `Platform`,
+`Arch`, `OS`), potem ciało logowania, na końcu `User-Agent` (OkHttp,
+ExoPlayer, CFNetwork, Tauri, Electron, przeglądarki).
+
+Wartości są przycinane do 64–128 znaków. Znaki sterujące i znaczniki są
+usuwane. Platforma i architektura są normalizowane do znanych wartości.
+
+**To deklaracja, nie dowód.** Nagłówki nie służą do autoryzacji. Decyduje
+wyłącznie token. Dzięki nim działają lista urządzeń, statystyki i ocena
+wersji aplikacji.
+
+## 3. Powitanie (handshake)
+
+`GET /api/client/hello`: publiczne, bez logowania. Klient wywołuje je przy
+dodawaniu serwera i przy starcie. Zwraca:
+
+- `product: "lisek-server"`: znak, że to na pewno serwer Lisek.
+- Tożsamość: `server_id` (stały UUID instalacji), `server_name`, `version`,
+  `api_version`, `min_api_version`.
+- `features`: flagi, które klient może sprawdzić, m.in. `password_login`,
+  `device_code`, `refresh_tokens`, `media_tokens`, `devices`, `hls`,
+  `direct_play`, `transcode`, `subtitles`, `trickplay`, `music`,
+  `audiobooks`, `ebooks`, `concerts`, `livetv`, `tv_channels`,
+  `notifications_socket`.
+- `library_types`, `setup_required`, `https`, `discovery`.
+- `auth`: czasy życia (`access_ttl_seconds`, `refresh_ttl_seconds`,
+  `device_code_ttl_seconds`, `media_token_ttl_seconds`) oraz `link_path`
+  (`/link`).
+- `client`: jak serwer widzi pytającego (`app`, `platform`, `version`) oraz
+  ocena wersji:
+  - `status`: `ok`, `update_recommended`, `update_required` albo `unknown`;
+  - `min_version`, `recommended_version`, `update_url`, `message` (po polsku).
+- `clients`: polityka wersji dla każdej aplikacji.
+
+`GET /api/system/info` zwraca tę samą tożsamość serwera. To propozycja P1-1
+z Desktopa.
+
+## 4. Logowanie i sesje
+
+### Hasłem
+
+`POST /api/auth/login`:
+
+```json
+{
+  "username": "lemon",
+  "password": "…",
+  "client": "LisekMovie Android TV",
+  "device": "Salon - Shield TV",
+  "device_id": "…",
+  "client_version": "0.5.0",
+  "platform": "androidtv",
+  "os_version": "14",
+  "arch": "arm64",
+  "refresh": true
+}
+```
+
+- **Bez `refresh`** (stare aplikacje): odpowiedź `{token, user}`, token ważny
+  30 dni.
+- **Z `refresh: true`** odpowiedź zawiera dodatkowo:
+  - `refresh_token`;
+  - `expires_in: 3600`;
+  - `refresh_expires_in: 5184000` (60 dni);
+  - `session_id`, `device_id`.
+
+### Odnawianie tokenu
+
+`POST /api/auth/refresh` z ciałem `{"refresh_token": "…"}` zwraca nowy token
+dostępu i **nowy** token odświeżający. Stary jest od tej chwili zużyty.
+
+- Każde odświeżenie przesuwa ważność o kolejne 60 dni, więc używana
+  aplikacja nie musi się logować ponownie.
+- Ponowne użycie zużytego tokenu odświeżającego daje `401
+  refresh_token_reused` i **kończy sesję** (całą rodzinę tokenów).
+- Klient odświeża:
+  - na 1–2 minuty przed `expires_in`;
+  - albo po `401 invalid_token`: jedna próba, a gdy się nie uda, ekran
+    logowania.
+
+### Kodem (RFC 8628, dla TV)
+
+1. Urządzenie wywołuje `POST /api/auth/device/start` (ciało jak przy
+   logowaniu, bez hasła). Odpowiedź: `device_code` (sekret, nie pokazywać),
+   `user_code` (np. `ACDE-FGHJ`), `verification_uri` (`{serwer}/link`),
+   `verification_uri_complete` (do kodu QR), `expires_in` (600),
+   `interval` (5).
+2. Urządzenie pokazuje kod i QR. Użytkownik otwiera `/link` na telefonie
+   lub w przeglądarce (zalogowany), widzi „Czy to Ty? Zalogować:
+   LisekMovie Android TV (Salon - Shield TV)?” i zatwierdza.
+3. Urządzenie co `interval` sekund wywołuje `POST /api/auth/device/token`
+   z ciałem `{"device_code": "…", "refresh": true}`. Odpowiedzi:
+   - `400 authorization_pending`: czekaj;
+   - `400 slow_down`: wydłuż odstęp o 5 s;
+   - `400 access_denied`: użytkownik odmówił;
+   - `400 expired_token`: kod wygasł lub został już użyty;
+   - `200`: tokeny jak przy logowaniu hasłem.
+4. Kod jest jednorazowy i żyje 10 minut. Alfabet ma 23 znaki bez znaków
+   mylących, kod ma 8 znaków (około 36 bitów). Zgadywanie ograniczają limity:
+   20 nieudanych prób na adres i 10 na konto w oknie 15 minut.
+
+Endpointy zatwierdzania (wymagają sesji):
+`GET /api/auth/device/lookup?code=` oraz `POST /api/auth/device/approve`
+z ciałem `{code, approve}`.
+
+### Urządzenia i wylogowanie
+
+| Wywołanie | Co robi |
+|---|---|
+| `GET /api/auth/devices` | urządzenia konta z sesjami; `current_device`, `current_session` |
+| `PUT /api/auth/devices/{id}` `{name}` | zmiana nazwy (pusta: nazwa z aplikacji) |
+| `DELETE /api/auth/devices/{id}` | wylogowanie urządzenia |
+| `DELETE /api/auth/sessions/{id}` | wylogowanie jednej sesji |
+| `POST /api/auth/sessions/revoke-others` | „Wyloguj wszystkie inne” |
+| `POST /api/auth/logout` | wylogowanie bieżącej sesji |
+
+Administrator ma do dyspozycji:
+
+- `GET /api/admin/users/{id}/devices` (urządzenia i ostatnie logowania);
+- `PUT /api/admin/devices/{id}/blocked`;
+- `DELETE /api/admin/devices/{id}/sessions`;
+- `DELETE /api/admin/sessions/{id}`;
+- `DELETE /api/admin/users/{id}/sessions`;
+- `GET /api/admin/logins` (filtry i `format=csv`);
+- `GET` i `PUT /api/admin/clients/settings`.
+
+Zdalne wylogowanie widać od razu:
+
+- token przestaje działać przy następnym żądaniu;
+- otwarte gniazdo `/api/notifications/socket` dostaje
+  `{"type":"signed_out"}` i się zamyka;
+- `{"type":"new_device", app, platform, name}` informuje o nowym urządzeniu
+  na koncie.
+
+### Tokeny w adresach
+
+- **Natywne aplikacje** nie wkładają tokenu sesji do adresu:
+  - obrazy pobierają z nagłówkiem `Authorization`;
+  - strumienie mają w `stream_url` bilet `?ticket=` związany z jedną pozycją.
+- **Gdy odtwarzacz nie umie wysłać nagłówka**, klient pobiera
+  `POST /api/auth/media-token`. Ten token jest ważny 15 minut, podpisany,
+  działa tylko dla obrazów i plików mediów, a nie dla JSON. Klient wkłada go
+  jako `?token=m1.…`.
+- **Panel web** wysyła ciasteczko sesji, które serwer przyjmuje wyłącznie dla
+  obrazów i plików mediów, więc adresy obrazów nie zawierają tokenu.
+- `?token=<token sesji>` działa dalej dla starszych klientów.
+
+### Bezpieczeństwo logowania
+
+- Hasła są haszowane Argon2id. Nieistniejące konto kosztuje tyle samo czasu
+  i daje ten sam błąd, więc nie da się ustalić, czy konto istnieje.
+- Limity są trwałe (w bazie) i wynoszą:
+  - 10 nieudanych prób na konto w 15 minut, potem 15 minut blokady;
+  - 30 prób na adres w 15 minut, potem 30 minut blokady.
+- Odpowiedź limitu to `429` z `Retry-After` i `retry_after`.
+- Dziennik logowań `login_events`:
+  - zapisuje sukces lub porażkę, powód, aplikację, urządzenie i skrócony
+    adres IP;
+  - przechowuje wpisy 180 dni (ustawialne);
+  - nie zawiera haseł ani tokenów.
+- Tokeny w bazie są przechowywane wyłącznie jako skróty SHA-256.
+
+## 5. Format błędów
+
+Każdy błąd `/api/*` ma ciało JSON:
+
+```json
+{
+  "error_code": "too_many_attempts",
+  "message": "Too many failed sign-in attempts. Try again later.",
+  "message_pl": "Zbyt wiele nieudanych prób logowania. Spróbuj ponownie później.",
+  "retry_after": 877
+}
+```
+
+Nawet `404` nieznanej ścieżki ma ciało (`not_found`). Klient sprawdza
+najpierw status, potem `error_code`.
+
+Najważniejsze kody:
+
+| Status | `error_code` | Znaczenie |
+|---|---|---|
+| 401 | `invalid_credentials` | złe hasło lub konto |
+| 401 | `invalid_token`, `missing_token`, `session_expired` | token wygasł lub został unieważniony: odśwież albo zaloguj |
+| 401 | `invalid_refresh_token`, `refresh_token_reused` | odświeżenie niemożliwe: zaloguj |
+| 403 | `device_blocked` | administrator zablokował urządzenie |
+| 403 | `password_change_required` | najpierw zmiana hasła |
+| 426 | `client_update_required` | wersja aplikacji poniżej minimum; w ciele `update_url` i `message` |
+| 429 | `too_many_attempts`, `account_locked` | limit prób; patrz `retry_after` |
+| 503 | `server_not_ready` | serwer nieskonfigurowany albo baza niedostępna |
+| 0 / brak odpowiedzi | — | serwer niedostępny (po stronie klienta) |
+
+## 6. Wykrywanie w sieci lokalnej
+
+Serwer ogłasza się przez mDNS / DNS-SD jako `_lisek._tcp.local.`. Rekord TXT
+zawiera:
+
+- `id` (`server_id`), `name`, `version`;
+- `api` (wersja API);
+- `path` (`/api`);
+- `scheme` (`http` albo `https`).
+
+Konfiguracja:
+
+- Port to `LISEK_DISCOVERY_PORT`, w drugiej kolejności `LISEK_PUBLIC_PORT`,
+  na końcu port serwera. Za proxy ustaw port, który otwierają ludzie.
+- Ogłaszanie wyłącza Panel → Aplikacje albo `LISEK_DISCOVERY=0`.
+
+Klient po swojej stronie:
+
+1. przegląda `_lisek._tcp`;
+2. dla każdego wyniku buduje `scheme://host:port`;
+3. sprawdza adres przez `GET /api/client/hello` (`product`, `server_id`);
+4. pokazuje listę po nazwie.
+
+Serwer widziany pod dwoma adresami rozpoznaje się po `server_id`.

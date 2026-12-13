@@ -49,17 +49,16 @@ fn bad(code: &'static str) -> PlaybackError {
     PlaybackError(StatusCode::BAD_REQUEST, code)
 }
 
-fn client_of(headers: &HeaderMap) -> ClientInfo {
-    let info = lisek_telemetry::client::classify(headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok()));
-    ClientInfo { platform: info.platform.as_str().to_owned(), device_type: info.device_type.as_str().to_owned(), browser: info.browser.map(str::to_owned) }
+fn client_of(auth: &AuthUser, headers: &HeaderMap) -> ClientInfo {
+    auth.client_info(headers)
 }
 
 // --- Recording ------------------------------------------------------------------
 
 /// A TV / IPTV channel was opened (the viewer registry's session).
 #[allow(clippy::too_many_arguments)]
-pub async fn tv_opened(pool: &lisek_db::PgPool, session_id: Uuid, user_id: Uuid, iptv: bool, channel_id: Uuid, library_id: Option<Uuid>, name: &str, headers: &HeaderMap) {
-    if let Err(error) = collect::tv_open(pool, session_id, user_id, iptv, channel_id, library_id, name, &client_of(headers)).await {
+pub async fn tv_opened(pool: &lisek_db::PgPool, session_id: Uuid, auth: &AuthUser, iptv: bool, channel_id: Uuid, library_id: Option<Uuid>, name: &str, headers: &HeaderMap) {
+    if let Err(error) = collect::tv_open(pool, session_id, auth.user.id, iptv, channel_id, library_id, name, &client_of(auth, headers)).await {
         tracing::debug!(%error, "recording a TV viewer failed");
     }
 }
@@ -90,7 +89,7 @@ pub async fn book_progress(pool: &lisek_db::PgPool, auth: &AuthUser, kind: Activ
         playing: true,
         finished,
         ended: false,
-        client: client_of(headers),
+        client: client_of(auth, headers),
     };
     if let Err(error) = collect::beat(pool, &beat).await {
         tracing::debug!(%error, "recording book activity failed");
@@ -144,7 +143,7 @@ pub async fn heartbeat(auth: AuthUser, State(state): State<SharedState>, headers
         playing: body.playing,
         finished: false,
         ended: body.ended,
-        client: client_of(&headers),
+        client: client_of(&auth, &headers),
     };
     collect::beat(&pool, &beat).await?;
     Ok(StatusCode::NO_CONTENT)
@@ -326,6 +325,8 @@ pub struct AnalyticsQuery {
     pub browsers: Option<String>,
     /// direct_play, remux, transcode.
     pub methods: Option<String>,
+    /// Faza 37: web, android, androidtv, desktop, ios, api, unknown.
+    pub apps: Option<String>,
     /// hour, day, week, month (default: from the range).
     pub granularity: Option<String>,
     /// Rows per ranking, 1–100 (default 10).
@@ -413,7 +414,10 @@ pub async fn parse(pool: &lisek_db::PgPool, q: &AnalyticsQuery) -> Result<Parsed
         }
         f.methods.push(m.to_owned());
     }
-    if [f.users.len(), f.libraries.len(), f.kinds.len(), f.platforms.len(), f.device_types.len(), f.browsers.len(), f.methods.len()].iter().any(|n| *n > MAX_LIST) {
+    for a in list(&q.apps) {
+        f.apps.push(lisek_telemetry::identity::App::parse(a).ok_or(bad("invalid_app"))?.as_str().to_owned());
+    }
+    if [f.users.len(), f.libraries.len(), f.kinds.len(), f.platforms.len(), f.device_types.len(), f.browsers.len(), f.methods.len(), f.apps.len()].iter().any(|n| *n > MAX_LIST) {
         return Err(bad("too_many_values"));
     }
     let granularity = match q.granularity.as_deref().filter(|g| !g.is_empty()) {
@@ -482,6 +486,26 @@ pub fn anonymize(value: &mut Value) {
     }
 }
 
+/// Faza 37: device names (and addresses) out of anonymised statistics.
+pub fn hide_device_names(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            if map.contains_key("device_name") {
+                map.insert("device_name".into(), Value::Null);
+            }
+            if map.contains_key("device_id") && map.contains_key("name") {
+                map.insert("name".into(), Value::Null);
+            }
+            if map.contains_key("ip") {
+                map.insert("ip".into(), Value::Null);
+            }
+            map.values_mut().for_each(hide_device_names);
+        }
+        Value::Array(items) => items.iter_mut().for_each(hide_device_names),
+        _ => {}
+    }
+}
+
 /// Runs `build` unless the answer for this query and aggregate generation
 /// is cached; anonymises it when the setting says so.
 async fn cached<F, Fut>(pool: &lisek_db::PgPool, key: String, build: F) -> Result<Json<Value>, PlaybackError>
@@ -491,13 +515,17 @@ where
 {
     let generation = rollup::generation(pool).await.unwrap_or(0);
     let anonymize_on = settings::get(pool).await.map(|s| s.anonymize).unwrap_or(false);
-    let key = format!("{key}|{anonymize_on}");
+    let hide_devices = anonymize_on && lisek_db::devices::client_settings(pool).await.map(|s| s.stats_hide_devices).unwrap_or(false);
+    let key = format!("{key}|{anonymize_on}|{hide_devices}");
     if let Some(value) = cache_get(&key, generation) {
         return Ok(Json(value));
     }
     let mut value = build().await?;
     if anonymize_on {
         anonymize(&mut value);
+    }
+    if hide_devices {
+        hide_device_names(&mut value);
     }
     cache_put(key, generation, &value);
     Ok(Json(value))
@@ -677,7 +705,15 @@ pub async fn user_detail(_admin: AdminUser, State(state): State<SharedState>, Pa
     let p = parse(&pool, &q).await?;
     cached(&pool, format!("{}|{user_id}", key_of("user", &q)), || async {
         let detail = people::detail(&pool, &p.filter, user_id).await?.ok_or(PlaybackError(StatusCode::NOT_FOUND, "user_not_found"))?;
-        to_value(&detail)
+        // Faza 37: apps and devices, and the latest sign-ins.
+        let used = an::apps::user_devices(&pool, &p.filter, user_id).await?;
+        let logins = lisek_db::devices::list_logins(&pool, &lisek_db::devices::LoginFilter { users: vec![user_id], ..Default::default() }, 20, None).await?;
+        let mut value = to_value(&detail)?;
+        if let Value::Object(map) = &mut value {
+            map.insert("app_devices".into(), to_value(&used)?);
+            map.insert("logins".into(), to_value(&logins)?);
+        }
+        Ok(value)
     })
     .await
 }
@@ -719,6 +755,68 @@ pub async fn devices_section(_admin: AdminUser, State(state): State<SharedState>
             devices::methods_over_time(&pool, f, p.granularity),
         )?;
         to_value(&DevicesResponse { range: range_of(&pool, &p).await?, platforms, device_types, browsers, methods, clients, reasons, resolutions, video_codecs, audio_codecs, quality, methods_over_time })
+    })
+    .await
+}
+
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct AppsResponse {
+    pub range: Range,
+    /// Time, sessions and people per application.
+    pub apps: Vec<an::Breakdown>,
+    pub previous: Vec<an::Breakdown>,
+    /// Activity per application over time.
+    pub series: Vec<overview::Point>,
+    /// Versions in use (devices seen in the range), with the verdict of
+    /// the administrator's policy (`ok`, `update_recommended`, `update_required`).
+    pub versions: Vec<VersionRow>,
+    /// Versions over time (adoption of new releases).
+    pub adoption: Vec<an::apps::AdoptionPoint>,
+    pub architectures: Vec<an::Breakdown>,
+    pub systems: Vec<an::Breakdown>,
+    /// Direct play vs remux vs transcoding per application.
+    pub methods: Vec<an::apps::AppMethod>,
+    pub reasons: Vec<an::apps::AppReason>,
+}
+
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct VersionRow {
+    #[serde(flatten)]
+    pub row: an::apps::AppVersion,
+    pub status: &'static str,
+}
+
+/// Faza 37: applications and devices.
+#[utoipa::path(get, path = "/api/admin/analytics/apps", params(AnalyticsQuery), responses((status = 200, body = AppsResponse), (status = 400), (status = 401), (status = 403)), security(("lisek_auth" = [])))]
+pub async fn apps_section(_admin: AdminUser, State(state): State<SharedState>, Query(q): Query<AnalyticsQuery>) -> Result<Json<Value>, PlaybackError> {
+    let pool = pool(&state).await?;
+    let p = parse(&pool, &q).await?;
+    cached(&pool, key_of("apps", &q), || async {
+        let f = &p.filter;
+        let (apps, previous, series, versions, adoption, architectures, systems, methods, reasons) = tokio::try_join!(
+            an::apps::by_app(&pool, f),
+            an::apps::by_app(&pool, &p.previous),
+            an::apps::over_time(&pool, f, p.granularity),
+            an::apps::versions(&pool, f),
+            an::apps::adoption(&pool, f, p.granularity),
+            an::apps::device_breakdown(&pool, f, "arch"),
+            an::apps::device_breakdown(&pool, f, "os"),
+            an::apps::methods_by_app(&pool, f),
+            an::apps::reasons_by_app(&pool, f),
+        )?;
+        let policy = lisek_db::devices::client_settings(&pool).await?;
+        let versions = versions
+            .into_iter()
+            .map(|row| {
+                let id = lisek_telemetry::identity::Identity {
+                    app: lisek_telemetry::identity::App::parse(&row.app).unwrap_or(lisek_telemetry::identity::App::Unknown),
+                    version: Some(row.version.clone()).filter(|v| !v.is_empty()),
+                    ..lisek_telemetry::identity::Identity::unknown()
+                };
+                VersionRow { status: crate::clients::verdict(&policy, &id).status, row }
+            })
+            .collect();
+        to_value(&AppsResponse { range: range_of(&pool, &p).await?, apps, previous, series, versions, adoption, architectures, systems, methods, reasons })
     })
     .await
 }
@@ -795,6 +893,9 @@ pub async fn live(_admin: AdminUser, State(state): State<SharedState>) -> Result
     let mut value = to_value(&overview::live(&pool).await?)?;
     if settings::get(&pool).await.map(|s| s.anonymize).unwrap_or(false) {
         anonymize(&mut value);
+        if lisek_db::devices::client_settings(&pool).await.map(|s| s.stats_hide_devices).unwrap_or(false) {
+            hide_device_names(&mut value);
+        }
     }
     Ok(Json(value))
 }
@@ -900,7 +1001,7 @@ pub async fn views(admin: AdminUser, State(state): State<SharedState>) -> Result
 
 /// Saved views hold only filter parameters (no section, no other keys).
 pub fn clean_view_query(query: &str) -> Option<String> {
-    const KEYS: [&str; 12] = ["range", "from", "to", "users", "sources", "kinds", "platforms", "devices", "browsers", "methods", "granularity", "compare"];
+    const KEYS: [&str; 13] = ["range", "from", "to", "users", "sources", "kinds", "platforms", "devices", "browsers", "methods", "apps", "granularity", "compare"];
     let query = query.trim_start_matches('?');
     if query.len() > 2000 {
         return None;
@@ -1016,6 +1117,7 @@ pub async fn export(admin: AdminUser, State(state): State<SharedState>, Query(q)
         "content" => content_section(AdminUser(admin.0), State(s), Query(q.clone())).await?.0,
         "users" => users_section(AdminUser(admin.0), State(s), Query(q.clone())).await?.0,
         "devices" => devices_section(AdminUser(admin.0), State(s), Query(q.clone())).await?.0,
+        "apps" => apps_section(AdminUser(admin.0), State(s), Query(q.clone())).await?.0,
         "tv" => tv_section(AdminUser(admin.0), State(s), Query(q.clone())).await?.0,
         "library" => library_section(AdminUser(admin.0), State(s), Query(q.clone())).await?.0,
         "sessions" => {
@@ -1054,6 +1156,7 @@ pub async fn export(admin: AdminUser, State(state): State<SharedState>, Query(q)
             .iter()
             .flat_map(|g| rows_of(g, &value[*g]))
             .collect(),
+        "apps" => ["apps", "versions", "architectures", "systems", "methods", "reasons", "adoption"].iter().flat_map(|g| rows_of(g, &value[*g])).collect(),
         "tv" => [rows_of("channels", &value["summary"]["channels"]), rows_of("programmes", &value["summary"]["programmes"])].concat(),
         "library" => [rows_of("libraries", &value["libraries"]), rows_of("formats", &value["formats"])].concat(),
         _ => rows_of("sessions", &value),

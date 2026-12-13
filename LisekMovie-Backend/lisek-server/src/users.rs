@@ -79,7 +79,7 @@ pub async fn change(auth:SessionUser,State(state):State<SharedState>,Json(req):J
         })?;
     let token=lisek_auth::generate_session_token();
     let user=db::change_password(&pool,auth.user.id,&auth.token_hash,&old_hash,&checked,&lisek_auth::hash_session_token(&token)).await?;
-    Ok(no_store(LoginResponse{token,user}))
+    Ok(no_store(LoginResponse::basic(token,user)))
 }
 
 /// An account's access restrictions (parental controls) as the admin

@@ -58,6 +58,8 @@ quick-xml = "0.38"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 encoding_rs = "0.8"
 base64 = "0.22"
+# Faza 37: announce `_lisek._tcp` on the local network (mDNS / DNS-SD).
+mdns-sd = { version = "0.13", default-features = false }
 flate2 = "1.1"
 
 [dev-dependencies]

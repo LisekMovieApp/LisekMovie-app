@@ -527,7 +527,7 @@ pub async fn play(
     // One channel per account: switching replaces the earlier one.
     let (session_id, ticket) = state.tv.add_viewer(auth.user.id, channel.id);
     tracing::info!(channel = %channel.name, user = %auth.user.username, transcode = request.transcode, "live stream opened");
-    crate::analytics::tv_opened(&pool, session_id, auth.user.id, true, channel.id, Some(channel.library_id), &channel.name, &headers).await;
+    crate::analytics::tv_opened(&pool, session_id, &auth, true, channel.id, Some(channel.library_id), &channel.name, &headers).await;
     Ok(Json(PlayResponse {
         stream_url: format!("/api/tv/stream/{session_id}/{ticket}/index.m3u8"),
         session_id,

@@ -132,9 +132,9 @@ export async function uploadLogo(token: string, id: string, file: Blob): Promise
 export const deleteLogo = (token: string, id: string) =>
 	request<void>(token, `${ENDPOINTS.channels}/${encodeURIComponent(id)}/logo`, 'DELETE');
 
-/** A channel's logo for `<img>` (the session token in the query, like other images). */
-export const logoUrl = (id: string, token: string, version = 0) =>
-	`${ENDPOINTS.viewerChannels}/${encodeURIComponent(id)}/logo?token=${encodeURIComponent(token)}&v=${version}`;
+/** A channel's logo for `<img>` (Faza 37: authenticated by the session cookie). */
+export const logoUrl = (id: string, _token?: string | null, version = 0) =>
+	`${ENDPOINTS.viewerChannels}/${encodeURIComponent(id)}/logo?v=${version}`;
 
 // ---- Logo on screen (watermark), Faza 27 ---------------------------------------------
 
@@ -152,7 +152,12 @@ export const blankWatermark = (): Watermark => ({
 });
 
 export const setWatermark = (token: string, id: string, watermark: Watermark) =>
-	request<AdminChannel>(token, `${ENDPOINTS.channels}/${encodeURIComponent(id)}/watermark`, 'PUT', watermark);
+	request<AdminChannel>(
+		token,
+		`${ENDPOINTS.channels}/${encodeURIComponent(id)}/watermark`,
+		'PUT',
+		watermark
+	);
 
 /**
  * Where the logo sits on a 16:9 mock-up, as CSS percentages of the
@@ -176,12 +181,20 @@ export function watermarkBox(w: Pick<Watermark, 'corner' | 'margin_pct' | 'size_
 export function watermarkProblem(w: Watermark): string | null {
 	if (!(WATERMARK_CORNERS as readonly string[]).includes(w.corner)) return 'tv_admin.wm_problem';
 	const ok =
-		w.margin_pct >= 0 && w.margin_pct <= 20 &&
-		w.size_pct >= 2 && w.size_pct <= 40 &&
-		w.opacity >= 0.05 && w.opacity <= 1 &&
-		Number.isInteger(w.delay_seconds) && w.delay_seconds >= 0 && w.delay_seconds <= 600 &&
-		Number.isInteger(w.hide_before_end_seconds) && w.hide_before_end_seconds >= 0 && w.hide_before_end_seconds <= 600 &&
-		w.fade_seconds >= 0 && w.fade_seconds <= 10;
+		w.margin_pct >= 0 &&
+		w.margin_pct <= 20 &&
+		w.size_pct >= 2 &&
+		w.size_pct <= 40 &&
+		w.opacity >= 0.05 &&
+		w.opacity <= 1 &&
+		Number.isInteger(w.delay_seconds) &&
+		w.delay_seconds >= 0 &&
+		w.delay_seconds <= 600 &&
+		Number.isInteger(w.hide_before_end_seconds) &&
+		w.hide_before_end_seconds >= 0 &&
+		w.hide_before_end_seconds <= 600 &&
+		w.fade_seconds >= 0 &&
+		w.fade_seconds <= 10;
 	return ok ? null : 'tv_admin.wm_problem';
 }
 
@@ -194,12 +207,9 @@ export const saveSlots = (token: string, id: string, slots: SlotInput[]) =>
 	request<Slot[]>(token, `${ENDPOINTS.channels}/${encodeURIComponent(id)}/slots`, 'PUT', slots);
 
 export const copySchedule = (token: string, id: string, from: string) =>
-	request<Slot[]>(
-		token,
-		`${ENDPOINTS.channels}/${encodeURIComponent(id)}/copy-schedule`,
-		'POST',
-		{ from_channel_id: from }
-	);
+	request<Slot[]>(token, `${ENDPOINTS.channels}/${encodeURIComponent(id)}/copy-schedule`, 'POST', {
+		from_channel_id: from
+	});
 
 // ---- Schedules (ramówki), Faza 27 ------------------------------------------------------
 
@@ -237,13 +247,32 @@ export const fetchDay = (token: string, channelId: string, date: string) =>
 	request<PlayoutEntry[]>(token, `${channelPath(channelId)}/day?date=${encodeURIComponent(date)}`);
 
 /** Colours offered for a new schedule (the first is Lisek's gold). */
-export const SCHEDULE_COLORS = ['#CCA04D', '#3B82F6', '#22C55E', '#EF4444', '#A855F7', '#F97316', '#14B8A6', '#EC4899'];
+export const SCHEDULE_COLORS = [
+	'#CCA04D',
+	'#3B82F6',
+	'#22C55E',
+	'#EF4444',
+	'#A855F7',
+	'#F97316',
+	'#14B8A6',
+	'#EC4899'
+];
 
 /** A new schedule: the next colour, no days picked yet (the admin chooses). */
 export function blankSchedule(existing: Pick<Schedule, 'color'>[], name: string): ScheduleInput {
 	const used = new Set(existing.map((s) => s.color.toUpperCase()));
-	const color = SCHEDULE_COLORS.find((c) => !used.has(c)) ?? SCHEDULE_COLORS[existing.length % SCHEDULE_COLORS.length];
-	return { name, color, days_of_week: ALL_DAYS, priority: 0, date_from: null, date_to: null, enabled: true };
+	const color =
+		SCHEDULE_COLORS.find((c) => !used.has(c)) ??
+		SCHEDULE_COLORS[existing.length % SCHEDULE_COLORS.length];
+	return {
+		name,
+		color,
+		days_of_week: ALL_DAYS,
+		priority: 0,
+		date_from: null,
+		date_to: null,
+		enabled: true
+	};
 }
 
 export function scheduleInput(s: Schedule): ScheduleInput {
@@ -284,12 +313,18 @@ export function weekdayOf(date: string): number {
 }
 
 /** The weekday indexes of a mask, Monday first. */
-export const daysOf = (mask: number): number[] => WEEKDAYS.map((_, d) => d).filter((d) => dayOn(mask, d));
+export const daysOf = (mask: number): number[] =>
+	WEEKDAYS.map((_, d) => d).filter((d) => dayOn(mask, d));
 
 /** Today in a time zone, `YYYY-MM-DD`. */
 export function todayIn(timezone: string, now = new Date()): string {
 	try {
-		return new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+		return new Intl.DateTimeFormat('en-CA', {
+			timeZone: timezone,
+			year: 'numeric',
+			month: '2-digit',
+			day: '2-digit'
+		}).format(now);
 	} catch {
 		return now.toISOString().slice(0, 10);
 	}
@@ -389,7 +424,8 @@ export function slotProblem(slot: SlotInput): string | null {
 /** Fields that do not apply to a mode are cleared (the server does the same). */
 export function normalizeMode(slot: SlotInput): SlotInput {
 	if (slot.mode === 'multiple') return { ...slot, duration_minutes: null, count: slot.count ?? 1 };
-	if (slot.mode === 'duration') return { ...slot, count: null, duration_minutes: slot.duration_minutes ?? 60 };
+	if (slot.mode === 'duration')
+		return { ...slot, count: null, duration_minutes: slot.duration_minutes ?? 60 };
 	return { ...slot, count: null, duration_minutes: null };
 }
 
@@ -412,9 +448,9 @@ export function browserTimezone(): string {
 
 export function timezones(): string[] {
 	try {
-		const list = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.(
-			'timeZone'
-		);
+		const list = (
+			Intl as unknown as { supportedValuesOf?: (k: string) => string[] }
+		).supportedValuesOf?.('timeZone');
 		if (list?.length) return list.includes('UTC') ? list : ['UTC', ...list];
 	} catch {
 		// An older browser: the common ones below.
@@ -444,7 +480,12 @@ export const addFolder = (token: string, path: string) =>
 	request<FillerFolder>(token, ENDPOINTS.folders, 'POST', { path });
 
 export const setFolderEnabled = (token: string, id: string, enabled: boolean, category?: string) =>
-	request<void>(token, `${ENDPOINTS.folders}/${encodeURIComponent(id)}`, 'PUT', category ? { enabled, category } : { enabled });
+	request<void>(
+		token,
+		`${ENDPOINTS.folders}/${encodeURIComponent(id)}`,
+		'PUT',
+		category ? { enabled, category } : { enabled }
+	);
 
 export const fetchAllFiles = (token: string) => request<FillerFile[]>(token, ENDPOINTS.files);
 
@@ -465,12 +506,15 @@ export function fileSettings(file: FillerFile): FillerFileSettings {
 
 /** Whether an ad has any campaign limit (dates, days or hours). */
 export const hasCampaign = (f: FillerFileSettings) =>
-	!!(f.campaign_from || f.campaign_to || f.campaign_time_from || f.campaign_time_to) || f.campaign_days !== ALL_DAYS;
+	!!(f.campaign_from || f.campaign_to || f.campaign_time_from || f.campaign_time_to) ||
+	f.campaign_days !== ALL_DAYS;
 
 export function fileProblem(f: FillerFileSettings): string | null {
-	if (!Number.isInteger(f.weight) || f.weight < 1 || f.weight > 100) return 'tv_admin.problem_weight';
+	if (!Number.isInteger(f.weight) || f.weight < 1 || f.weight > 100)
+		return 'tv_admin.problem_weight';
 	if (f.campaign_days < 1 || f.campaign_days > ALL_DAYS) return 'tv_admin.problem_days';
-	if (f.campaign_from && f.campaign_to && f.campaign_from > f.campaign_to) return 'tv_admin.problem_dates';
+	if (f.campaign_from && f.campaign_to && f.campaign_from > f.campaign_to)
+		return 'tv_admin.problem_dates';
 	return null;
 }
 
@@ -493,22 +537,34 @@ export const savePreset = (token: string, preset: FillerPreset) =>
 export type FillerProblem = Schemas['FillerProblem'];
 
 export const fetchFolderProblems = (token: string, folderId: string) =>
-	request<FillerProblem[]>(token, `/api/admin/tv/fillers/folders/${encodeURIComponent(folderId)}/problems`);
+	request<FillerProblem[]>(
+		token,
+		`/api/admin/tv/fillers/folders/${encodeURIComponent(folderId)}/problems`
+	);
 
 export const setFilesCategory = (token: string, fileIds: string[], category: string | null) =>
-	request<{ changed: number }>(token, '/api/admin/tv/fillers/files/category', 'PUT', { file_ids: fileIds, category });
+	request<{ changed: number }>(token, '/api/admin/tv/fillers/files/category', 'PUT', {
+		file_ids: fileIds,
+		category
+	});
 
 export const createDefaultPresets = (token: string) =>
 	request<{ created: FillerPreset[] }>(token, '/api/admin/tv/fillers/presets/defaults', 'POST');
 
 /** Why a file was not indexed, as a translation key. */
-export const problemKey = (reason: string) => `tv_admin.problem.${['probe_failed', 'probe_timed_out', 'ffprobe_unavailable', 'too_short', 'too_long'].includes(reason) ? reason : 'probe_failed'}`;
+export const problemKey = (reason: string) =>
+	`tv_admin.problem.${['probe_failed', 'probe_timed_out', 'ffprobe_unavailable', 'too_short', 'too_long'].includes(reason) ? reason : 'probe_failed'}`;
 
 /**
  * What the channel editor says instead of a bare "brak" for a filler
  * picker: no sets of this kind at all, sets without files, or fine.
  */
-export function fillerState(presets: FillerPreset[], folders: FillerFolder[], files: FillerFile[], kind: string): 'no_folders' | 'no_files' | 'no_sets' | 'empty_sets' | 'ok' {
+export function fillerState(
+	presets: FillerPreset[],
+	folders: FillerFolder[],
+	files: FillerFile[],
+	kind: string
+): 'no_folders' | 'no_files' | 'no_sets' | 'empty_sets' | 'ok' {
 	if (folders.length === 0) return 'no_folders';
 	if (folders.every((f) => f.file_count === 0)) return 'no_files';
 	const pair = kind === 'pre' || kind === 'ident' ? ['pre', 'ident'] : [kind];
@@ -523,7 +579,10 @@ export function fillerState(presets: FillerPreset[], folders: FillerFolder[], fi
  * folders' files, narrowed to its categories when it has any, and its
  * single files; categories alone take those categories from every folder.
  */
-export function presetTakes(preset: Pick<FillerPreset, 'folder_ids' | 'categories' | 'file_ids'>, file: Pick<FillerFile, 'id' | 'folder_id' | 'effective_category'>): boolean {
+export function presetTakes(
+	preset: Pick<FillerPreset, 'folder_ids' | 'categories' | 'file_ids'>,
+	file: Pick<FillerFile, 'id' | 'folder_id' | 'effective_category'>
+): boolean {
 	const folders = preset.folder_ids ?? [];
 	const categories = preset.categories ?? [];
 	if ((preset.file_ids ?? []).includes(file.id)) return true;
@@ -532,7 +591,11 @@ export function presetTakes(preset: Pick<FillerPreset, 'folder_ids' | 'categorie
 	return categories.length > 0 && categoryOk;
 }
 
-export function presetFiles(preset: FillerPreset, folders: FillerFolder[], files: FillerFile[]): FillerFile[] {
+export function presetFiles(
+	preset: FillerPreset,
+	folders: FillerFolder[],
+	files: FillerFile[]
+): FillerFile[] {
 	const enabled = new Set(folders.filter((f) => f.enabled).map((f) => f.id));
 	return files.filter((f) => enabled.has(f.folder_id) && presetTakes(preset, f));
 }
@@ -564,14 +627,28 @@ export function blankPreset(): FillerPreset {
 
 /** Faza 33: what a set would play the next `count` times (the engine's own draw). */
 export const previewPreset = (token: string, id: string, count = 10) =>
-	request<Schemas['PreviewPick'][]>(token, `${ENDPOINTS.presets}/${encodeURIComponent(id)}/preview?count=${count}`);
+	request<Schemas['PreviewPick'][]>(
+		token,
+		`${ENDPOINTS.presets}/${encodeURIComponent(id)}/preview?count=${count}`
+	);
 
 export function normalizePreset(preset: FillerPreset): FillerPreset {
-	if (preset.mode === 'count') return { ...preset, count: preset.count ?? 1, duration_seconds: null, pad_minutes: null };
+	if (preset.mode === 'count')
+		return { ...preset, count: preset.count ?? 1, duration_seconds: null, pad_minutes: null };
 	if (preset.mode === 'duration')
-		return { ...preset, count: null, duration_seconds: preset.duration_seconds ?? 60, pad_minutes: null };
+		return {
+			...preset,
+			count: null,
+			duration_seconds: preset.duration_seconds ?? 60,
+			pad_minutes: null
+		};
 	if (preset.mode === 'block')
-		return { ...preset, count: null, duration_seconds: preset.duration_seconds ?? 180, pad_minutes: null };
+		return {
+			...preset,
+			count: null,
+			duration_seconds: preset.duration_seconds ?? 180,
+			pad_minutes: null
+		};
 	return { ...preset, count: null, duration_seconds: null, pad_minutes: preset.pad_minutes ?? 30 };
 }
 
@@ -579,7 +656,8 @@ export function normalizePreset(preset: FillerPreset): FillerPreset {
 
 export const fetchFilters = (token: string) => request<TvFilter[]>(token, ENDPOINTS.filters);
 
-export const saveFilter = (token: string, filter: TvFilter) => request<TvFilter>(token, ENDPOINTS.filters, 'POST', filter);
+export const saveFilter = (token: string, filter: TvFilter) =>
+	request<TvFilter>(token, ENDPOINTS.filters, 'POST', filter);
 
 export const deleteFilter = (token: string, id: string) =>
 	request<void>(token, `${ENDPOINTS.filters}/${encodeURIComponent(id)}`, 'DELETE');
@@ -609,23 +687,37 @@ export const words = (text: string): string[] =>
 export function filterProblem(f: TvFilter): string | null {
 	if (f.name.trim().length < 1 || f.name.trim().length > 100) return 'tv_admin.errors.invalid_name';
 	if (f.item_types.length === 0) return 'tv_admin.problem_item_types';
-	const year = (y: number | null | undefined) => y === null || y === undefined || (Number.isInteger(y) && y >= 1800 && y <= 2200);
+	const year = (y: number | null | undefined) =>
+		y === null || y === undefined || (Number.isInteger(y) && y >= 1800 && y <= 2200);
 	if (!year(f.year_from) || !year(f.year_to)) return 'tv_admin.problem_years';
 	if (f.year_from && f.year_to && f.year_from > f.year_to) return 'tv_admin.problem_years';
-	if (f.min_rating !== null && f.min_rating !== undefined && (f.min_rating < 0 || f.min_rating > 10)) return 'tv_admin.problem_rating';
+	if (
+		f.min_rating !== null &&
+		f.min_rating !== undefined &&
+		(f.min_rating < 0 || f.min_rating > 10)
+	)
+		return 'tv_admin.problem_rating';
 	return null;
 }
 
 // ---- Where each slot stopped, cards and idents (Faza 27) --------------------------------
 
 export const fetchProgress = (token: string, scheduleId: string) =>
-	request<SlotProgress[]>(token, `${ENDPOINTS.schedules}/${encodeURIComponent(scheduleId)}/progress`);
+	request<SlotProgress[]>(
+		token,
+		`${ENDPOINTS.schedules}/${encodeURIComponent(scheduleId)}/progress`
+	);
 
 export const resetProgress = (token: string, slotId: string) =>
 	request<void>(token, `${ENDPOINTS.slots}/${encodeURIComponent(slotId)}/reset-progress`, 'POST');
 
 export const setBumpers = (token: string, id: string, bumpers: Bumpers) =>
-	request<AdminChannel>(token, `${ENDPOINTS.channels}/${encodeURIComponent(id)}/bumpers`, 'PUT', bumpers);
+	request<AdminChannel>(
+		token,
+		`${ENDPOINTS.channels}/${encodeURIComponent(id)}/bumpers`,
+		'PUT',
+		bumpers
+	);
 
 export const blankBumpers = (): Bumpers => ({
 	next_up_seconds: 0,
@@ -638,10 +730,18 @@ export const blankBumpers = (): Bumpers => ({
 });
 
 export function bumpersProblem(b: Bumpers): string | null {
-	if (!Number.isInteger(b.next_up_seconds) || b.next_up_seconds < 0 || b.next_up_seconds > 30) return 'tv_admin.bumpers_problem';
-	if (b.next_up_template.trim().length < 1 || b.next_up_template.length > 120) return 'tv_admin.bumpers_problem';
-	if (!/^#[0-9a-fA-F]{6}$/.test(b.next_up_background) || !/^#[0-9a-fA-F]{6}$/.test(b.next_up_color)) return 'tv_admin.bumpers_problem';
-	if (!Number.isInteger(b.ident_every_minutes) || b.ident_every_minutes < 5 || b.ident_every_minutes > 720) return 'tv_admin.bumpers_problem';
+	if (!Number.isInteger(b.next_up_seconds) || b.next_up_seconds < 0 || b.next_up_seconds > 30)
+		return 'tv_admin.bumpers_problem';
+	if (b.next_up_template.trim().length < 1 || b.next_up_template.length > 120)
+		return 'tv_admin.bumpers_problem';
+	if (!/^#[0-9a-fA-F]{6}$/.test(b.next_up_background) || !/^#[0-9a-fA-F]{6}$/.test(b.next_up_color))
+		return 'tv_admin.bumpers_problem';
+	if (
+		!Number.isInteger(b.ident_every_minutes) ||
+		b.ident_every_minutes < 5 ||
+		b.ident_every_minutes > 720
+	)
+		return 'tv_admin.bumpers_problem';
 	return null;
 }
 
@@ -658,7 +758,10 @@ export const importChannel = (token: string, file: ChannelExport) =>
 	request<ImportResult>(token, `${ENDPOINTS.channels}/import`, 'POST', file);
 
 export const setTimeshift = (token: string, id: string, source: string | null, minutes: number) =>
-	request<AdminChannel>(token, `${ENDPOINTS.channels}/${encodeURIComponent(id)}/timeshift`, 'PUT', { source, minutes });
+	request<AdminChannel>(token, `${ENDPOINTS.channels}/${encodeURIComponent(id)}/timeshift`, 'PUT', {
+		source,
+		minutes
+	});
 
 /** A file name for an exported channel: `kanal-5-lisek-kino.json`. */
 export function exportFileName(number: string, name: string): string {
@@ -677,7 +780,9 @@ export function exportFileName(number: string, name: string): string {
 export function parseExport(text: string): ChannelExport | null {
 	try {
 		const data = JSON.parse(text) as ChannelExport;
-		return data && data.format === 'lisek-tv-channel' && Array.isArray(data.schedules) ? data : null;
+		return data && data.format === 'lisek-tv-channel' && Array.isArray(data.schedules)
+			? data
+			: null;
 	} catch {
 		return null;
 	}
@@ -738,7 +843,12 @@ export const fetchLiveChannels = (token: string, libraryId: string) =>
 	);
 
 export const saveLiveChannel = (token: string, id: string, settings: ChannelSettings) =>
-	request<void>(token, `${ENDPOINTS.liveSources}/channels/${encodeURIComponent(id)}`, 'PUT', settings);
+	request<void>(
+		token,
+		`${ENDPOINTS.liveSources}/channels/${encodeURIComponent(id)}`,
+		'PUT',
+		settings
+	);
 
 /** A text field as the server wants it: empty means "no override". */
 export const blankToNull = (value: string | null | undefined): string | null => {
@@ -762,21 +872,33 @@ export type HistoryEntry = Schemas['HistoryEntry'];
 export type EpgTemplates = Schemas['EpgTemplates'];
 export type Programme = Schemas['Programme'];
 
-const studioPath = (id: string, rest: string) => `${ENDPOINTS.channels}/${encodeURIComponent(id)}/${rest}`;
+const studioPath = (id: string, rest: string) =>
+	`${ENDPOINTS.channels}/${encodeURIComponent(id)}/${rest}`;
 
-export function simulateChannel(token: string, id: string, hours: number, from?: Date): Promise<PlayoutEntry[]> {
+export function simulateChannel(
+	token: string,
+	id: string,
+	hours: number,
+	from?: Date
+): Promise<PlayoutEntry[]> {
 	const q = new URLSearchParams({ hours: String(hours) });
 	if (from) q.set('from', from.toISOString());
 	return request<PlayoutEntry[]>(token, studioPath(id, `simulate?${q}`));
 }
 
-export const fetchHealth = (token: string, id: string) => request<HealthIssue[]>(token, studioPath(id, 'health'));
-export const fetchEpg = (token: string, id: string) => request<EpgTemplates>(token, studioPath(id, 'epg'));
-export const saveEpg = (token: string, id: string, t: EpgTemplates) => request<EpgTemplates>(token, studioPath(id, 'epg'), 'PUT', t);
-export const previewEpg = (token: string, id: string, t: EpgTemplates) => request<Programme[]>(token, studioPath(id, 'epg/preview'), 'POST', t);
-export const fetchHistory = (token: string, id: string) => request<HistoryEntry[]>(token, studioPath(id, 'history'));
+export const fetchHealth = (token: string, id: string) =>
+	request<HealthIssue[]>(token, studioPath(id, 'health'));
+export const fetchEpg = (token: string, id: string) =>
+	request<EpgTemplates>(token, studioPath(id, 'epg'));
+export const saveEpg = (token: string, id: string, t: EpgTemplates) =>
+	request<EpgTemplates>(token, studioPath(id, 'epg'), 'PUT', t);
+export const previewEpg = (token: string, id: string, t: EpgTemplates) =>
+	request<Programme[]>(token, studioPath(id, 'epg/preview'), 'POST', t);
+export const fetchHistory = (token: string, id: string) =>
+	request<HistoryEntry[]>(token, studioPath(id, 'history'));
 export const recordHistory = (token: string, id: string, summary: string) =>
 	request<HistoryEntry | undefined>(token, studioPath(id, 'history'), 'POST', { summary });
 export const restoreHistory = (token: string, id: string, entry: string) =>
 	request<void>(token, studioPath(id, `history/${encodeURIComponent(entry)}/restore`), 'POST');
-export const skipCurrent = (token: string, id: string) => request<void>(token, studioPath(id, 'skip'), 'POST');
+export const skipCurrent = (token: string, id: string) =>
+	request<void>(token, studioPath(id, 'skip'), 'POST');

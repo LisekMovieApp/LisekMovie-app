@@ -19,8 +19,9 @@ export interface Thumbnail {
 	sheetHeight: number;
 }
 
-export function withToken(url: string, token: string): string {
-	return `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
+export function withToken(url: string, _token?: string | null): string {
+	// Faza 37: no session token in the address; the browser sends the session cookie (same origin) and the server accepts it for images and media files.
+	return url;
 }
 
 /** The tile for `time` seconds, or null outside the manifest. */

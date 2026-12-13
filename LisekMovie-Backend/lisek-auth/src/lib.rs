@@ -101,6 +101,92 @@ pub fn generate_temporary_password() -> String {
     URL_SAFE_NO_PAD.encode(bytes)
 }
 
+// --- Faza 37 ------------------------------------------------------------------
+
+/// Life of an access token of a session that refreshes.
+pub const ACCESS_TTL: Duration = Duration::from_secs(60 * 60);
+/// A refresh token expires after this long unused (each refresh moves it).
+pub const REFRESH_TTL: Duration = Duration::from_secs(60 * 60 * 24 * 60);
+/// Life of a media token (images, audio, book files in a URL).
+pub const MEDIA_TOKEN_TTL: Duration = Duration::from_secs(15 * 60);
+/// Life of a device code (sign-in on a TV).
+pub const DEVICE_CODE_TTL: Duration = Duration::from_secs(10 * 60);
+
+/// Letters of a device user code: no 0/O, 1/I/L, 2/Z, 5/S, 8/B, U/V lookalikes.
+pub const USER_CODE_ALPHABET: &[u8] = b"ACDEFGHJKMNPQRTWXY34679";
+/// 8 letters: 23^8 ≈ 7.8·10^10 codes (36 bits), of which a handful are live
+/// at a time and guesses are limited per address and account.
+pub const USER_CODE_LENGTH: usize = 8;
+
+/// A fresh user code, `ABCD-EFGH` (stored without the dash).
+pub fn generate_user_code() -> String {
+    let mut out = String::with_capacity(USER_CODE_LENGTH);
+    while out.len() < USER_CODE_LENGTH {
+        let mut byte = [0u8; 1];
+        rand::fill(&mut byte[..]);
+        // Rejection sampling keeps every letter equally likely.
+        let limit = 256 - 256 % USER_CODE_ALPHABET.len();
+        if (byte[0] as usize) < limit {
+            out.push(USER_CODE_ALPHABET[byte[0] as usize % USER_CODE_ALPHABET.len()] as char);
+        }
+    }
+    out
+}
+
+/// What a person typed as a user code: upper case, without spaces and
+/// dashes, look-alikes mapped (`0`→`O` is not in the alphabet, so it
+/// simply fails). `None` when it cannot be a code.
+pub fn normalize_user_code(typed: &str) -> Option<String> {
+    let code: String = typed.chars().filter(|c| !c.is_whitespace() && *c != '-').map(|c| c.to_ascii_uppercase()).collect();
+    (code.len() == USER_CODE_LENGTH && code.bytes().all(|b| USER_CODE_ALPHABET.contains(&b))).then_some(code)
+}
+
+/// `ABCDEFGH` → `ABCD-EFGH`.
+pub fn format_user_code(code: &str) -> String {
+    if code.len() == USER_CODE_LENGTH {
+        format!("{}-{}", &code[..4], &code[4..])
+    } else {
+        code.to_owned()
+    }
+}
+
+/// Prefix of a media token, so it is never mistaken for a session token.
+pub const MEDIA_TOKEN_PREFIX: &str = "m1.";
+
+type HmacSha256 = hmac::Hmac<Sha256>;
+
+/// A media token: the session it belongs to and when it expires, signed
+/// with the server's key. It only opens images and media files, and stops
+/// working when the session ends.
+pub fn media_token(key: &[u8], session_id: [u8; 16], expires_unix: i64) -> String {
+    use hmac::{KeyInit, Mac};
+    let mut payload = Vec::with_capacity(24);
+    payload.extend_from_slice(&session_id);
+    payload.extend_from_slice(&expires_unix.to_be_bytes());
+    let mut mac = <HmacSha256 as KeyInit>::new_from_slice(key).expect("HMAC takes any key length");
+    mac.update(&payload);
+    payload.extend_from_slice(&mac.finalize().into_bytes());
+    format!("{MEDIA_TOKEN_PREFIX}{}", URL_SAFE_NO_PAD.encode(payload))
+}
+
+/// The session id of a valid, unexpired media token.
+pub fn verify_media_token(key: &[u8], token: &str, now_unix: i64) -> Option<[u8; 16]> {
+    use hmac::{KeyInit, Mac};
+    let bytes = URL_SAFE_NO_PAD.decode(token.strip_prefix(MEDIA_TOKEN_PREFIX)?).ok()?;
+    if bytes.len() != 56 {
+        return None;
+    }
+    let (payload, tag) = bytes.split_at(24);
+    let mut mac = <HmacSha256 as KeyInit>::new_from_slice(key).ok()?;
+    mac.update(payload);
+    mac.verify_slice(tag).ok()?;
+    let expires = i64::from_be_bytes(payload[16..24].try_into().ok()?);
+    if expires < now_unix {
+        return None;
+    }
+    payload[..16].try_into().ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -152,5 +238,35 @@ mod tests {
         let a = hash_password("correct-horse-battery").unwrap();
         let b = hash_password("correct-horse-battery").unwrap();
         assert_ne!(a, b);
+    }
+
+    #[test]
+    fn user_codes_use_the_alphabet_and_normalise() {
+        for _ in 0..200 {
+            let code = generate_user_code();
+            assert_eq!(code.len(), USER_CODE_LENGTH);
+            assert!(code.bytes().all(|b| USER_CODE_ALPHABET.contains(&b)));
+            let typed = format_user_code(&code).to_lowercase();
+            assert_eq!(normalize_user_code(&typed).as_deref(), Some(code.as_str()));
+        }
+        assert_eq!(normalize_user_code("abcd efgh"), None, "B is not in the alphabet");
+        assert_eq!(normalize_user_code("ACDE-FGH"), None);
+        assert_eq!(normalize_user_code("acde fghj").as_deref(), Some("ACDEFGHJ"));
+    }
+
+    #[test]
+    fn media_tokens_are_signed_and_expire() {
+        let key = b"server-key";
+        let id = [7u8; 16];
+        let token = media_token(key, id, 1_000);
+        assert!(token.starts_with(MEDIA_TOKEN_PREFIX));
+        assert_eq!(verify_media_token(key, &token, 999), Some(id));
+        assert_eq!(verify_media_token(key, &token, 1_001), None, "expired");
+        assert_eq!(verify_media_token(b"other", &token, 999), None, "another key");
+        let mut forged = token.clone();
+        forged.pop();
+        forged.push(if token.ends_with('A') { 'B' } else { 'A' });
+        assert_eq!(verify_media_token(key, &forged, 999), None, "tampered");
+        assert_eq!(verify_media_token(key, "not-a-token", 0), None);
     }
 }

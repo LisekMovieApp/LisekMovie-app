@@ -13,7 +13,7 @@ use tokio::sync::{Semaphore, broadcast};
 
 static CONNECTIONS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(128)));
 
-#[utoipa::path(get,path="/api/notifications/socket",responses((status=101,description="WebSocket. First frame: JSON {token:string}. Server sends ready, then library_changed with items; administrators also receive scan_progress with the full scan job. Requires an active login; closes when revoked."),(status=503)))]
+#[utoipa::path(get,path="/api/notifications/socket",responses((status=101,description="WebSocket. First frame: JSON {token:string}. Server sends ready, then library_changed with items; administrators also receive scan_progress with the full scan job. Faza 37: new_device (a new device signed in to this account) and signed_out (this session was ended; the socket closes). Requires an active login."),(status=503)))]
 pub async fn socket(
     State(state): State<SharedState>,
     ws: WebSocketUpgrade,
@@ -50,8 +50,8 @@ async fn run(mut socket: WebSocket, state: SharedState) {
         return;
     }
     let hash = lisek_auth::hash_session_token(&login.token);
-    let mut is_admin = match lisek_db::access::find_session(&pool, &hash).await {
-        Ok(Some((user, _))) if !user.must_change_password => user.is_admin,
+    let (mut is_admin, user_id) = match lisek_db::access::find_session(&pool, &hash).await {
+        Ok(Some((user, _))) if !user.must_change_password => (user.is_admin, user.id),
         _ => return,
     };
     // Subscribed before "ready" so no event between the two is missed.
@@ -75,6 +75,15 @@ async fn run(mut socket: WebSocket, state: SharedState) {
             event=events.recv()=>match event {
                 // Scan progress is admin-only; the role is re-read every tick below.
                 Ok(ServerEvent::ScanProgress { .. }) if !is_admin => {}
+                // Faza 37: only this account's devices; a revocation is
+                // checked at once, so a signed-out app knows immediately.
+                Ok(ServerEvent::NewDevice { user_id: owner, .. }) if owner != user_id => {}
+                Ok(ServerEvent::SessionsRevoked { user_id: owner }) => {
+                    if owner == user_id && !matches!(lisek_db::access::find_session(&pool, &hash).await, Ok(Some(_))) {
+                        let _ = socket.send(Message::Text(serde_json::json!({"type":"signed_out"}).to_string().into())).await;
+                        break;
+                    }
+                }
                 Ok(event) => {
                     let Ok(text) = serde_json::to_string(&event) else { continue };
                     if socket.send(Message::Text(text.into())).await.is_err(){break;}
@@ -87,7 +96,10 @@ async fn run(mut socket: WebSocket, state: SharedState) {
                 // account may not see are never announced to it.
                 let access = match lisek_db::access::find_session(&pool,&hash).await {
                     Ok(Some((user,access))) if !user.must_change_password => {is_admin = user.is_admin; access}
-                    _ => break,
+                    _ => {
+                        let _ = socket.send(Message::Text(serde_json::json!({"type":"signed_out"}).to_string().into())).await;
+                        break;
+                    }
                 };
                 let Ok(events)=lisek_db::notifications::browser_events(&pool,started,&access).await else{break;};
                 let present:std::collections::HashSet<_>=events.iter().map(|e|e.event_id).collect();

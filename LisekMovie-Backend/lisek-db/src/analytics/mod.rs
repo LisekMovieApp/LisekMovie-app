@@ -17,9 +17,10 @@
 //! filter the daily aggregate does not keep (platform, device, browser,
 //! play method) is set.
 //!
-//! Every query binds the filter the same way ([`bind_filter!`]): `$1`..`$11`,
-//! queries add their own parameters from `$12`.
+//! Every query binds the filter the same way ([`bind_filter!`]): `$1`..`$12`,
+//! queries add their own parameters from `$13`.
 
+pub mod apps;
 pub mod collect;
 pub mod content;
 pub mod devices;
@@ -119,6 +120,8 @@ pub struct Filter {
     pub browsers: Vec<String>,
     /// `direct_play`, `remux`, `transcode`.
     pub methods: Vec<String>,
+    /// Faza 37: applications (`web`, `android`, `androidtv`, `desktop`, `ios`, `api`, `unknown`).
+    pub apps: Vec<String>,
 }
 
 impl Filter {
@@ -135,6 +138,7 @@ impl Filter {
             device_types: Vec::new(),
             browsers: Vec::new(),
             methods: Vec::new(),
+            apps: Vec::new(),
         }
     }
 
@@ -153,11 +157,12 @@ impl Filter {
         !(self.platforms.is_empty()
             && self.device_types.is_empty()
             && self.browsers.is_empty()
-            && self.methods.is_empty())
+            && self.methods.is_empty()
+            && self.apps.is_empty())
     }
 }
 
-/// Binds `$1`..`$11` of a filter.
+/// Binds `$1`..`$12` of a filter.
 #[macro_export]
 macro_rules! bind_filter {
     ($query:expr, $f:expr) => {
@@ -173,6 +178,7 @@ macro_rules! bind_filter {
             .bind(&$f.browsers)
             .bind(&$f.methods)
             .bind(&$f.timezone)
+            .bind(&$f.apps)
     };
 }
 pub use bind_filter;
@@ -195,7 +201,8 @@ fn dims(a: &str, browser: &str) -> String {
         "(cardinality($7::text[]) = 0 OR {a}platform = ANY($7)) \
          AND (cardinality($8::text[]) = 0 OR {a}device_type = ANY($8)) \
          AND (cardinality($9::text[]) = 0 OR {browser} = ANY($9)) \
-         AND (cardinality($10::text[]) = 0 OR {a}play_method = ANY($10))"
+         AND (cardinality($10::text[]) = 0 OR {a}play_method = ANY($10)) \
+         AND (cardinality($12::text[]) = 0 OR {a}app = ANY($12))"
     )
 }
 
@@ -224,7 +231,7 @@ pub const DAILY_AFTER_DAYS: i64 = 35;
 /// `stats_hourly` plus `last_at`: hourly rows, or daily ones (`bucket` =
 /// local midnight) for long ranges when `hours` are not needed.
 pub fn rollup_from(f: &Filter, hours: bool) -> String {
-    let cols = "h.user_id, h.library_key, h.kind, h.platform, h.device_type, h.browser, h.play_method, h.seconds, h.sessions, h.plays, h.completed";
+    let cols = "h.user_id, h.library_key, h.kind, h.platform, h.device_type, h.browser, h.play_method, h.app, h.seconds, h.sessions, h.plays, h.completed";
     if hours || (f.to - f.from).num_days() <= DAILY_AFTER_DAYS {
         format!("(SELECT h.bucket, {cols}, h.bucket AS last_at FROM stats_hourly h WHERE {}) h", where_hourly())
     } else {
@@ -267,7 +274,7 @@ pub fn items_source(f: &Filter) -> String {
 /// References `$7`..`$10` where they do not apply (PostgreSQL must know
 /// every parameter's type).
 const UNUSED_DIMS: &str = "cardinality($7::text[]) >= 0 AND cardinality($8::text[]) >= 0 \
-     AND cardinality($9::text[]) >= 0 AND cardinality($10::text[]) >= 0";
+     AND cardinality($9::text[]) >= 0 AND cardinality($10::text[]) >= 0 AND cardinality($12::text[]) >= 0";
 
 /// "Abandoned" over `stat_sessions s`: not completed and no longer going.
 pub const ABANDONED_RAW: &str =

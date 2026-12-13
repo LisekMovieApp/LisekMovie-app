@@ -41,24 +41,198 @@ const DUMMY_PASSWORD_HASH: &str = "$argon2id$v=19$m=19456,t=2,p=1$/UJVqBKwAWpTqg
 pub struct LoginRequest {
     pub username: String,
     pub password: String,
-    /// Free-text identity for the `sessions` table (a future "your active
-    /// sessions" screen), never validated against anything — absent fields
-    /// just fall back to "unknown".
+    /// Who is signing in (Faza 3: free text; Faza 37: also read from the
+    /// `X-Lisek-*` headers, which win). Absent fields are "unknown".
     pub client: Option<String>,
+    /// The device's name ("Salon - Shield TV").
     pub device: Option<String>,
+    /// A random id the app generated once for this installation.
     pub device_id: Option<String>,
+    pub client_version: Option<String>,
+    /// `android`, `androidtv`, `windows`, `linux`, `macos`, `ios`, `web`.
+    pub platform: Option<String>,
+    pub os_version: Option<String>,
+    /// `x86`, `x64`, `arm`, `arm64`.
+    pub arch: Option<String>,
+    /// Faza 37: `true` asks for a 1-hour access token and a refresh token
+    /// (see `/api/auth/refresh`). Absent: the 30-day token of old clients.
+    #[serde(default)]
+    pub refresh: bool,
+}
+
+impl LoginRequest {
+    fn declared(&self) -> lisek_telemetry::identity::Declared {
+        lisek_telemetry::identity::Declared {
+            client: self.client.clone(),
+            version: self.client_version.clone(),
+            platform: self.platform.clone(),
+            os_version: self.os_version.clone(),
+            arch: self.arch.clone(),
+            device_id: self.device_id.clone(),
+            device_name: self.device.clone(),
+        }
+    }
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
 pub struct LoginResponse {
+    /// The access token: `Authorization: LisekMovie Token="…"`.
     pub token: String,
     pub user: User,
+    /// Faza 37, only when asked for (`refresh: true`): one-time token for
+    /// `/api/auth/refresh`. Store it like a password.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refresh_token: Option<String>,
+    /// Seconds until `token` expires.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expires_in: Option<u64>,
+    /// Seconds until `refresh_token` expires unused.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refresh_expires_in: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<uuid::Uuid>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device_id: Option<uuid::Uuid>,
+}
+
+impl LoginResponse {
+    /// The answer of Faza 3: a token and the account.
+    pub fn basic(token: String, user: User) -> Self {
+        Self { token, user, refresh_token: None, expires_in: None, refresh_expires_in: None, session_id: None, device_id: None }
+    }
+}
+
+/// DB-backed lockouts (Faza 37), on top of the in-memory window: an account
+/// name locked for 15 minutes after 10 failures within 15 minutes, an
+/// address for 30 minutes after 30. Keyed by the typed name, so a lockout
+/// never tells whether the account exists.
+const LOCK_USER: (i32, i64, i64) = (10, 15 * 60, 15 * 60);
+const LOCK_IP: (i32, i64, i64) = (30, 15 * 60, 30 * 60);
+
+fn lock_keys(ip: std::net::IpAddr, username: &str) -> [(String, i32, i64, i64); 2] {
+    [
+        (format!("user:{}", username.trim().to_lowercase()), LOCK_USER.0, LOCK_USER.1, LOCK_USER.2),
+        (format!("ip:{ip}"), LOCK_IP.0, LOCK_IP.1, LOCK_IP.2),
+    ]
+}
+
+/// Growing pause after repeated failures: nothing for the first three, then
+/// 0.5 s, 1 s, 2 s, capped at 4 s.
+pub fn failure_delay(failures: i32) -> std::time::Duration {
+    if failures <= 3 {
+        return std::time::Duration::ZERO;
+    }
+    let ms = 250u64 << (failures - 3).min(5) as u32;
+    std::time::Duration::from_millis(ms.min(4000))
+}
+
+/// Everything about one sign-in attempt that goes to the log.
+pub(crate) struct Attempt {
+    pub identity: lisek_telemetry::identity::Identity,
+    pub device: lisek_db::devices::DeviceInfo,
+    pub method: &'static str,
+}
+
+impl Attempt {
+    pub(crate) async fn log(&self, pool: &lisek_db::PgPool, user_id: Option<uuid::Uuid>, username: &str, success: bool, reason: Option<&str>, device_ref: Option<uuid::Uuid>) {
+        let event = lisek_db::devices::LoginEvent {
+            user_id,
+            username,
+            success,
+            reason,
+            method: self.method,
+            app: self.identity.app.as_str(),
+            client: &self.identity.client,
+            platform: &self.identity.platform,
+            app_version: self.identity.version.as_deref(),
+            device_ref,
+            device_name: self.identity.device_name.as_deref(),
+            ip: self.device.ip.as_deref(),
+            ip_local: self.device.ip_local,
+        };
+        if let Err(e) = lisek_db::devices::record_login(pool, &event).await {
+            tracing::warn!(error = %e, "recording a sign-in failed");
+        }
+    }
+}
+
+/// Issues a session for `user` (password or device code), with refresh
+/// tokens when asked, and logs it.
+pub(crate) async fn issue_session(
+    state: &SharedState,
+    pool: &lisek_db::PgPool,
+    user: &User,
+    attempt: &Attempt,
+    refresh: bool,
+    expected_hash: Option<&str>,
+    device_code: Option<uuid::Uuid>,
+) -> Result<LoginResponse, AuthError> {
+    let refresh = refresh && !user.must_change_password;
+    let token = lisek_auth::generate_session_token();
+    let token_hash = lisek_auth::hash_session_token(&token);
+    let refresh_token = refresh.then(lisek_auth::generate_session_token);
+    let access_ttl = if refresh {
+        lisek_auth::ACCESS_TTL.as_secs() as i64
+    } else if user.must_change_password {
+        900
+    } else {
+        lisek_auth::SESSION_TTL.as_secs() as i64
+    };
+    let legacy_id = attempt.identity.device_id.clone().unwrap_or_else(|| "unknown".into());
+    let session = lisek_db::devices::NewSession {
+        token_hash: &token_hash,
+        access_ttl_seconds: access_ttl,
+        method: attempt.method,
+        device: &attempt.device,
+        legacy_client: if attempt.identity.client.is_empty() { "unknown" } else { &attempt.identity.client },
+        legacy_device: attempt.identity.device_name.as_deref().unwrap_or("unknown"),
+        legacy_device_id: &legacy_id,
+        refresh: refresh_token.as_ref().map(|t| lisek_db::devices::RefreshGrant {
+            token_hash: lisek_auth::hash_session_token(t),
+            ttl_seconds: lisek_auth::REFRESH_TTL.as_secs() as i64,
+        }),
+    };
+    use lisek_db::devices::SessionOutcome;
+    let outcome = match (expected_hash, device_code) {
+        (Some(hash), _) => match lisek_db::users::login_session(pool, user.id, hash, &session).await.map_err(|_| AuthError::Internal)? {
+            lisek_db::users::LoginResult::Created { session_id, device } => SessionOutcome::Created { session_id, device },
+            lisek_db::users::LoginResult::DeviceBlocked { device } => SessionOutcome::DeviceBlocked { device },
+            lisek_db::users::LoginResult::Rejected => return Err(AuthError::InvalidCredentials),
+        },
+        (None, Some(code)) => match lisek_db::devices::redeem_device_code(pool, code, &session).await.map_err(|_| AuthError::Internal)? {
+            Some((_, outcome)) => outcome,
+            None => return Err(AuthError::DeviceCodeExpired),
+        },
+        (None, None) => return Err(AuthError::Internal),
+    };
+    let (session_id, device) = match outcome {
+        SessionOutcome::Created { session_id, device } => (session_id, device),
+        SessionOutcome::DeviceBlocked { device } => {
+            attempt.log(pool, Some(user.id), &user.username, false, Some("device_blocked"), Some(device.id)).await;
+            return Err(AuthError::DeviceBlocked);
+        }
+    };
+    attempt.log(pool, Some(user.id), &user.username, true, None, Some(device.id)).await;
+    if device.new {
+        crate::clients::new_device_signed_in(state, pool, user.id, &attempt.identity).await;
+    }
+    Ok(LoginResponse {
+        token,
+        user: user.clone(),
+        expires_in: refresh_token.as_ref().map(|_| access_ttl as u64),
+        refresh_expires_in: refresh_token.as_ref().map(|_| lisek_auth::REFRESH_TTL.as_secs()),
+        refresh_token,
+        session_id: Some(session_id),
+        device_id: Some(device.id),
+    })
 }
 
 /// Failed attempts are limited per client address and per username (see
 /// `rate_limit`); a blocked client gets 429 with `Retry-After` before any
-/// password hashing happens.
-#[utoipa::path(post,path="/api/auth/login",tag="auth",request_body=LoginRequest,responses((status=200,body=LoginResponse),(status=400),(status=401),(status=429,description="Too many failed attempts; see Retry-After"),(status=500),(status=503)))]
+/// password hashing happens. Faza 37: every attempt is logged, repeated
+/// failures lock the name or address for a while and slow the answer down,
+/// and the device is recorded.
+#[utoipa::path(post,path="/api/auth/login",tag="auth",request_body=LoginRequest,responses((status=200,body=LoginResponse),(status=400),(status=401),(status=403,description="device_blocked"),(status=426,description="client_update_required"),(status=429,description="too_many_attempts or account_locked; see Retry-After"),(status=500),(status=503)))]
 pub async fn login(
     State(state): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -70,31 +244,111 @@ pub async fn login(
     if req.password.len()>1024 || req.username.len()>128 || req.username.trim().is_empty() { return Err(AuthError::InvalidCredentials); }
     // X-Forwarded-For is honoured only from the trusted proxies configured
     // for playback, so a client cannot pick its own rate-limit bucket.
-    let trusted = lisek_db::playback::settings(&pool).await.map(|s| s.trusted_proxies).unwrap_or_default();
-    let forwarded = headers.get("x-forwarded-for").and_then(|h| h.to_str().ok());
-    let client = lisek_core::playback_settings::client_address(peer.ip(), forwarded, &trusted);
-    let limit_keys = rate_limit::login_keys(client, &req.username);
-    state.auth_failures.check(&limit_keys).map_err(AuthError::TooManyAttempts)?;
+    let client = crate::clients::client_ip(&pool, peer.ip(), &headers).await;
+    let settings = lisek_db::devices::client_settings(&pool).await.map_err(|_| AuthError::Internal)?;
+    let identity = crate::clients::identify(&headers, req.declared());
+    let attempt = Attempt { device: crate::clients::device_info(&identity, Some(client), settings.store_full_ip), identity, method: "password" };
+    let username = req.username.trim();
 
-    let found = lisek_db::find_user_with_password_hash(&pool, req.username.trim()).await.map_err(|_| AuthError::Internal)?;
+    let verdict = crate::clients::verdict(&settings, &attempt.identity);
+    if verdict.status == "update_required" {
+        attempt.log(&pool, None, username, false, Some("client_update_required"), None).await;
+        return Err(AuthError::ClientUpdateRequired(Box::new(verdict)));
+    }
+    let limit_keys = rate_limit::login_keys(client, username);
+    if let Err(retry) = state.auth_failures.check(&limit_keys) {
+        attempt.log(&pool, None, username, false, Some("too_many_attempts"), None).await;
+        return Err(AuthError::TooManyAttempts(retry));
+    }
+    let locks = lock_keys(client, username);
+    let lock_names: Vec<String> = locks.iter().map(|k| k.0.clone()).collect();
+    if let Some(retry) = lisek_db::devices::locked_for(&pool, &lock_names).await.map_err(|_| AuthError::Internal)? {
+        attempt.log(&pool, None, username, false, Some("locked"), None).await;
+        return Err(AuthError::AccountLocked(retry));
+    }
+
+    let found = lisek_db::find_user_with_password_hash(&pool, username).await.map_err(|_| AuthError::Internal)?;
     let expected_hash = found.as_ref().map(|(_,hash)|hash.clone()).unwrap_or_else(||DUMMY_PASSWORD_HASH.to_owned());
     let check_hash=expected_hash.clone();
     let password=req.password;
     let password_ok=tokio::task::spawn_blocking(move ||lisek_auth::verify_password(&password,&check_hash).unwrap_or(false)).await.map_err(|_|AuthError::Internal)?;
+    let disabled = found.as_ref().is_some_and(|(u, _)| u.disabled);
     let Some((user,_))=found.filter(|(u,_)|password_ok && !u.disabled) else {
         state.auth_failures.record_failure(&limit_keys);
+        let failures = lisek_db::devices::record_failure(&pool, &locks).await.unwrap_or(0);
         tracing::warn!(%client, "failed login attempt");
+        let reason = if password_ok && disabled { "account_disabled" } else { "invalid_credentials" };
+        attempt.log(&pool, None, username, false, Some(reason), None).await;
+        tokio::time::sleep(failure_delay(failures)).await;
         return Err(AuthError::InvalidCredentials);
     };
-    let token=lisek_auth::generate_session_token();
-    let created=lisek_db::users::login_session(&pool,user.id,&expected_hash,&lisek_auth::hash_session_token(&token),
-        req.client.as_deref().unwrap_or("unknown"),req.device.as_deref().unwrap_or("unknown"),req.device_id.as_deref().unwrap_or("unknown"))
-        .await.map_err(|_|AuthError::Internal)?;
-    if !created{return Err(AuthError::InvalidCredentials);}
+    let _ = lisek_db::devices::clear_failures(&pool, &lock_names[0]).await;
+    let reply = issue_session(&state, &pool, &user, &attempt, req.refresh, Some(&expected_hash), None).await?;
 
-    tracing::info!(username = %user.username, "user logged in");
+    tracing::info!(username = %user.username, app = attempt.identity.app.as_str(), "user logged in");
 
-    Ok(no_store(LoginResponse { token, user }))
+    Ok(no_store(reply))
+}
+
+#[derive(Deserialize, utoipa::ToSchema)]
+pub struct RefreshRequest {
+    pub refresh_token: String,
+}
+
+/// Faza 37: trades a refresh token for a new access token and a new refresh
+/// token (the old one is spent). Presenting a spent token again signs the
+/// session out everywhere it was copied to.
+#[utoipa::path(post,path="/api/auth/refresh",tag="auth",request_body=RefreshRequest,responses((status=200,body=LoginResponse),(status=401,description="invalid_refresh_token, refresh_token_reused, session_expired"),(status=403,description="device_blocked"),(status=429)))]
+pub async fn refresh(
+    State(state): State<SharedState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Json(req): Json<RefreshRequest>,
+) -> Result<AuthReply, AuthError> {
+    let pool = state.pool().ok_or(AuthError::ServerNotReady)?;
+    let client = crate::clients::client_ip(&pool, peer.ip(), &headers).await;
+    let keys = [(format!("refresh-ip:{client}"), 30u32)];
+    state.auth_failures.check(&keys).map_err(AuthError::TooManyAttempts)?;
+    if req.refresh_token.is_empty() || req.refresh_token.len() > 256 {
+        state.auth_failures.record_failure(&keys);
+        return Err(AuthError::InvalidRefreshToken);
+    }
+    let identity = crate::clients::identify(&headers, lisek_telemetry::identity::Declared::default());
+    let token = lisek_auth::generate_session_token();
+    let refresh_token = lisek_auth::generate_session_token();
+    use lisek_db::devices::RefreshOutcome;
+    match lisek_db::devices::refresh(
+        &pool,
+        &lisek_auth::hash_session_token(&req.refresh_token),
+        &lisek_auth::hash_session_token(&token),
+        lisek_auth::ACCESS_TTL.as_secs() as i64,
+        &lisek_auth::hash_session_token(&refresh_token),
+        lisek_auth::REFRESH_TTL.as_secs() as i64,
+        identity.version.as_deref(),
+    )
+    .await
+    .map_err(|_| AuthError::Internal)?
+    {
+        RefreshOutcome::Refreshed { user, session_id, device_id } => Ok(no_store(LoginResponse {
+            token,
+            user,
+            refresh_token: Some(refresh_token),
+            expires_in: Some(lisek_auth::ACCESS_TTL.as_secs()),
+            refresh_expires_in: Some(lisek_auth::REFRESH_TTL.as_secs()),
+            session_id: Some(session_id),
+            device_id,
+        })),
+        RefreshOutcome::Reused => {
+            tracing::warn!(%client, "a spent refresh token was presented again; its session is revoked");
+            Err(AuthError::RefreshTokenReused)
+        }
+        RefreshOutcome::Expired => Err(AuthError::SessionExpired),
+        RefreshOutcome::Refused => Err(AuthError::InvalidRefreshToken),
+        RefreshOutcome::Invalid => {
+            state.auth_failures.record_failure(&keys);
+            Err(AuthError::InvalidRefreshToken)
+        }
+    }
 }
 
 /// Also answers for a session that still has to change its temporary
@@ -152,6 +406,27 @@ pub struct AuthUser {
     /// What this account may browse (parental controls). Always
     /// unrestricted for an administrator.
     pub access: Restrictions,
+    /// Faza 37: the session (`sessions.id`) and its device.
+    pub session_id: uuid::Uuid,
+    pub device: Option<uuid::Uuid>,
+    /// `web`, `android`, … (the device's application).
+    pub app: String,
+    pub app_version: Option<String>,
+}
+
+impl AuthUser {
+    /// The client of this request for the statistics (Faza 35 + 37).
+    pub fn client_info(&self, headers: &HeaderMap) -> lisek_db::analytics::collect::ClientInfo {
+        let info = lisek_telemetry::client::classify(headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok()));
+        lisek_db::analytics::collect::ClientInfo {
+            platform: info.platform.as_str().to_owned(),
+            device_type: info.device_type.as_str().to_owned(),
+            browser: info.browser.map(str::to_owned),
+            app: self.app.clone(),
+            app_version: self.app_version.clone(),
+            device_ref: self.device,
+        }
+    }
 }
 
 impl AuthUser {
@@ -180,6 +455,7 @@ struct ResolvedSession {
     user: User,
     token_hash: String,
     access: Restrictions,
+    context: lisek_db::devices::SessionContext,
 }
 
 async fn resolve_session(
@@ -189,23 +465,65 @@ async fn resolve_session(
     if let Some(session) = parts.extensions.get::<ResolvedSession>() {
         return Ok(session.clone());
     }
-    let token = token_from_header(parts)
-        .or_else(|| is_image_path(parts.uri.path()).then(|| token_from_query(parts.uri.query())).flatten())
-        .ok_or(AuthError::MissingToken)?;
-    let token_hash = lisek_auth::hash_session_token(&token);
-
+    let header_token = token_from_header(parts);
+    let image = header_token.is_none() && is_image_path(parts.uri.path());
+    // Faza 37: the web panel's `<img>`/`<audio>` send its session cookie
+    // (same origin, `SameSite=Lax`), so its addresses no longer carry the
+    // session token (which ended up in the browser history and proxy logs).
+    // `?token=` keeps working for older pages and other clients.
+    let query_token = if image { token_from_query(parts.uri.query()).or_else(|| token_from_cookie(&parts.headers)) } else { None };
+    if header_token.is_none() && query_token.is_none() {
+        return Err(AuthError::MissingToken);
+    }
     let pool = state.pool().ok_or(AuthError::ServerNotReady)?;
-    let (user, access) = lisek_db::access::find_session(&pool, &token_hash)
+
+    // Faza 37: a media token in the URL of an image or media file.
+    if let Some(media) = query_token.as_deref().filter(|t| t.starts_with(lisek_auth::MEDIA_TOKEN_PREFIX)) {
+        let session_id = lisek_auth::verify_media_token(&state.media_key, media, chrono::Utc::now().timestamp()).ok_or(AuthError::InvalidToken)?;
+        let token_hash = lisek_db::devices::token_hash_of_session(&pool, uuid::Uuid::from_bytes(session_id))
+            .await
+            .map_err(|_| AuthError::Internal)?
+            .ok_or(AuthError::InvalidToken)?;
+        return resolve_hash(parts, state, &pool, token_hash, false).await;
+    }
+    let token = header_token.or(query_token).ok_or(AuthError::MissingToken)?;
+    resolve_hash(parts, state, &pool, lisek_auth::hash_session_token(&token), true).await
+}
+
+async fn resolve_hash(parts: &mut Parts, state: &SharedState, pool: &lisek_db::PgPool, token_hash: String, touch: bool) -> Result<ResolvedSession, AuthError> {
+    let (user, access, context) = lisek_db::access::find_session_context(pool, &token_hash)
         .await
         .map_err(|_| AuthError::Internal)?
         .ok_or(AuthError::InvalidToken)?;
-    // Online status in the admin user list (at most one write a minute).
-    state.presence.touch(&pool, &token_hash);
+    // Online status in the admin user list (at most one write a minute),
+    // and what the device reports now (an app updated in place).
+    if touch && state.presence.due(&token_hash) {
+        let pool = pool.clone();
+        let hash = token_hash.clone();
+        let headers = parts.headers.clone();
+        let peer = parts.extensions.get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip());
+        tokio::spawn(async move {
+            if let Err(e) = lisek_db::profiles::touch_session(&pool, &hash).await {
+                tracing::debug!(error = %e, "marking session as seen failed");
+            }
+            let identity = crate::clients::identify(&headers, lisek_telemetry::identity::Declared::default());
+            let full = lisek_db::devices::client_settings(&pool).await.map(|s| s.store_full_ip).unwrap_or(false);
+            let ip = match peer {
+                Some(peer) => Some(crate::clients::client_ip(&pool, peer, &headers).await),
+                None => None,
+            };
+            let info = crate::clients::device_info(&identity, ip, full);
+            if let Err(e) = lisek_db::devices::touch_device(&pool, &hash, &info).await {
+                tracing::debug!(error = %e, "updating the device failed");
+            }
+        });
+    }
 
     let session = ResolvedSession {
         user,
         token_hash,
         access,
+        context,
     };
     parts.extensions.insert(session.clone());
     Ok(session)
@@ -228,6 +546,7 @@ impl axum::extract::FromRequestParts<SharedState> for AuthUser {
             user,
             token_hash,
             access,
+            context,
         } = resolve_session(parts, state).await?;
         if user.must_change_password {
             return Err(AuthError::PasswordChangeRequired);
@@ -236,6 +555,10 @@ impl axum::extract::FromRequestParts<SharedState> for AuthUser {
             user,
             token_hash,
             access,
+            session_id: context.session_id,
+            device: context.device_ref,
+            app: context.app,
+            app_version: context.app_version,
         })
     }
 }
@@ -288,6 +611,17 @@ fn token_from_query(query: Option<&str>) -> Option<String> {
     query?.split('&').find_map(|pair| {
         let (key, value) = pair.split_once('=')?;
         (key == "token" && !value.is_empty()).then(|| value.to_owned())
+    })
+}
+
+/// The web panel's session cookie (`lisek_session`), read only for the
+/// image and media-file paths, exactly where `?token=` is accepted.
+fn token_from_cookie(headers: &HeaderMap) -> Option<String> {
+    headers.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok()).flat_map(|v| v.split(';')).find_map(|pair| {
+        let (key, value) = pair.trim().split_once('=')?;
+        let value = value.trim().trim_matches('"');
+        (key == "lisek_session" && !value.is_empty() && value.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+            .then(|| value.to_owned())
     })
 }
 
@@ -345,71 +679,115 @@ pub enum AuthError {
     AdminRequired,
     /// Carries how long until the limit window ends.
     TooManyAttempts(std::time::Duration),
+    /// Faza 37: the name or address is locked out for a while.
+    AccountLocked(std::time::Duration),
     MissingToken,
     InvalidToken,
     InvalidCredentials,
+    /// Faza 37.
+    DeviceBlocked,
+    ClientUpdateRequired(Box<crate::clients::VersionVerdict>),
+    InvalidRefreshToken,
+    RefreshTokenReused,
+    SessionExpired,
+    DeviceCodeExpired,
+    /// A user code that is wrong or no longer pending.
+    InvalidCode,
     ServerNotReady,
     Internal,
 }
 
+/// The texts of every error code the API sends (English, Polish). Clients
+/// translate by `error_code`; `message_pl` is ready to show as it is.
+pub fn messages(code: &str) -> (&'static str, &'static str) {
+    match code {
+        "too_many_attempts" => ("Too many failed sign-in attempts. Try again later.", "Zbyt wiele nieudanych prób logowania. Spróbuj ponownie później."),
+        "account_locked" => ("Signing in is locked for a while after repeated failures.", "Logowanie jest chwilowo zablokowane po wielu nieudanych próbach. Spróbuj ponownie później."),
+        "password_change_required" => ("Set your own password before using the application.", "Ustaw własne hasło, zanim zaczniesz korzystać z aplikacji."),
+        "admin_required" => ("This account is not an administrator.", "To konto nie jest kontem administratora."),
+        "missing_token" => ("Authentication is required.", "Wymagane jest zalogowanie."),
+        "invalid_token" => ("This session is invalid or has expired.", "Sesja wygasła lub jest nieprawidłowa. Zaloguj się ponownie."),
+        "invalid_credentials" => ("Incorrect username or password.", "Nieprawidłowa nazwa użytkownika lub hasło."),
+        "device_blocked" => ("An administrator blocked this device.", "Administrator zablokował to urządzenie."),
+        "client_update_required" => ("This version of the app is no longer supported. Update it.", "Ta wersja aplikacji nie jest już obsługiwana. Zaktualizuj aplikację."),
+        "invalid_refresh_token" => ("The session cannot be renewed. Sign in again.", "Nie można odnowić sesji. Zaloguj się ponownie."),
+        "refresh_token_reused" => ("This session was used elsewhere and has been signed out for safety.", "Sesja została użyta w innym miejscu i dla bezpieczeństwa została wylogowana. Zaloguj się ponownie."),
+        "session_expired" => ("The session has expired. Sign in again.", "Sesja wygasła. Zaloguj się ponownie."),
+        "expired_token" => ("The code has expired. Start again.", "Kod wygasł. Zacznij od nowa."),
+        "authorization_pending" => ("Waiting for the code to be approved.", "Czekamy na zatwierdzenie kodu."),
+        "slow_down" => ("Asking too often; wait longer between checks.", "Zbyt częste zapytania; odczekaj dłużej."),
+        "access_denied" => ("The sign-in was declined.", "Logowanie zostało odrzucone."),
+        "invalid_code" => ("This code is wrong or has expired.", "Ten kod jest błędny albo wygasł."),
+        "server_not_ready" => ("The server isn't fully configured yet.", "Serwer nie jest jeszcze skonfigurowany."),
+        "not_found" => ("Not found.", "Nie znaleziono."),
+        "method_not_allowed" => ("This method is not allowed here.", "Ta metoda nie jest tu dozwolona."),
+        "bad_request" => ("The request is invalid.", "Nieprawidłowe żądanie."),
+        "unauthorized" => ("Authentication is required.", "Wymagane jest zalogowanie."),
+        "forbidden" => ("Access denied.", "Brak dostępu."),
+        "payload_too_large" => ("The request is too large.", "Żądanie jest zbyt duże."),
+        "unsupported_media_type" => ("Unsupported content type.", "Nieobsługiwany typ danych."),
+        "rate_limited" => ("Too many requests. Try again later.", "Zbyt wiele żądań. Spróbuj ponownie później."),
+        "service_unavailable" => ("The server is not available right now.", "Serwer jest teraz niedostępny."),
+        "device_not_found" => ("No such device.", "Nie ma takiego urządzenia."),
+        "session_not_found" => ("No such session.", "Nie ma takiej sesji."),
+        _ => ("Something went wrong.", "Coś poszło nie tak."),
+    }
+}
+
 #[derive(Serialize, utoipa::ToSchema)]
-struct AuthErrorBody {
-    error_code: &'static str,
-    message: &'static str,
+pub struct ErrorBody {
+    pub error_code: String,
+    /// English, for logs and old clients.
+    pub message: String,
+    /// Polish, ready to show (Faza 37).
+    pub message_pl: String,
+    /// Seconds to wait (rate limits, lockouts); also in `Retry-After`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retry_after: Option<u64>,
+}
+
+/// The uniform error answer: `{error_code, message, message_pl, retry_after?}`.
+pub fn error_body(status: StatusCode, code: &str, retry_after: Option<std::time::Duration>) -> Response {
+    let (en, pl) = messages(code);
+    let retry = retry_after.map(|r| r.as_secs().max(1));
+    let body = Json(ErrorBody { error_code: code.to_owned(), message: en.to_owned(), message_pl: pl.to_owned(), retry_after: retry });
+    match retry {
+        Some(seconds) => (status, [(header::RETRY_AFTER, seconds.to_string())], body).into_response(),
+        None => (status, body).into_response(),
+    }
 }
 
 impl IntoResponse for AuthError {
     fn into_response(self) -> Response {
-        let (status, error_code, message) = match self {
-            AuthError::TooManyAttempts(retry_after) => {
-                let seconds = retry_after.as_secs().max(1).to_string();
-                let body = AuthErrorBody {
-                    error_code: "too_many_attempts",
-                    message: "Too many failed sign-in attempts. Try again later.",
-                };
-                return (StatusCode::TOO_MANY_REQUESTS, [(header::RETRY_AFTER, seconds)], Json(body)).into_response();
+        let (status, code, retry) = match self {
+            AuthError::TooManyAttempts(r) => (StatusCode::TOO_MANY_REQUESTS, "too_many_attempts", Some(r)),
+            AuthError::AccountLocked(r) => (StatusCode::TOO_MANY_REQUESTS, "account_locked", Some(r)),
+            AuthError::PasswordChangeRequired => (StatusCode::FORBIDDEN, "password_change_required", None),
+            AuthError::AdminRequired => (StatusCode::FORBIDDEN, "admin_required", None),
+            AuthError::MissingToken => (StatusCode::UNAUTHORIZED, "missing_token", None),
+            AuthError::InvalidToken => (StatusCode::UNAUTHORIZED, "invalid_token", None),
+            AuthError::InvalidCredentials => (StatusCode::UNAUTHORIZED, "invalid_credentials", None),
+            AuthError::DeviceBlocked => (StatusCode::FORBIDDEN, "device_blocked", None),
+            AuthError::ClientUpdateRequired(verdict) => {
+                let (en, pl) = messages("client_update_required");
+                let body = serde_json::json!({
+                    "error_code": "client_update_required",
+                    "message": en,
+                    "message_pl": verdict.message.clone().unwrap_or_else(|| pl.to_owned()),
+                    "min_version": verdict.min_version,
+                    "update_url": verdict.update_url,
+                });
+                return (StatusCode::UPGRADE_REQUIRED, Json(body)).into_response();
             }
-            AuthError::PasswordChangeRequired => (StatusCode::FORBIDDEN,"password_change_required","Set your own password before using the application."),
-            AuthError::AdminRequired => (
-                StatusCode::FORBIDDEN,
-                "admin_required",
-                "This account is not an administrator.",
-            ),
-            AuthError::MissingToken => (
-                StatusCode::UNAUTHORIZED,
-                "missing_token",
-                "Authentication is required.",
-            ),
-            AuthError::InvalidToken => (
-                StatusCode::UNAUTHORIZED,
-                "invalid_token",
-                "This session is invalid or has expired.",
-            ),
-            AuthError::InvalidCredentials => (
-                StatusCode::UNAUTHORIZED,
-                "invalid_credentials",
-                "Incorrect username or password.",
-            ),
-            AuthError::ServerNotReady => (
-                StatusCode::SERVICE_UNAVAILABLE,
-                "server_not_ready",
-                "The server isn't fully configured yet.",
-            ),
-            AuthError::Internal => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "internal_error",
-                "Something went wrong while checking your session.",
-            ),
+            AuthError::InvalidRefreshToken => (StatusCode::UNAUTHORIZED, "invalid_refresh_token", None),
+            AuthError::RefreshTokenReused => (StatusCode::UNAUTHORIZED, "refresh_token_reused", None),
+            AuthError::SessionExpired => (StatusCode::UNAUTHORIZED, "session_expired", None),
+            AuthError::DeviceCodeExpired => (StatusCode::BAD_REQUEST, "expired_token", None),
+            AuthError::InvalidCode => (StatusCode::NOT_FOUND, "invalid_code", None),
+            AuthError::ServerNotReady => (StatusCode::SERVICE_UNAVAILABLE, "server_not_ready", None),
+            AuthError::Internal => (StatusCode::INTERNAL_SERVER_ERROR, "internal_error", None),
         };
-
-        (
-            status,
-            Json(AuthErrorBody {
-                error_code,
-                message,
-            }),
-        )
-            .into_response()
+        error_body(status, code, retry)
     }
 }
 
@@ -462,6 +840,20 @@ mod tests {
             token_from_query(Some("size=w500&token=abc123&v=2")),
             Some("abc123".to_string())
         );
+    }
+
+    #[test]
+    fn the_web_cookie_is_read_for_images() {
+        let mut h = HeaderMap::new();
+        h.append(header::COOKIE, "theme=dark; lisek_session=abc_DEF-123; other=1".parse().unwrap());
+        assert_eq!(token_from_cookie(&h).as_deref(), Some("abc_DEF-123"));
+        let mut h = HeaderMap::new();
+        h.append(header::COOKIE, "lisek_session=; x=1".parse().unwrap());
+        assert_eq!(token_from_cookie(&h), None, "an empty cookie is no token");
+        let mut h = HeaderMap::new();
+        h.append(header::COOKIE, "lisek_session=a%22b".parse().unwrap());
+        assert_eq!(token_from_cookie(&h), None, "only token characters");
+        assert_eq!(token_from_cookie(&HeaderMap::new()), None);
     }
 
     #[test]

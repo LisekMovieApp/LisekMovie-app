@@ -9,7 +9,10 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
+	import { page } from '$app/state';
 	import { setSessionCookie } from '$lib/auth';
+	import { webDeviceId } from '$lib/auth/device';
+	import { safeNext } from '$lib/devices/next';
 	import logoText from '$lib/assets/logo_text.svg';
 
 	interface AuthErrorBody {
@@ -38,19 +41,31 @@
 			const response = await fetch('/api/auth/login', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ username, password, client: 'web', device: 'Browser' })
+				body: JSON.stringify({ username, password, client: 'Web', device_id: webDeviceId() || undefined })
 			});
 
 			if (!response.ok) {
 				const body = (await response.json().catch(() => null)) as AuthErrorBody | null;
 				errorCode = body?.error_code ?? 'internal_error';
+				// An unknown code (a newer server) still says something sensible.
+				if (t(`errors.${errorCode}`) === `errors.${errorCode}`) {
+					errorCode = response.status === 429 ? 'too_many_attempts' : 'internal_error';
+				}
 				signingIn = false;
 				return;
 			}
 
 			const { token, user } = (await response.json()) as { token: string; user: { must_change_password: boolean } };
 			setSessionCookie(token);
-			await goto(user.must_change_password ? resolve('/change-password') : resolve('/'), { invalidateAll: true });
+			const next = safeNext(page.url.searchParams.get('next'));
+			if (user.must_change_password) {
+				await goto(resolve('/change-password'), { invalidateAll: true });
+			} else if (next) {
+				// eslint-disable-next-line svelte/no-navigation-without-resolve -- validated /link path with its code
+				await goto(resolve('/link') + next.slice('/link'.length), { invalidateAll: true });
+			} else {
+				await goto(resolve('/'), { invalidateAll: true });
+			}
 		} catch {
 			errorCode = 'network_error';
 			signingIn = false;

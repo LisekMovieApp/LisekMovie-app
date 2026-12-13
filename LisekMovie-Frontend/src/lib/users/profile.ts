@@ -9,16 +9,9 @@ export const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif
 /** How often an open, visible tab tells the server it is still there. */
 export const HEARTBEAT_MS = 60_000;
 
-/** An avatar URL usable in `<img src>`: image tags cannot send headers,
- * so the session goes into the query string (the server allows it only
- * for image paths). */
-export function avatarSrc(
-	url: string | null | undefined,
-	token: string | null | undefined
-): string | null {
-	if (!url) return null;
-	if (!token) return url;
-	return `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
+/** An avatar URL usable in `<img src>`. Faza 37: no session token in the address; the browser sends the session cookie (same origin) and the server accepts it for images and media files. */
+export function avatarSrc(url: string | null | undefined, _token?: string | null): string | null {
+	return url || null;
 }
 
 /** Client-side check before uploading: an error key, or null when fine. */

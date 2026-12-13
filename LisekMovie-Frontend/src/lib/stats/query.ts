@@ -16,6 +16,8 @@ export const SECTIONS = [
 	'users',
 	'when',
 	'devices',
+	'apps',
+	'logins',
 	'tv',
 	'library',
 	'server'
@@ -36,6 +38,8 @@ export interface StatsQuery {
 	devices: string[];
 	browsers: string[];
 	methods: string[];
+	/** Faza 37: applications (`web`, `android`, `androidtv`, `desktop`, `ios`, `api`, `unknown`). */
+	apps: string[];
 	granularity: GranularityKey | '';
 	/** Show the change against the previous period. */
 	compare: boolean;
@@ -52,11 +56,12 @@ export const DEFAULT_QUERY: StatsQuery = {
 	devices: [],
 	browsers: [],
 	methods: [],
+	apps: [],
 	granularity: '',
 	compare: true
 };
 
-const LISTS = ['users', 'sources', 'kinds', 'platforms', 'devices', 'browsers', 'methods'] as const;
+const LISTS = ['users', 'sources', 'kinds', 'platforms', 'devices', 'browsers', 'methods', 'apps'] as const;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TOKEN = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -82,7 +87,8 @@ export function parseQuery(params: URLSearchParams): StatsQuery {
 		platforms: [],
 		devices: [],
 		browsers: [],
-		methods: []
+		methods: [],
+		apps: []
 	};
 	const from = params.get('from') ?? '';
 	const to = params.get('to') ?? '';

@@ -184,15 +184,19 @@ export async function fetchLibraryItems(
 	const query = params.toString();
 	const url = `/api/libraries/${encodeURIComponent(libraryId)}/items${query ? `?${query}` : ''}`;
 
-	return timedFetch(url, { headers: buildAuthHeader(token), signal: options.signal }, async (response) => {
-		if (response.status === 404) {
-			throw new LibraryNotFoundError();
+	return timedFetch(
+		url,
+		{ headers: buildAuthHeader(token), signal: options.signal },
+		async (response) => {
+			if (response.status === 404) {
+				throw new LibraryNotFoundError();
+			}
+			if (!response.ok) {
+				throw new Error(`GET ${url} failed with status ${response.status}`);
+			}
+			return (await response.json()) as LibraryItems;
 		}
-		if (!response.ok) {
-			throw new Error(`GET ${url} failed with status ${response.status}`);
-		}
-		return (await response.json()) as LibraryItems;
-	});
+	);
 }
 
 /** Faza 12: where a letter's first title sits in the unfiltered grid
@@ -216,11 +220,15 @@ export async function fetchLibraryLetters(
 	if (options.groupCollections) params.set('group_collections', 'true');
 	const query = params.toString();
 	const url = `/api/libraries/${encodeURIComponent(libraryId)}/letters${query ? `?${query}` : ''}`;
-	return timedFetch(url, { headers: buildAuthHeader(token), signal: options.signal }, async (response) => {
-		if (response.status === 404) throw new LibraryNotFoundError();
-		if (!response.ok) throw new Error(`GET ${url} failed with status ${response.status}`);
-		return ((await response.json()) as { letters: LibraryLetter[] }).letters;
-	});
+	return timedFetch(
+		url,
+		{ headers: buildAuthHeader(token), signal: options.signal },
+		async (response) => {
+			if (response.status === 404) throw new LibraryNotFoundError();
+			if (!response.ok) throw new Error(`GET ${url} failed with status ${response.status}`);
+			return ((await response.json()) as { letters: LibraryLetter[] }).letters;
+		}
+	);
 }
 
 /** One library's "Ostatnio dodane"/"Polecane dla Ciebie"/"Popularne teraz"
@@ -252,7 +260,11 @@ async function fetchLibraryRow(
 
 /** `/library/[id]`'s "Ostatnio dodane" row — the home feed's own
  * `list_recently_added` logic, scoped to this library (Runda 10). */
-export function fetchLibraryRecent(token: string, libraryId: string, signal?: AbortSignal): Promise<LibraryRowItems> {
+export function fetchLibraryRecent(
+	token: string,
+	libraryId: string,
+	signal?: AbortSignal
+): Promise<LibraryRowItems> {
 	return fetchLibraryRow(token, libraryId, 'recent', signal);
 }
 
@@ -269,7 +281,11 @@ export function fetchLibraryRecommended(
 
 /** `/library/[id]`'s "Popularne teraz" row — the home feed's own
  * `list_popular` logic, scoped to this library (Runda 10). */
-export function fetchLibraryPopular(token: string, libraryId: string, signal?: AbortSignal): Promise<LibraryRowItems> {
+export function fetchLibraryPopular(
+	token: string,
+	libraryId: string,
+	signal?: AbortSignal
+): Promise<LibraryRowItems> {
 	return fetchLibraryRow(token, libraryId, 'popular', signal);
 }
 
@@ -312,7 +328,10 @@ export async function fetchCollection(token: string, collectionId: string): Prom
 
 /** The collection a film belongs to (the detail page's "from the
  * collection" row); `null` when it belongs to none (204). */
-export async function fetchItemCollection(token: string, itemId: string): Promise<Collection | null> {
+export async function fetchItemCollection(
+	token: string,
+	itemId: string
+): Promise<Collection | null> {
 	const url = `/api/media/${encodeURIComponent(itemId)}/collection`;
 	const response = await fetch(url, { headers: buildAuthHeader(token) });
 	if (response.status === 204) return null;
@@ -379,10 +398,9 @@ export async function fetchSeriesSeasons(token: string, itemId: string): Promise
  * already (see the backend's `token_from_query` doc comment), nothing to
  * percent-encode, but `encodeURIComponent` costs nothing and keeps this
  * correct even if that ever changes. */
-export function imageUrl(path: string, token: string): string {
-	// Chapter thumbnails already carry `?v=` (Faza 9).
-	const separator = path.includes('?') ? '&' : '?';
-	return `${path}${separator}token=${encodeURIComponent(token)}`;
+export function imageUrl(path: string, _token?: string | null): string {
+	// Faza 37: no session token in the address; the browser sends the session cookie (same origin) and the server accepts it for images and media files.
+	return path;
 }
 
 /** Faza 36: what the library's "Shuffle" plays. */
@@ -395,7 +413,11 @@ export class NothingToShuffleError extends Error {
 }
 
 /** A random film, or a random series' episode, of a library (unwatched first by default). */
-export async function fetchRandomPick(token: string, libraryId: string, preferUnwatched = true): Promise<RandomPick> {
+export async function fetchRandomPick(
+	token: string,
+	libraryId: string,
+	preferUnwatched = true
+): Promise<RandomPick> {
 	const url = `/api/libraries/${encodeURIComponent(libraryId)}/random?prefer_unwatched=${preferUnwatched}`;
 	return timedFetch(url, { headers: buildAuthHeader(token) }, async (response) => {
 		if (response.status === 404) {

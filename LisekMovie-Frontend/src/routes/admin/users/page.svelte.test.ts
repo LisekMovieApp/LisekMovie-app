@@ -58,7 +58,7 @@ describe('Admin users', () => {
 		expect(screen.getAllByRole('img', { name: 'Offline' })).toHaveLength(1);
 		expect(screen.getByText('Watching: Rojbers')).toBeTruthy();
 		expect(screen.getByText('Last seen 5 minutes ago')).toBeTruthy();
-		expect(document.querySelector('img[src="/api/users/1/avatar?v=1&token=tok"]')).toBeTruthy();
+		expect(document.querySelector('img[src="/api/users/1/avatar?v=1"]')).toBeTruthy();
 	});
 
 	it('filters by name after a short pause', async () => {

@@ -61,6 +61,8 @@ export const load: LayoutLoad = async ({ fetch, url, data }) => {
 		user = await fetchCurrentUser(fetch, data.token);
 
 		if (!user && url.pathname !== '/login') {
+			// Faza 37: a device code link survives signing in.
+			if (url.pathname === '/link') redirect(307, `/login?next=${encodeURIComponent(url.pathname + url.search)}`);
 			redirect(307, '/login');
 		}
 		if (user?.must_change_password && url.pathname !== '/change-password') {

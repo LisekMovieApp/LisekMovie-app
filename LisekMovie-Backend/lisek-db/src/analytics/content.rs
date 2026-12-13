@@ -149,7 +149,7 @@ pub async fn ranking(
                       sum(d.plays)::int8 AS plays, count(DISTINCT d.user_id) AS users, sum(d.completed)::int8 AS completed, \
                       sum(d.abandoned)::int8 AS abandoned, max(d.last_at) AS last_at \
                FROM ({}) d WHERE d.kind IN {kinds} GROUP BY 1 {having}) x \
-         WHERE x.id IS NOT NULL ORDER BY {order_by}, x.id LIMIT $12",
+         WHERE x.id IS NOT NULL ORDER BY {order_by}, x.id LIMIT $13",
         items_source(f)
     ));
     Ok(bind_filter!(sqlx::query_as::<_, Ranked>(q), f).bind(limit).fetch_all(pool).await?)
@@ -196,7 +196,7 @@ pub async fn genres(pool: &PgPool, f: &Filter, limit: i64) -> Result<Vec<Share>,
              UNION ALL SELECT t.genre FROM music_tracks t WHERE d.kind = 'music' AND t.id = d.subject_id AND t.genre IS NOT NULL \
              UNION ALL SELECT b.genre FROM audiobooks b WHERE d.kind = 'audiobook' AND b.id = d.subject_id AND b.genre IS NOT NULL \
              UNION ALL SELECT b.genre FROM ebooks b WHERE d.kind = 'ebook' AND b.id = d.subject_id AND b.genre IS NOT NULL) g \
-         WHERE g.genre <> '' GROUP BY 1 ORDER BY 2 DESC LIMIT $12",
+         WHERE g.genre <> '' GROUP BY 1 ORDER BY 2 DESC LIMIT $13",
         items_source(f)
     ));
     Ok(bind_filter!(sqlx::query_as::<_, Share>(q), f).bind(limit).fetch_all(pool).await?)
@@ -340,9 +340,9 @@ pub async fn item(pool: &PgPool, f: &Filter, category: Category, id: Uuid) -> Re
     let key_raw = key.replace("d.", "s.");
     let (title, subtitle, image) = if category == Category::Artists {
         (
-            "(SELECT r.name FROM music_artists r WHERE r.id = $12)".to_owned(),
+            "(SELECT r.name FROM music_artists r WHERE r.id = $13)".to_owned(),
             "NULL::text".to_owned(),
-            "(SELECT '/api/music/albums/' || a.id || '/cover' FROM music_albums a WHERE a.artist_id = $12 ORDER BY a.year DESC NULLS LAST LIMIT 1)".to_owned(),
+            "(SELECT '/api/music/albums/' || a.id || '/cover' FROM music_albums a WHERE a.artist_id = $13 ORDER BY a.year DESC NULLS LAST LIMIT 1)".to_owned(),
         )
     } else {
         let kind = match category {
@@ -352,17 +352,17 @@ pub async fn item(pool: &PgPool, f: &Filter, category: Category, id: Uuid) -> Re
             Category::Tracks | Category::Albums => "'music'",
             Category::Audiobooks => "'audiobook'",
             Category::Ebooks => "'ebook'",
-            Category::Channels => "(SELECT CASE WHEN EXISTS (SELECT 1 FROM tv_channels c WHERE c.id = $12) THEN 'tv' ELSE 'iptv' END)",
+            Category::Channels => "(SELECT CASE WHEN EXISTS (SELECT 1 FROM tv_channels c WHERE c.id = $13) THEN 'tv' ELSE 'iptv' END)",
             Category::Artists => unreachable!(),
         };
-        (title_sql(kind, "$12", group), subtitle_sql(kind, "$12", group), image_sql(kind, "$12", group))
+        (title_sql(kind, "$13", group), subtitle_sql(kind, "$13", group), image_sql(kind, "$13", group))
     };
     let head: (Option<String>, Option<String>, Option<String>) = bind_filter!(
         sqlx::query_as(sql(format!(
             "SELECT {title}, {subtitle}, {image} WHERE $1::timestamptz IS NOT NULL AND $2::timestamptz IS NOT NULL \
                AND cardinality($3::uuid[]) >= 0 AND cardinality($4::uuid[]) >= 0 AND $5::bool IS NOT NULL \
                AND cardinality($6::text[]) >= 0 AND cardinality($7::text[]) >= 0 AND cardinality($8::text[]) >= 0 \
-               AND cardinality($9::text[]) >= 0 AND cardinality($10::text[]) >= 0 AND $11::text IS NOT NULL"
+               AND cardinality($9::text[]) >= 0 AND cardinality($10::text[]) >= 0 AND $11::text IS NOT NULL AND cardinality($12::text[]) >= 0"
         ))),
         f
     )
@@ -371,7 +371,7 @@ pub async fn item(pool: &PgPool, f: &Filter, category: Category, id: Uuid) -> Re
     .await?
     .unwrap_or((None, None, None));
     let raw = format!(
-        "FROM stat_sessions s WHERE {} AND s.kind IN {kinds} AND {key_raw} = $12",
+        "FROM stat_sessions s WHERE {} AND s.kind IN {kinds} AND {key_raw} = $13",
         super::where_raw()
     );
     let days: Vec<ItemDay> = bind_filter!(
@@ -395,7 +395,7 @@ pub async fn item(pool: &PgPool, f: &Filter, category: Category, id: Uuid) -> Re
     .bind(id)
     .fetch_all(pool)
     .await?;
-    let sessions = session_rows(pool, f, &format!("s.kind IN {kinds} AND {key_raw} = $12"), Some(id), 50).await?;
+    let sessions = session_rows(pool, f, &format!("s.kind IN {kinds} AND {key_raw} = $13"), Some(id), 50).await?;
     let buckets: Vec<(i32, i64)> = bind_filter!(
         sqlx::query_as(sql(format!(
             "SELECT LEAST(9, GREATEST(0, floor(s.position_seconds / s.duration_seconds * 10)))::int, count(*) \
@@ -417,7 +417,7 @@ pub async fn item(pool: &PgPool, f: &Filter, category: Category, id: Uuid) -> Re
 }
 
 /// Sessions of the filter (newest first), narrowed by `extra` (SQL over
-/// `s`, may use `$12` = `param`).
+/// `s`, may use `$13` = `param`).
 pub async fn session_rows(
     pool: &PgPool,
     f: &Filter,
@@ -431,8 +431,8 @@ pub async fn session_rows(
                 CASE WHEN s.completed THEN 'completed' WHEN {} THEN 'abandoned' ELSE 'watching' END AS outcome, \
                 s.platform, s.device_type, s.browser, s.play_method \
          FROM stat_sessions s JOIN users u ON u.id = s.user_id \
-         WHERE {} AND {extra} AND ($12::uuid IS NOT NULL OR $12::uuid IS NULL) \
-         ORDER BY s.started_at DESC, s.id LIMIT $13",
+         WHERE {} AND {extra} AND ($13::uuid IS NOT NULL OR $13::uuid IS NULL) \
+         ORDER BY s.started_at DESC, s.id LIMIT $14",
         title_sql("s.kind", "s.subject_id", false),
         subtitle_sql("s.kind", "s.subject_id", false),
         super::ABANDONED_RAW,

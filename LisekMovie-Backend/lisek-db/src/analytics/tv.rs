@@ -16,7 +16,8 @@ fn where_minutes() -> &'static str {
           OR (w.kind = 'iptv' AND (SELECT c.library_id FROM live_channels c WHERE c.id = w.channel_id) = ANY($4))) \
      AND (cardinality($6::text[]) = 0 OR w.kind = ANY($6)) \
      AND cardinality($7::text[]) >= 0 AND cardinality($8::text[]) >= 0 \
-     AND cardinality($9::text[]) >= 0 AND cardinality($10::text[]) >= 0"
+     AND cardinality($9::text[]) >= 0 AND cardinality($10::text[]) >= 0 \
+     AND (cardinality($12::text[]) = 0 OR (SELECT a.app FROM activity_sessions a WHERE a.id = w.session_id) = ANY($12))"
 }
 
 const CHANNEL_NAME: &str = "COALESCE((SELECT c.name FROM tv_channels c WHERE c.id = w.channel_id), \
@@ -93,7 +94,7 @@ pub async fn summary(pool: &PgPool, f: &Filter, limit: i64) -> Result<TvSummary,
                         (SELECT max(n) FROM (SELECT count(*) AS n FROM tv_watch_minutes v WHERE v.channel_id = w.channel_id \
                             AND v.minute >= $1 AND v.minute < $2 GROUP BY v.minute) m) AS peak_viewers \
                  FROM tv_watch_minutes w WHERE {w} GROUP BY w.channel_id) x \
-             ORDER BY x.minutes DESC LIMIT $12",
+             ORDER BY x.minutes DESC LIMIT $13",
             name = CHANNEL_NAME.replace("w.channel_id", "x.channel_id")
         ))),
         f
@@ -105,7 +106,7 @@ pub async fn summary(pool: &PgPool, f: &Filter, limit: i64) -> Result<TvSummary,
         sqlx::query_as(sql(format!(
             "SELECT w.programme, w.channel_id, {CHANNEL_NAME} AS channel, count(*) AS minutes, count(DISTINCT w.user_id) AS viewers \
              FROM tv_watch_minutes w WHERE {w} AND NOT w.is_break AND w.programme IS NOT NULL \
-             GROUP BY w.programme, w.channel_id ORDER BY 4 DESC LIMIT $12"
+             GROUP BY w.programme, w.channel_id ORDER BY 4 DESC LIMIT $13"
         ))),
         f
     )
@@ -153,7 +154,7 @@ pub async fn summary(pool: &PgPool, f: &Filter, limit: i64) -> Result<TvSummary,
 pub async fn viewers_over_time(pool: &PgPool, f: &Filter, g: Granularity, channels: i64) -> Result<Vec<super::overview::Point>, DbError> {
     let w = where_minutes();
     let q = sql(format!(
-        "WITH top AS (SELECT w.channel_id FROM tv_watch_minutes w WHERE {w} GROUP BY 1 ORDER BY count(*) DESC LIMIT $12), \
+        "WITH top AS (SELECT w.channel_id FROM tv_watch_minutes w WHERE {w} GROUP BY 1 ORDER BY count(*) DESC LIMIT $13), \
               raw AS (SELECT w.channel_id, w.minute, w.user_id FROM tv_watch_minutes w WHERE {w} AND w.channel_id IN (SELECT channel_id FROM top)), \
               per AS (SELECT r.channel_id, r.minute, count(*) AS n FROM raw r GROUP BY 1, 2), \
               agg AS (SELECT date_trunc('{g}', p.minute AT TIME ZONE $11::text) AS bucket, p.channel_id, sum(p.n) AS mins, max(p.n) AS peak \

@@ -27,7 +27,7 @@ pub async fn end_session(pool:&PgPool,id:Uuid)->Result<(),DbError>{
     sqlx::query("UPDATE playback_sessions SET ended_at=now() WHERE id=$1").bind(id).execute(pool).await?;Ok(())
 }
 pub async fn session_alive(pool:&PgPool,id:Uuid)->Result<bool,DbError>{
-    let (alive,):(bool,)=sqlx::query_as("SELECT EXISTS(SELECT 1 FROM playback_sessions p JOIN sessions s ON s.token_hash=p.auth_token_hash WHERE p.id=$1 AND p.ended_at IS NULL AND p.expires_at>now() AND s.expires_at>now())").bind(id).fetch_one(pool).await?;
+    let (alive,):(bool,)=sqlx::query_as("SELECT EXISTS(SELECT 1 FROM playback_sessions p JOIN sessions s ON (s.id=p.session_ref OR (p.session_ref IS NULL AND s.token_hash=p.auth_token_hash)) WHERE p.id=$1 AND p.ended_at IS NULL AND p.expires_at>now() AND COALESCE(s.refresh_expires_at,s.expires_at)>now())").bind(id).fetch_one(pool).await?;
     Ok(alive)
 }
 use crate::{DbError, PgPool};
@@ -80,7 +80,7 @@ pub struct SessionClient<'a> {
 }
 
 pub async fn start(pool: &PgPool, user_id: Uuid, item_id: Uuid, auth_hash: &str, ticket_hash: &str, client: &SessionClient<'_>) -> Result<Uuid, DbError> {
-    let (id,): (Uuid,) = sqlx::query_as("INSERT INTO playback_sessions (user_id,item_id,auth_token_hash,ticket_hash,client_name,device_name,device_id,user_agent,platform,device_type,browser,duration_seconds) SELECT $1,$2,$3,$4,client,device,device_id,$5,COALESCE(NULLIF($6,''),'unknown'),COALESCE(NULLIF($7,''),'unknown'),$8,COALESCE((SELECT duration_seconds FROM media_items WHERE id=$2),0) FROM sessions WHERE token_hash=$3 AND user_id=$1 AND expires_at>now() RETURNING id")
+    let (id,): (Uuid,) = sqlx::query_as("INSERT INTO playback_sessions (user_id,item_id,auth_token_hash,ticket_hash,client_name,device_name,device_id,user_agent,platform,device_type,browser,duration_seconds,session_ref,device_ref,app,app_version) SELECT $1,$2,$3,$4,s.client,s.device,s.device_id,$5,COALESCE(NULLIF($6,''),'unknown'),COALESCE(NULLIF($7,''),'unknown'),$8,COALESCE((SELECT duration_seconds FROM media_items WHERE id=$2),0),s.id,s.device_ref,COALESCE(d.app,'unknown'),COALESCE(d.app_version,s.app_version) FROM sessions s LEFT JOIN devices d ON d.id=s.device_ref WHERE s.token_hash=$3 AND s.user_id=$1 AND s.expires_at>now() RETURNING id")
         .bind(user_id).bind(item_id).bind(auth_hash).bind(ticket_hash)
         .bind(client.user_agent).bind(client.platform).bind(client.device_type).bind(client.browser)
         .fetch_one(pool).await?;
@@ -88,7 +88,7 @@ pub async fn start(pool: &PgPool, user_id: Uuid, item_id: Uuid, auth_hash: &str,
 }
 
 pub async fn ticket_source(pool: &PgPool, id: Uuid, ticket_hash: &str) -> Result<Option<Source>, DbError> {
-    Ok(sqlx::query_as("SELECT m.id,m.title,m.file_path,l.root_paths FROM playback_sessions p JOIN sessions s ON s.token_hash=p.auth_token_hash AND s.user_id=p.user_id JOIN media_items m ON m.id=p.item_id JOIN libraries l ON l.id=m.library_id WHERE p.id=$1 AND p.ticket_hash=$2 AND p.expires_at>now() AND p.ended_at IS NULL AND s.expires_at>now()")
+    Ok(sqlx::query_as("SELECT m.id,m.title,m.file_path,l.root_paths FROM playback_sessions p JOIN sessions s ON (s.id=p.session_ref OR (p.session_ref IS NULL AND s.token_hash=p.auth_token_hash)) AND s.user_id=p.user_id JOIN media_items m ON m.id=p.item_id JOIN libraries l ON l.id=m.library_id WHERE p.id=$1 AND p.ticket_hash=$2 AND p.expires_at>now() AND p.ended_at IS NULL AND COALESCE(s.refresh_expires_at,s.expires_at)>now()")
         .bind(id).bind(ticket_hash).fetch_optional(pool).await?)
 }
 

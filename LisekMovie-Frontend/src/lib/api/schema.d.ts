@@ -37,6 +37,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/analytics/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Faza 37: applications and devices. */
+        get: operations["apps_section"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/analytics/content": {
         parameters: {
             query?: never;
@@ -360,6 +377,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/clients/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_settings"];
+        put: operations["put_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/concerts/items/{item_id}": {
         parameters: {
             query?: never;
@@ -375,6 +408,40 @@ export interface paths {
         put: operations["edit"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/devices/{device_id}/blocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Blocks a device (its sessions end and it cannot sign in) or unblocks it. */
+        put: operations["admin_block_device"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/devices/{device_id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Ends every session of a device. */
+        delete: operations["admin_sign_out_device"];
         options?: never;
         head?: never;
         patch?: never;
@@ -742,6 +809,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/logins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The sign-in log with filters; `format=csv` downloads it. */
+        get: operations["admin_logins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/logs": {
         parameters: {
             query?: never;
@@ -1100,6 +1184,23 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Ends one session of any account. */
+        delete: operations["admin_sign_out_session"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2018,6 +2119,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/users/{user_id}/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An account's devices, sessions and latest sign-ins. */
+        get: operations["admin_user_devices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{user_id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Ends every session of an account. */
+        delete: operations["admin_sign_out_user"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/webhooks": {
         parameters: {
             query?: never;
@@ -2263,6 +2398,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/device/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approves (or declines) a code for the signed-in account. */
+        post: operations["approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/device/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The waiting device behind a code, for the "is this you?" screen. */
+        get: operations["lookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/device/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Starts a sign-in with a code. */
+        post: operations["start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/device/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Polls a code. 400 with `authorization_pending` / `slow_down` /
+         *     `access_denied` / `expired_token` until it is approved; then the session.
+         */
+        post: operations["token"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The account's devices and their sessions. */
+        get: operations["my_devices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/devices/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["rename_device"];
+        post?: never;
+        /** Signs a device of the account out (every session on it). */
+        delete: operations["sign_out_device"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -2275,7 +2515,9 @@ export interface paths {
         /**
          * Failed attempts are limited per client address and per username (see
          *     `rate_limit`); a blocked client gets 429 with `Retry-After` before any
-         *     password hashing happens.
+         *     password hashing happens. Faza 37: every attempt is logged, repeated
+         *     failures lock the name or address for a while and slow the answer down,
+         *     and the device is recorded.
          */
         post: operations["login"];
         delete?: never;
@@ -2320,6 +2562,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/media-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A short-lived token for resources a browser or player fetches without
+         *     headers (`<img>`, `<audio>`), so the session token stays out of URLs,
+         *     proxy logs and history.
+         */
+        post: operations["media_token"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/password": {
         parameters: {
             query?: never;
@@ -2335,6 +2598,82 @@ export interface paths {
          *     per account (`rate_limit::MAX_PASSWORD_CHANGE_FAILURES` per window).
          */
         post: operations["change"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Faza 37: trades a refresh token for a new access token and a new refresh
+         *     token (the old one is spent). Presenting a spent token again signs the
+         *     session out everywhere it was copied to.
+         */
+        post: operations["refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sessions/revoke-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** "Wyloguj wszystkie inne": every session except this one. */
+        post: operations["sign_out_others"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Ends one session of the account. */
+        delete: operations["sign_out_session"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client/hello": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public handshake for apps: is this a LisekMovie server, what can it do,
+         *     and is the calling app's version supported. No session needed; nothing
+         *     private in it.
+         */
+        get: operations["hello"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4026,6 +4365,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The same handshake under the path the desktop app asks first
+         *     (`proposals/SERVER_TODO.md` P1-1).
+         */
+        get: operations["system_info"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/telemetry/playback-progress": {
         parameters: {
             query?: never;
@@ -4340,6 +4699,11 @@ export interface components {
             /** Format: int64 */
             viewers: number;
         };
+        AdminDevicesResponse: {
+            devices: components["schemas"]["DeviceEntry"][];
+            /** @description The latest sign-ins of the account (successful and failed). */
+            logins: components["schemas"]["LoginEntry"][];
+        };
         /**
          * @description A channel as the administrator edits it (Faza 26): what the provider
          *     says and what the administrator overrode.
@@ -4377,6 +4741,17 @@ export interface components {
              *     every minute) or playback in progress.
              */
             online: boolean;
+        };
+        AdoptionPoint: {
+            app: string;
+            /** Format: date-time */
+            bucket: string;
+            /**
+             * Format: int64
+             * @description Devices that played something with this version in the bucket.
+             */
+            devices: number;
+            version: string;
         };
         AlbumDetail: {
             album: components["schemas"]["AlbumRow"];
@@ -4442,10 +4817,60 @@ export interface components {
             scopes?: string[] | null;
         };
         /**
+         * @description The application family, the dimension of the statistics.
+         * @enum {string}
+         */
+        App: "web" | "android" | "androidtv" | "desktop" | "ios" | "api" | "unknown";
+        AppMethod: {
+            app: string;
+            /** @description `direct_play`, `remux`, `transcode`. */
+            method: string;
+            /** Format: double */
+            seconds: number;
+            /** Format: int64 */
+            sessions: number;
+        };
+        AppReason: {
+            app: string;
+            reason: string;
+            /** Format: int64 */
+            sessions: number;
+        };
+        AppVersion: {
+            app: string;
+            /** Format: int64 */
+            devices: number;
+            /** Format: date-time */
+            last_seen: string;
+            /** Format: int64 */
+            users: number;
+            version: string;
+        };
+        /**
          * @description Faza 33: which programmes a filler rule is for.
          * @enum {string}
          */
         AppliesTo: "all" | "movie" | "episode" | "concert";
+        AppsResponse: {
+            /** @description Versions over time (adoption of new releases). */
+            adoption: components["schemas"]["AdoptionPoint"][];
+            /** @description Time, sessions and people per application. */
+            apps: components["schemas"]["Breakdown"][];
+            architectures: components["schemas"]["Breakdown"][];
+            /** @description Direct play vs remux vs transcoding per application. */
+            methods: components["schemas"]["AppMethod"][];
+            previous: components["schemas"]["Breakdown"][];
+            range: components["schemas"]["Range"];
+            reasons: components["schemas"]["AppReason"][];
+            /** @description Activity per application over time. */
+            series: components["schemas"]["Point"][];
+            systems: components["schemas"]["Breakdown"][];
+            /**
+             * @description Versions in use (devices seen in the range), with the verdict of
+             *     the administrator's policy (`ok`, `update_recommended`, `update_required`).
+             */
+            versions: components["schemas"]["VersionRow"][];
+        };
         ArtistCount: {
             /** Format: int64 */
             count: number;
@@ -4606,6 +5031,9 @@ export interface components {
             devices: components["schemas"]["DeviceLoad"][];
             /** @description The `hardware_acceleration` setting: `none`, `nvenc`, `qsv`, `vaapi` or `pool`. */
             mode: string;
+        };
+        BlockRequest: {
+            blocked: boolean;
         };
         BookDetail: {
             book: components["schemas"]["AudiobookRow"];
@@ -4863,6 +5291,41 @@ export interface components {
             stack?: string | null;
             /** @description The page the error happened on. */
             url?: string | null;
+        };
+        ClientSettings: {
+            /** @description `{"android": {"min": "…", "recommended": "…", "url": "…", "message": "…"}}`. */
+            client_versions: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+            discovery_enabled: boolean;
+            /** Format: int32 */
+            login_retention_days: number;
+            notify_new_device: boolean;
+            /** Format: uuid */
+            server_id: string;
+            server_name: string;
+            stats_hide_devices: boolean;
+            store_full_ip: boolean;
+        };
+        ClientSettingsRequest: {
+            /**
+             * @description `{"android": {"min": "0.3.0", "recommended": "0.5.0", "url": "https://…", "message": "…"}}`
+             *     for `android`, `androidtv`, `desktop`, `ios`, `web`.
+             */
+            client_versions: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+            discovery_enabled: boolean;
+            /** Format: int32 */
+            login_retention_days: number;
+            notify_new_device: boolean;
+            server_name: string;
+            stats_hide_devices: boolean;
+            store_full_ip: boolean;
         };
         /** @description One collection with its films in release order. */
         CollectionResponse: {
@@ -5137,6 +5600,84 @@ export interface components {
             video_copied: boolean;
             /** Format: int32 */
             width: number;
+        };
+        DeviceCodeApproveRequest: {
+            /** @description `false` declines (the device gets `access_denied`). */
+            approve: boolean;
+            code: string;
+        };
+        DeviceCodeInfo: {
+            app: string;
+            app_version?: string | null;
+            client: string;
+            /** Format: date-time */
+            created_at: string;
+            device_name?: string | null;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            id: string;
+            ip?: string | null;
+            platform: string;
+            status: string;
+            user_code: string;
+        };
+        DeviceCodeStartRequest: {
+            arch?: string | null;
+            /** @description Like the login body; the `X-Lisek-*` headers win. */
+            client?: string | null;
+            client_version?: string | null;
+            device?: string | null;
+            device_id?: string | null;
+            os_version?: string | null;
+            platform?: string | null;
+        };
+        DeviceCodeStartResponse: {
+            /** @description Secret of the device; send it when polling. Never show it. */
+            device_code: string;
+            /** Format: int64 */
+            expires_in: number;
+            /**
+             * Format: int32
+             * @description Seconds between polls.
+             */
+            interval: number;
+            /** @description What the person types: `ABCD-EFGH`. */
+            user_code: string;
+            /** @description The page where it is typed (absolute when the request said its host). */
+            verification_uri: string;
+            /** @description The same with the code filled in: put this in the QR code. */
+            verification_uri_complete: string;
+        };
+        DeviceCodeTokenRequest: {
+            device_code: string;
+            /** @description Refresh tokens (default: yes — the device cannot type a password). */
+            refresh?: boolean | null;
+        };
+        DeviceEntry: {
+            app: string;
+            app_version?: string | null;
+            arch?: string | null;
+            blocked: boolean;
+            browser?: string | null;
+            client: string;
+            /** Format: date-time */
+            first_seen_at: string;
+            guessed: boolean;
+            /** Format: uuid */
+            id: string;
+            last_ip?: string | null;
+            last_ip_local?: boolean | null;
+            /** Format: date-time */
+            last_seen_at: string;
+            /** @description The owner's name for it; empty: `reported_name`. */
+            name: string;
+            os_version?: string | null;
+            platform: string;
+            reported_name?: string | null;
+            sessions: components["schemas"]["SessionEntry"][];
+            /** Format: uuid */
+            user_id: string;
         };
         /** @description One device's verdict, for the admin panel. */
         DeviceHealth: {
@@ -5895,6 +6436,56 @@ export interface components {
             /** Format: int32 */
             weekday: number;
         };
+        HelloAuth: {
+            /** Format: int64 */
+            access_ttl_seconds: number;
+            /** Format: int64 */
+            device_code_ttl_seconds: number;
+            /** @description Where a person approves a device code (`{server}/link?code=…`). */
+            link_path: string;
+            /** Format: int64 */
+            media_token_ttl_seconds: number;
+            /** Format: int64 */
+            refresh_ttl_seconds: number;
+        };
+        HelloClient: components["schemas"]["VersionVerdict"] & {
+            /** @description How the server sees the caller. */
+            app: components["schemas"]["App"];
+            platform: string;
+            version?: string | null;
+        };
+        HelloResponse: {
+            /** Format: int32 */
+            api_version: number;
+            auth: components["schemas"]["HelloAuth"];
+            /** @description The caller's version against the administrator's policy. */
+            client: components["schemas"]["HelloClient"];
+            /** @description The policy per application: `{"android": {"min", "recommended", "url"}}`. */
+            clients: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+            /** @description The local network announcement (`_lisek._tcp`) is on. */
+            discovery: boolean;
+            features: string[];
+            /** @description The request arrived over HTTPS (directly or through a proxy that said so). */
+            https: boolean;
+            library_types: string[];
+            /** Format: int32 */
+            min_api_version: number;
+            /** @description Always `lisek-server`: "this is a LisekMovie server". */
+            product: string;
+            /**
+             * Format: uuid
+             * @description Stable id of this installation (the same server under two addresses).
+             */
+            server_id?: string | null;
+            server_name: string;
+            /** @description The First-Run Wizard has not been finished. */
+            setup_required: boolean;
+            version: string;
+        };
         HistoryEntry: {
             /** Format: date-time */
             created_at: string;
@@ -6215,10 +6806,14 @@ export interface components {
         LiveRow: {
             /** Format: double */
             active_seconds: number;
+            /** @description Faza 37: the application and the device. */
+            app: string;
+            app_version?: string | null;
             /** Format: int64 */
             avatar_version?: number | null;
             browser?: string | null;
             client?: string | null;
+            device_name?: string | null;
             device_type: string;
             /** Format: double */
             duration_seconds: number;
@@ -6295,21 +6890,94 @@ export interface components {
             /** Format: int64 */
             retention_days: number;
         };
-        LoginRequest: {
+        LoginDay: {
+            /** Format: date */
+            day: string;
+            /** Format: int64 */
+            failed: number;
             /**
-             * @description Free-text identity for the `sessions` table (a future "your active
-             *     sessions" screen), never validated against anything — absent fields
-             *     just fall back to "unknown".
+             * Format: int64
+             * @description Distinct addresses with a failure that day.
+             */
+            failing_addresses: number;
+            /** Format: int64 */
+            succeeded: number;
+        };
+        LoginEntry: {
+            app: string;
+            app_version?: string | null;
+            /** Format: date-time */
+            at: string;
+            client: string;
+            /** Format: uuid */
+            device_id?: string | null;
+            device_name?: string | null;
+            /** Format: int64 */
+            id: number;
+            ip?: string | null;
+            ip_local?: boolean | null;
+            known_user: boolean;
+            method: string;
+            platform: string;
+            reason?: string | null;
+            success: boolean;
+            /** Format: uuid */
+            user_id?: string | null;
+            /** @description The account's current name, else the name that was typed. */
+            username: string;
+        };
+        LoginRequest: {
+            /** @description `x86`, `x64`, `arm`, `arm64`. */
+            arch?: string | null;
+            /**
+             * @description Who is signing in (Faza 3: free text; Faza 37: also read from the
+             *     `X-Lisek-*` headers, which win). Absent fields are "unknown".
              */
             client?: string | null;
+            client_version?: string | null;
+            /** @description The device's name ("Salon - Shield TV"). */
             device?: string | null;
+            /** @description A random id the app generated once for this installation. */
             device_id?: string | null;
+            os_version?: string | null;
             password: string;
+            /** @description `android`, `androidtv`, `windows`, `linux`, `macos`, `ios`, `web`. */
+            platform?: string | null;
+            /**
+             * @description Faza 37: `true` asks for a 1-hour access token and a refresh token
+             *     (see `/api/auth/refresh`). Absent: the 30-day token of old clients.
+             */
+            refresh?: boolean;
             username: string;
         };
         LoginResponse: {
+            /** Format: uuid */
+            device_id?: string | null;
+            /**
+             * Format: int64
+             * @description Seconds until `token` expires.
+             */
+            expires_in?: number | null;
+            /**
+             * Format: int64
+             * @description Seconds until `refresh_token` expires unused.
+             */
+            refresh_expires_in?: number | null;
+            /**
+             * @description Faza 37, only when asked for (`refresh: true`): one-time token for
+             *     `/api/auth/refresh`. Store it like a password.
+             */
+            refresh_token?: string | null;
+            /** Format: uuid */
+            session_id?: string | null;
+            /** @description The access token: `Authorization: LisekMovie Token="…"`. */
             token: string;
             user: components["schemas"]["User"];
+        };
+        LoginsResponse: {
+            /** @description Per local day: successes, failures, failing addresses. */
+            days: components["schemas"]["LoginDay"][];
+            logins: components["schemas"]["LoginEntry"][];
         };
         LogoutResponse: {
             ok: boolean;
@@ -6455,6 +7123,15 @@ export interface components {
             /** Format: int32 */
             year?: number | null;
         };
+        MediaTokenResponse: {
+            /** Format: int64 */
+            expires_in: number;
+            /**
+             * @description Put in `?token=` of images, audio and book files instead of the
+             *     session token. Read-only, ends with the session.
+             */
+            media_token: string;
+        };
         Member: {
             /** Format: uuid */
             user_id: string;
@@ -6504,6 +7181,16 @@ export interface components {
             can_download: boolean;
             /** @description Parental controls limit what this account sees. */
             restricted: boolean;
+        };
+        MyDevicesResponse: {
+            /**
+             * Format: uuid
+             * @description The device and session of this request.
+             */
+            current_device?: string | null;
+            /** Format: uuid */
+            current_session?: string | null;
+            devices: components["schemas"]["DeviceEntry"][];
         };
         NamedLink: {
             name: string;
@@ -7232,6 +7919,13 @@ export interface components {
             /** @description Items a plugin answered for. */
             matched: number;
         };
+        RefreshRequest: {
+            refresh_token: string;
+        };
+        RenameRequest: {
+            /** @description Up to 64 characters; empty: back to the name the app reported. */
+            name: string;
+        };
         ResetPassword: {
             password?: string | null;
         };
@@ -7548,6 +8242,22 @@ export interface components {
              */
             transcodes: number;
         };
+        SessionEntry: {
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When the session ends without use (refresh sessions: moved by each refresh).
+             */
+            expires_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            last_seen_at: string;
+            login_method: string;
+            /** @description Uses refresh tokens (else an older 30-day token). */
+            refreshing: boolean;
+        };
         /** @description One playback session as the admin quality view shows it. */
         SessionQuality: {
             /** @description Reported within the last two minutes and not ended. */
@@ -7652,6 +8362,13 @@ export interface components {
             seconds: number;
             /** Format: int64 */
             titles: number;
+        };
+        SignedOut: {
+            /**
+             * Format: int64
+             * @description Sessions ended.
+             */
+            sessions: number;
         };
         /** @description One slice of a breakdown (platform, device type, content type). */
         Slice: {
@@ -8476,6 +9193,19 @@ export interface components {
             encode: string[];
             render_node: string;
         };
+        VersionRow: components["schemas"]["AppVersion"] & {
+            status: string;
+        };
+        /** @description How a client's version compares with the administrator's policy. */
+        VersionVerdict: {
+            /** @description A message for the user (Polish), when an update is recommended or required. */
+            message?: string | null;
+            min_version?: string | null;
+            recommended_version?: string | null;
+            /** @description `ok`, `update_recommended`, `update_required` or `unknown`. */
+            status: string;
+            update_url?: string | null;
+        };
         /** @description Average source bitrate (kb/s) and stalls of the video sessions. */
         VideoQuality: {
             /** Format: double */
@@ -8621,6 +9351,67 @@ export interface operations {
             };
         };
     };
+    apps_section: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`. */
+                range: string | null;
+                /** @description First day (local, inclusive), `YYYY-MM-DD`. */
+                from: string | null;
+                /** @description Last day (local, inclusive). */
+                to: string | null;
+                /** @description Account ids, comma-separated. */
+                users: string | null;
+                /** @description Library ids and `tv` (own channels), comma-separated. */
+                sources: string | null;
+                /** @description movie, episode, concert, music, audiobook, ebook, tv, iptv. */
+                kinds: string | null;
+                platforms: string | null;
+                devices: string | null;
+                browsers: string | null;
+                /** @description direct_play, remux, transcode. */
+                methods: string | null;
+                /** @description Faza 37: web, android, androidtv, desktop, ios, api, unknown. */
+                apps: string | null;
+                /** @description hour, day, week, month (default: from the range). */
+                granularity: string | null;
+                /** @description Rows per ranking, 1–100 (default 10). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppsResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     content_section: {
         parameters: {
             query?: never;
@@ -8643,6 +9434,8 @@ export interface operations {
                 browsers: string | null;
                 /** @description direct_play, remux, transcode. */
                 methods: string | null;
+                /** @description Faza 37: web, android, androidtv, desktop, ios, api, unknown. */
+                apps: string | null;
                 /** @description hour, day, week, month (default: from the range). */
                 granularity: string | null;
                 /** @description Rows per ranking, 1–100 (default 10). */
@@ -8702,6 +9495,8 @@ export interface operations {
                 browsers: string | null;
                 /** @description direct_play, remux, transcode. */
                 methods: string | null;
+                /** @description Faza 37: web, android, androidtv, desktop, ios, api, unknown. */
+                apps: string | null;
                 /** @description hour, day, week, month (default: from the range). */
                 granularity: string | null;
                 /** @description Rows per ranking, 1–100 (default 10). */
@@ -8761,6 +9556,8 @@ export interface operations {
                 browsers: string | null;
                 /** @description direct_play, remux, transcode. */
                 methods: string | null;
+                /** @description Faza 37: web, android, androidtv, desktop, ios, api, unknown. */
+                apps: string | null;
                 /** @description hour, day, week, month (default: from the range). */
                 granularity: string | null;
                 /** @description Rows per ranking, 1–100 (default 10). */
@@ -8824,6 +9621,8 @@ export interface operations {
                 browsers: string | null;
                 /** @description direct_play, remux, transcode. */
                 methods: string | null;
+                /** @description Faza 37: web, android, androidtv, desktop, ios, api, unknown. */
+                apps: string | null;
                 /** @description hour, day, week, month (default: from the range). */
                 granularity: string | null;
                 /** @description Rows per ranking, 1–100 (default 10). */
@@ -8886,6 +9685,8 @@ export interface operations {
                 browsers: string | null;
                 /** @description direct_play, remux, transcode. */
                 methods: string | null;
+                /** @description Faza 37: web, android, androidtv, desktop, ios, api, unknown. */
+                apps: string | null;
                 /** @description hour, day, week, month (default: from the range). */
                 granularity: string | null;
                 /** @description Rows per ranking, 1–100 (default 10). */
@@ -9007,6 +9808,8 @@ export interface operations {
                 browsers: string | null;
                 /** @description direct_play, remux, transcode. */
                 methods: string | null;
+                /** @description Faza 37: web, android, androidtv, desktop, ios, api, unknown. */
+                apps: string | null;
                 /** @description hour, day, week, month (default: from the range). */
                 granularity: string | null;
                 /** @description Rows per ranking, 1–100 (default 10). */
@@ -9066,6 +9869,8 @@ export interface operations {
                 browsers: string | null;
                 /** @description direct_play, remux, transcode. */
                 methods: string | null;
+                /** @description Faza 37: web, android, androidtv, desktop, ios, api, unknown. */
+                apps: string | null;
                 /** @description hour, day, week, month (default: from the range). */
                 granularity: string | null;
                 /** @description Rows per ranking, 1–100 (default 10). */
@@ -9125,6 +9930,8 @@ export interface operations {
                 browsers: string | null;
                 /** @description direct_play, remux, transcode. */
                 methods: string | null;
+                /** @description Faza 37: web, android, androidtv, desktop, ios, api, unknown. */
+                apps: string | null;
                 /** @description hour, day, week, month (default: from the range). */
                 granularity: string | null;
                 /** @description Rows per ranking, 1–100 (default 10). */
@@ -9257,6 +10064,8 @@ export interface operations {
                 browsers: string | null;
                 /** @description direct_play, remux, transcode. */
                 methods: string | null;
+                /** @description Faza 37: web, android, androidtv, desktop, ios, api, unknown. */
+                apps: string | null;
                 /** @description hour, day, week, month (default: from the range). */
                 granularity: string | null;
                 /** @description Rows per ranking, 1–100 (default 10). */
@@ -9316,6 +10125,8 @@ export interface operations {
                 browsers: string | null;
                 /** @description direct_play, remux, transcode. */
                 methods: string | null;
+                /** @description Faza 37: web, android, androidtv, desktop, ios, api, unknown. */
+                apps: string | null;
                 /** @description hour, day, week, month (default: from the range). */
                 granularity: string | null;
                 /** @description Rows per ranking, 1–100 (default 10). */
@@ -9376,6 +10187,8 @@ export interface operations {
                 browsers: string | null;
                 /** @description direct_play, remux, transcode. */
                 methods: string | null;
+                /** @description Faza 37: web, android, androidtv, desktop, ios, api, unknown. */
+                apps: string | null;
                 /** @description hour, day, week, month (default: from the range). */
                 granularity: string | null;
                 /** @description Rows per ranking, 1–100 (default 10). */
@@ -9820,6 +10633,54 @@ export interface operations {
             };
         };
     };
+    get_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSettings"];
+                };
+            };
+        };
+    };
+    put_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSettingsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSettings"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     edit: {
         parameters: {
             query?: never;
@@ -9860,6 +10721,62 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_block_device: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockRequest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_sign_out_device: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedOut"];
+                };
             };
             404: {
                 headers: {
@@ -10916,6 +11833,47 @@ export interface operations {
                 content?: never;
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_logins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description RFC 3339. */
+                from: string | null;
+                to: string | null;
+                /** @description Comma-separated account ids. */
+                users: string | null;
+                /** @description Comma-separated `web`, `android`, `androidtv`, `desktop`, `ios`, `api`, `unknown`. */
+                apps: string | null;
+                platforms: string | null;
+                /** @description `success` or `failure`. */
+                result: string | null;
+                limit: number | null;
+                /** @description Rows older than this id (paging). */
+                before: number | null;
+                /** @description `csv` for a file. */
+                format: string | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginsResponse"];
+                };
+            };
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12131,6 +13089,33 @@ export interface operations {
                 content?: never;
             };
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_sign_out_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedOut"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15016,6 +16001,48 @@ export interface operations {
             };
         };
     };
+    admin_user_devices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDevicesResponse"];
+                };
+            };
+        };
+    };
+    admin_sign_out_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedOut"];
+                };
+            };
+        };
+    };
     list: {
         parameters: {
             query?: never;
@@ -15699,6 +16726,234 @@ export interface operations {
             };
         };
     };
+    approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceCodeApproveRequest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_code */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    lookup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description What the person typed (`ABCD-EFGH`, any case, dash optional). */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceCodeInfo"];
+                };
+            };
+            /** @description invalid_code */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceCodeStartRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceCodeStartResponse"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceCodeTokenRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description authorization_pending, slow_down, access_denied, expired_token */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description device_blocked */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    my_devices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDevicesResponse"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rename_device: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameRequest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sign_out_device: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedOut"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -15732,7 +16987,21 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Too many failed attempts; see Retry-After */
+            /** @description device_blocked */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description client_update_required */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description too_many_attempts or account_locked; see Retry-After */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -15845,6 +17114,31 @@ export interface operations {
             };
         };
     };
+    media_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaTokenResponse"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     change: {
         parameters: {
             query?: never;
@@ -15889,6 +17183,114 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    refresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description invalid_refresh_token, refresh_token_reused, session_expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description device_blocked */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sign_out_others: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedOut"];
+                };
+            };
+        };
+    };
+    sign_out_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedOut"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    hello: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelloResponse"];
+                };
             };
         };
     };
@@ -19138,7 +20540,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description WebSocket. First frame: JSON {token:string}. Server sends ready, then library_changed with items; administrators also receive scan_progress with the full scan job. Requires an active login; closes when revoked. */
+            /** @description WebSocket. First frame: JSON {token:string}. Server sends ready, then library_changed with items; administrators also receive scan_progress with the full scan job. Faza 37: new_device (a new device signed in to this account) and signed_out (this session was ended; the socket closes). Requires an active login. */
             101: {
                 headers: {
                     [name: string]: unknown;
@@ -19864,6 +21266,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    system_info: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelloResponse"];
+                };
             };
         };
     };

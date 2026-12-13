@@ -301,7 +301,7 @@ async fn recording_activity_and_tv() {
         playing,
         finished: false,
         ended,
-        client: ClientInfo { platform: "linux".into(), device_type: "desktop".into(), browser: Some("firefox".into()) },
+        client: ClientInfo { platform: "linux".into(), device_type: "desktop".into(), browser: Some("firefox".into()), ..ClientInfo::default() },
     };
     let first = collect::beat(pool, &beat(0.0, true, false)).await.unwrap();
     // 30 s later, still the same session.

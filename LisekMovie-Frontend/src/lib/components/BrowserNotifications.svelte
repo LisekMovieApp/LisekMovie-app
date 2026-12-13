@@ -2,7 +2,8 @@
 	import { safeCall } from '$lib/util/dispose';
 	import { onMount } from 'svelte';
 	import { t } from '$lib/i18n';
-	import { getSessionCookieClientSide } from '$lib/auth';
+	import { clearSessionCookie, getSessionCookieClientSide } from '$lib/auth';
+	import { clientName } from '$lib/devices/labels';
 	import { page } from '$app/state';
 	import icon from '$lib/assets/favicon.svg';
 	import Icon from './Icon.svelte';
@@ -53,10 +54,13 @@
 			}
 		}
 		async function show(item: { item_id: string; title: string }) {
-			if (!active || !enabled || Notification.permission !== 'granted') return;
 			const url = `/media/${encodeURIComponent(item.item_id)}`;
 			const options = { body: item.title, icon, tag: `lisek-item-${item.item_id}`, data: { url } };
-			const title = t('browser_notifications.new_in_your_library');
+			await notify(t('browser_notifications.new_in_your_library'), options);
+		}
+		async function notify(title: string, options: NotificationOptions & { data: { url: string } }) {
+			if (!active || !enabled || Notification.permission !== 'granted') return;
+			const url = options.data.url;
 			try {
 				if (registration) await registration.showNotification(title, options);
 				else {
@@ -87,6 +91,31 @@
 					if (data.type === 'ready') {
 						connected = true;
 						retry = 1000;
+						return;
+					}
+					// Faza 37: this session was ended elsewhere ("Wyloguj to urządzenie").
+					if (data.type === 'signed_out') {
+						active = false;
+						stop();
+						clearSessionCookie();
+						window.location.assign('/login');
+						return;
+					}
+					// Faza 37: a new app or browser signed in to this account.
+					if (
+						data.type === 'new_device' &&
+						typeof data.app === 'string' &&
+						typeof data.platform === 'string'
+					) {
+						const name = typeof data.name === 'string' ? data.name.slice(0, 64) : '';
+						void notify(t('browser_notifications.new_device'), {
+							body: name
+								? `${clientName(data.app, data.platform)} · ${name}`
+								: clientName(data.app, data.platform),
+							icon,
+							tag: 'lisek-new-device',
+							data: { url: '/settings/profile' }
+						});
 						return;
 					}
 					if (data.type !== 'library_changed' || !Array.isArray(data.items)) return;

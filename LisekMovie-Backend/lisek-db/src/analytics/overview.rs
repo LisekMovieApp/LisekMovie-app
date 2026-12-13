@@ -142,14 +142,19 @@ pub struct LiveRow {
     pub position_seconds: f64,
     pub duration_seconds: f64,
     pub active_seconds: f64,
+    /// Faza 37: the application and the device.
+    pub app: String,
+    pub app_version: Option<String>,
+    pub device_name: Option<String>,
 }
 
 pub async fn live(pool: &PgPool) -> Result<Vec<LiveRow>, DbError> {
     let q = sql(format!(
         "SELECT s.id AS session_id, s.user_id, u.username, u.avatar_version, s.kind, s.subject_id, \
                 {} AS title, {} AS subtitle, {} AS image, s.started_at, s.platform, s.device_type, s.browser, s.client, \
-                s.play_method, s.position_seconds, s.duration_seconds, s.active_seconds \
-         FROM stat_sessions s JOIN users u ON u.id = s.user_id \
+                s.play_method, s.position_seconds, s.duration_seconds, s.active_seconds, \
+                s.app, s.app_version, COALESCE(NULLIF(d.name, ''), d.reported_name) AS device_name \
+         FROM stat_sessions s JOIN users u ON u.id = s.user_id LEFT JOIN devices d ON d.id = s.device_ref \
          WHERE s.live AND s.last_heartbeat_at > now() - interval '2 minutes' \
          ORDER BY s.started_at DESC LIMIT 200",
         super::title_sql("s.kind", "s.subject_id", false),

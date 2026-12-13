@@ -119,6 +119,11 @@ pub struct AppState {
     pub tv: crate::tvlive::TvSessions,
     /// Wakes the TV timeline builder after a schedule or filler edit.
     pub tv_wakeup: Notify,
+    /// Faza 37: signs media tokens. Random per start: a restart only ends
+    /// media tokens (15 minutes at most), never sessions.
+    pub media_key: [u8; 32],
+    /// The `_lisek._tcp` announcement while it runs.
+    pub discovery: std::sync::Mutex<Option<crate::discovery::Announcer>>,
 }
 
 impl AppState {
@@ -138,6 +143,12 @@ impl AppState {
             syncplay: crate::syncplay::Rooms::default(),
             tv: crate::tvlive::TvSessions::default(),
             tv_wakeup: Notify::new(),
+            media_key: {
+                let mut key = [0u8; 32];
+                rand_key(&mut key);
+                key
+            },
+            discovery: std::sync::Mutex::new(None),
         }
     }
 
@@ -153,6 +164,25 @@ impl AppState {
 pub enum ServerEvent {
     /// Admin-only: a scan job changed phase or made progress.
     ScanProgress { job: lisek_db::scan_jobs::ScanJob },
+    /// Faza 37: sessions of this account were ended; open sockets re-check
+    /// theirs at once (and tell the app "signed_out").
+    SessionsRevoked { user_id: uuid::Uuid },
+    /// Faza 37: a new device signed in to this account.
+    NewDevice {
+        user_id: uuid::Uuid,
+        app: String,
+        platform: String,
+        name: Option<String>,
+    },
+}
+
+fn rand_key(key: &mut [u8; 32]) {
+    // A session token is 32 random bytes, URL-safe base64; decode one.
+    use base64::Engine as _;
+    let token = lisek_auth::generate_session_token();
+    if let Ok(bytes) = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(token) {
+        key.copy_from_slice(&bytes[..32]);
+    }
 }
 
 impl AppState {

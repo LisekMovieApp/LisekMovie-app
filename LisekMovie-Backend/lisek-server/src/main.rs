@@ -8,6 +8,9 @@
 //! without touching a database; the frontend generates its API types from
 //! that output (`npm run gen:api`).
 
+mod clients;
+mod device_code;
+mod discovery;
 mod admin;
 mod analytics;
 mod api_keys;
@@ -148,6 +151,24 @@ async fn main() {
         }
     });
 
+    // Faza 37: old sign-ins, device codes and ended sessions.
+    tokio::spawn({
+        let state = state.clone();
+        async move {
+            loop {
+                if let Some(pool) = state.pool() {
+                    match lisek_db::devices::purge(&pool).await {
+                        Ok(n) if n > 0 => tracing::info!(deleted = n, "old sign-ins removed"),
+                        Ok(_) => {}
+                        Err(e) => tracing::warn!(error = %e, "removing old sign-ins failed"),
+                    }
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(6 * 3600)).await;
+            }
+        }
+    });
+
+    let discovery_state = state.clone();
     let (router, _) = routes::build(&state);
     let mut app = router.with_state(state);
     if let Some(cors) = cors_layer() {
@@ -163,6 +184,9 @@ async fn main() {
         "LisekMovie backend listening on http://{}",
         listener.local_addr().unwrap()
     );
+    if let Ok(addr) = listener.local_addr() {
+        tokio::spawn(discovery::start(discovery_state, addr.port()));
+    }
 
     axum::serve(listener, app.into_make_service_with_connect_info::<std::net::SocketAddr>()).await.expect("server error");
 }

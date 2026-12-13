@@ -9,6 +9,7 @@
   goes back to the defaults. Saved views and the export live here too.
 -->
 <script lang="ts">
+	import { APPS, appIcon, appLabel } from '$lib/devices/labels';
 	import { t } from '$lib/i18n';
 	import Icon from '$lib/components/Icon.svelte';
 	import MultiPicker, { type PickerOption } from './MultiPicker.svelte';
@@ -112,6 +113,9 @@
 	);
 	const browserOptions = $derived<PickerOption[]>(
 		(options?.browsers ?? []).map((p) => ({ value: p, label: browserLabel(p) }))
+	);
+	const appOptions = $derived<PickerOption[]>(
+		APPS.map((a) => ({ value: a, label: appLabel(a), icon: appIcon(a) }))
 	);
 	const methodOptions = $derived<PickerOption[]>(
 		METHODS.map((m) => ({ value: m, label: methodLabel(m), color: METHOD_COLORS[m] }))
@@ -359,6 +363,15 @@
 			selected={q.kinds}
 			searchable={false}
 			onchange={(kinds) => set({ kinds })}
+		/>
+		<MultiPicker
+			label={t('analytics_apps.pick_apps')}
+			allLabel={t('analytics_apps.all_apps')}
+			icon="smartphone"
+			options={appOptions}
+			selected={q.apps}
+			searchable={false}
+			onchange={(apps) => set({ apps })}
 		/>
 		<MultiPicker
 			label={t('analytics.pick.platforms')}

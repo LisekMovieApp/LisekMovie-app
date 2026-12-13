@@ -99,7 +99,7 @@ describe('UserMenu', () => {
 			avatarUrl: '/api/users/1/avatar?v=2'
 		});
 		const img = avatar().querySelector('img');
-		expect(img?.getAttribute('src')).toBe('/api/users/1/avatar?v=2&token=tok');
+		expect(img?.getAttribute('src')).toBe('/api/users/1/avatar?v=2');
 		unmount();
 		render(UserMenu, { username: 'lemon', isAdmin: false });
 		expect(avatar().querySelector('img')).toBeNull();

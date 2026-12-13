@@ -26,6 +26,7 @@ pub mod access;
 pub mod analytics;
 pub mod api_keys;
 pub mod collections;
+pub mod devices;
 pub mod editor;
 pub mod episodes;
 pub mod games;

@@ -30,7 +30,7 @@ pub async fn ranking(pool: &PgPool, f: &Filter, limit: i64) -> Result<Vec<UserAc
                 sum(h.plays)::int8 AS plays, sum(h.completed)::int8 AS completed, \
                 count(DISTINCT (h.bucket AT TIME ZONE $11::text)::date) AS active_days, max(h.last_at) AS last_active \
          FROM {} JOIN users u ON u.id = h.user_id WHERE true \
-         GROUP BY u.id, u.username, u.avatar_version ORDER BY seconds DESC, u.username LIMIT $12",
+         GROUP BY u.id, u.username, u.avatar_version ORDER BY seconds DESC, u.username LIMIT $13",
         rollup_from(f, false)
     ));
     Ok(bind_filter!(sqlx::query_as::<_, UserActivity>(q), f).bind(limit).fetch_all(pool).await?)

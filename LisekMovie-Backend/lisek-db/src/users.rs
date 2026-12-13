@@ -62,31 +62,46 @@ pub async fn reset_password(pool:&PgPool,actor:&str,id:Uuid,hash:&str)->Result<(
     Ok(())
 }
 /// Prevent a login verified before a password reset from creating a session after that reset.
-pub async fn login_session(pool:&PgPool,id:Uuid,expected_hash:&str,token_hash:&str,client:&str,device:&str,device_id:&str)->Result<bool,DbError>{
+/// Outcome of a password sign-in once the password matched.
+#[derive(Debug, Clone, Copy)]
+pub enum LoginResult {
+    Created { session_id: Uuid, device: crate::devices::DeviceRef },
+    /// The password or the account changed since it was checked.
+    Rejected,
+    DeviceBlocked { device: crate::devices::DeviceRef },
+}
+
+/// Creates the session only if the password hash is still the one that was
+/// verified and the account is enabled (Faza 20), now with its device (Faza 37).
+pub async fn login_session(pool:&PgPool,id:Uuid,expected_hash:&str,session:&crate::devices::NewSession<'_>)->Result<LoginResult,DbError>{
     let mut tx=pool.begin().await?;
-    let row:Option<(String,bool,bool)>=sqlx::query_as("SELECT password_hash,disabled,must_change_password FROM users WHERE id=$1 FOR UPDATE").bind(id).fetch_optional(&mut *tx).await?;
-    let Some((hash,false,change))=row else{return Ok(false);};
-    if hash!=expected_hash{return Ok(false);}
-    sqlx::query("INSERT INTO sessions(user_id,token_hash,client,device,device_id,expires_at) VALUES ($1,$2,$3,$4,$5,now()+$6::bigint*interval '1 second')")
-        .bind(id).bind(token_hash).bind(client).bind(device).bind(device_id).bind(if change{900i64}else{2592000i64}).execute(&mut *tx).await?;
-    tx.commit().await?; Ok(true)
+    let row:Option<(String,bool)>=sqlx::query_as("SELECT password_hash,disabled FROM users WHERE id=$1 FOR UPDATE").bind(id).fetch_optional(&mut *tx).await?;
+    let Some((hash,false))=row else{return Ok(LoginResult::Rejected);};
+    if hash!=expected_hash{return Ok(LoginResult::Rejected);}
+    let outcome=crate::devices::insert_session(&mut tx,id,session).await?;
+    tx.commit().await?;
+    Ok(match outcome{
+        crate::devices::SessionOutcome::Created{session_id,device}=>LoginResult::Created{session_id,device},
+        crate::devices::SessionOutcome::DeviceBlocked{device}=>LoginResult::DeviceBlocked{device},
+    })
 }
 pub async fn credential_hash(pool:&PgPool,id:Uuid)->Result<Option<String>,DbError>{
     Ok(sqlx::query_scalar("SELECT password_hash FROM users WHERE id=$1 AND NOT disabled").bind(id).fetch_optional(pool).await?)
 }
+type SessionCopy=(String,String,String,Option<Uuid>,Option<String>);
 /// Atomically consume the current credential/session and issue one replacement session.
 pub async fn change_password(pool:&PgPool,id:Uuid,session_hash:&str,expected_hash:&str,new_hash:&str,new_token_hash:&str)->Result<User,AccountError>{
     let mut tx=pool.begin().await?;
     let row:Option<(String,bool)>=sqlx::query_as("SELECT password_hash,disabled FROM users WHERE id=$1 FOR UPDATE").bind(id).fetch_optional(&mut *tx).await?;
     if !matches!(row,Some((ref hash,false)) if hash==expected_hash){return Err(AccountError::Changed);}
-    let session:Option<(String,String,String)>=sqlx::query_as("SELECT client,device,device_id FROM sessions WHERE user_id=$1 AND token_hash=$2 AND expires_at>now()")
+    let session:Option<SessionCopy>=sqlx::query_as("SELECT client,device,device_id,device_ref,app_version FROM sessions WHERE user_id=$1 AND token_hash=$2 AND expires_at>now()")
         .bind(id).bind(session_hash).fetch_optional(&mut *tx).await?;
-    let Some((client,device,device_id))=session else{return Err(AccountError::Changed);};
+    let Some((client,device,device_id,device_ref,app_version))=session else{return Err(AccountError::Changed);};
     let row=sqlx::query_as::<_,UserRow>("UPDATE users SET password_hash=$2,must_change_password=false,updated_at=now() WHERE id=$1 RETURNING id,username,is_admin,ui_language,email,created_at,must_change_password,disabled")
         .bind(id).bind(new_hash).fetch_one(&mut *tx).await?;
     sqlx::query("DELETE FROM sessions WHERE user_id=$1").bind(id).execute(&mut *tx).await?;
-    sqlx::query("INSERT INTO sessions(user_id,token_hash,client,device,device_id,expires_at) VALUES ($1,$2,$3,$4,$5,now()+interval '30 days')")
-        .bind(id).bind(new_token_hash).bind(client).bind(device).bind(device_id).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO sessions(user_id,token_hash,client,device,device_id,expires_at,device_ref,app_version) VALUES ($1,$2,$3,$4,$5,now()+interval '30 days',$6,$7)")
+        .bind(id).bind(new_token_hash).bind(client).bind(device).bind(device_id).bind(device_ref).bind(app_version).execute(&mut *tx).await?;
     tx.commit().await?; Ok(user_from_row(row))
 }
 

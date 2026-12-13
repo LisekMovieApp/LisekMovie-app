@@ -25,6 +25,10 @@ pub struct ClientInfo {
     pub platform: String,
     pub device_type: String,
     pub browser: Option<String>,
+    /// Faza 37: the application (`web`, `android`, …) and the device.
+    pub app: String,
+    pub app_version: Option<String>,
+    pub device_ref: Option<Uuid>,
 }
 
 /// Kinds recorded here.
@@ -144,8 +148,8 @@ pub async fn beat(pool: &PgPool, b: &Beat) -> Result<Uuid, DbError> {
         None => {
             sqlx::query_scalar(
                 "INSERT INTO activity_sessions (user_id, kind, library_id, subject_id, group_id, title, position_seconds, \
-                    duration_seconds, playing, completed, ended_at, platform, device_type, browser) \
-                 VALUES ($1, $2, $3, $4, $5, left($6, 500), $7, $8, $9, $10, CASE WHEN $11 THEN now() END, $12, $13, $14) RETURNING id",
+                    duration_seconds, playing, completed, ended_at, platform, device_type, browser, app, app_version, device_ref) \
+                 VALUES ($1, $2, $3, $4, $5, left($6, 500), $7, $8, $9, $10, CASE WHEN $11 THEN now() END, $12, $13, $14, $15, $16, $17) RETURNING id",
             )
             .bind(b.user_id)
             .bind(b.kind.as_str())
@@ -161,6 +165,9 @@ pub async fn beat(pool: &PgPool, b: &Beat) -> Result<Uuid, DbError> {
             .bind(&b.client.platform)
             .bind(&b.client.device_type)
             .bind(b.client.browser.as_deref())
+            .bind(&b.client.app)
+            .bind(b.client.app_version.as_deref())
+            .bind(b.client.device_ref)
             .fetch_one(&mut *tx)
             .await?
         }
@@ -182,8 +189,8 @@ pub async fn tv_open(
     client: &ClientInfo,
 ) -> Result<(), DbError> {
     sqlx::query(
-        "INSERT INTO activity_sessions (id, user_id, kind, library_id, subject_id, group_id, title, platform, device_type, browser) \
-         VALUES ($1, $2, $3, $4, $5, $5, left($6, 500), $7, $8, $9) ON CONFLICT (id) DO NOTHING",
+        "INSERT INTO activity_sessions (id, user_id, kind, library_id, subject_id, group_id, title, platform, device_type, browser, app, app_version, device_ref) \
+         VALUES ($1, $2, $3, $4, $5, $5, left($6, 500), $7, $8, $9, $10, $11, $12) ON CONFLICT (id) DO NOTHING",
     )
     .bind(session_id)
     .bind(user_id)
@@ -194,6 +201,9 @@ pub async fn tv_open(
     .bind(&client.platform)
     .bind(&client.device_type)
     .bind(client.browser.as_deref())
+    .bind(&client.app)
+    .bind(client.app_version.as_deref())
+    .bind(client.device_ref)
     .execute(pool)
     .await?;
     Ok(())

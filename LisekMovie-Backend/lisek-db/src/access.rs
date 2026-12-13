@@ -204,6 +204,15 @@ pub async fn find_session(
     pool: &PgPool,
     token_hash: &str,
 ) -> Result<Option<(User, Restrictions)>, DbError> {
+    Ok(find_session_context(pool, token_hash).await?.map(|(user, access, _)| (user, access)))
+}
+
+/// [`find_session`] plus the session and its device (Faza 37). A session
+/// on a device an administrator blocked does not authenticate.
+pub async fn find_session_context(
+    pool: &PgPool,
+    token_hash: &str,
+) -> Result<Option<(User, Restrictions, crate::devices::SessionContext)>, DbError> {
     #[derive(sqlx::FromRow)]
     struct Row {
         id: Uuid,
@@ -218,16 +227,24 @@ pub async fn find_session(
         max_age_rating: Option<i32>,
         block_unrated: Option<bool>,
         can_download: Option<bool>,
+        session_id: Uuid,
+        device_ref: Option<Uuid>,
+        app: String,
+        app_version: Option<String>,
     }
     let row = sqlx::query_as::<_, Row>(
         r#"
         SELECT u.id, u.username, u.is_admin, u.ui_language, u.email, u.created_at,
                u.must_change_password, u.disabled,
-               r.libraries, r.max_age_rating, r.block_unrated, r.can_download
+               r.libraries, r.max_age_rating, r.block_unrated, r.can_download,
+               s.id AS session_id, s.device_ref, COALESCE(d.app, 'unknown') AS app,
+               COALESCE(d.app_version, s.app_version) AS app_version
         FROM sessions s
         JOIN users u ON u.id = s.user_id
         LEFT JOIN user_restrictions r ON r.user_id = u.id
+        LEFT JOIN devices d ON d.id = s.device_ref
         WHERE s.token_hash = $1 AND s.expires_at > now() AND NOT u.disabled
+          AND NOT COALESCE(d.blocked, false)
         "#,
     )
     .bind(token_hash)
@@ -235,6 +252,12 @@ pub async fn find_session(
     .await?;
 
     Ok(row.map(|row| {
+        let context = crate::devices::SessionContext {
+            session_id: row.session_id,
+            device_ref: row.device_ref,
+            app: row.app,
+            app_version: row.app_version,
+        };
         let user_row: UserRow = (
             row.id,
             row.username,
@@ -255,7 +278,7 @@ pub async fn find_session(
                 row.can_download.unwrap_or(true),
             )))
         };
-        (user_from_row(user_row), restrictions)
+        (user_from_row(user_row), restrictions, context)
     }))
 }
 

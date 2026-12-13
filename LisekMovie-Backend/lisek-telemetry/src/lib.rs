@@ -9,6 +9,7 @@
 
 pub mod client;
 pub mod duration;
+pub mod identity;
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;

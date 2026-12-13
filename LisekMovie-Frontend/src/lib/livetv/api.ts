@@ -164,7 +164,10 @@ async function ownChannels(token: string): Promise<ChannelNow[]> {
 export async function mergeSettled<T>(own: Promise<T[]>, live: Promise<T[]>): Promise<T[]> {
 	const [a, b] = await Promise.allSettled([own, live]);
 	if (a.status === 'rejected' && b.status === 'rejected') throw b.reason;
-	return [...(a.status === 'fulfilled' ? a.value : []), ...(b.status === 'fulfilled' ? b.value : [])];
+	return [
+		...(a.status === 'fulfilled' ? a.value : []),
+		...(b.status === 'fulfilled' ? b.value : [])
+	];
 }
 
 export async function fetchLiveStatus(token: string) {
@@ -174,8 +177,12 @@ export async function fetchLiveStatus(token: string) {
 	]);
 	if (own.status === 'rejected' && live.status === 'rejected') throw live.reason;
 	const ownCount = own.status === 'fulfilled' ? own.value.length : 0;
-	const liveStatus = live.status === 'fulfilled' ? live.value : { available: false, channel_count: 0 };
-	return { available: liveStatus.available || ownCount > 0, channel_count: liveStatus.channel_count + ownCount };
+	const liveStatus =
+		live.status === 'fulfilled' ? live.value : { available: false, channel_count: 0 };
+	return {
+		available: liveStatus.available || ownCount > 0,
+		channel_count: liveStatus.channel_count + ownCount
+	};
 }
 
 export function fetchChannels(token: string) {
@@ -184,21 +191,25 @@ export function fetchChannels(token: string) {
 
 export async function fetchGuide(token: string, start: Date, hours: number): Promise<Guide> {
 	const query = new URLSearchParams({ start: start.toISOString(), hours: String(hours) });
-	const ownQuery = new URLSearchParams({ from: start.toISOString(), hours: String(Math.min(48, hours)) });
+	const ownQuery = new URLSearchParams({
+		from: start.toISOString(),
+		hours: String(Math.min(48, hours))
+	});
 	const [own, live] = await Promise.allSettled([
 		(async () => {
 			const [channels, guide] = await Promise.all([
 				ownChannels(token),
-				request<{ channel_id: string; programmes: OwnProgramme[] }[]>(token, `${OWN_GUIDE}?${ownQuery}`)
+				request<{ channel_id: string; programmes: OwnProgramme[] }[]>(
+					token,
+					`${OWN_GUIDE}?${ownQuery}`
+				)
 			]);
-			return channels.map(
-				(channel): GuideChannel => ({
-					...channel,
-					programs: (guide.find((g) => g.channel_id === channel.id)?.programmes ?? []).map((p, i) =>
-						program(channel.id, p, i)
-					)
-				})
-			);
+			return channels.map((channel): GuideChannel => ({
+				...channel,
+				programs: (guide.find((g) => g.channel_id === channel.id)?.programmes ?? []).map((p, i) =>
+					program(channel.id, p, i)
+				)
+			}));
 		})(),
 		request<Guide>(token, `/api/livetv/guide?${query}`)
 	]);
@@ -212,16 +223,20 @@ export async function fetchGuide(token: string, start: Date, hours: number): Pro
 					now: new Date().toISOString(),
 					channels: []
 				};
-	return { ...base, channels: [...(own.status === 'fulfilled' ? own.value : []), ...base.channels] };
+	return {
+		...base,
+		channels: [...(own.status === 'fulfilled' ? own.value : []), ...base.channels]
+	};
 }
 
 async function playOwn(token: string, channelId: string): Promise<LiveSession> {
 	try {
-		const started = await request<{ session_id: string; stream_url: string; channel_id: string; name: string }>(
-			token,
-			`${OWN_CHANNELS}/${encodeURIComponent(channelId)}/play`,
-			{ method: 'POST' }
-		);
+		const started = await request<{
+			session_id: string;
+			stream_url: string;
+			channel_id: string;
+			name: string;
+		}>(token, `${OWN_CHANNELS}/${encodeURIComponent(channelId)}/play`, { method: 'POST' });
 		// Already encoded for the browser: a second try with transcoding would change nothing.
 		return { ...started, transcoding: true };
 	} catch (error) {
@@ -261,8 +276,12 @@ export function stopLive(token: string, sessionId: string, keepalive = false) {
 	}).catch(() => undefined);
 }
 
-export function logoSrc(channel: Pick<LiveChannel, 'logo_url'>, token: string): string | null {
-	return channel.logo_url ? `${channel.logo_url}?token=${encodeURIComponent(token)}` : null;
+export function logoSrc(
+	channel: Pick<LiveChannel, 'logo_url'>,
+	_token?: string | null
+): string | null {
+	// Faza 37: no session token in the address; the browser sends the session cookie (same origin) and the server accepts it for images and media files.
+	return channel.logo_url || null;
 }
 
 // ---- Admin -------------------------------------------------------------------

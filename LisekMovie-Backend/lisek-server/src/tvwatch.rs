@@ -116,7 +116,7 @@ pub async fn play(auth: AuthUser, State(state): State<SharedState>, headers: axu
     })?;
     let (session_id, ticket) = state.tv.add_viewer(auth.user.id, id);
     tracing::info!(channel = %channel.name, user = %auth.user.username, "TV channel opened");
-    crate::analytics::tv_opened(&pool, session_id, auth.user.id, false, id, None, &channel.name, &headers).await;
+    crate::analytics::tv_opened(&pool, session_id, &auth, false, id, None, &channel.name, &headers).await;
     Ok(Json(TvPlayResponse { session_id, stream_url: format!("/api/tv/stream/{session_id}/{ticket}/index.m3u8"), channel_id: id, name: channel.name }))
 }
 

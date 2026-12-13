@@ -28,7 +28,7 @@ use crate::openapi::ApiDoc;
 use crate::state::SharedState;
 use crate::{
     book_edit,
-    admin, analytics, api_keys, auth, iptv, browser_notifications, collections, details, download, editor, games, hardware, identify, livetv, logging, media,
+    admin, analytics, api_keys, auth, clients, device_code, iptv, browser_notifications, collections, details, download, editor, games, hardware, identify, livetv, logging, media,
     notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks, tv_studio,
 };
 
@@ -56,6 +56,11 @@ fn public() -> OpenApiRouter<SharedState> {
         .routes(routes!(setup::test_database))
         .routes(routes!(setup::finish))
         .routes(routes!(auth::login))
+        .routes(routes!(auth::refresh))
+        .routes(routes!(device_code::start))
+        .routes(routes!(device_code::token))
+        .routes(routes!(clients::hello))
+        .routes(routes!(clients::system_info))
         // Authorized by the item-scoped playback ticket in the query
         // string, not a session: <video>, hls.js and <track> cannot send
         // headers.
@@ -93,6 +98,13 @@ fn user() -> OpenApiRouter<SharedState> {
     OpenApiRouter::new()
         .routes(routes!(auth::me))
         .routes(routes!(auth::logout))
+        .routes(routes!(clients::my_devices))
+        .routes(routes!(clients::rename_device, clients::sign_out_device))
+        .routes(routes!(clients::sign_out_session))
+        .routes(routes!(clients::sign_out_others))
+        .routes(routes!(clients::media_token))
+        .routes(routes!(device_code::lookup))
+        .routes(routes!(device_code::approve))
         .routes(routes!(users::change))
         .routes(routes!(profile::set_language))
         .routes(routes!(profile::upload_avatar, profile::delete_avatar))
@@ -202,6 +214,13 @@ fn admin() -> OpenApiRouter<SharedState> {
     OpenApiRouter::new()
         .routes(routes!(profile::admin_list, users::create))
         .routes(routes!(users::edit))
+        .routes(routes!(clients::admin_user_devices))
+        .routes(routes!(clients::admin_block_device))
+        .routes(routes!(clients::admin_sign_out_device))
+        .routes(routes!(clients::admin_sign_out_session))
+        .routes(routes!(clients::admin_sign_out_user))
+        .routes(routes!(clients::admin_logins))
+        .routes(routes!(clients::get_settings, clients::put_settings))
         .routes(routes!(users::reset))
         .routes(routes!(users::get_restrictions, users::set_restrictions))
         .routes(routes!(users::list_restrictions))
@@ -247,6 +266,7 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(analytics::users_section))
         .routes(routes!(analytics::user_detail))
         .routes(routes!(analytics::devices_section))
+        .routes(routes!(analytics::apps_section))
         .routes(routes!(analytics::tv_section))
         .routes(routes!(analytics::library_section))
         .routes(routes!(analytics::server_section))
@@ -379,6 +399,8 @@ pub fn build(state: &SharedState) -> (Router<SharedState>, OpenApiDoc) {
     );
     // Images under stable URLs: a 304 when the browser has the same bytes.
     let router = router.layer(middleware::from_fn(crate::http_cache::not_modified));
+    // Faza 37: API level header and JSON for bodiless errors.
+    let router = router.layer(middleware::from_fn(clients::api_meta));
     (router, api)
 }
 

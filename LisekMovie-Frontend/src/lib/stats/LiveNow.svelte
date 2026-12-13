@@ -13,6 +13,7 @@
 	import { KIND_ICONS, kindColor } from './colors';
 	import { formatDuration } from './format';
 	import { browserLabel, deviceLabel, kindLabel, methodLabel, platformLabel } from './labels';
+	import { appIcon, clientName } from '$lib/devices/labels';
 	import { errorKey } from './loader.svelte';
 
 	let { token, onuser }: { token: string; onuser?: (id: string) => void } = $props();
@@ -97,7 +98,10 @@
 						>{row.title ?? t('analytics.deleted_title')}</span
 					>
 					<span class="block truncate text-xs text-neutral-500">
-						{row.username} · {kindLabel(row.kind)} · {platformLabel(row.platform)} · {deviceLabel(
+						<Icon name={appIcon(row.app)} class="-mt-0.5 mr-0.5 inline size-3.5 text-neutral-400" />{clientName(
+							row.app,
+							row.platform
+						)}{row.device_name ? ` · ${row.device_name}` : ''} · {row.username} · {kindLabel(row.kind)} · {platformLabel(row.platform)} · {deviceLabel(
 							row.device_type
 						)}{row.browser ? ` · ${browserLabel(row.browser)}` : ''}{row.kind === 'movie' ||
 						row.kind === 'episode' ||

@@ -542,7 +542,8 @@ def main():
             ok_json("/api/auth/logout","POST",{},token)
             if args.node:
                 event=notification_queue.get(timeout=15)
-                while event['type'] in ('scan_progress','library_changed'):
+                # Faza 37: a revoked session hears "signed_out" before the socket closes.
+                while event['type'] in ('scan_progress','library_changed','new_device','signed_out'):
                     event=notification_queue.get(timeout=15)
                 assert event['type']=='closed',event
             assert request(resumed["stream_url"])[0] == 401

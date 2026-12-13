@@ -13,6 +13,7 @@ export type OverviewResponse = S['OverviewResponse'];
 export type ContentResponse = S['ContentResponse'];
 export type UsersResponse = S['UsersResponse'];
 export type DevicesResponse = S['DevicesResponse'];
+export type AppsResponse = S['AppsResponse'];
 export type TvResponse = S['TvResponse'];
 export type LibraryStatsResponse = S['LibraryStatsResponse'];
 export type ServerResponse = S['ServerResponse'];

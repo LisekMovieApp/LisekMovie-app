@@ -9,11 +9,12 @@ import {
 } from './profile';
 
 describe('profile helpers', () => {
-	it('adds the session to avatar URLs for <img>', () => {
+	it('keeps the session out of avatar URLs', () => {
 		expect(avatarSrc(null, 't')).toBeNull();
 		expect(avatarSrc('/api/users/1/avatar?v=5', null)).toBe('/api/users/1/avatar?v=5');
-		expect(avatarSrc('/api/users/1/avatar?v=5', 'a b')).toBe('/api/users/1/avatar?v=5&token=a%20b');
-		expect(avatarSrc('/api/users/1/avatar', 'x')).toBe('/api/users/1/avatar?token=x');
+		// Faza 37: no session token in the address (the cookie authenticates).
+		expect(avatarSrc('/api/users/1/avatar?v=5', 'a b')).toBe('/api/users/1/avatar?v=5');
+		expect(avatarSrc('/api/users/1/avatar', 'x')).toBe('/api/users/1/avatar');
 	});
 
 	it('checks picture type and size before uploading', () => {
