@@ -822,7 +822,10 @@
 			"copied": "Result copied (no titles).",
 			"copy_failed": "Could not copy.",
 			"points_short": "pts",
-			"keys_hint": "Keys: / — answer box, Z — zoom out, Enter or N — next."
+			"keys_hint": "Keys: / — answer box, Z — zoom out, Enter or N — next.",
+			"choices": "Pick from a list",
+			"choices_hint": "Six titles to pick with a remote: fewer points and one try.",
+			"choices_title": "Pick a title"
 		},
 		"achievements": {
 			"title": "Achievements",
@@ -882,7 +885,16 @@
 			"reset_confirm": "Reset",
 			"reset_done": "Scores removed: {count}.",
 			"reset_failed": "Could not reset the scores.",
-			"cancel": "Cancel"
+			"cancel": "Cancel",
+			"device": "This device",
+			"tv_mode": "TV mode (big screen, remote)",
+			"low_quality": "Low graphics quality",
+			"choice": {
+				"auto": "Automatic",
+				"on": "On",
+				"off": "Off"
+			},
+			"device_hint": "Kept in this browser only. Automatic: a TV recognised by its browser, low quality after frames come too slowly."
 		},
 		"admin": {
 			"title": "Games",
@@ -928,7 +940,8 @@
 				"series_episode_percent": "Series: share for the episode (%)",
 				"timed_seconds": "Time per frame, timed mode (s)",
 				"daily_mix": "Daily set (levels, comma separated)",
-				"suggest_concerts": "Concerts in suggestions"
+				"suggest_concerts": "Concerts in suggestions",
+				"choices_penalty_percent": "List pick penalty (%)"
 			},
 			"daily_mix_hint": "Levels: easy, medium, hard, very_hard. Changes apply from tomorrow's set.",
 			"save": "Save rules",

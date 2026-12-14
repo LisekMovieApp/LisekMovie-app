@@ -28,6 +28,35 @@ export function keymap(custom: Record<string, string[]> | undefined): Record<Act
 	return out;
 }
 
+const BY_KEYCODE: Record<number, string> = {
+	37: 'ArrowLeft',
+	38: 'ArrowUp',
+	39: 'ArrowRight',
+	40: 'ArrowDown',
+	13: 'Enter',
+	32: 'Space',
+	27: 'Escape'
+};
+const BY_KEY: Record<string, string> = {
+	Left: 'ArrowLeft',
+	Up: 'ArrowUp',
+	Right: 'ArrowRight',
+	Down: 'ArrowDown',
+	Enter: 'Enter',
+	' ': 'Space',
+	Escape: 'Escape',
+	Esc: 'Escape'
+};
+
+/**
+ * Faza 39: the key's `code`, or what a TV remote means when its browser
+ * sends no `code` (D-pad and OK as `key` or `keyCode` only).
+ */
+export function codeOf(e: Pick<KeyboardEvent, 'code' | 'key' | 'keyCode'>): string {
+	if (e.code && e.code !== 'Unidentified') return e.code;
+	return BY_KEY[e.key] ?? BY_KEYCODE[e.keyCode] ?? '';
+}
+
 /** Actions a key triggers (one key may do several: ArrowUp flaps and steers). */
 export function actionsFor(code: string, map: Record<Action, string[]>): Action[] {
 	return ACTIONS.filter((a) => map[a].includes(code));

@@ -10,6 +10,7 @@ import { GOLD, palette, skin, theme, type Theme } from '../engine/look';
 import { Particles, Shake } from '../engine/particles';
 import { lerp } from '../engine/canvas';
 import { FOX_X, FP, GROUND, OBSTACLE_WIDTH, type Flappy } from './sim';
+import { ObstacleArt, familyFor } from './obstacles';
 
 const H = 600;
 const GROUND_Y = GROUND / FP;
@@ -21,6 +22,8 @@ export interface FlappyView {
 	reduced: boolean;
 	/** Title screen: the fox hovers, no obstacles. */
 	title: boolean;
+	/** Faza 39: low graphics quality (weak TVs and phones). */
+	low?: boolean;
 }
 
 /** Sky colours at a point of the day cycle (0 day → 1 dusk → 2 night → 3 dawn). */
@@ -47,6 +50,8 @@ function hill(x: number, seed: number, amp: number): number {
 
 export class FlappyRenderer {
 	particles = new Particles(180);
+	/** Faza 39: prerendered obstacle sprites. */
+	art = new ObstacleArt();
 	shake = new Shake();
 	stars: [number, number, number][] = [];
 	#kick = 0;
@@ -132,7 +137,7 @@ export class FlappyRenderer {
 		const th = theme(v.theme);
 		const pal = palette(v.colorblind);
 		this.shake.enabled = !v.reduced;
-		this.particles.enabled = !v.reduced || this.particles.enabled;
+		this.particles.enabled = !v.low;
 		const scale = ch / H;
 		const viewW = cw / scale;
 		// The fox sits about a third in on narrow screens, at 180 on wide ones.
@@ -153,7 +158,7 @@ export class FlappyRenderer {
 		ctx.fillRect(-20, -20, viewW + 40, H + 40);
 		const night = th.night || (phase >= 1.6 && phase < 3.2);
 		if (night) {
-			for (const [x, y, b] of this.stars) {
+			for (const [x, y, b] of v.low ? [] : this.stars) {
 				const tw = 0.5 + 0.5 * Math.sin(now * 0.002 + b * 9);
 				ctx.fillStyle = `rgba(255,255,240,${0.25 + 0.6 * tw * b})`;
 				ctx.fillRect((((x - dist * 0.02) % (viewW + 20)) + viewW + 20) % (viewW + 20), y, 1.6, 1.6);
@@ -210,13 +215,30 @@ export class FlappyRenderer {
 		// Obstacles.
 		if (!v.title) {
 			const half = g.params.gap / 2;
+			const moving = g.params.move_amp_max > 0;
+			const wind = g.params.wind_percent > 0;
+			const live = !v.reduced && !v.low;
+			this.art.setResolution(scale);
 			// Between two steps everything is a little further right (smooth on 120/144 Hz).
 			const lag = ((g.distance - g.prevDistance) / FP) * (1 - alpha);
 			for (const o of g.obstacles) {
 				const x = o.x / FP - camX + lag;
 				if (x > viewW + 20 || x + OBSTACLE_WIDTH / FP < -20) continue;
 				const c = o.center / FP;
-				drawObstacle(ctx, x, c - half, c + half, o.style, th, v.colorblind, pal.outline, now);
+				const family = familyFor(v.theme, moving, wind, o.style);
+				this.art.draw(ctx, family, o.style, x, c - half, c + half, GROUND_Y, now, live, th.leaves);
+				// Now and then a leaf comes off a tree.
+				if (live && (family === 'forest' || family === 'autumn') && Math.random() < 0.006)
+					this.particles.emit(x + Math.random() * 72, c + half + 2, 1, {
+						color: th.leaves[Math.floor(Math.random() * th.leaves.length)],
+						speed: 0.6,
+						angle: Math.PI / 2,
+						spread: 1.2,
+						gravity: 0.02,
+						life: 140,
+						size: 3,
+						shape: 2
+					});
 			}
 			for (const p of g.pickups) {
 				const x = p.x / FP - camX + lag;
@@ -269,7 +291,7 @@ export class FlappyRenderer {
 		this.particles.draw(ctx, camX);
 
 		// Falling leaves or snow (foreground).
-		if (!v.reduced) {
+		if (!v.reduced && !v.low) {
 			ctx.fillStyle = th.snow ? 'rgba(255,255,255,0.8)' : (th.leaves[1] ?? th.leaves[0]);
 			for (let i = 0; i < 14; i++) {
 				const lx =
@@ -287,139 +309,6 @@ export class FlappyRenderer {
 		}
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
 	}
-}
-
-function drawObstacle(
-	ctx: CanvasRenderingContext2D,
-	x: number,
-	gapTop: number,
-	gapBottom: number,
-	style: number,
-	th: Theme,
-	colorblind: boolean,
-	outline: string,
-	now: number
-): void {
-	const w = OBSTACLE_WIDTH / FP;
-	const kind = style % 4;
-	ctx.save();
-	if (kind === 0) {
-		// A trunk with branches and a leafy rim at the opening.
-		const bark = ctx.createLinearGradient(x, 0, x + w, 0);
-		bark.addColorStop(0, '#3b2a1c');
-		bark.addColorStop(0.5, '#6b4a2e');
-		bark.addColorStop(1, '#3a281a');
-		ctx.fillStyle = bark;
-		ctx.fillRect(x + 6, -10, w - 12, gapTop + 10);
-		ctx.fillRect(x + 6, gapBottom, w - 12, GROUND_Y - gapBottom);
-		ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-		ctx.lineWidth = 2;
-		for (let y = 10; y < gapTop - 10; y += 34) {
-			ctx.beginPath();
-			ctx.moveTo(x + 14, y);
-			ctx.lineTo(x + 20, y + 14);
-			ctx.stroke();
-		}
-		for (let y = gapBottom + 20; y < GROUND_Y; y += 34) {
-			ctx.beginPath();
-			ctx.moveTo(x + w - 16, y);
-			ctx.lineTo(x + w - 22, y + 14);
-			ctx.stroke();
-		}
-		ctx.fillStyle = th.leaves[0];
-		for (const [cy, dir] of [
-			[gapTop, -1],
-			[gapBottom, 1]
-		] as const) {
-			ctx.beginPath();
-			ctx.ellipse(x + w / 2, cy + dir * 4, w * 0.62, 12, 0, 0, Math.PI * 2);
-			ctx.fill();
-			ctx.strokeStyle = '#4a321e';
-			ctx.lineWidth = 4;
-			ctx.beginPath();
-			ctx.moveTo(x + w / 2, cy + dir * 18);
-			ctx.lineTo(x + w + 10, cy + dir * 32);
-			ctx.stroke();
-		}
-	} else if (kind === 1) {
-		// Rock teeth: a stalactite above, a stalagmite below.
-		const rock = ctx.createLinearGradient(x, 0, x + w, 0);
-		rock.addColorStop(0, '#4a4f5a');
-		rock.addColorStop(0.5, '#7a808c');
-		rock.addColorStop(1, '#3a3e48');
-		ctx.fillStyle = rock;
-		ctx.beginPath();
-		ctx.moveTo(x - 4, -10);
-		ctx.lineTo(x + w + 4, -10);
-		ctx.lineTo(x + w, gapTop - 18);
-		ctx.lineTo(x + w * 0.62, gapTop);
-		ctx.lineTo(x + w * 0.38, gapTop - 6);
-		ctx.lineTo(x, gapTop - 24);
-		ctx.closePath();
-		ctx.fill();
-		ctx.beginPath();
-		ctx.moveTo(x - 4, GROUND_Y);
-		ctx.lineTo(x + w + 4, GROUND_Y);
-		ctx.lineTo(x + w, gapBottom + 20);
-		ctx.lineTo(x + w * 0.55, gapBottom);
-		ctx.lineTo(x + w * 0.3, gapBottom + 8);
-		ctx.lineTo(x, gapBottom + 26);
-		ctx.closePath();
-		ctx.fill();
-		if (th.snow) {
-			ctx.fillStyle = 'rgba(255,255,255,0.7)';
-			ctx.fillRect(x - 4, -10, w + 8, 14);
-		}
-	} else if (kind === 2) {
-		// A lantern gate: two posts, a beam at the opening, glowing lanterns.
-		ctx.fillStyle = '#7a2a1c';
-		ctx.fillRect(x + 8, -10, 12, gapTop + 10);
-		ctx.fillRect(x + w - 20, -10, 12, gapTop + 10);
-		ctx.fillRect(x + 8, gapBottom, 12, GROUND_Y - gapBottom);
-		ctx.fillRect(x + w - 20, gapBottom, 12, GROUND_Y - gapBottom);
-		ctx.fillStyle = '#3a1a12';
-		ctx.fillRect(x - 6, gapTop - 14, w + 12, 14);
-		ctx.fillRect(x - 6, gapBottom, w + 12, 14);
-		const glow = 0.6 + 0.25 * Math.sin(now * 0.006 + x);
-		for (const cy of [gapTop - 32, gapBottom + 30]) {
-			ctx.fillStyle = `rgba(255,190,90,${glow * 0.35})`;
-			ctx.beginPath();
-			ctx.arc(x + w / 2, cy, 16, 0, Math.PI * 2);
-			ctx.fill();
-			ctx.fillStyle = '#f2b04a';
-			ctx.beginPath();
-			ctx.roundRect(x + w / 2 - 7, cy - 9, 14, 18, 5);
-			ctx.fill();
-		}
-	} else {
-		// A pile of logs (round ends) above and below.
-		for (const [from, to] of [
-			[-10, gapTop],
-			[gapBottom, GROUND_Y]
-		] as const) {
-			ctx.fillStyle = '#5a3c22';
-			ctx.fillRect(x + 4, from, w - 8, to - from);
-			for (let y = from + 12; y < to - 6; y += 22) {
-				ctx.fillStyle = '#c99a64';
-				ctx.beginPath();
-				ctx.ellipse(x + w / 2, y, 11, 9, 0, 0, Math.PI * 2);
-				ctx.fill();
-				ctx.strokeStyle = '#8a5f36';
-				ctx.lineWidth = 1.5;
-				ctx.beginPath();
-				ctx.ellipse(x + w / 2, y, 6, 5, 0, 0, Math.PI * 2);
-				ctx.stroke();
-			}
-		}
-	}
-	if (colorblind) {
-		ctx.strokeStyle = outline;
-		ctx.setLineDash([6, 4]);
-		ctx.lineWidth = 2;
-		ctx.strokeRect(x, -10, w, gapTop + 10);
-		ctx.strokeRect(x, gapBottom, w, GROUND_Y - gapBottom);
-	}
-	ctx.restore();
 }
 
 function drawPickup(

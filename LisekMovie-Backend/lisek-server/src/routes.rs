@@ -170,6 +170,7 @@ fn user() -> OpenApiRouter<SharedState> {
         .routes(routes!(eye::zoom))
         .routes(routes!(eye::guess))
         .routes(routes!(eye::skip))
+        .routes(routes!(eye::choices))
         .routes(routes!(eye::next))
         .routes(routes!(eye::end))
         .routes(routes!(eye::frame))

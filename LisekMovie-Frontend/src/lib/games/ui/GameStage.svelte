@@ -51,9 +51,18 @@
 	import { GameLoop } from '../engine/loop';
 	import { GameAudio } from '../engine/audio';
 	import { fitCanvas, watchSize } from '../engine/canvas';
-	import { GamepadReader, actionsFor, isTyping, keymap, swipeDirection } from '../engine/input';
+	import {
+		GamepadReader,
+		actionsFor,
+		codeOf,
+		isTyping,
+		keymap,
+		swipeDirection
+	} from '../engine/input';
+	import { gameOwnsKey, guardGame, isBack, isMediaPause } from '../engine/guard';
 	import { GameApiError, fetchMeta, finishRun, startRun, type FinishResponse } from '../engine/api';
 	import { gameSettings } from '../engine/settings.svelte';
+	import { device, FrameMeter } from '../engine/device.svelte';
 	import GameIcon from '../GameIcon.svelte';
 	import Leaderboard from './Leaderboard.svelte';
 	import { levelLabel, modeLabel, rememberAchievements } from './labels';
@@ -157,6 +166,7 @@
 
 	async function over() {
 		phase = 'over';
+		buzz(40);
 		audio?.play('gameover');
 		audio?.music(null);
 		const r = driver.result();
@@ -201,14 +211,111 @@
 		if (phase === 'playing') driver.action(a);
 	}
 
+	/** Keys, wheel and touch belong to the game while it is on (Faza 39). */
+	const active = $derived(phase === 'playing' || phase === 'paused' || phase === 'starting');
+
+	function back() {
+		if (phase === 'playing') pause();
+		else if (phase === 'paused') {
+			// Back twice: leave the game for the title screen (the ticket lapses).
+			loop?.pause();
+			audio?.music(null);
+			phase = 'title';
+		}
+	}
+
 	function onKey(e: KeyboardEvent) {
-		if (isTyping(e.target) || e.repeat) return;
-		const acts = actionsFor(e.code, keymap(s.keys));
+		if (isTyping(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+		const code = codeOf(e);
+		const acts = actionsFor(code, keymap(s.keys));
+		if (
+			active &&
+			gameOwnsKey({ code, key: e.key, keyCode: e.keyCode, target: e.target }, acts.length > 0)
+		) {
+			// Neither the page (scrolling) nor the spatial navigation sees it.
+			e.preventDefault();
+			e.stopPropagation();
+		}
+		if (isBack(e)) {
+			if (!active) return;
+			e.preventDefault();
+			e.stopPropagation();
+			return back();
+		}
+		if (e.repeat) return;
+		if (isMediaPause(e)) {
+			e.preventDefault();
+			return phase === 'paused' ? resume() : pause();
+		}
 		if (!acts.length) return;
-		// Keys belong to the game while it is on screen (no page scrolling).
-		if (phase === 'playing' || acts.includes('flap')) e.preventDefault();
+		if (!active) {
+			// Menus: Enter or Space on a focused button is that button's own click.
+			const onControl = (e.target as Element | null)?.closest?.('button, a, input, select, label');
+			if (onControl && (code === 'Enter' || code === 'Space')) return;
+			// Arrows stay the page's (spatial navigation); only OK / Space starts.
+			const starts = code === 'Enter' || code === 'Space';
+			const menuActs = acts.filter(
+				(a) => (a === 'flap' && starts) || a === 'mute' || a === 'fullscreen'
+			);
+			if (!menuActs.length) return;
+			e.preventDefault();
+			for (const a of menuActs) onAction(a);
+			return;
+		}
 		for (const a of acts) onAction(a);
 	}
+
+	// The focus follows the screen: the remote's OK always has a target.
+	let playButton = $state<HTMLButtonElement>();
+	let resumeButton = $state<HTMLButtonElement>();
+	let againButton = $state<HTMLButtonElement>();
+	$effect(() => {
+		const target =
+			phase === 'title'
+				? playButton
+				: phase === 'paused'
+					? resumeButton
+					: phase === 'over'
+						? againButton
+						: phase === 'playing'
+							? canvas
+							: null;
+		if (target && document.activeElement !== target) target.focus({ preventScroll: true });
+	});
+	$effect(() => {
+		document.documentElement.classList.toggle('game-on', active);
+	});
+
+	// Faza 39: the screen stays on while playing (Screen Wake Lock, where there is one).
+	let wakeLock: { release(): Promise<void> } | null = null;
+	async function keepAwake(on: boolean) {
+		try {
+			if (on && !wakeLock && 'wakeLock' in navigator) {
+				wakeLock = await (
+					navigator as Navigator & {
+						wakeLock: { request(t: 'screen'): Promise<{ release(): Promise<void> }> };
+					}
+				).wakeLock.request('screen');
+			} else if (!on && wakeLock) {
+				const lock = wakeLock;
+				wakeLock = null;
+				await lock.release();
+			}
+		} catch {
+			wakeLock = null;
+		}
+	}
+	$effect(() => {
+		void keepAwake(phase === 'playing');
+	});
+
+	/** A short buzz on phones (where the browser has it). */
+	function buzz(ms: number) {
+		if (device.tvOn || !window.matchMedia?.('(pointer: coarse)').matches) return;
+		navigator.vibrate?.(ms);
+	}
+	const meter = new FrameMeter();
+	const canFullscreen = typeof document !== 'undefined' && document.fullscreenEnabled !== false;
 
 	let touchStart: { x: number; y: number } | null = null;
 	function onPointerDown(e: PointerEvent) {
@@ -256,6 +363,8 @@
 				return alive;
 			},
 			render: (alpha, now) => {
+				if (phase === 'playing') meter.frame(now, () => (device.slow = true));
+				else meter.reset();
 				pad.poll(onAction, (dir) => phase === 'playing' && driver.touch(dir));
 				const dpr = canvas!.width / Math.max(1, canvas!.clientWidth);
 				ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -280,16 +389,16 @@
 		document.addEventListener('fullscreenchange', fs);
 		cleanup.add('fullscreen', () => document.removeEventListener('fullscreenchange', fs));
 		cleanup.add('settings', () => void gameSettings.flush());
+		cleanup.add('wake', () => void keepAwake(false));
+		cleanup.add('guard', guardGame({ active: () => active, onKey, onBack: back }));
 		return () => cleanup.run();
 	});
 </script>
 
-<svelte:window onkeydown={onKey} />
-
-<div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+<div class="stage-grid">
 	<div
 		bind:this={stage}
-		class="game-stage relative overflow-hidden rounded-2xl border border-gold/30 bg-black shadow-[0_20px_60px_rgba(0,0,0,0.5)] {fullscreen
+		class="game-stage relative h-full min-h-0 overflow-hidden rounded-2xl border border-gold/30 bg-black shadow-[0_20px_60px_rgba(0,0,0,0.5)] {fullscreen
 			? 'rounded-none border-0'
 			: ''}"
 	>
@@ -297,9 +406,7 @@
 			bind:this={canvas}
 			tabindex="0"
 			aria-label={t('games.canvas_label', { game: title })}
-			class="block h-[min(72dvh,46rem)] w-full touch-none outline-none select-none {fullscreen
-				? 'h-dvh'
-				: ''}"
+			class="block h-full w-full touch-none outline-none select-none {fullscreen ? 'h-dvh' : ''}"
 			onpointerdown={onPointerDown}
 			onpointerup={onPointerUp}
 			data-testid="game-canvas"
@@ -338,14 +445,16 @@
 			>
 				<Icon name={s.muted ? 'muted' : 'volume'} class="size-5" />
 			</button>
-			<button
-				type="button"
-				class="tool"
-				onclick={toggleFullscreen}
-				aria-label={fullscreen ? t('games.exit_fullscreen') : t('games.fullscreen')}
-			>
-				<Icon name={fullscreen ? 'fullscreen_exit' : 'fullscreen'} class="size-5" />
-			</button>
+			{#if canFullscreen}
+				<button
+					type="button"
+					class="tool"
+					onclick={toggleFullscreen}
+					aria-label={fullscreen ? t('games.exit_fullscreen') : t('games.fullscreen')}
+				>
+					<Icon name={fullscreen ? 'fullscreen_exit' : 'fullscreen'} class="size-5" />
+				</button>
+			{/if}
 		</div>
 
 		<!-- Title -->
@@ -389,13 +498,15 @@
 						class="play mt-6"
 						onclick={start}
 						disabled={phase === 'starting'}
+						bind:this={playButton}
+						data-nav-default
 						data-testid="play"
 					>
 						<Icon name="play" class="size-5" />{phase === 'starting'
 							? t('games.starting')
 							: t('games.play')}
 					</button>
-					<p class="mt-3 text-xs text-neutral-400">{help}</p>
+					<p class="help mt-3 text-xs text-neutral-400">{help}</p>
 					{#if error}<p class="mt-3 text-sm text-red-300" role="alert">{error}</p>{/if}
 				</div>
 			</div>
@@ -408,8 +519,12 @@
 					<GameIcon name="pause" class="mx-auto size-10 text-gold" />
 					<h2 class="mt-2 text-2xl font-semibold">{t('games.paused')}</h2>
 					<p class="mt-1 text-sm text-neutral-300">{t('games.paused_hint')}</p>
-					<button type="button" class="play mt-5" onclick={resume}
-						><Icon name="play" class="size-5" />{t('games.resume')}</button
+					<button
+						type="button"
+						class="play mt-5"
+						onclick={resume}
+						bind:this={resumeButton}
+						data-testid="resume"><Icon name="play" class="size-5" />{t('games.resume')}</button
 					>
 				</div>
 			</div>
@@ -448,8 +563,12 @@
 						</p>
 					{/if}
 					{#if error}<p class="mt-3 text-sm text-red-300" role="alert">{error}</p>{/if}
-					<button type="button" class="play mt-5" onclick={start} data-testid="again"
-						><Icon name="replay" class="size-5" />{t('games.again')}</button
+					<button
+						type="button"
+						class="play mt-5"
+						onclick={start}
+						bind:this={againButton}
+						data-testid="again"><Icon name="replay" class="size-5" />{t('games.again')}</button
 					>
 					<button
 						type="button"
@@ -468,12 +587,76 @@
 		{/if}
 	</div>
 
-	<aside class="flex flex-col gap-4">
+	<aside class="stage-board flex flex-col gap-4">
 		<Leaderboard {token} {game} {difficulty} {mode} {refresh} />
 	</aside>
 </div>
 
 <style>
+	/* Faza 39: while a game is on the page does not bounce, refresh or zoom. */
+	:global(html.game-on),
+	:global(html.game-on body) {
+		overscroll-behavior: none;
+	}
+	:global(html.game-on body) {
+		touch-action: none;
+	}
+	/* Faza 39: the stage fills the game page's height (GameShell); the board
+	   sits beside it, or under it in a box that scrolls on its own. */
+	.stage-grid {
+		flex: 1;
+		min-height: 0;
+		display: grid;
+		gap: var(--gap, 1.5rem);
+		grid-template-columns: minmax(0, 1fr) clamp(16rem, 20vw, 22rem);
+		grid-template-rows: minmax(0, 1fr);
+	}
+	.stage-board {
+		min-height: 0;
+		overflow-y: auto;
+	}
+	@media (max-width: 1023px), (orientation: portrait) {
+		.stage-grid {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: 100% auto;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+		}
+		.stage-board {
+			overflow: visible;
+		}
+	}
+	/* Low windows: a compact menu card, the essentials only. */
+	@media (max-height: 560px) {
+		.card {
+			padding: 0.75rem 1rem;
+		}
+		.card :global(h1) {
+			font-size: 1.35rem;
+		}
+		.card fieldset {
+			margin-top: 0.5rem;
+		}
+		.card legend,
+		.card .help {
+			display: none;
+		}
+		.chip {
+			padding: 0.2rem 0.65rem;
+			font-size: 0.8rem;
+		}
+		.play {
+			margin-top: 0.6rem;
+		}
+	}
+	.game-stage {
+		overscroll-behavior: contain;
+		touch-action: none;
+	}
+	.game-stage :global(button:focus-visible) {
+		outline: 3px solid var(--color-gold, #bda24d);
+		outline-offset: 3px;
+	}
 	.overlay {
 		position: absolute;
 		inset: 0;

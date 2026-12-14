@@ -12320,6 +12320,45 @@
         ]
       }
     },
+    "/api/games/lisie-oko/sessions/{token}/choices": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Faza 39: six titles to pick from (the right one among them, shuffled),\nfor a TV remote where typing is a chore. The round then gives fewer\npoints (`choices_penalty_percent`) and one try. Asking again returns the\nsame list.",
+        "operationId": "choices",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/games/lisie-oko/sessions/{token}/end": {
       "post": {
         "tags": [
@@ -22453,6 +22492,39 @@
           }
         ]
       },
+      "EyeChoice": {
+        "type": "object",
+        "description": "Faza 39: one title of the list a TV remote picks from (no typing).",
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "poster_url"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`movie` or `series` (as a suggestion: send it back with `guess`)."
+          },
+          "poster_url": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "EyeStartRequest": {
         "type": "object",
         "required": [
@@ -28581,6 +28653,16 @@
           "attempts_left": {
             "type": "integer",
             "format": "int64"
+          },
+          "choices": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/EyeChoice"
+            },
+            "description": "The six-title list, once asked for (Faza 39)."
           },
           "correct": {
             "type": [

@@ -348,6 +348,25 @@ def main():
             used = json.loads(psql("SELECT state FROM game_runs WHERE game_key = 'lisie-oko' ORDER BY started_at DESC LIMIT 1"))
             check("eye: no title twice in one game", len({x["item_id"] for x in used["rounds"]}) == len(used["rounds"]), len(used["rounds"]))
 
+            # Faza 39: six titles to pick with a remote (fewer points, one try).
+            s3 = ok_json("/api/games/lisie-oko/start", "POST", {"mode": "training", "difficulty": "medium", "rounds": 5}, ola)
+            s3 = ok_json(f"/api/games/lisie-oko/sessions/{s3['token']}/choices", "POST", token=ola)
+            ch = s3["round"]["choices"] or []
+            st3 = json.loads(psql("SELECT state FROM game_runs WHERE game_key = 'lisie-oko' ORDER BY started_at DESC LIMIT 1"))
+            right3 = st3["rounds"][st3["current"]]["item_id"]
+            check("eye choices: six different titles, the right one among them", len(ch) == 6 and len({c["id"] for c in ch}) == 6 and right3 in [c["id"] for c in ch], [c["title"] for c in ch])
+            again3 = ok_json(f"/api/games/lisie-oko/sessions/{s3['token']}/choices", "POST", token=ola)
+            check("eye choices: asking again gives the same list", [c["id"] for c in again3["round"]["choices"]] == [c["id"] for c in ch])
+            s3 = ok_json(f"/api/games/lisie-oko/sessions/{s3['token']}/guess", "POST", {"kind": "movie", "id": right3}, ola)
+            check("eye choices: a right pick scores at most half", s3["round"]["correct"] and 0 < s3["round"]["points"] <= 120, s3["round"]["points"])
+            s3 = ok_json(f"/api/games/lisie-oko/sessions/{s3['token']}/next", "POST", token=ola)
+            s3 = ok_json(f"/api/games/lisie-oko/sessions/{s3['token']}/choices", "POST", token=ola)
+            st3 = json.loads(psql("SELECT state FROM game_runs WHERE game_key = 'lisie-oko' ORDER BY started_at DESC LIMIT 1"))
+            right3 = st3["rounds"][st3["current"]]["item_id"]
+            wrong3 = next(c["id"] for c in s3["round"]["choices"] if c["id"] != right3)
+            s3 = ok_json(f"/api/games/lisie-oko/sessions/{s3['token']}/guess", "POST", {"kind": "movie", "id": wrong3}, ola)
+            check("eye choices: one wrong pick ends the round", s3["round"]["done"] and not s3["round"]["correct"] and s3["round"]["points"] == 0, s3["round"])
+            ok_json(f"/api/games/lisie-oko/sessions/{s3['token']}/end", "POST", token=ola)
             d1 = ok_json("/api/games/lisie-oko/start", "POST", {"mode": "daily"}, ola)
             d2 = ok_json("/api/games/lisie-oko/start", "POST", {"mode": "daily"}, admin)
             st1 = json.loads(psql(f"SELECT state FROM game_runs r JOIN users u ON u.id = r.user_id WHERE u.username = 'ola' AND r.day IS NOT NULL"))

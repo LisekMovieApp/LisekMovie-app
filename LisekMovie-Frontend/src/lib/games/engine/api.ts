@@ -118,6 +118,7 @@ export type EyeSession = S['SessionView'];
 export type EyeRound = S['RoundView'];
 export type EyeSuggestion = S['SuggestionEntry'];
 export type EyeSeasons = S['SeasonEpisodes'][];
+export type EyeChoice = S['EyeChoice'];
 
 export const eyePool = (token: string) => call<EyePool>(token, '/api/games/lisie-oko/pool');
 export const eyeStart = (token: string, mode: string, difficulty?: string, rounds?: number) =>
@@ -129,7 +130,7 @@ export const eyeStart = (token: string, mode: string, difficulty?: string, round
 export const eyeAction = (
 	token: string,
 	session: string,
-	action: 'zoom' | 'skip' | 'next' | 'end'
+	action: 'zoom' | 'skip' | 'next' | 'end' | 'choices'
 ) =>
 	call<EyeSession>(
 		token,

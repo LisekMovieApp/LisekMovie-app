@@ -18,6 +18,7 @@
 	import { fetchMeta, resetMine, call, type MetaResponse } from '$lib/games/engine/api';
 	import { ACTIONS, DEFAULT_KEYS, keymap, type Action } from '$lib/games/engine/input';
 	import { levelLabel } from '$lib/games/ui/labels';
+	import { device, type DeviceChoice } from '$lib/games/engine/device.svelte';
 	import type { components } from '$lib/api/schema';
 
 	type Pool = components['schemas']['PoolResponse'];
@@ -41,6 +42,7 @@
 
 	onMount(() => {
 		token = getSessionCookieClientSide() ?? '';
+		device.load();
 		void gameSettings.load(token);
 		fetchMeta(token)
 			.then((m) => (meta = m))
@@ -194,6 +196,37 @@
 					{/each}
 				</div>
 			{/each}
+		</section>
+
+		<section class="panel" aria-labelledby="device">
+			<h2 id="device">{t('games.settings.device')}</h2>
+			<label class="row">
+				<span>{t('games.settings.tv_mode')}</span>
+				<select
+					class="sel"
+					value={device.tv}
+					onchange={(e) => device.set({ tv: e.currentTarget.value as DeviceChoice })}
+					data-testid="tv-mode"
+				>
+					{#each ['auto', 'on', 'off'] as o (o)}<option value={o}
+							>{t(`games.settings.choice.${o}`)}</option
+						>{/each}
+				</select>
+			</label>
+			<label class="row">
+				<span>{t('games.settings.low_quality')}</span>
+				<select
+					class="sel"
+					value={device.quality}
+					onchange={(e) => device.set({ quality: e.currentTarget.value as DeviceChoice })}
+					data-testid="low-quality"
+				>
+					{#each ['auto', 'on', 'off'] as o (o)}<option value={o}
+							>{t(`games.settings.choice.${o}`)}</option
+						>{/each}
+				</select>
+			</label>
+			<p class="hint">{t('games.settings.device_hint')}</p>
 		</section>
 
 		<section class="panel" aria-labelledby="levels">

@@ -5,7 +5,7 @@
 import type { GameDriver } from '../ui/GameStage.svelte';
 import type { Action } from '../engine/input';
 import type { RunResponse } from '../engine/api';
-import { Flappy, type FlappyParams } from './sim';
+import { FP, Flappy, type FlappyParams } from './sim';
 import { FlappyRenderer, type FlappyView } from './render';
 
 /** The look of the title screen (the real parameters come with the ticket). */
@@ -37,11 +37,38 @@ export class FlappyDriver implements GameDriver {
 	/** Read every frame (settings may change while playing). */
 	view: () => FlappyView;
 
+	/** Faza 39: a still scene of obstacles (screenshots of the art: `?preview=`). */
+	#preview: { theme: string } | null = null;
+
+	preview(theme: string, level: string): void {
+		const moving = level === 'hard' || level === 'nightmare';
+		const wind = level === 'nightmare';
+		this.game = new Flappy(
+			{
+				...TITLE,
+				gap: wind ? 150 : moving ? 160 : 175,
+				move_amp_min: moving ? 20 : 0,
+				move_amp_max: moving ? 40 : 0,
+				move_period_min: moving ? 180 : 0,
+				move_period_max: moving ? 240 : 0,
+				wind_percent: wind ? 5 : 0,
+				wind_period: wind ? 300 : 0
+			},
+			false,
+			7
+		);
+		for (const o of this.game.obstacles) o.x -= 400 * FP;
+		const near = this.game.obstacles[0];
+		this.game.y = this.game.prevY = near.center;
+		this.#preview = { theme };
+	}
+
 	constructor(view: () => FlappyView) {
 		this.view = view;
 	}
 
 	start(run: RunResponse): void {
+		this.#preview = null;
 		const p = run.params;
 		if (p.game !== 'flappy-fox') throw new Error('not a Flappy Fox ticket');
 		this.game = new Flappy(p.params as FlappyParams, p.extended, run.seed);
@@ -91,6 +118,14 @@ export class FlappyDriver implements GameDriver {
 				this.renderer.step();
 				this.#lastIdle = now;
 			}
+		}
+		if (this.#preview) {
+			this.renderer.draw(ctx, w, h, this.game, 1, now, {
+				...this.view(),
+				theme: this.#preview.theme,
+				title: false
+			});
+			return;
 		}
 		this.renderer.draw(ctx, w, h, this.game, alpha, now, { ...this.view(), title });
 	}

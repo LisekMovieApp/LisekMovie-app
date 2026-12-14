@@ -47,6 +47,7 @@
 		series_season_percent: number;
 		series_episode_percent: number;
 		timed_seconds: number;
+		choices_penalty_percent: number;
 		suggest_concerts: boolean;
 		[key: string]: unknown;
 	};
@@ -63,7 +64,8 @@
 		'series_title_percent',
 		'series_season_percent',
 		'series_episode_percent',
-		'timed_seconds'
+		'timed_seconds',
+		'choices_penalty_percent'
 	] as const;
 	const SORTS = ['score', 'score_asc', 'recent', 'oldest', 'user', 'duration'];
 	const PAGE = 50;

@@ -264,6 +264,30 @@ pub struct RoundState {
     /// The daily frame was replaced (the account cannot see the original).
     #[serde(default)]
     pub substituted: bool,
+    /// Faza 39: the six-title list was asked for (fewer points, one try).
+    #[serde(default)]
+    pub choices: Option<Vec<EyeChoice>>,
+}
+
+/// Faza 39: one title of the list a TV remote picks from (no typing).
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct EyeChoice {
+    /// `movie` or `series` (as a suggestion: send it back with `guess`).
+    pub kind: String,
+    pub id: Uuid,
+    pub title: String,
+    pub year: Option<i32>,
+    pub poster_url: String,
+}
+
+fn choice_of(a: &edb::Answer) -> EyeChoice {
+    EyeChoice {
+        kind: if a.series_id.is_some() { "series".into() } else { "movie".into() },
+        id: a.series_id.unwrap_or(a.item_id),
+        title: a.title.clone(),
+        year: a.year,
+        poster_url: format!("/api/media/{}/poster", a.poster_item),
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -314,6 +338,7 @@ fn new_round(f: edb::PoolFrame, difficulty: &str, rng: &mut Rng, substituted: bo
         timed_out: false,
         response_ms: 0,
         substituted,
+        choices: None,
     }
 }
 
@@ -390,6 +415,8 @@ pub struct RoundView {
     pub wrong: Vec<String>,
     pub answer: Option<RevealedAnswer>,
     pub substituted: bool,
+    /// The six-title list, once asked for (Faza 39).
+    pub choices: Option<Vec<EyeChoice>>,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -447,6 +474,7 @@ async fn round_view(pool: &lisek_db::PgPool, run: &db::Run, token: &str, st: &Se
         wrong: r.wrong.clone(),
         answer,
         substituted: r.substituted,
+        choices: r.choices.clone(),
     }))
 }
 
@@ -754,10 +782,13 @@ pub async fn guess(auth: AuthUser, State(state): State<SharedState>, Path(token)
         st.combo += 1;
         st.best_combo = st.best_combo.max(st.combo);
         r.points = score(&cfg, &level, Answered { is_series, hit: r.hit, zooms: r.zoom as i64, wrong: r.attempts - 1, seconds, combo: st.combo - 1 });
+        if r.choices.is_some() {
+            r.points = r.points * (100 - cfg.choices_penalty_percent) / 100;
+        }
     } else {
         r.wrong.push(if timed_out { "(czas minął)".to_owned() } else { picked.title.clone() });
         r.timed_out = timed_out;
-        if r.attempts < cfg.max_attempts && !timed_out {
+        if r.attempts < cfg.max_attempts && !timed_out && r.choices.is_none() {
             db::save_state(&pool, run.id, &serde_json::to_value(&st).unwrap_or(Value::Null)).await?;
             return Ok(Json(view(&pool, &run, &token, &st, &cfg, None).await?));
         }
@@ -765,6 +796,50 @@ pub async fn guess(auth: AuthUser, State(state): State<SharedState>, Path(token)
     }
     finish_round(&pool, &auth, &run, &mut st, &cfg, &answer).await?;
     db::save_state(&pool, run.id, &serde_json::to_value(&st).unwrap_or(Value::Null)).await?;
+    Ok(Json(view(&pool, &run, &token, &st, &cfg, None).await?))
+}
+
+/// Faza 39: six titles to pick from (the right one among them, shuffled),
+/// for a TV remote where typing is a chore. The round then gives fewer
+/// points (`choices_penalty_percent`) and one try. Asking again returns the
+/// same list.
+#[utoipa::path(post, path = "/api/games/lisie-oko/sessions/{token}/choices", tag = "games", params(("token" = String, Path)), responses((status = 200, body = SessionView), (status = 409)), security(("lisek_auth" = [])))]
+pub async fn choices(auth: AuthUser, State(state): State<SharedState>, Path(token): Path<String>) -> Result<Json<SessionView>, GamesError> {
+    let pool = pool(&state)?;
+    let cfg = config(&pool).await?;
+    let (run, mut st) = load(&pool, &auth, &token).await?;
+    if st.finished || st.rounds.get(st.current).is_none_or(|r| r.done) {
+        return Err(err(StatusCode::CONFLICT, "round_finished"));
+    }
+    let i = st.current;
+    if st.rounds[i].choices.is_none() {
+        let right = edb::answer(&pool, st.rounds[i].item_id).await?.ok_or(err(StatusCode::NOT_FOUND, "session_not_found"))?;
+        let scope = edb::Scope { access: auth.access.clone(), excluded: st.excluded.clone() };
+        let mut used = vec![right.item_id];
+        let mut series_used: Vec<Uuid> = right.series_id.into_iter().collect();
+        let mut list = vec![choice_of(&right)];
+        for _ in 0..12 {
+            if list.len() >= 6 {
+                break;
+            }
+            let Some(f) = edb::random_frame(&pool, &scope, &used, &series_used).await? else { break };
+            used.push(f.item_id);
+            let Some(a) = edb::answer(&pool, f.item_id).await? else { continue };
+            if let Some(s) = a.series_id {
+                series_used.push(s);
+            }
+            if list.iter().any(|c| c.title == a.title && c.year == a.year) {
+                continue;
+            }
+            list.push(choice_of(&a));
+        }
+        let mut rng = Rng::new(random_seed());
+        for k in (1..list.len()).rev() {
+            list.swap(k, rng.below(k as u32 + 1) as usize);
+        }
+        st.rounds[i].choices = Some(list);
+        db::save_state(&pool, run.id, &serde_json::to_value(&st).unwrap_or(Value::Null)).await?;
+    }
     Ok(Json(view(&pool, &run, &token, &st, &cfg, None).await?))
 }
 

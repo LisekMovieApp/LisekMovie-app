@@ -822,7 +822,10 @@
 			"copied": "Skopiowano wynik (bez tytułów).",
 			"copy_failed": "Nie udało się skopiować.",
 			"points_short": "pkt",
-			"keys_hint": "Skróty: / — pole odpowiedzi, Z — oddal, Enter lub N — dalej."
+			"keys_hint": "Skróty: / — pole odpowiedzi, Z — oddal, Enter lub N — dalej.",
+			"choices": "Wybierz z listy",
+			"choices_hint": "Sześć tytułów do wyboru pilotem: mniej punktów i jedna próba.",
+			"choices_title": "Wybierz tytuł"
 		},
 		"achievements": {
 			"title": "Osiągnięcia",
@@ -882,7 +885,16 @@
 			"reset_confirm": "Wyzeruj",
 			"reset_done": "Usunięto wyników: {count}.",
 			"reset_failed": "Nie udało się wyzerować wyników.",
-			"cancel": "Anuluj"
+			"cancel": "Anuluj",
+			"device": "To urządzenie",
+			"tv_mode": "Tryb TV (duży ekran, pilot)",
+			"low_quality": "Niska jakość grafiki",
+			"choice": {
+				"auto": "Automatycznie",
+				"on": "Włączony",
+				"off": "Wyłączony"
+			},
+			"device_hint": "Zapisywane tylko w tej przeglądarce. Automatycznie: telewizor rozpoznany po przeglądarce, niska jakość po zbyt wolnych klatkach."
 		},
 		"admin": {
 			"title": "Gry",
@@ -928,7 +940,8 @@
 				"series_episode_percent": "Serial: część za odcinek (%)",
 				"timed_seconds": "Czas na kadr w trybie na czas (s)",
 				"daily_mix": "Zestaw dnia (poziomy po przecinku)",
-				"suggest_concerts": "Koncerty w podpowiedziach"
+				"suggest_concerts": "Koncerty w podpowiedziach",
+				"choices_penalty_percent": "Kara za wybór z listy (%)"
 			},
 			"daily_mix_hint": "Poziomy: easy, medium, hard, very_hard. Zmiana obowiązuje od jutrzejszego zestawu.",
 			"save": "Zapisz zasady",

@@ -59,6 +59,9 @@ pub struct EyeConfig {
     pub timed_seconds: i64,
     /// Concerts in the suggestions (they have no thumbnails, so never as frames).
     pub suggest_concerts: bool,
+    /// Faza 39: a frame answered from the six-title list (TV remotes, no
+    /// typing) loses this percent of its points; one try only.
+    pub choices_penalty_percent: i64,
 }
 
 impl Default for EyeConfig {
@@ -83,6 +86,7 @@ impl Default for EyeConfig {
             series_episode_percent: 25,
             timed_seconds: 30,
             suggest_concerts: false,
+            choices_penalty_percent: 50,
         }
     }
 }
@@ -128,6 +132,7 @@ impl EyeConfig {
             &mut self.series_title_percent,
             &mut self.series_season_percent,
             &mut self.series_episode_percent,
+            &mut self.choices_penalty_percent,
         ] {
             *v = (*v).clamp(0, 100);
         }

@@ -13,6 +13,8 @@ export interface SnakeView {
 	theme: string;
 	colorblind: boolean;
 	reduced: boolean;
+	/** Faza 39: low graphics quality. */
+	low?: boolean;
 }
 
 const TREAT_COLORS: Record<Treat, string> = {
@@ -93,6 +95,7 @@ export class SnakeRenderer {
 		const pal = palette(v.colorblind);
 		const sk = skin(v.skin);
 		this.shake.enabled = !v.reduced;
+		this.particles.enabled = !v.low;
 		const { cell, ox, oy } = this.layout(w, h, s);
 		const [sx, sy] = this.shake.offset();
 		ctx.setTransform(1, 0, 0, 1, sx, sy);

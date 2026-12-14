@@ -3210,6 +3210,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/games/lisie-oko/sessions/{token}/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Faza 39: six titles to pick from (the right one among them, shuffled),
+         *     for a TV remote where typing is a chore. The round then gives fewer
+         *     points (`choices_penalty_percent`) and one try. Asking again returns the
+         *     same list.
+         */
+        post: operations["choices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/games/lisie-oko/sessions/{token}/end": {
         parameters: {
             query?: never;
@@ -6616,6 +6638,17 @@ export interface components {
             source_label?: string | null;
             tail_preset?: string | null;
         };
+        /** @description Faza 39: one title of the list a TV remote picks from (no typing). */
+        EyeChoice: {
+            /** Format: uuid */
+            id: string;
+            /** @description `movie` or `series` (as a suggestion: send it back with `guess`). */
+            kind: string;
+            poster_url: string;
+            title: string;
+            /** Format: int32 */
+            year?: number | null;
+        };
         EyeStartRequest: {
             difficulty?: string | null;
             /** @description `daily`, `training` or `timed`. */
@@ -8928,6 +8961,8 @@ export interface components {
             answer?: null | components["schemas"]["RevealedAnswer"];
             /** Format: int64 */
             attempts_left: number;
+            /** @description The six-title list, once asked for (Faza 39). */
+            choices?: components["schemas"]["EyeChoice"][] | null;
             correct?: boolean | null;
             difficulty: string;
             done: boolean;
@@ -19450,6 +19485,33 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    choices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
