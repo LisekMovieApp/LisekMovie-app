@@ -850,6 +850,227 @@
         ]
       }
     },
+    "/api/admin/analytics/games": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Faza 35's statistics page, section \"Gry\" (range and users from the shared filter bar).",
+        "operationId": "stats",
+        "parameters": [
+          {
+            "name": "range",
+            "in": "path",
+            "description": "`today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "description": "First day (local, inclusive), `YYYY-MM-DD`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "description": "Last day (local, inclusive).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "users",
+            "in": "path",
+            "description": "Account ids, comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sources",
+            "in": "path",
+            "description": "Library ids and `tv` (own channels), comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "kinds",
+            "in": "path",
+            "description": "movie, episode, concert, music, audiobook, ebook, tv, iptv.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "platforms",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "devices",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "browsers",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "methods",
+            "in": "path",
+            "description": "direct_play, remux, transcode.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "apps",
+            "in": "path",
+            "description": "Faza 37: web, android, androidtv, desktop, ios, api, unknown.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "path",
+            "description": "hour, day, week, month (default: from the range).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Rows per ranking, 1–100 (default 10).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GamesStatsResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/analytics/games/players/{user_id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Drill-down to one player (statistics).",
+        "operationId": "stats_player",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/analytics/item": {
       "get": {
         "operationId": "item",
@@ -3351,6 +3572,9 @@
     },
     "/api/admin/games": {
       "get": {
+        "tags": [
+          "admin"
+        ],
         "operationId": "admin_list",
         "responses": {
           "200": {
@@ -3377,8 +3601,342 @@
         ]
       }
     },
+    "/api/admin/games/lisie-oko/coverage": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "\"Do gry gotowe\": titles with usable frames per library.",
+        "operationId": "coverage",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/games/lisie-oko/rescan": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Measures every frame again (after changing the rules or restoring files).",
+        "operationId": "rescan",
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/games/log": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "admin_log",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GameLogEntry"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/games/reset": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Removes scores (one player, one game, one level, or everything). They\ncan be restored from the log (`batch`).",
+        "operationId": "admin_reset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "400": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/games/scores": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Scores of every player (filters, sorting, paging, CSV).",
+        "operationId": "admin_scores",
+        "parameters": [
+          {
+            "name": "users",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "game",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "difficulty",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "mode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "removed",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "verified",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "path",
+            "description": "`score` (default), `score_asc`, `recent`, `oldest`, `user`, `duration`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "format",
+            "in": "path",
+            "description": "`csv` downloads the list.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminScoresResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/games/scores/restore": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "admin_restore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/games/scores/{id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "admin_remove_score",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/games/{key}": {
       "put": {
+        "tags": [
+          "admin"
+        ],
         "operationId": "configure",
         "parameters": [
           {
@@ -3402,6 +3960,9 @@
         },
         "responses": {
           "204": {
+            "description": ""
+          },
+          "400": {
             "description": ""
           },
           "403": {
@@ -11585,6 +12146,10 @@
     },
     "/api/games": {
       "get": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Faza 8: the enabled games (the menu shows \"Gry\" when the list is not empty).",
         "operationId": "list",
         "responses": {
           "200": {
@@ -11611,8 +12176,768 @@
         ]
       }
     },
+    "/api/games/lisie-oko/frame/{token}": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "summary": "The picture of a round: cropped on the server, under a random address.",
+        "operationId": "frame",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "JPEG"
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/lisie-oko/pool": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "summary": "What the player can play: titles ready per library, today's set.",
+        "operationId": "pool_info",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoolResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/lisie-oko/series/{series_id}/seasons": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Seasons and episodes of a chosen series (for the season / episode pickers).",
+        "operationId": "seasons",
+        "parameters": [
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SeasonEpisodes"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/lisie-oko/sessions/{token}": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "operationId": "session",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/lisie-oko/sessions/{token}/end": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Ends the game now (endless training), saving the score.",
+        "operationId": "end",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/lisie-oko/sessions/{token}/guess": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "An answer for the current frame (checked by id on the server).",
+        "operationId": "guess",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuessRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": ""
+          },
+          "429": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/lisie-oko/sessions/{token}/next": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Next frame, or the end of the game (the score is saved).",
+        "operationId": "next",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/lisie-oko/sessions/{token}/skip": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Gives up on the current frame (the answer is revealed).",
+        "operationId": "skip",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/lisie-oko/sessions/{token}/zoom": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "One more zoom step (a wider part of the frame); costs points.",
+        "operationId": "zoom",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/lisie-oko/start": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Starts (or resumes) a game: the daily set, training or the timed challenge.",
+        "operationId": "start",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EyeStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": ""
+          },
+          "422": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/lisie-oko/suggest": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Titles for the answer box: only from the libraries the game uses.",
+        "operationId": "suggest",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "in": "path",
+            "description": "The game (its libraries); without it, the player's settings.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SuggestionEntry"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/me": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/me/export": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "summary": "The player's own scores, settings and achievements as JSON.",
+        "operationId": "export_mine",
+        "responses": {
+          "200": {
+            "description": "JSON file"
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/me/history": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "operationId": "history",
+        "parameters": [
+          {
+            "name": "game",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryRow"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/me/reset": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Removes the player's own scores (one game or all).",
+        "operationId": "reset_mine",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "400": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/me/settings": {
+      "put": {
+        "tags": [
+          "games"
+        ],
+        "operationId": "save_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlayerSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/meta": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "summary": "What the games offer: levels, modes, achievements, skins.",
+        "operationId": "meta",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetaResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/runs/finish": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Ends a game: the server replays it and saves the score.",
+        "operationId": "finish_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunFinishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunFinishResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          },
+          "422": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{key}/board": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "summary": "A leaderboard: one game, level and mode, over a period.",
+        "operationId": "board",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "difficulty",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "in": "path",
+            "description": "`today`, `week`, `month` or `all` (default).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/games/{key}/leaderboard": {
       "get": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Faza 8's leaderboard (best score of each account, every level).",
         "operationId": "leaderboard",
         "parameters": [
           {
@@ -11649,9 +12974,13 @@
         ]
       }
     },
-    "/api/games/{key}/scores": {
+    "/api/games/{key}/runs": {
       "post": {
-        "operationId": "save",
+        "tags": [
+          "games"
+        ],
+        "summary": "A ticket for one game of Flappy Fox or Długi Lis.",
+        "operationId": "start_run",
         "parameters": [
           {
             "name": "key",
@@ -11666,20 +12995,59 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ScoreRequest"
+                "$ref": "#/components/schemas/RunRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "204": {
-            "description": ""
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                }
+              }
+            }
           },
           "400": {
             "description": ""
           },
           "404": {
+            "description": ""
+          },
+          "429": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/games/{key}/scores": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Faza 8's score submission: scores now need a ticket.",
+        "operationId": "save",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "410": {
             "description": ""
           }
         },
@@ -16290,6 +17658,47 @@
   },
   "components": {
     "schemas": {
+      "Achievement": {
+        "type": "object",
+        "required": [
+          "key",
+          "game",
+          "tier",
+          "icon",
+          "title",
+          "description",
+          "metric",
+          "threshold"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "game": {
+            "type": "string",
+            "description": "`flappy-fox`, `dlugi-lis`, `lisie-oko` or `all`."
+          },
+          "icon": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "metric": {
+            "$ref": "#/components/schemas/Metric"
+          },
+          "threshold": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tier": {
+            "$ref": "#/components/schemas/Tier"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "ActiveUsers": {
         "type": "object",
         "description": "Active accounts: in the last day, 7 and 30 days before `f.to`.",
@@ -16481,6 +17890,157 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "AdminResetRequest": {
+        "type": "object",
+        "required": [
+          "confirm"
+        ],
+        "properties": {
+          "confirm": {
+            "type": "string",
+            "description": "Must be `RESETUJ`."
+          },
+          "difficulty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "game": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "AdminScore": {
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "username",
+          "game_key",
+          "difficulty",
+          "mode",
+          "score",
+          "duration_ms",
+          "verified",
+          "meta",
+          "achieved_at"
+        ],
+        "properties": {
+          "achieved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "avatar_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "game_key": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "meta": {
+            "type": "object"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "removed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "removed_batch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AdminScoreEntry": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AdminScore"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "avatar_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "AdminScoresResponse": {
+        "type": "object",
+        "required": [
+          "rows",
+          "total"
+        ],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminScoreEntry"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -17517,6 +19077,94 @@
         "properties": {
           "blocked": {
             "type": "boolean"
+          }
+        }
+      },
+      "BoardEntry": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/BoardRow"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "avatar_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "BoardResponse": {
+        "type": "object",
+        "required": [
+          "rows"
+        ],
+        "properties": {
+          "me": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BoardEntry"
+              }
+            ]
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardEntry"
+            }
+          }
+        }
+      },
+      "BoardRow": {
+        "type": "object",
+        "required": [
+          "rank",
+          "user_id",
+          "username",
+          "score",
+          "achieved_at",
+          "badges"
+        ],
+        "properties": {
+          "achieved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "avatar_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "badges": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Latest achievements (keys), shown as badges."
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
           }
         }
       },
@@ -18656,6 +20304,33 @@
           }
         }
       },
+      "Cosmetic": {
+        "type": "object",
+        "description": "Cosmetics: fox skins and board themes, each unlocked by an achievement\n(`None`: from the start). Purely visual.",
+        "required": [
+          "key",
+          "kind",
+          "name"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`skin` or `theme`."
+          },
+          "name": {
+            "type": "string"
+          },
+          "unlocked_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "CoverCandidate": {
         "type": "object",
         "description": "A picture the cover can be taken from.",
@@ -18705,6 +20380,35 @@
           "url": {
             "type": "string",
             "description": "An `http(s)` link to the picture (fetched by the server)."
+          }
+        }
+      },
+      "CoverageResponse": {
+        "type": "object",
+        "required": [
+          "libraries",
+          "movies",
+          "series",
+          "frames"
+        ],
+        "properties": {
+          "frames": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "libraries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryCoverage"
+            }
+          },
+          "movies": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "series": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -19084,6 +20788,33 @@
           },
           "username": {
             "type": "string"
+          }
+        }
+      },
+      "DayPoint": {
+        "type": "object",
+        "required": [
+          "day",
+          "runs",
+          "players",
+          "seconds"
+        ],
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "players": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "runs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seconds": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -20722,6 +22453,32 @@
           }
         ]
       },
+      "EyeStartRequest": {
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "properties": {
+          "difficulty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "description": "`daily`, `training` or `timed`."
+          },
+          "rounds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "5, 10, 20, or 0 for endless (training).",
+            "minimum": 0
+          }
+        }
+      },
       "FallbackItem": {
         "type": "object",
         "description": "Every item currently flagged `metadata_fallback` — the Admin Panel's\nwarning view (see the Faza 5-completion roadmap item) lists these with\na \"move to the media folder\" action per row, so the admin doesn't have\nto `SELECT` the database by hand to find out which items only ever got\ntheir poster/backdrop into the local cache. `file_path` rides along so\nthe caller (`lisek-server`) can derive the exact media-folder\ndestination the same way `metadata_enrichment::media_folder_destination`\nalready does, without a second lookup.",
@@ -21229,6 +22986,97 @@
           }
         }
       },
+      "FlappyParams": {
+        "type": "object",
+        "description": "One difficulty. Distances in world pixels, speeds per step.",
+        "required": [
+          "gravity",
+          "flap",
+          "max_fall",
+          "speed",
+          "speed_step",
+          "speed_max",
+          "gap",
+          "spacing",
+          "max_shift",
+          "move_amp_min",
+          "move_amp_max",
+          "move_period_min",
+          "move_period_max",
+          "wind_percent",
+          "wind_period"
+        ],
+        "properties": {
+          "flap": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Upward speed after a flap, px/step × FP (negative is up)."
+          },
+          "gap": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Height of the opening, px."
+          },
+          "gravity": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Gravity, px/step² × FP."
+          },
+          "max_fall": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "max_shift": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Largest jump of the opening's centre between two obstacles, px."
+          },
+          "move_amp_max": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "move_amp_min": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Moving obstacles: amplitude range (px) and period range (steps); 0 = still."
+          },
+          "move_period_max": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "move_period_min": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "spacing": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Distance between obstacles, px."
+          },
+          "speed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Scroll speed, px/step × FP; grows by `speed_step` per obstacle up to `speed_max`."
+          },
+          "speed_max": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "speed_step": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "wind_percent": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Wind: gravity varies by ± this percent over `wind_period` steps."
+          },
+          "wind_period": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "FolderBody": {
         "type": "object",
         "required": [
@@ -21263,28 +23111,139 @@
         "required": [
           "game_key",
           "name",
-          "enabled"
+          "enabled",
+          "sort_order",
+          "leaderboard_enabled",
+          "settings"
         ],
         "properties": {
+          "daily_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Games an account may start per day (`null`: no limit)."
+          },
           "enabled": {
             "type": "boolean"
           },
           "game_key": {
             "type": "string"
           },
+          "leaderboard_enabled": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
+          },
+          "settings": {
+            "type": "object"
+          },
+          "sort_order": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
       "GameConfig": {
         "type": "object",
         "required": [
-          "enabled"
+          "enabled",
+          "settings"
         ],
         "properties": {
+          "clear_daily_limit": {
+            "type": "boolean"
+          },
+          "daily_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "`0` or absent with `clear_daily_limit`: no limit."
+          },
           "enabled": {
             "type": "boolean"
+          },
+          "leaderboard_enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "settings": {
+            "type": "object",
+            "description": "Lisie Oko: `EyeConfig`."
+          }
+        }
+      },
+      "GameInfo": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "enabled",
+          "leaderboard_enabled",
+          "difficulties",
+          "modes"
+        ],
+        "properties": {
+          "difficulties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "leaderboard_enabled": {
+            "type": "boolean"
+          },
+          "modes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "GameLogEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "at",
+          "action",
+          "detail"
+        ],
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "admin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "detail": {
+            "type": "object"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -21316,6 +23275,89 @@
           "rounds": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "GameSlice": {
+        "type": "object",
+        "required": [
+          "game_key",
+          "difficulty",
+          "runs",
+          "players",
+          "seconds"
+        ],
+        "properties": {
+          "difficulty": {
+            "type": "string"
+          },
+          "game_key": {
+            "type": "string"
+          },
+          "players": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "runs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seconds": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "GamesStatsResponse": {
+        "type": "object",
+        "required": [
+          "days",
+          "games",
+          "players",
+          "eye_accuracy",
+          "hardest",
+          "mistakes",
+          "anonymized"
+        ],
+        "properties": {
+          "anonymized": {
+            "type": "boolean"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayPoint"
+            }
+          },
+          "eye_accuracy": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LevelAccuracy"
+            }
+          },
+          "games": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameSlice"
+            }
+          },
+          "hardest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HardTitle"
+            }
+          },
+          "mistakes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Mistake"
+            }
+          },
+          "players": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatsPlayer"
+            }
           }
         }
       },
@@ -21437,6 +23479,37 @@
           "month"
         ]
       },
+      "GuessRequest": {
+        "type": "object",
+        "required": [
+          "kind",
+          "id"
+        ],
+        "properties": {
+          "episode": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`movie`, `series` or `concert` (from a suggestion)."
+          },
+          "season": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "GuideChannel": {
         "type": "object",
         "required": [
@@ -21482,6 +23555,34 @@
           "start": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "HardTitle": {
+        "type": "object",
+        "required": [
+          "title",
+          "rounds",
+          "correct"
+        ],
+        "properties": {
+          "correct": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "rounds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
           }
         }
       },
@@ -21999,6 +24100,74 @@
         "properties": {
           "summary": {
             "type": "string"
+          }
+        }
+      },
+      "HistoryRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "game_key",
+          "difficulty",
+          "mode",
+          "score",
+          "duration_ms",
+          "verified",
+          "meta",
+          "achieved_at"
+        ],
+        "properties": {
+          "achieved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "game_key": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "meta": {
+            "type": "object"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Hit": {
+        "type": "object",
+        "description": "What a player got right about one frame.",
+        "required": [
+          "title",
+          "season",
+          "episode"
+        ],
+        "properties": {
+          "episode": {
+            "type": "boolean"
+          },
+          "season": {
+            "type": "boolean",
+            "description": "Series only (or not required: counted as right)."
+          },
+          "title": {
+            "type": "boolean"
           }
         }
       },
@@ -22553,6 +24722,84 @@
             "type": "integer",
             "format": "int64",
             "description": "Different accounts with any activity."
+          }
+        }
+      },
+      "LevelAccuracy": {
+        "type": "object",
+        "required": [
+          "difficulty",
+          "rounds",
+          "correct",
+          "avg_response_ms",
+          "avg_zooms"
+        ],
+        "properties": {
+          "avg_response_ms": {
+            "type": "number",
+            "format": "double"
+          },
+          "avg_zooms": {
+            "type": "number",
+            "format": "double"
+          },
+          "correct": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "rounds": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LibraryCoverage": {
+        "type": "object",
+        "required": [
+          "library_id",
+          "name",
+          "library_type",
+          "movies",
+          "series",
+          "episodes",
+          "frames",
+          "without_trickplay"
+        ],
+        "properties": {
+          "episodes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "frames": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "library_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "library_type": {
+            "type": "string"
+          },
+          "movies": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Films / episodes with usable frames."
+          },
+          "name": {
+            "type": "string"
+          },
+          "series": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "without_trickplay": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Titles in the library with trickplay still missing."
           }
         }
       },
@@ -23555,6 +25802,43 @@
         ],
         "description": "The signed-in account as `/api/auth/me` returns it."
       },
+      "MeResponse": {
+        "type": "object",
+        "required": [
+          "settings",
+          "achievements",
+          "records",
+          "progress"
+        ],
+        "properties": {
+          "achievements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Unlocked"
+            }
+          },
+          "progress": {
+            "type": "object",
+            "description": "Facts behind the achievements (progress bars), by metric.",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Record"
+            }
+          },
+          "settings": {
+            "$ref": "#/components/schemas/PlayerSettings"
+          }
+        }
+      },
       "MediaItemDetail": {
         "type": "object",
         "description": "One item's full editable shape — what the metadata editor loads and\nwhat it hands back for [`update_media_item`]. `original_title` reads\nstraight from `metadata->>'original_title'` (see the Faza\n5-completion migration's doc comment for why that's a JSONB key, not a\ncolumn) and `overview` from the same `provider_data` slot the home feed\nalready reads (a manual edit and a provider match both land there —\nsee [`update_media_item`]). `locked_fields` names, verbatim, whichever\nof `\"title\"`/`\"original_title\"`/`\"year\"`/`\"overview\"` the admin has\nindividually protected — the same identifiers the editor's own\ncheckboxes use, so the frontend never needs a translation table.",
@@ -23855,6 +26139,34 @@
           }
         }
       },
+      "MetaResponse": {
+        "type": "object",
+        "required": [
+          "games",
+          "achievements",
+          "cosmetics"
+        ],
+        "properties": {
+          "achievements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Achievement"
+            }
+          },
+          "cosmetics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Cosmetic"
+            }
+          },
+          "games": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameInfo"
+            }
+          }
+        }
+      },
       "MetadataLanguagesPayload": {
         "type": "object",
         "description": "A new metadata language order: codes (`pl`, `en`, `pt-br` ...) plus\n`original` (the production's own language) and `any`. Empty: back to\nthe default order.",
@@ -23892,6 +26204,39 @@
           }
         }
       },
+      "Metric": {
+        "type": "string",
+        "enum": [
+          "flappy_runs",
+          "flappy_best",
+          "flappy_best_hard",
+          "flappy_best_nightmare",
+          "flappy_feathers_in_run",
+          "flappy_combo_in_run",
+          "flappy_power_ups",
+          "snake_runs",
+          "snake_length",
+          "snake_best",
+          "snake_best_hard",
+          "snake_best_nightmare",
+          "snake_best_obstacles",
+          "snake_best_marathon",
+          "snake_goldens",
+          "eye_correct",
+          "eye_streak",
+          "eye_very_hard_correct",
+          "eye_full_series",
+          "eye_daily_perfect",
+          "eye_daily_days",
+          "eye_daily_streak",
+          "eye_no_zoom_hard",
+          "games_tried",
+          "play_days_streak",
+          "midnight_runs",
+          "total_minutes",
+          "top_ranks"
+        ]
+      },
       "MigrateFallbackResponse": {
         "type": "object",
         "required": [
@@ -23904,6 +26249,26 @@
           },
           "poster_migrated": {
             "type": "boolean"
+          }
+        }
+      },
+      "Mistake": {
+        "type": "object",
+        "required": [
+          "title",
+          "answered",
+          "times"
+        ],
+        "properties": {
+          "answered": {
+            "type": "string"
+          },
+          "times": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
           }
         }
       },
@@ -24778,6 +27143,43 @@
         },
         "additionalProperties": false
       },
+      "PlayerDetail": {
+        "type": "object",
+        "required": [
+          "username",
+          "records",
+          "history",
+          "achievements",
+          "minutes"
+        ],
+        "properties": {
+          "achievements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Unlocked"
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoryRow"
+            }
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Record"
+            }
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
       "PlayerFile": {
         "allOf": [
           {
@@ -24796,6 +27198,137 @@
             }
           }
         ]
+      },
+      "PlayerRow": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "username",
+          "runs",
+          "seconds",
+          "achievements"
+        ],
+        "properties": {
+          "achievements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "avatar_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "runs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "PlayerSettings": {
+        "type": "object",
+        "description": "The player's game settings (stored on the server; the browser keeps a\ncopy for when the server cannot be reached).",
+        "properties": {
+          "colorblind": {
+            "type": "boolean",
+            "description": "Colours that do not rely on red and green.",
+            "default": false
+          },
+          "difficulty": {
+            "type": "object",
+            "description": "Default level per game.",
+            "default": {},
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "eye_excluded_libraries": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Lisie Oko: libraries the player does not want frames or suggestions from.",
+            "default": []
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "Not shown in leaderboards.",
+            "default": false
+          },
+          "keys": {
+            "type": "object",
+            "description": "Remapped keys: action → `KeyboardEvent.code` values.",
+            "default": {},
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "master": {
+            "type": "number",
+            "format": "double",
+            "default": 0.8
+          },
+          "mode": {
+            "type": "object",
+            "description": "Default mode per game.",
+            "default": {},
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "music": {
+            "type": "number",
+            "format": "double",
+            "default": 0.6
+          },
+          "muted": {
+            "type": "boolean",
+            "default": false
+          },
+          "reduced_motion": {
+            "type": "boolean",
+            "description": "Fewer effects (shaking, flashes, particles); also on with `prefers-reduced-motion`.",
+            "default": false
+          },
+          "sfx": {
+            "type": "number",
+            "format": "double",
+            "default": 0.8
+          },
+          "skin": {
+            "type": "string",
+            "default": "rudy"
+          },
+          "theme": {
+            "type": "string",
+            "default": "las"
+          }
+        }
       },
       "PlaylistCreated": {
         "type": "object",
@@ -24994,6 +27527,29 @@
           }
         }
       },
+      "PoolLibrary": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LibraryCoverage"
+          },
+          {
+            "type": "object",
+            "required": [
+              "excluded_by_admin",
+              "excluded_by_player"
+            ],
+            "properties": {
+              "excluded_by_admin": {
+                "type": "boolean",
+                "description": "Excluded by the administrator (cannot be chosen) or by the player."
+              },
+              "excluded_by_player": {
+                "type": "boolean"
+              }
+            }
+          }
+        ]
+      },
       "PoolRequest": {
         "type": "object",
         "required": [
@@ -25011,6 +27567,59 @@
           "use_pool": {
             "type": "boolean",
             "description": "Transcode with the pool (`hardware_acceleration = \"pool\"`). Off:\nback to the CPU when the pool was in use; other modes stay."
+          }
+        }
+      },
+      "PoolResponse": {
+        "type": "object",
+        "required": [
+          "movies",
+          "series",
+          "libraries",
+          "daily_count",
+          "daily",
+          "levels",
+          "max_attempts",
+          "timed_seconds"
+        ],
+        "properties": {
+          "daily": {
+            "type": "string",
+            "description": "`none`, `open` (started, can be resumed) or `finished`."
+          },
+          "daily_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "daily_token": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "levels": {},
+          "libraries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PoolLibrary"
+            }
+          },
+          "max_attempts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "movies": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Titles ready for the account (after exclusions)."
+          },
+          "series": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "timed_seconds": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -25669,6 +28278,35 @@
           }
         }
       },
+      "Record": {
+        "type": "object",
+        "required": [
+          "game_key",
+          "difficulty",
+          "mode",
+          "best",
+          "runs"
+        ],
+        "properties": {
+          "best": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "game_key": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "runs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "RefetchSummary": {
         "type": "object",
         "description": "What one refetch did.",
@@ -25723,6 +28361,44 @@
           }
         }
       },
+      "ResetRequest": {
+        "type": "object",
+        "required": [
+          "confirm"
+        ],
+        "properties": {
+          "confirm": {
+            "type": "string",
+            "description": "Must be `RESETUJ`."
+          },
+          "game": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "One game, or every game when absent."
+          }
+        }
+      },
+      "RestoreRequest": {
+        "type": "object",
+        "properties": {
+          "batch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "RestrictedUser": {
         "allOf": [
           {
@@ -25774,6 +28450,72 @@
           }
         }
       },
+      "RevealedAnswer": {
+        "type": "object",
+        "required": [
+          "kind",
+          "title",
+          "genres",
+          "poster_url",
+          "item_id"
+        ],
+        "properties": {
+          "episode": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "episode_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The item, for \"Zobacz na Lisku\" (the account may see it: the frame came from its scope)."
+          },
+          "kind": {
+            "type": "string"
+          },
+          "poster_url": {
+            "type": "string"
+          },
+          "season": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "series_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "RoomInfo": {
         "type": "object",
         "required": [
@@ -25807,6 +28549,326 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "RoundView": {
+        "type": "object",
+        "required": [
+          "index",
+          "difficulty",
+          "series_mode",
+          "frame_url",
+          "zoom",
+          "zoom_steps",
+          "attempts_left",
+          "done",
+          "points",
+          "wrong",
+          "substituted"
+        ],
+        "properties": {
+          "answer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RevealedAnswer"
+              }
+            ]
+          },
+          "attempts_left": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "correct": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "frame_url": {
+            "type": "string"
+          },
+          "hit": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Hit"
+              }
+            ]
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "points": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "series_mode": {
+            "type": "string",
+            "description": "`title`, `season` or `episode` (what a series answer needs)."
+          },
+          "substituted": {
+            "type": "boolean"
+          },
+          "wrong": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "zoom": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "zoom_steps": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "RunFinishRequest": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RunInputs"
+          },
+          {
+            "type": "object",
+            "required": [
+              "run_token",
+              "score",
+              "ticks"
+            ],
+            "properties": {
+              "run_token": {
+                "type": "string"
+              },
+              "score": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "ticks": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Steps the game lasted (60 a second).",
+                "minimum": 0
+              }
+            }
+          }
+        ]
+      },
+      "RunFinishResponse": {
+        "type": "object",
+        "required": [
+          "score",
+          "verified",
+          "record",
+          "new_achievements"
+        ],
+        "properties": {
+          "new_achievements": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "previous_best": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Best before this game (`null`: first game on this board)."
+          },
+          "rank": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Place on the all-time board (`null` when the board is off or the player hides)."
+          },
+          "record": {
+            "type": "boolean"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RunInputs": {
+        "type": "object",
+        "description": "What the browser sends at the end of a run.",
+        "properties": {
+          "flaps": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "Flappy Fox: steps with a flap."
+          },
+          "turns": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": false,
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              ]
+            },
+            "description": "Długi Lis: `[step, direction]` pairs."
+          }
+        }
+      },
+      "RunParams": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "params",
+              "extended",
+              "game"
+            ],
+            "properties": {
+              "extended": {
+                "type": "boolean"
+              },
+              "game": {
+                "type": "string",
+                "enum": [
+                  "flappy-fox"
+                ]
+              },
+              "params": {
+                "$ref": "#/components/schemas/FlappyParams"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "params",
+              "cols",
+              "rows",
+              "timed",
+              "game"
+            ],
+            "properties": {
+              "cols": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "game": {
+                "type": "string",
+                "enum": [
+                  "dlugi-lis"
+                ]
+              },
+              "params": {
+                "$ref": "#/components/schemas/SnakeParams"
+              },
+              "rows": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "timed": {
+                "type": "boolean"
+              }
+            }
+          }
+        ],
+        "description": "What a run of Flappy Fox or Długi Lis is played with (sent to the\nbrowser when the run starts, stored with the ticket)."
+      },
+      "RunRequest": {
+        "type": "object",
+        "required": [
+          "difficulty",
+          "mode"
+        ],
+        "properties": {
+          "cols": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Długi Lis: board size (one of `lisek_games::snake::BOARDS`)."
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "rows": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "RunResponse": {
+        "type": "object",
+        "required": [
+          "run_token",
+          "seed",
+          "difficulty",
+          "mode",
+          "params"
+        ],
+        "properties": {
+          "difficulty": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "params": {
+            "$ref": "#/components/schemas/RunParams"
+          },
+          "personal_best": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "run_token": {
+            "type": "string",
+            "description": "One-time ticket: send it back with the score."
+          },
+          "seed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -26308,6 +29370,7 @@
       },
       "Score": {
         "type": "object",
+        "description": "Faza 8's row (kept for old callers of the leaderboard).",
         "required": [
           "username",
           "score"
@@ -26319,18 +29382,6 @@
           },
           "username": {
             "type": "string"
-          }
-        }
-      },
-      "ScoreRequest": {
-        "type": "object",
-        "required": [
-          "score"
-        ],
-        "properties": {
-          "score": {
-            "type": "integer",
-            "format": "int32"
           }
         }
       },
@@ -26541,6 +29592,26 @@
             "type": "integer",
             "format": "int64",
             "description": "Cache-buster for the poster preview."
+          }
+        }
+      },
+      "SeasonEpisodes": {
+        "type": "object",
+        "required": [
+          "season",
+          "episodes"
+        ],
+        "properties": {
+          "episodes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "season": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -26904,6 +29975,83 @@
           }
         }
       },
+      "SessionView": {
+        "type": "object",
+        "required": [
+          "token",
+          "mode",
+          "score",
+          "combo",
+          "correct",
+          "finished",
+          "results"
+        ],
+        "properties": {
+          "combo": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "correct": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "boolean"
+            },
+            "description": "Per finished round: `true` hit, `false` miss (the spoiler-free summary)."
+          },
+          "round": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RoundView"
+              }
+            ]
+          },
+          "score": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "summary": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RunFinishResponse",
+                "description": "After the end: record, rank, new achievements."
+              }
+            ]
+          },
+          "time_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "token": {
+            "type": "string"
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        }
+      },
       "SetLanguage": {
         "type": "object",
         "required": [
@@ -27261,6 +30409,42 @@
           }
         }
       },
+      "SnakeParams": {
+        "type": "object",
+        "required": [
+          "step_ticks",
+          "min_step_ticks",
+          "walls_kill",
+          "rocks_per_100",
+          "speedup_every"
+        ],
+        "properties": {
+          "min_step_ticks": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Fastest allowed (marathon and nightmare speed up to it)."
+          },
+          "rocks_per_100": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Rocks per 100 cells (0: none)."
+          },
+          "speedup_every": {
+            "type": "integer",
+            "format": "int32",
+            "description": "One step faster every this many treats (0: never)."
+          },
+          "step_ticks": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Steps per move at the start."
+          },
+          "walls_kill": {
+            "type": "boolean",
+            "description": "Walls kill (otherwise the fox comes out on the other side)."
+          }
+        }
+      },
       "Source": {
         "type": "string",
         "description": "Where a verdict came from.",
@@ -27501,6 +30685,24 @@
           }
         }
       },
+      "StatsPlayer": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PlayerRow"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "avatar_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "StatsSettings": {
         "type": "object",
         "required": [
@@ -27730,6 +30932,63 @@
           }
         }
       },
+      "Suggestion": {
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "poster_item",
+          "library"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The film's item id, or the series' id."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`movie`, `series` or `concert`."
+          },
+          "library": {
+            "type": "string"
+          },
+          "poster_item": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Item whose poster to show."
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "SuggestionEntry": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Suggestion"
+          },
+          {
+            "type": "object",
+            "required": [
+              "poster_url"
+            ],
+            "properties": {
+              "poster_url": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
       "SummaryContent": {
         "type": "object",
         "required": [
@@ -27884,6 +31143,14 @@
             "type": "boolean"
           }
         }
+      },
+      "Tier": {
+        "type": "string",
+        "enum": [
+          "bronze",
+          "silver",
+          "gold"
+        ]
       },
       "TimeshiftBody": {
         "type": "object",
@@ -28660,6 +31927,22 @@
           "viewers": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "Unlocked": {
+        "type": "object",
+        "required": [
+          "achievement",
+          "unlocked_at"
+        ],
+        "properties": {
+          "achievement": {
+            "type": "string"
+          },
+          "unlocked_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

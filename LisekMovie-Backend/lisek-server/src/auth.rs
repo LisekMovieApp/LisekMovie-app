@@ -636,6 +636,9 @@ fn is_image_path(path: &str) -> bool {
         && matches!(segments[2], "livetv" | "tv")
         && segments[3] == "channels"
         && segments[5] == "logo";
+    // Faza 38: Lisie Oko's frame of a round (an `<img>`; the address is a
+    // one-use random token of the player's own game).
+    let game_frame = segments.len() == 6 && segments[1] == "api" && segments[2] == "games" && segments[3] == "lisie-oko" && segments[4] == "frame";
     // `/api/media/{id}/poster|backdrop|logo`, the trickplay sprite
     // sheets `/api/media/{id}/trickplay/{n}` (CSS backgrounds), chapter
     // thumbnails `/api/media/{id}/chapters/{n}/image`,
@@ -649,6 +652,7 @@ fn is_image_path(path: &str) -> bool {
         || (person && segments[4] == "image")
         || avatar
         || channel_logo
+        || game_frame
         || media_file_path(&segments)
 }
 
@@ -877,6 +881,8 @@ mod tests {
         assert!(!is_image_path(&format!("{id}/details")), "details are JSON");
         assert!(!is_image_path(&format!("{id}/next")));
         assert!(!is_image_path("/api/libraries"));
+        assert!(is_image_path("/api/games/lisie-oko/frame/abc"), "Lisie Oko's frame is an <img>");
+        assert!(!is_image_path("/api/games/lisie-oko/sessions/abc"), "a game session is JSON");
         let collection = "/api/collections/0b7d9c2e-0000-0000-0000-000000000000";
         assert!(is_image_path(&format!("{collection}/poster")));
         assert!(is_image_path(&format!("{collection}/backdrop")));

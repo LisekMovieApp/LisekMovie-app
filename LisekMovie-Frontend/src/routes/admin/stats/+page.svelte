@@ -47,6 +47,7 @@
 	import TvSection from '$lib/stats/sections/TvSection.svelte';
 	import LibrarySection from '$lib/stats/sections/LibrarySection.svelte';
 	import ServerSection from '$lib/stats/sections/ServerSection.svelte';
+	import GamesSection from '$lib/stats/sections/GamesSection.svelte';
 	import {
 		deleteView,
 		downloadExport,
@@ -289,6 +290,8 @@
 			/>
 		{:else if tab === 'library'}
 			<LibrarySection {token} {query} />
+		{:else if tab === 'games'}
+			<GamesSection {token} {query} onuser={openUser} />
 		{:else}
 			<ServerSection {token} {query} />
 		{/if}

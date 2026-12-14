@@ -28,7 +28,7 @@ use crate::openapi::ApiDoc;
 use crate::state::SharedState;
 use crate::{
     book_edit,
-    admin, analytics, api_keys, auth, clients, device_code, iptv, browser_notifications, collections, details, download, editor, games, hardware, identify, livetv, logging, media,
+    admin, analytics, api_keys, auth, clients, device_code, iptv, browser_notifications, collections, details, download, editor, eye, games, hardware, identify, livetv, logging, media,
     notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks, tv_studio,
 };
 
@@ -155,6 +155,26 @@ fn user() -> OpenApiRouter<SharedState> {
         .routes(routes!(games::list))
         .routes(routes!(games::save))
         .routes(routes!(games::leaderboard))
+        .routes(routes!(games::meta))
+        .routes(routes!(games::me))
+        .routes(routes!(games::save_settings))
+        .routes(routes!(games::start_run))
+        .routes(routes!(games::finish_run))
+        .routes(routes!(games::board))
+        .routes(routes!(games::history))
+        .routes(routes!(games::reset_mine))
+        .routes(routes!(games::export_mine))
+        .routes(routes!(eye::pool_info))
+        .routes(routes!(eye::start))
+        .routes(routes!(eye::session))
+        .routes(routes!(eye::zoom))
+        .routes(routes!(eye::guess))
+        .routes(routes!(eye::skip))
+        .routes(routes!(eye::next))
+        .routes(routes!(eye::end))
+        .routes(routes!(eye::frame))
+        .routes(routes!(eye::suggest))
+        .routes(routes!(eye::seasons))
         .routes(routes!(syncplay::create_room))
         .routes(routes!(syncplay::get_room))
         .routes(routes!(livetv::status))
@@ -254,6 +274,15 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(notifications::deliveries))
         .routes(routes!(games::admin_list))
         .routes(routes!(games::configure))
+        .routes(routes!(games::admin_scores))
+        .routes(routes!(games::admin_remove_score))
+        .routes(routes!(games::admin_restore))
+        .routes(routes!(games::admin_reset))
+        .routes(routes!(games::admin_log))
+        .routes(routes!(games::stats))
+        .routes(routes!(games::stats_player))
+        .routes(routes!(eye::coverage))
+        .routes(routes!(eye::rescan))
         .routes(routes!(playback::stats))
         .routes(routes!(telemetry::recent_sessions))
         .routes(routes!(stats::dashboard))

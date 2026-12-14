@@ -102,6 +102,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/analytics/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Faza 35's statistics page, section "Gry" (range and users from the shared filter bar). */
+        get: operations["stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/games/players/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Drill-down to one player (statistics). */
+        get: operations["stats_player"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/analytics/item": {
         parameters: {
             query?: never;
@@ -522,6 +556,125 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/games/lisie-oko/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** "Do gry gotowe": titles with usable frames per library. */
+        get: operations["coverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/games/lisie-oko/rescan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Measures every frame again (after changing the rules or restoring files). */
+        post: operations["rescan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/games/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_log"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/games/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Removes scores (one player, one game, one level, or everything). They
+         *     can be restored from the log (`batch`).
+         */
+        post: operations["admin_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/games/scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scores of every player (filters, sorting, paging, CSV). */
+        get: operations["admin_scores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/games/scores/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/games/scores/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["admin_remove_score"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2980,7 +3133,327 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Faza 8: the enabled games (the menu shows "Gry" when the list is not empty). */
         get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/lisie-oko/frame/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The picture of a round: cropped on the server, under a random address. */
+        get: operations["frame"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/lisie-oko/pool": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the player can play: titles ready per library, today's set. */
+        get: operations["pool_info"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/lisie-oko/series/{series_id}/seasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Seasons and episodes of a chosen series (for the season / episode pickers). */
+        get: operations["seasons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/lisie-oko/sessions/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["session"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/lisie-oko/sessions/{token}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ends the game now (endless training), saving the score. */
+        post: operations["end"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/lisie-oko/sessions/{token}/guess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** An answer for the current frame (checked by id on the server). */
+        post: operations["guess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/lisie-oko/sessions/{token}/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Next frame, or the end of the game (the score is saved). */
+        post: operations["next"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/lisie-oko/sessions/{token}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gives up on the current frame (the answer is revealed). */
+        post: operations["skip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/lisie-oko/sessions/{token}/zoom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** One more zoom step (a wider part of the frame); costs points. */
+        post: operations["zoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/lisie-oko/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Starts (or resumes) a game: the daily set, training or the timed challenge. */
+        post: operations["start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/lisie-oko/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Titles for the answer box: only from the libraries the game uses. */
+        get: operations["suggest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The player's own scores, settings and achievements as JSON. */
+        get: operations["export_mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/me/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/me/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Removes the player's own scores (one game or all). */
+        post: operations["reset_mine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/me/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["save_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/meta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the games offer: levels, modes, achievements, skins. */
+        get: operations["meta"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/runs/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ends a game: the server replays it and saves the score. */
+        post: operations["finish_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/{key}/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A leaderboard: one game, level and mode, over a period. */
+        get: operations["board"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2996,9 +3469,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Faza 8's leaderboard (best score of each account, every level). */
         get: operations["leaderboard"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/{key}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A ticket for one game of Flappy Fox or Długi Lis. */
+        post: operations["start_run"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3014,6 +3505,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Faza 8's score submission: scores now need a ticket. */
         post: operations["save"];
         delete?: never;
         options?: never;
@@ -4670,6 +5162,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Achievement: {
+            description: string;
+            /** @description `flappy-fox`, `dlugi-lis`, `lisie-oko` or `all`. */
+            game: string;
+            icon: string;
+            key: string;
+            metric: components["schemas"]["Metric"];
+            /** Format: int64 */
+            threshold: number;
+            tier: components["schemas"]["Tier"];
+            title: string;
+        };
         /** @description Active accounts: in the last day, 7 and 30 days before `f.to`. */
         ActiveUsers: {
             /** Format: int64 */
@@ -4728,6 +5232,47 @@ export interface components {
             name: string;
             number?: string | null;
             number_override?: string | null;
+        };
+        AdminResetRequest: {
+            /** @description Must be `RESETUJ`. */
+            confirm: string;
+            difficulty?: string | null;
+            game?: string | null;
+            mode?: string | null;
+            /** Format: uuid */
+            user?: string | null;
+        };
+        AdminScore: {
+            /** Format: date-time */
+            achieved_at: string;
+            /** Format: int64 */
+            avatar_version?: number | null;
+            difficulty: string;
+            /** Format: int32 */
+            duration_ms: number;
+            game_key: string;
+            /** Format: uuid */
+            id: string;
+            meta: Record<string, never>;
+            mode: string;
+            /** Format: date-time */
+            removed_at?: string | null;
+            /** Format: uuid */
+            removed_batch?: string | null;
+            /** Format: int32 */
+            score: number;
+            /** Format: uuid */
+            user_id: string;
+            username: string;
+            verified: boolean;
+        };
+        AdminScoreEntry: components["schemas"]["AdminScore"] & {
+            avatar_url?: string | null;
+        };
+        AdminScoresResponse: {
+            rows: components["schemas"]["AdminScoreEntry"][];
+            /** Format: int64 */
+            total: number;
         };
         /** @description One account in the admin user list. */
         AdminUserEntry: components["schemas"]["User"] & {
@@ -5034,6 +5579,28 @@ export interface components {
         };
         BlockRequest: {
             blocked: boolean;
+        };
+        BoardEntry: components["schemas"]["BoardRow"] & {
+            avatar_url?: string | null;
+        };
+        BoardResponse: {
+            me?: null | components["schemas"]["BoardEntry"];
+            rows: components["schemas"]["BoardEntry"][];
+        };
+        BoardRow: {
+            /** Format: date-time */
+            achieved_at: string;
+            /** Format: int64 */
+            avatar_version?: number | null;
+            /** @description Latest achievements (keys), shown as badges. */
+            badges: string[];
+            /** Format: int64 */
+            rank: number;
+            /** Format: int32 */
+            score: number;
+            /** Format: uuid */
+            user_id: string;
+            username: string;
         };
         BookDetail: {
             book: components["schemas"]["AudiobookRow"];
@@ -5418,6 +5985,17 @@ export interface components {
             /** Format: uuid */
             from_channel_id: string;
         };
+        /**
+         * @description Cosmetics: fox skins and board themes, each unlocked by an achievement
+         *     (`None`: from the start). Purely visual.
+         */
+        Cosmetic: {
+            key: string;
+            /** @description `skin` or `theme`. */
+            kind: string;
+            name: string;
+            unlocked_by?: string | null;
+        };
         /** @description A picture the cover can be taken from. */
         CoverCandidate: {
             /** @description `folder:<name>` or `file:<id>`. */
@@ -5436,6 +6014,15 @@ export interface components {
         CoverUrl: {
             /** @description An `http(s)` link to the picture (fetched by the server). */
             url: string;
+        };
+        CoverageResponse: {
+            /** Format: int64 */
+            frames: number;
+            libraries: components["schemas"]["LibraryCoverage"][];
+            /** Format: int64 */
+            movies: number;
+            /** Format: int64 */
+            series: number;
         };
         CpuInfo: {
             logical_cores: number;
@@ -5550,6 +6137,16 @@ export interface components {
             /** Format: int32 */
             port: number;
             username: string;
+        };
+        DayPoint: {
+            /** Format: date */
+            day: string;
+            /** Format: int64 */
+            players: number;
+            /** Format: int64 */
+            runs: number;
+            /** Format: int64 */
+            seconds: number;
         };
         /** @description Viewing per calendar day in `timezone` (an IANA name PostgreSQL knows). */
         DayStats: {
@@ -6019,6 +6616,13 @@ export interface components {
             source_label?: string | null;
             tail_preset?: string | null;
         };
+        EyeStartRequest: {
+            difficulty?: string | null;
+            /** @description `daily`, `training` or `timed`. */
+            mode: string;
+            /** @description 5, 10, 20, or 0 for endless (training). */
+            rounds?: number | null;
+        };
         /**
          * @description Every item currently flagged `metadata_fallback` — the Admin Panel's
          *     warning view (see the Faza 5-completion roadmap item) lists these with
@@ -6206,6 +6810,63 @@ export interface components {
             favorite?: boolean | null;
             watched?: boolean | null;
         };
+        /** @description One difficulty. Distances in world pixels, speeds per step. */
+        FlappyParams: {
+            /**
+             * Format: int64
+             * @description Upward speed after a flap, px/step × FP (negative is up).
+             */
+            flap: number;
+            /**
+             * Format: int64
+             * @description Height of the opening, px.
+             */
+            gap: number;
+            /**
+             * Format: int64
+             * @description Gravity, px/step² × FP.
+             */
+            gravity: number;
+            /** Format: int64 */
+            max_fall: number;
+            /**
+             * Format: int64
+             * @description Largest jump of the opening's centre between two obstacles, px.
+             */
+            max_shift: number;
+            /** Format: int64 */
+            move_amp_max: number;
+            /**
+             * Format: int64
+             * @description Moving obstacles: amplitude range (px) and period range (steps); 0 = still.
+             */
+            move_amp_min: number;
+            /** Format: int64 */
+            move_period_max: number;
+            /** Format: int64 */
+            move_period_min: number;
+            /**
+             * Format: int64
+             * @description Distance between obstacles, px.
+             */
+            spacing: number;
+            /**
+             * Format: int64
+             * @description Scroll speed, px/step × FP; grows by `speed_step` per obstacle up to `speed_max`.
+             */
+            speed: number;
+            /** Format: int64 */
+            speed_max: number;
+            /** Format: int64 */
+            speed_step: number;
+            /**
+             * Format: int64
+             * @description Wind: gravity varies by ± this percent over `wind_period` steps.
+             */
+            wind_percent: number;
+            /** Format: int64 */
+            wind_period: number;
+        };
         FolderBody: {
             path: string;
         };
@@ -6215,12 +6876,47 @@ export interface components {
             enabled: boolean;
         };
         Game: {
+            /**
+             * Format: int32
+             * @description Games an account may start per day (`null`: no limit).
+             */
+            daily_limit?: number | null;
             enabled: boolean;
             game_key: string;
+            leaderboard_enabled: boolean;
             name: string;
+            settings: Record<string, never>;
+            /** Format: int32 */
+            sort_order: number;
         };
         GameConfig: {
+            clear_daily_limit?: boolean;
+            /**
+             * Format: int32
+             * @description `0` or absent with `clear_daily_limit`: no limit.
+             */
+            daily_limit?: number | null;
             enabled: boolean;
+            leaderboard_enabled?: boolean | null;
+            /** @description Lisie Oko: `EyeConfig`. */
+            settings: Record<string, never>;
+        };
+        GameInfo: {
+            difficulties: string[];
+            enabled: boolean;
+            key: string;
+            leaderboard_enabled: boolean;
+            modes: string[];
+            name: string;
+        };
+        GameLogEntry: {
+            action: string;
+            admin?: string | null;
+            /** Format: date-time */
+            at: string;
+            detail: Record<string, never>;
+            /** Format: int64 */
+            id: number;
         };
         /** @description Rounds of the browser games in the range (from the saved scores). */
         GameRounds: {
@@ -6232,6 +6928,25 @@ export interface components {
             players: number;
             /** Format: int64 */
             rounds: number;
+        };
+        GameSlice: {
+            difficulty: string;
+            game_key: string;
+            /** Format: int64 */
+            players: number;
+            /** Format: int64 */
+            runs: number;
+            /** Format: int64 */
+            seconds: number;
+        };
+        GamesStatsResponse: {
+            anonymized: boolean;
+            days: components["schemas"]["DayPoint"][];
+            eye_accuracy: components["schemas"]["LevelAccuracy"][];
+            games: components["schemas"]["GameSlice"][];
+            hardest: components["schemas"]["HardTitle"][];
+            mistakes: components["schemas"]["Mistake"][];
+            players: components["schemas"]["StatsPlayer"][];
         };
         GenreRow: {
             /** Format: int64 */
@@ -6275,6 +6990,16 @@ export interface components {
          * @enum {string}
          */
         Granularity: "hour" | "day" | "week" | "month";
+        GuessRequest: {
+            /** Format: int32 */
+            episode?: number | null;
+            /** Format: uuid */
+            id: string;
+            /** @description `movie`, `series` or `concert` (from a suggestion). */
+            kind: string;
+            /** Format: int32 */
+            season?: number | null;
+        };
         GuideChannel: {
             /** Format: uuid */
             channel_id: string;
@@ -6288,6 +7013,15 @@ export interface components {
             now: string;
             /** Format: date-time */
             start: string;
+        };
+        HardTitle: {
+            /** Format: int64 */
+            correct: number;
+            /** Format: uuid */
+            item_id?: string | null;
+            /** Format: int64 */
+            rounds: number;
+            title: string;
         };
         /** @description One transcoding device of the pool (Faza 14). */
         HardwareDevice: {
@@ -6497,6 +7231,28 @@ export interface components {
         HistoryRequest: {
             summary: string;
         };
+        HistoryRow: {
+            /** Format: date-time */
+            achieved_at: string;
+            difficulty: string;
+            /** Format: int32 */
+            duration_ms: number;
+            game_key: string;
+            /** Format: uuid */
+            id: string;
+            meta: Record<string, never>;
+            mode: string;
+            /** Format: int32 */
+            score: number;
+            verified: boolean;
+        };
+        /** @description What a player got right about one frame. */
+        Hit: {
+            episode: boolean;
+            /** @description Series only (or not required: counted as right). */
+            season: boolean;
+            title: boolean;
+        };
         /**
          * @description How the client plays HLS.
          * @enum {string}
@@ -6663,6 +7419,39 @@ export interface components {
              * @description Different accounts with any activity.
              */
             users: number;
+        };
+        LevelAccuracy: {
+            /** Format: double */
+            avg_response_ms: number;
+            /** Format: double */
+            avg_zooms: number;
+            /** Format: int64 */
+            correct: number;
+            difficulty: string;
+            /** Format: int64 */
+            rounds: number;
+        };
+        LibraryCoverage: {
+            /** Format: int64 */
+            episodes: number;
+            /** Format: int64 */
+            frames: number;
+            /** Format: uuid */
+            library_id: string;
+            library_type: string;
+            /**
+             * Format: int64
+             * @description Films / episodes with usable frames.
+             */
+            movies: number;
+            name: string;
+            /** Format: int64 */
+            series: number;
+            /**
+             * Format: int64
+             * @description Titles in the library with trickplay still missing.
+             */
+            without_trickplay: number;
         };
         LibraryItemsResponse: {
             items: components["schemas"]["MediaItemResponse"][];
@@ -6997,6 +7786,15 @@ export interface components {
              */
             server_language: string;
         };
+        MeResponse: {
+            achievements: components["schemas"]["Unlocked"][];
+            /** @description Facts behind the achievements (progress bars), by metric. */
+            progress: {
+                [key: string]: number;
+            };
+            records: components["schemas"]["Record"][];
+            settings: components["schemas"]["PlayerSettings"];
+        };
         /**
          * @description One item's full editable shape — what the metadata editor loads and
          *     what it hands back for [`update_media_item`]. `original_title` reads
@@ -7145,6 +7943,11 @@ export interface components {
             /** Format: int64 */
             moved_files: number;
         };
+        MetaResponse: {
+            achievements: components["schemas"]["Achievement"][];
+            cosmetics: components["schemas"]["Cosmetic"][];
+            games: components["schemas"]["GameInfo"][];
+        };
         /**
          * @description A new metadata language order: codes (`pl`, `en`, `pt-br` ...) plus
          *     `original` (the production's own language) and `any`. Empty: back to
@@ -7163,9 +7966,17 @@ export interface components {
             effective: string[];
             languages: string[];
         };
+        /** @enum {string} */
+        Metric: "flappy_runs" | "flappy_best" | "flappy_best_hard" | "flappy_best_nightmare" | "flappy_feathers_in_run" | "flappy_combo_in_run" | "flappy_power_ups" | "snake_runs" | "snake_length" | "snake_best" | "snake_best_hard" | "snake_best_nightmare" | "snake_best_obstacles" | "snake_best_marathon" | "snake_goldens" | "eye_correct" | "eye_streak" | "eye_very_hard_correct" | "eye_full_series" | "eye_daily_perfect" | "eye_daily_days" | "eye_daily_streak" | "eye_no_zoom_hard" | "games_tried" | "play_days_streak" | "midnight_runs" | "total_minutes" | "top_ranks";
         MigrateFallbackResponse: {
             backdrop_migrated: boolean;
             poster_migrated: boolean;
+        };
+        Mistake: {
+            answered: string;
+            /** Format: int64 */
+            times: number;
+            title: string;
         };
         MoveLibraryRequest: {
             /**
@@ -7591,9 +8402,98 @@ export interface components {
              */
             video_bitrate_kbps?: number;
         };
+        PlayerDetail: {
+            achievements: components["schemas"]["Unlocked"][];
+            history: components["schemas"]["HistoryRow"][];
+            /** Format: int64 */
+            minutes: number;
+            records: components["schemas"]["Record"][];
+            username: string;
+        };
         PlayerFile: components["schemas"]["AudiobookFileRow"] & {
             /** @description `false`: converted by ffmpeg; seeking asks again with `?start=`. */
             native: boolean;
+        };
+        PlayerRow: {
+            /** Format: int64 */
+            achievements: number;
+            /** Format: int64 */
+            avatar_version?: number | null;
+            /** Format: int64 */
+            runs: number;
+            /** Format: int64 */
+            seconds: number;
+            /** Format: uuid */
+            user_id: string;
+            username: string;
+        };
+        /**
+         * @description The player's game settings (stored on the server; the browser keeps a
+         *     copy for when the server cannot be reached).
+         */
+        PlayerSettings: {
+            /**
+             * @description Colours that do not rely on red and green.
+             * @default false
+             */
+            colorblind?: boolean;
+            /**
+             * @description Default level per game.
+             * @default {}
+             */
+            difficulty?: {
+                [key: string]: string;
+            };
+            /**
+             * @description Lisie Oko: libraries the player does not want frames or suggestions from.
+             * @default []
+             */
+            eye_excluded_libraries?: string[];
+            /**
+             * @description Not shown in leaderboards.
+             * @default false
+             */
+            hidden?: boolean;
+            /**
+             * @description Remapped keys: action → `KeyboardEvent.code` values.
+             * @default {}
+             */
+            keys?: {
+                [key: string]: string[];
+            };
+            /**
+             * Format: double
+             * @default 0.8
+             */
+            master?: number;
+            /**
+             * @description Default mode per game.
+             * @default {}
+             */
+            mode?: {
+                [key: string]: string;
+            };
+            /**
+             * Format: double
+             * @default 0.6
+             */
+            music?: number;
+            /** @default false */
+            muted?: boolean;
+            /**
+             * @description Fewer effects (shaking, flashes, particles); also on with `prefers-reduced-motion`.
+             * @default false
+             */
+            reduced_motion?: boolean;
+            /**
+             * Format: double
+             * @default 0.8
+             */
+            sfx?: number;
+            /** @default rudy */
+            skin?: string;
+            /** @default las */
+            theme?: string;
         };
         PlaylistCreated: {
             /** Format: uuid */
@@ -7665,6 +8565,11 @@ export interface components {
             /** Format: int64 */
             users: number;
         };
+        PoolLibrary: components["schemas"]["LibraryCoverage"] & {
+            /** @description Excluded by the administrator (cannot be chosen) or by the player. */
+            excluded_by_admin: boolean;
+            excluded_by_player: boolean;
+        };
         PoolRequest: {
             /** @description The whole pool as the admin panel shows it (enabled and disabled). */
             devices: components["schemas"]["HardwareDevice"][];
@@ -7673,6 +8578,25 @@ export interface components {
              *     back to the CPU when the pool was in use; other modes stay.
              */
             use_pool: boolean;
+        };
+        PoolResponse: {
+            /** @description `none`, `open` (started, can be resumed) or `finished`. */
+            daily: string;
+            daily_count: number;
+            daily_token?: string | null;
+            levels: unknown;
+            libraries: components["schemas"]["PoolLibrary"][];
+            /** Format: int64 */
+            max_attempts: number;
+            /**
+             * Format: int64
+             * @description Titles ready for the account (after exclusions).
+             */
+            movies: number;
+            /** Format: int64 */
+            series: number;
+            /** Format: int64 */
+            timed_seconds: number;
         };
         /**
          * @description Faza 33: a set's colour, icon, description, the kind of programme it is
@@ -7912,6 +8836,15 @@ export interface components {
             planned: number;
             warnings: string[];
         };
+        Record: {
+            /** Format: int32 */
+            best: number;
+            difficulty: string;
+            game_key: string;
+            mode: string;
+            /** Format: int64 */
+            runs: number;
+        };
         /** @description What one refetch did. */
         RefetchSummary: {
             /** @description Items asked for (a series counts every episode). */
@@ -7928,6 +8861,18 @@ export interface components {
         };
         ResetPassword: {
             password?: string | null;
+        };
+        ResetRequest: {
+            /** @description Must be `RESETUJ`. */
+            confirm: string;
+            /** @description One game, or every game when absent. */
+            game?: string | null;
+        };
+        RestoreRequest: {
+            /** Format: uuid */
+            batch?: string | null;
+            /** Format: uuid */
+            id?: string | null;
         };
         RestrictedUser: components["schemas"]["Restrictions"] & {
             /** Format: uuid */
@@ -7949,6 +8894,26 @@ export interface components {
              */
             max_age_rating?: number | null;
         };
+        RevealedAnswer: {
+            /** Format: int32 */
+            episode?: number | null;
+            episode_title?: string | null;
+            genres: string[];
+            /**
+             * Format: uuid
+             * @description The item, for "Zobacz na Lisku" (the account may see it: the frame came from its scope).
+             */
+            item_id: string;
+            kind: string;
+            poster_url: string;
+            /** Format: int32 */
+            season?: number | null;
+            /** Format: uuid */
+            series_id?: string | null;
+            title: string;
+            /** Format: int32 */
+            year?: number | null;
+        };
         RoomInfo: {
             code: string;
             /** Format: uuid */
@@ -7958,6 +8923,103 @@ export interface components {
             /** Format: double */
             position: number;
             title: string;
+        };
+        RoundView: {
+            answer?: null | components["schemas"]["RevealedAnswer"];
+            /** Format: int64 */
+            attempts_left: number;
+            correct?: boolean | null;
+            difficulty: string;
+            done: boolean;
+            frame_url: string;
+            hit?: null | components["schemas"]["Hit"];
+            index: number;
+            /** Format: int64 */
+            points: number;
+            /** @description `title`, `season` or `episode` (what a series answer needs). */
+            series_mode: string;
+            substituted: boolean;
+            wrong: string[];
+            zoom: number;
+            zoom_steps: number;
+        };
+        RunFinishRequest: components["schemas"]["RunInputs"] & {
+            run_token: string;
+            /** Format: int64 */
+            score: number;
+            /**
+             * Format: int32
+             * @description Steps the game lasted (60 a second).
+             */
+            ticks: number;
+        };
+        RunFinishResponse: {
+            new_achievements: string[];
+            /**
+             * Format: int32
+             * @description Best before this game (`null`: first game on this board).
+             */
+            previous_best?: number | null;
+            /**
+             * Format: int64
+             * @description Place on the all-time board (`null` when the board is off or the player hides).
+             */
+            rank?: number | null;
+            record: boolean;
+            /** Format: int64 */
+            score: number;
+            verified: boolean;
+        };
+        /** @description What the browser sends at the end of a run. */
+        RunInputs: {
+            /** @description Flappy Fox: steps with a flap. */
+            flaps?: number[];
+            /** @description Długi Lis: `[step, direction]` pairs. */
+            turns?: [
+                number,
+                number
+            ][];
+        };
+        /**
+         * @description What a run of Flappy Fox or Długi Lis is played with (sent to the
+         *     browser when the run starts, stored with the ticket).
+         */
+        RunParams: {
+            extended: boolean;
+            /** @enum {string} */
+            game: "flappy-fox";
+            params: components["schemas"]["FlappyParams"];
+        } | {
+            /** Format: int32 */
+            cols: number;
+            /** @enum {string} */
+            game: "dlugi-lis";
+            params: components["schemas"]["SnakeParams"];
+            /** Format: int32 */
+            rows: number;
+            timed: boolean;
+        };
+        RunRequest: {
+            /**
+             * Format: int32
+             * @description Długi Lis: board size (one of `lisek_games::snake::BOARDS`).
+             */
+            cols?: number | null;
+            difficulty: string;
+            mode: string;
+            /** Format: int32 */
+            rows?: number | null;
+        };
+        RunResponse: {
+            difficulty: string;
+            mode: string;
+            params: components["schemas"]["RunParams"];
+            /** Format: int32 */
+            personal_best?: number | null;
+            /** @description One-time ticket: send it back with the score. */
+            run_token: string;
+            /** Format: int32 */
+            seed: number;
         };
         SafetyConfig: {
             enabled: boolean;
@@ -8122,14 +9184,11 @@ export interface components {
             /** Format: uuid */
             schedule: string;
         };
+        /** @description Faza 8's row (kept for old callers of the leaderboard). */
         Score: {
             /** Format: int32 */
             score: number;
             username: string;
-        };
-        ScoreRequest: {
-            /** Format: int32 */
-            score: number;
         };
         SearchResponse: {
             albums: components["schemas"]["AlbumRow"][];
@@ -8194,6 +9253,11 @@ export interface components {
              * @description Cache-buster for the poster preview.
              */
             version: number;
+        };
+        SeasonEpisodes: {
+            episodes: number[];
+            /** Format: int32 */
+            season: number;
         };
         SeasonFlagsRequest: {
             favorite?: boolean | null;
@@ -8325,6 +9389,24 @@ export interface components {
             /** Format: double */
             watched_seconds: number;
         };
+        SessionView: {
+            /** Format: int64 */
+            combo: number;
+            /** Format: int64 */
+            correct: number;
+            finished: boolean;
+            mode: string;
+            /** @description Per finished round: `true` hit, `false` miss (the spoiler-free summary). */
+            results: boolean[];
+            round?: null | components["schemas"]["RoundView"];
+            /** Format: int64 */
+            score: number;
+            summary?: null | components["schemas"]["RunFinishResponse"];
+            /** Format: int64 */
+            time_limit?: number | null;
+            token: string;
+            total?: number | null;
+        };
         SetLanguage: {
             /** @description `en` or `pl`. */
             ui_language: string;
@@ -8455,6 +9537,30 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        SnakeParams: {
+            /**
+             * Format: int32
+             * @description Fastest allowed (marathon and nightmare speed up to it).
+             */
+            min_step_ticks: number;
+            /**
+             * Format: int32
+             * @description Rocks per 100 cells (0: none).
+             */
+            rocks_per_100: number;
+            /**
+             * Format: int32
+             * @description One step faster every this many treats (0: never).
+             */
+            speedup_every: number;
+            /**
+             * Format: int32
+             * @description Steps per move at the start.
+             */
+            step_ticks: number;
+            /** @description Walls kill (otherwise the fox comes out on the other side). */
+            walls_kill: boolean;
+        };
         /**
          * @description Where a verdict came from.
          * @enum {string}
@@ -8558,6 +9664,9 @@ export interface components {
             time_offset_seconds: number;
             title: string;
         };
+        StatsPlayer: components["schemas"]["PlayerRow"] & {
+            avatar_url?: string | null;
+        };
         StatsSettings: {
             anonymize: boolean;
             /** Format: int32 */
@@ -8624,6 +9733,27 @@ export interface components {
             /** @description WebVTT for a `<track>` element (direct play only). */
             url?: string | null;
         };
+        Suggestion: {
+            /**
+             * Format: uuid
+             * @description The film's item id, or the series' id.
+             */
+            id: string;
+            /** @description `movie`, `series` or `concert`. */
+            kind: string;
+            library: string;
+            /**
+             * Format: uuid
+             * @description Item whose poster to show.
+             */
+            poster_item: string;
+            title: string;
+            /** Format: int32 */
+            year?: number | null;
+        };
+        SuggestionEntry: components["schemas"]["Suggestion"] & {
+            poster_url: string;
+        };
         SummaryContent: {
             /** @description `movie` or `series`. */
             content: string;
@@ -8680,6 +9810,8 @@ export interface components {
         TestConnectionResponse: {
             ok: boolean;
         };
+        /** @enum {string} */
+        Tier: "bronze" | "silver" | "gold";
         TimeshiftBody: {
             /** Format: int32 */
             minutes?: number;
@@ -8962,6 +10094,11 @@ export interface components {
             programmes: components["schemas"]["ProgrammeRow"][];
             /** Format: int64 */
             viewers: number;
+        };
+        Unlocked: {
+            achievement: string;
+            /** Format: date-time */
+            unlocked_at: string;
         };
         /** @description Titles in the selected libraries nobody ever played. */
         Unwatched: {
@@ -9596,6 +10733,70 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    stats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `today`, `7d`, `30d` (default), `90d`, `365d`; ignored with `from`/`to`. */
+                range: string | null;
+                /** @description First day (local, inclusive), `YYYY-MM-DD`. */
+                from: string | null;
+                /** @description Last day (local, inclusive). */
+                to: string | null;
+                /** @description Account ids, comma-separated. */
+                users: string | null;
+                /** @description Library ids and `tv` (own channels), comma-separated. */
+                sources: string | null;
+                /** @description movie, episode, concert, music, audiobook, ebook, tv, iptv. */
+                kinds: string | null;
+                platforms: string | null;
+                devices: string | null;
+                browsers: string | null;
+                /** @description direct_play, remux, transcode. */
+                methods: string | null;
+                /** @description Faza 37: web, android, androidtv, desktop, ios, api, unknown. */
+                apps: string | null;
+                /** @description hour, day, week, month (default: from the range). */
+                granularity: string | null;
+                /** @description Rows per ranking, 1–100 (default 10). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamesStatsResponse"];
+                };
+            };
+        };
+    };
+    stats_player: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerDetail"];
+                };
             };
         };
     };
@@ -10985,6 +12186,168 @@ export interface operations {
             };
         };
     };
+    coverage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverageResponse"];
+                };
+            };
+        };
+    };
+    rescan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_log: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameLogEntry"][];
+                };
+            };
+        };
+    };
+    admin_reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminResetRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_scores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                users: string | null;
+                game: string | null;
+                difficulty: string | null;
+                mode: string | null;
+                from: string | null;
+                to: string | null;
+                removed: boolean | null;
+                verified: boolean | null;
+                /** @description `score` (default), `score_asc`, `recent`, `oldest`, `user`, `duration`. */
+                sort: string | null;
+                limit: number | null;
+                offset: number | null;
+                /** @description `csv` downloads the list. */
+                format: string | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminScoresResponse"];
+                };
+            };
+        };
+    };
+    admin_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_remove_score: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     configure: {
         parameters: {
             query?: never;
@@ -11001,6 +12364,12 @@ export interface operations {
         };
         responses: {
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17994,6 +19363,498 @@ export interface operations {
             };
         };
     };
+    frame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JPEG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pool_info: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolResponse"];
+                };
+            };
+        };
+    };
+    seasons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: string;
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeasonEpisodes"][];
+                };
+            };
+        };
+    };
+    session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    end: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+        };
+    };
+    guess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuessRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    next: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+        };
+    };
+    skip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+        };
+    };
+    zoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EyeStartRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    suggest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                q: string;
+                /** @description The game (its libraries); without it, the player's settings. */
+                token: string | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionEntry"][];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    export_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JSON file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game: string | null;
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryRow"][];
+                };
+            };
+        };
+    };
+    reset_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    save_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlayerSettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerSettings"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    meta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetaResponse"];
+                };
+            };
+        };
+    };
+    finish_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunFinishRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunFinishResponse"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    board: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+                difficulty: string;
+                mode: string;
+                /** @description `today`, `week`, `month` or `all` (default). */
+                period: string | null;
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardResponse"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     leaderboard: {
         parameters: {
             query?: never;
@@ -18021,7 +19882,7 @@ export interface operations {
             };
         };
     };
-    save: {
+    start_run: {
         parameters: {
             query?: never;
             header?: never;
@@ -18032,15 +19893,17 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ScoreRequest"];
+                "application/json": components["schemas"]["RunRequest"];
             };
         };
         responses: {
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["RunResponse"];
+                };
             };
             400: {
                 headers: {
@@ -18049,6 +19912,31 @@ export interface operations {
                 content?: never;
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };

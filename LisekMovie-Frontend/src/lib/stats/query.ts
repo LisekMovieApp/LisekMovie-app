@@ -20,6 +20,7 @@ export const SECTIONS = [
 	'logins',
 	'tv',
 	'library',
+	'games',
 	'server'
 ] as const;
 export type Section = (typeof SECTIONS)[number];
@@ -61,7 +62,16 @@ export const DEFAULT_QUERY: StatsQuery = {
 	compare: true
 };
 
-const LISTS = ['users', 'sources', 'kinds', 'platforms', 'devices', 'browsers', 'methods', 'apps'] as const;
+const LISTS = [
+	'users',
+	'sources',
+	'kinds',
+	'platforms',
+	'devices',
+	'browsers',
+	'methods',
+	'apps'
+] as const;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TOKEN = /^[A-Za-z0-9_-]{1,64}$/;
 

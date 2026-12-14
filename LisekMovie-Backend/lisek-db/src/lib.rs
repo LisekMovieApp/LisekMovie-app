@@ -29,6 +29,7 @@ pub mod collections;
 pub mod devices;
 pub mod editor;
 pub mod episodes;
+pub mod eye;
 pub mod games;
 pub mod identity;
 pub mod livetv;

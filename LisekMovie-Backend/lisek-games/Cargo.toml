@@ -1,9 +1,12 @@
 [package]
 name = "lisek-games"
-description = "Game registry, scores, global leaderboard."
+description = "Mini-games: registry, deterministic simulations (replayed by the server), scoring, achievements."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+utoipa = { version = "5.5", features = ["uuid", "chrono"] }

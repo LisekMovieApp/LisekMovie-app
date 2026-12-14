@@ -1120,6 +1120,7 @@ pub async fn export(admin: AdminUser, State(state): State<SharedState>, Query(q)
         "apps" => apps_section(AdminUser(admin.0), State(s), Query(q.clone())).await?.0,
         "tv" => tv_section(AdminUser(admin.0), State(s), Query(q.clone())).await?.0,
         "library" => library_section(AdminUser(admin.0), State(s), Query(q.clone())).await?.0,
+        "games" => to_value(&crate::games::stats(AdminUser(admin.0), State(s), Query(q.clone())).await.map_err(|_| bad("invalid_range"))?.0)?,
         "sessions" => {
             let pool = pool(&state).await?;
             let p = parse(&pool, &q).await?;
@@ -1159,6 +1160,7 @@ pub async fn export(admin: AdminUser, State(state): State<SharedState>, Query(q)
         "apps" => ["apps", "versions", "architectures", "systems", "methods", "reasons", "adoption"].iter().flat_map(|g| rows_of(g, &value[*g])).collect(),
         "tv" => [rows_of("channels", &value["summary"]["channels"]), rows_of("programmes", &value["summary"]["programmes"])].concat(),
         "library" => [rows_of("libraries", &value["libraries"]), rows_of("formats", &value["formats"])].concat(),
+        "games" => ["days", "games", "players", "eye_accuracy", "hardest", "mistakes"].iter().flat_map(|g| rows_of(g, &value[*g])).collect(),
         _ => rows_of("sessions", &value),
     };
     Ok((

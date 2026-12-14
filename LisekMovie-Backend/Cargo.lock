@@ -1437,6 +1437,11 @@ dependencies = [
 [[package]]
 name = "lisek-games"
 version = "1.0.0-beta"
+dependencies = [
+ "serde",
+ "serde_json",
+ "utoipa",
+]
 
 [[package]]
 name = "lisek-library"

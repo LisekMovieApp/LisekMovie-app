@@ -380,14 +380,14 @@ def main():
             ok_json(f"/api/media/{item_id}/state","PUT",{"favorite":True},token)
             assert ok_json("/api/me/list",token=token)[0]["favorite"]
             assert len(ok_json("/api/admin/stats/users",token=token)) == 1
-            assert ok_json("/api/games",token=token) == []
-            assert request("/api/games/flappy-bird/scores","POST",{"score":10},token)[0] == 404
-            ok_json("/api/admin/games/flappy-bird","PUT",{"enabled":True},token)
-            assert len(ok_json("/api/games",token=token)) == 1
-            ok_json("/api/games/flappy-bird/scores","POST",{"score":10},token)
-            assert ok_json("/api/games/flappy-bird/leaderboard",token=token)[0]["score"] == 10
+            # Faza 38: three games, on by default; scores need a server ticket.
+            assert {g["game_key"] for g in ok_json("/api/games",token=token)} == {"flappy-fox","dlugi-lis","lisie-oko"}
+            assert request("/api/games/flappy-bird/scores","POST",{"score":10},token)[0] == 410
+            assert ok_json("/api/games/flappy-bird/leaderboard",token=token) == []
             ok_json("/api/admin/games/flappy-bird","PUT",{"enabled":False},token)
-            assert request("/api/games/flappy-bird/leaderboard",token=token)[0] == 404
+            assert "flappy-fox" not in {g["game_key"] for g in ok_json("/api/games",token=token)}
+            assert request("/api/games/flappy-fox/leaderboard",token=token)[0] == 404
+            ok_json("/api/admin/games/flappy-fox","PUT",{"enabled":True},token)
             if args.ffmpeg and args.ffprobe:
                 sql(f"UPDATE user_media_state SET position_seconds=0,watched=false WHERE item_id='{item_id}'")
                 converted=ok_json(f'/api/media/{item_id}/playback?transcode=true','POST',{},token)
