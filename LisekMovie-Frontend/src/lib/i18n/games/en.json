@@ -1,0 +1,876 @@
+{
+	"title": "Games in Lisek",
+	"subtitle": "Three fox games: flight, a long tail and a sharp eye. The server checks the scores.",
+	"back": "Back to games",
+	"play": "Play",
+	"starting": "Getting ready…",
+	"pause": "Pause",
+	"paused": "Paused",
+	"paused_hint": "Esc or P — back to the game",
+	"resume": "Resume",
+	"over": "Game over",
+	"again": "Play again",
+	"change_level": "Change level",
+	"mute": "Mute (M)",
+	"unmute": "Unmute (M)",
+	"fullscreen": "Full screen",
+	"exit_fullscreen": "Exit full screen",
+	"canvas_label": "{game} game board",
+	"difficulty": "Level",
+	"mode": "Mode",
+	"saving": "Saving the score…",
+	"new_record": "New record!",
+	"best": "Previous best: {best}",
+	"first_score": "First score on this board",
+	"rank": "Leaderboard place: {rank}",
+	"verified": "Score checked by the server",
+	"start_failed": "Could not start the game.",
+	"save_failed": "Could not save the score.",
+	"music_blocked": "Game music stays quiet while the Lisek player plays.",
+	"achievement_unlocked": "Achievement: {title}",
+	"load_failed": "Could not load the games.",
+	"your_best": "Your best: {score} ({level}, {mode})",
+	"not_played": "Not played yet",
+	"game_disabled": "Turned off by the administrator",
+	"recent_achievements": "Recent achievements",
+	"board": {
+		"title": "Leaderboard",
+		"period": "Period",
+		"periods": {
+			"today": "Today",
+			"week": "Week",
+			"month": "Month",
+			"all": "All time"
+		},
+		"failed": "Could not load the leaderboard.",
+		"empty": "Nobody has played yet.",
+		"badges": "Badges"
+	},
+	"levels": {
+		"easy": "Easy",
+		"normal": "Normal",
+		"hard": "Hard",
+		"nightmare": "Nightmare",
+		"medium": "Medium",
+		"very_hard": "Very hard",
+		"daily": "Daily set"
+	},
+	"modes": {
+		"flappy_fox": {
+			"classic": "Classic",
+			"extended": "Extended"
+		},
+		"dlugi_lis": {
+			"classic": "Classic",
+			"nowalls": "No walls",
+			"obstacles": "Obstacles",
+			"marathon": "Marathon",
+			"timed": "Timed"
+		},
+		"lisie_oko": {
+			"daily": "Daily set",
+			"training": "Training",
+			"timed": "Timed"
+		}
+	},
+	"names": {
+		"flappy_fox": "Flappy Fox",
+		"dlugi_lis": "Long Fox",
+		"lisie_oko": "Fox Eye"
+	},
+	"blurb": {
+		"flappy_fox": "A fox with a balloon backpack flies through the forest. Dodge the trunks, catch feathers and shields.",
+		"dlugi_lis": "The fox eats treats and its tail grows. Do not bite the tail or hit the walls.",
+		"lisie_oko": "Recognise a film or series from your library by a single frame."
+	},
+	"flappy": {
+		"subtitle": "A fox with a balloon backpack",
+		"help": "Space, click or touch — rise. Esc or P — pause, M — sound, F — full screen.",
+		"combo": "Streak ×{combo}"
+	},
+	"snake": {
+		"subtitle": "A fox that grows on treats",
+		"help": "Arrows, WASD, swipe or gamepad — turn. Esc or P — pause, M — sound.",
+		"length": "Length: {length}"
+	},
+	"eye": {
+		"subtitle": "Guess the film or series by a frame",
+		"loading": "Loading the frame pool…",
+		"ready": "Ready to play: films {movies}, series {series}.",
+		"ready_short": "films {movies}, series {series}",
+		"empty": "No frames to play with. Titles need generated trickplay — an administrator can scan them in the games panel.",
+		"daily_hint": "{count} frames, the same set for everybody, once a day.",
+		"daily_done": "Today's set played",
+		"resume": "Back to the set",
+		"rounds": "Rounds",
+		"endless": "Endless",
+		"timed_hint": "{seconds} s per frame. Quick answers get a bonus.",
+		"rules": "You have {attempts} tries per frame. Zooming out and wrong answers lower the points.",
+		"action_failed": "That did not work.",
+		"round": "Frame {n} of {total}",
+		"score": "Points: {score}",
+		"end": "End the game",
+		"frame_alt": "Frame to guess",
+		"zoom": "View {step}/{steps}",
+		"zoom_out": "Zoom out (Z)",
+		"skip": "Skip",
+		"attempts": "Tries left: {count}",
+		"answer": "Your answer",
+		"answer_placeholder": "Type a title…",
+		"kinds": {
+			"movie": "film",
+			"series": "series",
+			"concert": "concert"
+		},
+		"season": "Season",
+		"episode": "Episode",
+		"choose": "Choose",
+		"wrong": "Not: {list}",
+		"guess": "Guess",
+		"right": "Got it! +{points} pts",
+		"missed": "Not this time",
+		"season_episode": "Season {season}, episode {episode}",
+		"hit_parts": "Season: {season}, episode: {episode}",
+		"yes": "yes",
+		"no": "no",
+		"see": "See it in Lisek",
+		"next": "Next frame",
+		"finish": "Summary",
+		"substituted": "This frame replaces a title from the daily set that is not in your libraries.",
+		"correct_of": "Right: {correct} of {total}",
+		"results": "Round results",
+		"share": "Copy result",
+		"copied": "Result copied (no titles).",
+		"copy_failed": "Could not copy.",
+		"points_short": "pts",
+		"keys_hint": "Keys: / — answer box, Z — zoom out, Enter or N — next.",
+		"choices": "Pick from a list",
+		"choices_hint": "Six titles to pick with a remote: fewer points and one try.",
+		"choices_title": "Pick a title",
+		"timed_out": "Time's up"
+	},
+	"achievements": {
+		"title": "Achievements",
+		"none_yet": "No achievements yet — time to play.",
+		"count": "Earned: {got} of {total}",
+		"general": "General",
+		"tiers": {
+			"bronze": "Bronze",
+			"silver": "Silver",
+			"gold": "Gold",
+			"platinum": "Platinum",
+			"legendary": "Legendary"
+		},
+		"unlocked": "Earned {when}",
+		"rewards": "Rewards",
+		"rewards_hint": "Fox skins and board themes are unlocked by achievements.",
+		"secret_name": "???",
+		"secret_description": "A hidden achievement. Keep playing to discover it.",
+		"categories": {
+			"flappy": "Flappy Fox",
+			"snake": "Long Fox",
+			"eye": "Fox Eye",
+			"streaks": "Streaks",
+			"time": "Time of day and calendar",
+			"meta": "Across games"
+		},
+		"rarity": "{percent}% of players",
+		"rarity_unknown": "Rarity shows once enough people play",
+		"rarity_label": "Rarity",
+		"progress": "Progress: {value} of {target}",
+		"secret_count": "Hidden: {got} of {total}",
+		"filter": "Show",
+		"filter_all": "All",
+		"filter_got": "Earned",
+		"filter_missing": "Not yet earned",
+		"locked": "Not earned yet",
+		"badge": "Badge: {tier}",
+		"badge_count": {
+			"one": "{count} badge",
+			"other": "{count} badges"
+		}
+	},
+	"settings": {
+		"title": "Game settings",
+		"offline": "No connection to the server — settings are kept in this browser only.",
+		"sound": "Sound",
+		"master": "Overall volume",
+		"music": "Music",
+		"sfx": "Effects",
+		"muted": "Mute everything",
+		"music_note": "Game music does not play while the Lisek player plays.",
+		"look": "Look",
+		"reduced_motion": "Less motion (no shakes or particles)",
+		"colorblind": "Colour-blind colours",
+		"skin": "Fox skin",
+		"theme": "Board theme",
+		"locked": "Locked — earn an achievement",
+		"levels": "Default levels",
+		"keys": "Keys",
+		"actions": {
+			"flap": "Rise",
+			"up": "Up",
+			"down": "Down",
+			"left": "Left",
+			"right": "Right",
+			"pause": "Pause",
+			"mute": "Sound",
+			"fullscreen": "Full screen"
+		},
+		"change": "Change",
+		"press_key": "Press a key…",
+		"default_keys": "Restore default keys",
+		"eye_libraries": "Libraries Fox Eye takes frames and suggestions from.",
+		"excluded_by_admin": "turned off by the administrator",
+		"privacy": "Privacy and data",
+		"hidden": "Hide me in leaderboards",
+		"export": "Export my scores (JSON)",
+		"export_failed": "Could not download the export.",
+		"reset": "Reset my scores",
+		"reset_which": "Which scores",
+		"reset_all": "All games",
+		"reset_warning": "This cannot be undone. Type {word} to confirm.",
+		"reset_word": "Confirmation word",
+		"reset_confirm": "Reset",
+		"reset_done": "Scores removed: {count}.",
+		"reset_failed": "Could not reset the scores.",
+		"cancel": "Cancel",
+		"device": "This device",
+		"tv_mode": "TV mode (big screen, remote)",
+		"low_quality": "Low graphics quality",
+		"choice": {
+			"auto": "Automatic",
+			"on": "On",
+			"off": "Off"
+		},
+		"device_hint": "Kept in this browser only. Automatic: a TV recognised by its browser, low quality after frames come too slowly.",
+		"confirm_word": "RESET"
+	},
+	"admin": {
+		"title": "Games",
+		"failed": "That did not work — try again.",
+		"games": "Games on this server",
+		"enabled": "Enabled",
+		"leaderboard": "Leaderboard",
+		"daily_limit": "Games per day",
+		"daily_limit_hint": "0 — no limit. Counts the games one player starts in a day.",
+		"saved": "Saved.",
+		"coverage": "Ready to play: films {movies}, series {series}, frames {frames}.",
+		"library": "Library",
+		"movies": "Films",
+		"series": "Series",
+		"frames": "Frames",
+		"no_trickplay": "No trickplay",
+		"use": "In the game",
+		"use_library": "Use library {name}",
+		"rescan": "Measure frames again",
+		"rescan_started": "Frame measuring started in the background.",
+		"levels": "Levels",
+		"area": "Frame area (0–1)",
+		"points": "Points",
+		"series_mode": "Series: what to give",
+		"series_modes": {
+			"title": "title",
+			"season": "title and season",
+			"episode": "title, season and episode"
+		},
+		"full_id": "Full identification",
+		"area_hint": "Frame area is the part of the picture shown at the start (1 — the whole frame). Each zoom-out makes it ×1.8 larger, up to the whole frame.",
+		"scoring": "Scoring and rules",
+		"cfg": {
+			"max_attempts": "Tries per frame",
+			"zoom_penalty_percent": "Zoom-out penalty (%)",
+			"attempt_penalty_percent": "Wrong answer penalty (%)",
+			"fast_seconds": "Quick answer (s)",
+			"speed_bonus_percent": "Speed bonus (%)",
+			"combo_percent": "Streak bonus (%)",
+			"combo_max_percent": "Highest streak bonus (%)",
+			"series_title_percent": "Series: share for the title (%)",
+			"series_season_percent": "Series: share for the season (%)",
+			"series_episode_percent": "Series: share for the episode (%)",
+			"timed_seconds": "Time per frame, timed mode (s)",
+			"daily_mix": "Daily set (levels, comma separated)",
+			"suggest_concerts": "Concerts in suggestions",
+			"choices_penalty_percent": "List pick penalty (%)"
+		},
+		"daily_mix_hint": "Levels: easy, medium, hard, very_hard. Changes apply from tomorrow's set.",
+		"save": "Save rules",
+		"discard": "Discard changes",
+		"scores": "Players' scores",
+		"game": "Game",
+		"all": "All",
+		"sort": "Order",
+		"sorts": {
+			"score": "Highest",
+			"score_asc": "Lowest",
+			"recent": "Newest",
+			"oldest": "Oldest",
+			"user": "Player",
+			"duration": "Longest"
+		},
+		"show_removed": "Show removed",
+		"csv": "CSV",
+		"reset": "Reset scores",
+		"player": "Player",
+		"score": "Score",
+		"duration": "Time",
+		"when": "When",
+		"only_player": "Show only this player",
+		"unverified": "unchecked",
+		"restore": "Restore",
+		"remove": "Remove score",
+		"removed": "Score removed (it can be restored).",
+		"restored": "Scores restored: {count}.",
+		"no_scores": "No scores for these filters.",
+		"page": "{from}–{to} of {total}",
+		"log": "Change log",
+		"system": "System",
+		"actions": {
+			"configure": "changed game settings",
+			"eye_rescan": "asked to measure frames again",
+			"remove_score": "removed a score",
+			"reset": "reset scores",
+			"restore": "restored scores",
+			"achievements_switch": "changed achievement settings",
+			"achievements_reset": "reset a player's achievements",
+			"achievements_backfill": "started the achievement backfill"
+		},
+		"restore_batch": "Undo this reset",
+		"log_empty": "Nothing changed yet.",
+		"reset_scope": "Scope: game — {game}, player — {player}. Level and mode filters apply too.",
+		"everyone": "everyone",
+		"reset_hint": "Removed scores stay in the database and can be restored from the log.",
+		"reset_done": "Scores removed: {count}.",
+		"ach": {
+			"title": "Achievements",
+			"hint": "Turned-off achievements are not awarded and are hidden from players. Already earned ones stay in the database.",
+			"category": "Category",
+			"category_on": "Category on",
+			"achievement_on": "Turned on",
+			"holders": "Earned by",
+			"grace": "Grace days in streaks",
+			"grace_hint": "How many missed days per 30 do not break a daily streak. 0 means strict streaks.",
+			"saved": "Achievement settings saved",
+			"backfill": "Backfill from history",
+			"backfill_hint": "Checks every player's past games and awards what they already earned. Safe to run again.",
+			"backfill_run": "Run backfill again",
+			"backfill_started": "Backfill started",
+			"backfill_never": "Not run yet",
+			"backfill_running": "Running since {when}: {users} players checked",
+			"backfill_done": "Finished {when}: {users} players, {unlocked} achievements awarded",
+			"player": "Player achievements",
+			"player_pick": "Choose a player",
+			"player_empty": "This player has no achievements yet.",
+			"source_game": "in game",
+			"source_backfill": "from history",
+			"reset": "Reset this player's achievements",
+			"reset_hint": "Removes every achievement of this player. Cosmetics unlocked by them become locked again. Type {word} to confirm.",
+			"reset_done": {
+				"one": "Removed {count} achievement",
+				"other": "Removed {count} achievements"
+			}
+		}
+	},
+	"stats": {
+		"runs": "Games started",
+		"players": "Players",
+		"time": "Time played",
+		"eye_accuracy": "Fox Eye accuracy",
+		"per_day": "Games per day",
+		"empty": "Nobody played in this period.",
+		"by_game": "Games",
+		"by_level": "Levels",
+		"game_sub": "{time} · players: {players}",
+		"top_players": "Most active players",
+		"player_sub": "games: {runs} · achievements: {achievements}",
+		"anonymized": "Player names hidden (anonymisation in the statistics settings)",
+		"eye_levels": "Fox Eye: levels",
+		"accuracy": "Accuracy",
+		"avg_zooms": "Avg. zoom-outs",
+		"avg_time": "Avg. time",
+		"hardest": "Hardest titles",
+		"rounds": "rounds: {count}",
+		"mistakes": "Most common mistakes",
+		"mistake": "{title} — taken for: {answered}",
+		"rarity": "Achievement rarity",
+		"rarity_sub": "Share of players who earned it",
+		"recent": "Recently earned",
+		"badges": "Badge ranking",
+		"badges_sub": "Players by the number of achievements earned",
+		"achievement": "Achievement",
+		"earned": "Earned",
+		"points": "Points"
+	},
+	"ach": {
+		"flappy_first": {
+			"name": "First Flight",
+			"description": "Make it past the first obstacle."
+		},
+		"flappy_10": {
+			"name": "Fox Scout",
+			"description": "Score 10 points in Flappy Fox."
+		},
+		"flappy_50": {
+			"name": "Above the Treetops",
+			"description": "Score 50 points in Flappy Fox."
+		},
+		"flappy_100": {
+			"name": "Ruler of the Skies",
+			"description": "Score 100 points in Flappy Fox."
+		},
+		"flappy_hard_25": {
+			"name": "Moving Trunks",
+			"description": "Score 25 points on Hard."
+		},
+		"flappy_nightmare_10": {
+			"name": "Through the Gale",
+			"description": "Score 10 points on Nightmare."
+		},
+		"flappy_feathers_20": {
+			"name": "Feather Collector",
+			"description": "Collect 20 feathers in a single flight."
+		},
+		"flappy_combo_5": {
+			"name": "By a Whisker",
+			"description": "Skim past an edge 5 times in a row."
+		},
+		"flappy_powerups_10": {
+			"name": "Fox Arsenal",
+			"description": "Catch 10 power-ups."
+		},
+		"flappy_runs_50": {
+			"name": "Frequent Flyer",
+			"description": "Play 50 flights."
+		},
+		"flappy_normal_25": {
+			"name": "Steady Wings",
+			"description": "Score 25 points on Normal."
+		},
+		"flappy_normal_50": {
+			"name": "Sure Wings",
+			"description": "Score 50 points on Normal."
+		},
+		"flappy_normal_100": {
+			"name": "A Hundred Over the Forest",
+			"description": "Score 100 points on Normal."
+		},
+		"flappy_hard_50": {
+			"name": "Dancing Trunks",
+			"description": "Score 50 points on Hard."
+		},
+		"flappy_nightmare_25": {
+			"name": "Eye of the Storm",
+			"description": "Score 25 points on Nightmare."
+		},
+		"flappy_nightmare_100": {
+			"name": "Master of the Gale",
+			"description": "Score 100 points on Nightmare."
+		},
+		"flappy_oops": {
+			"name": "Oops",
+			"description": "Crash into the very first obstacle."
+		},
+		"flappy_bad_luck": {
+			"name": "Runs in the Family",
+			"description": "Crash into the first obstacle 10 times in a row."
+		},
+		"flappy_perfectionist": {
+			"name": "Perfectionist",
+			"description": "Skim past an edge 20 times in one flight."
+		},
+		"flappy_zen": {
+			"name": "Zen",
+			"description": "Pass 50 obstacles in one flight without ever skimming an edge."
+		},
+		"flappy_marathon": {
+			"name": "Marathon",
+			"description": "Stay in the air for more than 10 minutes in one flight."
+		},
+		"flappy_purist": {
+			"name": "Easy, Fox",
+			"description": "Score 75 points in Classic mode (no power-ups)."
+		},
+		"flappy_feathers_1000": {
+			"name": "Feather Vault",
+			"description": "Collect 1,000 feathers in total."
+		},
+		"flappy_runs_1000": {
+			"name": "Indestructible Fox",
+			"description": "Play 1,000 flights."
+		},
+		"snake_len_20": {
+			"name": "Growing Tail",
+			"description": "Reach a length of 20."
+		},
+		"snake_len_50": {
+			"name": "Stretching Out",
+			"description": "Reach a length of 50."
+		},
+		"snake_len_100": {
+			"name": "Longest Fox in the Forest",
+			"description": "Reach a length of 100."
+		},
+		"snake_score_100": {
+			"name": "Feast",
+			"description": "Score 100 points in Long Fox."
+		},
+		"snake_hard_50": {
+			"name": "Quick Paws",
+			"description": "Score 50 points on Hard."
+		},
+		"snake_nightmare_30": {
+			"name": "Nightmare Appetite",
+			"description": "Score 30 points on Nightmare."
+		},
+		"snake_obstacles_40": {
+			"name": "Slalom",
+			"description": "Score 40 points in Obstacles mode."
+		},
+		"snake_marathon_60": {
+			"name": "Marathoner",
+			"description": "Score 60 points in Marathon mode."
+		},
+		"snake_golden_10": {
+			"name": "Golden Treats",
+			"description": "Eat 10 golden treats."
+		},
+		"snake_runs_50": {
+			"name": "Hungry Fox",
+			"description": "Play 50 games of Long Fox."
+		},
+		"snake_len_25": {
+			"name": "Quarter Hundred",
+			"description": "Reach a length of 25."
+		},
+		"snake_len_200": {
+			"name": "Fox Express",
+			"description": "Reach a length of 200."
+		},
+		"snake_infinite": {
+			"name": "Infinite Fox",
+			"description": "Fill 60% of the board with your fox."
+		},
+		"snake_minute_20": {
+			"name": "Glutton",
+			"description": "Eat 20 treats within a single minute."
+		},
+		"snake_nightmare_60": {
+			"name": "Nightmare Hunger",
+			"description": "Score 60 points on Nightmare."
+		},
+		"snake_almost": {
+			"name": "So Close",
+			"description": "Bite your own tail right after eating a treat."
+		},
+		"snake_golden_run": {
+			"name": "Golden Streak",
+			"description": "Eat 10 golden treats in one game."
+		},
+		"snake_all_modes": {
+			"name": "Versatile Fox",
+			"description": "Play all five Long Fox modes."
+		},
+		"snake_timed_100": {
+			"name": "Race Against Time",
+			"description": "Score 100 points in Timed mode."
+		},
+		"eye_first": {
+			"name": "Sharp Eye",
+			"description": "Recognise your first frame."
+		},
+		"eye_100": {
+			"name": "Film Buff",
+			"description": "Recognise 100 frames."
+		},
+		"eye_500": {
+			"name": "Walking Film Library",
+			"description": "Recognise 500 frames."
+		},
+		"eye_streak_10": {
+			"name": "Ten in a Row",
+			"description": "Recognise 10 frames in a row."
+		},
+		"eye_very_hard": {
+			"name": "True Fox Eye",
+			"description": "Get one right on Very hard."
+		},
+		"eye_full_series": {
+			"name": "Down to the Episode",
+			"description": "Name the series, the season and the episode."
+		},
+		"eye_daily_perfect": {
+			"name": "Clean Sweep",
+			"description": "Get 10/10 in a daily set."
+		},
+		"eye_daily_7": {
+			"name": "A Week of Frames",
+			"description": "Play the daily set 7 days in a row."
+		},
+		"eye_daily_30": {
+			"name": "Regular",
+			"description": "Play 30 daily sets."
+		},
+		"eye_no_zoom_hard": {
+			"name": "No Magnifier",
+			"description": "Get one right on Hard without zooming out."
+		},
+		"eye_10": {
+			"name": "Ten Frames",
+			"description": "Recognise 10 frames."
+		},
+		"eye_1000": {
+			"name": "Living Cinematheque",
+			"description": "Recognise 1,000 frames."
+		},
+		"eye_streak_25": {
+			"name": "Twenty-Five Straight",
+			"description": "Recognise 25 frames in a row."
+		},
+		"eye_streak_50": {
+			"name": "Fifty Without a Miss",
+			"description": "Recognise 50 frames in a row."
+		},
+		"eye_streak_100": {
+			"name": "A Hundred Straight",
+			"description": "Recognise 100 frames in a row."
+		},
+		"eye_very_hard_first": {
+			"name": "To the Letter",
+			"description": "On Very hard, name the series, season and episode on the first try."
+		},
+		"eye_daily_clean": {
+			"name": "Flawless Day",
+			"description": "10/10 in a daily set without zooming out or picking from a list."
+		},
+		"eye_pinhole": {
+			"name": "Through the Keyhole",
+			"description": "Get one right on Very hard at the smallest frame, with no help at all."
+		},
+		"eye_genres_20": {
+			"name": "Movie Maniac",
+			"description": "Get titles right from 20 different genres."
+		},
+		"eye_series_50": {
+			"name": "Series Are My Life",
+			"description": "Get episodes right from 50 different series."
+		},
+		"eye_lightning": {
+			"name": "Quick as Lightning",
+			"description": "Answer correctly in under 3 seconds."
+		},
+		"eye_detective_20": {
+			"name": "Series Detective",
+			"description": "Get 20 episodes right down to the season and number."
+		},
+		"eye_third_try": {
+			"name": "Third Time Lucky",
+			"description": "Get it right on your third try."
+		},
+		"eye_daily_streak_30": {
+			"name": "A Month of Frames",
+			"description": "Finish the daily set 30 days in a row."
+		},
+		"eye_daily_streak_100": {
+			"name": "A Hundred Days of Frames",
+			"description": "Finish the daily set 100 days in a row."
+		},
+		"eye_daily_365": {
+			"name": "Daily Cinephile",
+			"description": "Finish 365 daily sets."
+		},
+		"eye_first_blood": {
+			"name": "First Blood",
+			"description": "Take first place in a Fox Eye daily ranking."
+		},
+		"all_streak_7": {
+			"name": "A Week of Play",
+			"description": "Play 7 days in a row."
+		},
+		"all_streak_30": {
+			"name": "A Month with the Fox",
+			"description": "Play 30 days in a row."
+		},
+		"all_streak_100": {
+			"name": "Fox Regular",
+			"description": "Play 100 days in a row."
+		},
+		"all_streak_365": {
+			"name": "A Year with the Fox",
+			"description": "Play every day for 365 days in a row."
+		},
+		"all_year_365": {
+			"name": "All Year Round",
+			"description": "Play on every day of one calendar year."
+		},
+		"all_days_365": {
+			"name": "A Year of Games",
+			"description": "Play on 365 days in total."
+		},
+		"all_days_1000": {
+			"name": "Fox Veteran",
+			"description": "Play on 1,000 days in total."
+		},
+		"all_weekends_10": {
+			"name": "Weekend Warrior",
+			"description": "Play on 10 weekends in a row."
+		},
+		"all_week_zero": {
+			"name": "Week Zero",
+			"description": "Fly 7 days in a row without ever crashing into the first obstacle."
+		},
+		"all_midnight": {
+			"name": "Midnight Fox",
+			"description": "Play at midnight."
+		},
+		"all_night_owl": {
+			"name": "Night Owl",
+			"description": "Finish a game between 2:00 and 4:00."
+		},
+		"all_magic_hour": {
+			"name": "Magic Hour",
+			"description": "Finish a game at exactly 3:33."
+		},
+		"all_early_bird": {
+			"name": "Early Bird",
+			"description": "Finish a game between 4:00 and 6:00."
+		},
+		"all_new_year": {
+			"name": "New Year's Fox",
+			"description": "Play on 1 January."
+		},
+		"all_new_years_eve": {
+			"name": "Fox on New Year's Eve",
+			"description": "Play on 31 December, in the last hour of the year."
+		},
+		"all_insomnia": {
+			"name": "Insomnia",
+			"description": "Finish a game in each of the 24 hours of the day."
+		},
+		"all_palindrome": {
+			"name": "Mirror Date",
+			"description": "Play on a day whose date reads the same backwards."
+		},
+		"all_tried": {
+			"name": "A Bit of Everything",
+			"description": "Play each of the three games."
+		},
+		"all_hours_10": {
+			"name": "Ten Hours",
+			"description": "Spend 10 hours in the games."
+		},
+		"all_hours_100": {
+			"name": "A Hundred Hours",
+			"description": "Spend 100 hours in the games."
+		},
+		"all_hours_500": {
+			"name": "Five Hundred Hours",
+			"description": "Spend 500 hours in the games."
+		},
+		"all_marathon_day": {
+			"name": "Gaming Marathon",
+			"description": "Spend 3 hours in the games in one day."
+		},
+		"all_three_in_one": {
+			"name": "Three in One",
+			"description": "Play all three games on the same day."
+		},
+		"all_levels": {
+			"name": "Every Level",
+			"description": "Play every level of every game."
+		},
+		"all_top": {
+			"name": "On Top",
+			"description": "Take first place on a leaderboard."
+		},
+		"all_around": {
+			"name": "All Around",
+			"description": "Be in the top three of a leaderboard in every game."
+		},
+		"all_record_holder": {
+			"name": "Record of Records",
+			"description": "Take first place on a leaderboard in every game."
+		},
+		"all_collector": {
+			"name": "Collector",
+			"description": "Unlock every fox skin."
+		},
+		"flappy_complete": {
+			"name": "Full Set: Flappy Fox",
+			"description": "Earn every (non-secret) Flappy Fox achievement."
+		},
+		"snake_complete": {
+			"name": "Full Set: Long Fox",
+			"description": "Earn every (non-secret) Long Fox achievement."
+		},
+		"eye_complete": {
+			"name": "Full Set: Fox Eye",
+			"description": "Earn every (non-secret) Fox Eye achievement."
+		},
+		"all_everything": {
+			"name": "Conqueror",
+			"description": "Earn every non-secret achievement."
+		},
+		"all_legend": {
+			"name": "Fox Legend",
+			"description": "Earn absolutely every achievement, secret ones included."
+		}
+	},
+	"errors": {
+		"game_not_found": "This game does not exist.",
+		"game_disabled": "This game is turned off on this server.",
+		"invalid_difficulty": "Unknown difficulty or mode.",
+		"daily_limit": "You have played this game enough for today. Come back tomorrow.",
+		"too_many_runs": "Too many games started in a minute. Wait a moment.",
+		"run_not_found": "This game ticket is unknown or already used.",
+		"run_token_required": "Scores now need a game ticket. Reload the page.",
+		"score_rejected": "The score does not match the game's replay, so it was not saved.",
+		"invalid_settings": "Invalid settings.",
+		"confirmation_required": "Type the confirmation word.",
+		"leaderboard_disabled": "The leaderboard for this game is turned off.",
+		"score_not_found": "No such score.",
+		"pool_too_small": "Not enough frames to play. An administrator can generate thumbnails (trickplay) in Dashboard → Thumbnails.",
+		"session_not_found": "This game is over or does not exist.",
+		"round_finished": "This frame has already been decided.",
+		"no_more_zoom": "The whole frame is already visible.",
+		"invalid_guess": "That title cannot be chosen here.",
+		"daily_done": "Today's set is finished. A new one comes tomorrow.",
+		"rate_limited": "Too many requests. Wait a moment.",
+		"server_not_ready": "The server is not ready yet.",
+		"invalid_range": "Invalid date range.",
+		"internal_error": "Something went wrong on the server.",
+		"unknown": "The game could not do that."
+	},
+	"cosmetics": {
+		"rudy": "Red (classic)",
+		"polarny": "Arctic",
+		"srebrny": "Silver",
+		"zloty": "Golden",
+		"jesienny": "Autumn",
+		"las": "Forest",
+		"noc": "Night",
+		"zima": "Winter",
+		"zlota_jesien": "Golden Autumn"
+	},
+	"units": {
+		"points": {
+			"one": "{count} point",
+			"other": "{count} points"
+		},
+		"days": {
+			"one": "{count} day",
+			"other": "{count} days"
+		},
+		"games": {
+			"one": "{count} game",
+			"other": "{count} games"
+		},
+		"minutes": {
+			"one": "{count} minute",
+			"other": "{count} minutes"
+		},
+		"players": {
+			"one": "{count} player",
+			"other": "{count} players"
+		}
+	}
+}

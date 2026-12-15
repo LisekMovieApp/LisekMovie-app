@@ -73,7 +73,7 @@ def check_profiles(request, ok_json, sql, base, token, other_token, root):
     assert ok_json("/api/users/me/language", "PUT", {"ui_language": "pl"}, other_token)["ui_language"] == "pl"
     other = ok_json("/api/auth/me", token=other_token)
     assert other["ui_language"] == "pl" and other["server_language"] == "en", other
-    assert request("/api/users/me/language", "PUT", {"ui_language": "de"}, other_token)[0] == 400
+    assert request("/api/users/me/language", "PUT", {"ui_language": "Deutsch"}, other_token)[0] == 400  # Faza 40: any language code is fine, not a name
     assert sql("SELECT default_language FROM server_settings") == "en"
 
     # Removal.

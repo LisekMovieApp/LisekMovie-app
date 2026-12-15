@@ -105,7 +105,7 @@ pub async fn set_language(
     State(state): State<SharedState>,
     Json(req): Json<SetLanguage>,
 ) -> Result<Json<Me>, ProfileError> {
-    if !matches!(req.ui_language.as_str(), "en" | "pl") {
+    if !valid_ui_language(&req.ui_language) {
         return Err(ProfileError(StatusCode::BAD_REQUEST, "invalid_language"));
     }
     let updated = db::set_ui_language(&pool(&state)?, user.id, &req.ui_language)
@@ -352,5 +352,33 @@ mod tests {
         let id = Uuid::nil();
         assert_eq!(avatar_url(id, None), None);
         assert_eq!(avatar_url(id, Some(5)).unwrap(), format!("/api/users/{id}/avatar?v=5"));
+    }
+}
+
+/// Faza 40: an interface language is any language code (`pl`, `en`, `de`,
+/// `pt-BR`…): the web app falls back to English for one it has no file for,
+/// so adding a language needs no change here.
+pub fn valid_ui_language(code: &str) -> bool {
+    let mut parts = code.split('-');
+    let lang = parts.next().unwrap_or("");
+    let region = parts.next();
+    parts.next().is_none()
+        && (2..=3).contains(&lang.len())
+        && lang.bytes().all(|b| b.is_ascii_lowercase())
+        && region.is_none_or(|r| (2..=8).contains(&r.len()) && r.bytes().all(|b| b.is_ascii_alphanumeric()))
+}
+
+#[cfg(test)]
+mod language_tests {
+    use super::valid_ui_language;
+
+    #[test]
+    fn language_codes() {
+        for ok in ["pl", "en", "de", "ces", "pt-BR", "zh-Hant"] {
+            assert!(valid_ui_language(ok), "{ok}");
+        }
+        for bad in ["", "p", "PL", "english", "pl-", "pl-BR-x", "../x", "pl_PL"] {
+            assert!(!valid_ui_language(bad), "{bad}");
+        }
     }
 }

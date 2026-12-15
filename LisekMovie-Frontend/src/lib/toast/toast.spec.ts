@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dismissToast, showToast, toasts } from './toast.svelte';
+import { dismissToast, showToast, toastText, toasts } from './toast.svelte';
+import { setLocale, t } from '$lib/i18n';
 
 describe('toasts', () => {
 	it('shows, times out and dismisses', () => {
@@ -17,5 +18,15 @@ describe('toasts', () => {
 		toasts.splice(0);
 		expect(ok).toBeLessThan(failed);
 		vi.useRealTimers();
+	});
+
+	it('a toast given as a function follows the language', () => {
+		setLocale('pl');
+		showToast('success', () => t('common.next'), 0);
+		const pl = toastText(toasts[0]);
+		setLocale('en');
+		expect(toastText(toasts[0])).toBe('Next');
+		expect(pl).not.toBe('Next');
+		toasts.splice(0);
 	});
 });

@@ -7,8 +7,12 @@ export type ToastKind = 'success' | 'error' | 'warning';
 export interface Toast {
 	id: number;
 	kind: ToastKind;
-	message: string;
+	/** A text, or (Faza 40) a function giving it, so the toast follows a language change. */
+	message: string | (() => string);
 }
+
+export const toastText = (toast: Toast): string =>
+	typeof toast.message === 'function' ? toast.message() : toast.message;
 
 /** Errors stay until closed; the rest go after this many milliseconds. */
 export const TOAST_TIMEOUT = 6000;
@@ -23,7 +27,7 @@ export function dismissToast(id: number): void {
 
 export function showToast(
 	kind: ToastKind,
-	message: string,
+	message: string | (() => string),
 	timeout = kind === 'error' ? 0 : TOAST_TIMEOUT
 ): number {
 	const id = nextId++;

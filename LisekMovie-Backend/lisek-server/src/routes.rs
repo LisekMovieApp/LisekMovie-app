@@ -28,7 +28,7 @@ use crate::openapi::ApiDoc;
 use crate::state::SharedState;
 use crate::{
     book_edit,
-    admin, analytics, api_keys, auth, clients, device_code, iptv, browser_notifications, collections, details, download, editor, eye, games, hardware, identify, livetv, logging, media,
+    achievements, admin, analytics, api_keys, auth, clients, device_code, iptv, browser_notifications, collections, details, download, editor, eye, games, hardware, identify, livetv, logging, media,
     notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks, tv_studio,
 };
 
@@ -283,6 +283,10 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(games::stats))
         .routes(routes!(games::stats_player))
         .routes(routes!(eye::coverage))
+        .routes(routes!(achievements::admin_list, achievements::admin_switch))
+        .routes(routes!(achievements::admin_player))
+        .routes(routes!(achievements::admin_reset_player))
+        .routes(routes!(achievements::admin_backfill))
         .routes(routes!(eye::rescan))
         .routes(routes!(playback::stats))
         .routes(routes!(telemetry::recent_sessions))

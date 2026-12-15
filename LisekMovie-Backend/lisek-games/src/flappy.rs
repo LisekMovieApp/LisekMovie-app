@@ -156,6 +156,8 @@ pub struct Flappy {
     pub combo: i64,
     pub best_combo: i64,
     pub powerups: i64,
+    /// Faza 40: obstacles passed close to an edge (achievements only).
+    pub near: i64,
     pub shield: bool,
     /// Steps left of invulnerability (after the shield breaks), slow motion, magnet.
     pub grace: i64,
@@ -186,6 +188,7 @@ impl Flappy {
             combo: 0,
             best_combo: 0,
             powerups: 0,
+            near: 0,
             shield: false,
             grace: 0,
             slow: 0,
@@ -285,6 +288,9 @@ impl Flappy {
                 let near = (self.y - (o.center - half_gap)).abs().min((o.center + half_gap - self.y).abs()) < 34 * FP;
                 self.obstacles[i].passed = true;
                 self.passed += 1;
+                if near {
+                    self.near += 1;
+                }
                 self.score += 1;
                 if self.extended {
                     if near {
@@ -371,6 +377,7 @@ pub struct Replay {
     pub coins: i64,
     pub best_combo: i64,
     pub powerups: i64,
+    pub near: i64,
 }
 
 /// Replays a run: `flaps` are the (strictly increasing) steps with a flap,
@@ -398,6 +405,7 @@ pub fn replay(params: FlappyParams, extended: bool, seed: u32, flaps: &[u32], ti
         coins: game.coins,
         best_combo: game.best_combo,
         powerups: game.powerups,
+        near: game.near,
     })
 }
 

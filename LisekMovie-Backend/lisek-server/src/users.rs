@@ -16,7 +16,7 @@ impl From<db::AccountError> for UserError { fn from(e:db::AccountError)->Self {m
     db::AccountError::Changed=>Self(StatusCode::CONFLICT,"credentials_changed"),
 }} }
 fn validate(name:&str,language:&str)->Result<(),UserError>{
-    if name.trim().is_empty() || name.len()>128 || name.chars().any(char::is_control) || !matches!(language,"pl"|"en") {return Err(UserError(StatusCode::BAD_REQUEST,"invalid_user"));} Ok(())
+    if name.trim().is_empty() || name.len()>128 || name.chars().any(char::is_control) || !crate::profile::valid_ui_language(language) {return Err(UserError(StatusCode::BAD_REQUEST,"invalid_user"));} Ok(())
 }
 async fn hash(password:String)->Result<String,UserError>{
     tokio::task::spawn_blocking(move ||lisek_auth::hash_password(&password)).await.map_err(|_|UserError(StatusCode::INTERNAL_SERVER_ERROR,"internal_error"))?

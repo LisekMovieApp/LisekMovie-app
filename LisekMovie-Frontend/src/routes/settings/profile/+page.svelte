@@ -8,7 +8,7 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import { t, SUPPORTED_LOCALES, setLocaleCookie, type Locale } from '$lib/i18n';
+	import { t, SUPPORTED_LOCALES, setLocaleCookie, type Locale, languageName } from '$lib/i18n';
 	import { getSessionCookieClientSide, setSessionCookie } from '$lib/auth';
 	import { accountRequest, accountErrorKey } from '$lib/users/api';
 	import {
@@ -285,7 +285,7 @@
 				{t('profile.language.label')}
 				<select value={user.ui_language} disabled={languageBusy} onchange={changeLanguage}>
 					{#each SUPPORTED_LOCALES as locale (locale)}
-						<option value={locale}>{t(`languages.${locale}`)}</option>
+						<option value={locale}>{languageName(locale)}</option>
 					{/each}
 				</select>
 			</label>
@@ -296,7 +296,7 @@
 				<Icon name="info" class="mt-0.5 size-5 shrink-0 text-gold" />
 				<p>
 					{t('profile.language.server_default', {
-						language: t(`languages.${user.server_language}`)
+						language: languageName(user.server_language)
 					})}
 				</p>
 			</div>

@@ -561,6 +561,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/games/achievements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list"];
+        put: operations["admin_switch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/games/achievements/backfill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_backfill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/games/achievements/players/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_player"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/games/achievements/players/{user_id}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_reset_player"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/games/lisie-oko/coverage": {
         parameters: {
             query?: never;
@@ -5185,16 +5249,25 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Achievement: {
-            description: string;
+            category: components["schemas"]["Category"];
             /** @description `flappy-fox`, `dlugi-lis`, `lisie-oko` or `all`. */
             game: string;
             icon: string;
             key: string;
             metric: components["schemas"]["Metric"];
+            /** @description Name and description stay hidden ("???") until earned. */
+            secret: boolean;
             /** Format: int64 */
             threshold: number;
             tier: components["schemas"]["Tier"];
-            title: string;
+        };
+        /** @description An achievement as the players' pages get it. */
+        AchievementInfo: components["schemas"]["Achievement"] & {
+            /**
+             * Format: double
+             * @description Percent of players holding it; `null` with too few players.
+             */
+            rarity?: number | null;
         };
         /** @description Active accounts: in the last day, 7 and 30 days before `f.to`. */
         ActiveUsers: {
@@ -5204,6 +5277,26 @@ export interface components {
             mau: number;
             /** Format: int64 */
             wau: number;
+        };
+        AdminAchievement: components["schemas"]["Achievement"] & {
+            enabled: boolean;
+            /** Format: int64 */
+            holders: number;
+            /** Format: double */
+            rarity?: number | null;
+        };
+        AdminAchievementsResponse: {
+            achievements: components["schemas"]["AdminAchievement"][];
+            backfill?: null | components["schemas"]["BackfillRun"];
+            categories: components["schemas"]["CategorySwitch"][];
+            /** Format: int32 */
+            grace_per_30: number;
+            /** Format: int64 */
+            min_sample: number;
+            /** Format: int32 */
+            pack_version: number;
+            /** Format: int64 */
+            players: number;
         };
         AdminChannel: components["schemas"]["TvChannel"] & {
             /** Format: date-time */
@@ -5593,6 +5686,30 @@ export interface components {
             /** @description Null after the avatar was removed. */
             avatar_url?: string | null;
         };
+        BackfillRun: {
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: int32 */
+            unlocked: number;
+            /** Format: int32 */
+            users: number;
+            /** Format: int32 */
+            version: number;
+        };
+        BadgeEntry: components["schemas"]["BadgeRow"] & {
+            avatar_url?: string | null;
+        };
+        BadgeRow: {
+            /** Format: int64 */
+            avatar_version?: number | null;
+            /** Format: int64 */
+            badges: number;
+            /** Format: uuid */
+            user_id: string;
+            username: string;
+        };
         BalancingInfo: {
             /** @description Devices new transcodes are spread over, with their load. */
             devices: components["schemas"]["DeviceLoad"][];
@@ -5722,10 +5839,14 @@ export interface components {
             vulkan_available: boolean;
         };
         /**
-         * @description What a ranking ranks.
+         * @description Groups for the achievements page and for the administrator's switches.
          * @enum {string}
          */
-        Category: "movies" | "series" | "episodes" | "concerts" | "tracks" | "albums" | "artists" | "audiobooks" | "ebooks" | "channels";
+        Category: "flappy" | "snake" | "eye" | "streaks" | "time" | "meta";
+        CategorySwitch: {
+            category: components["schemas"]["Category"];
+            enabled: boolean;
+        };
         ChangePassword: {
             current_password?: string | null;
             new_password: string;
@@ -5983,6 +6104,10 @@ export interface components {
             artists: components["schemas"]["ArtistCount"][];
             items: components["schemas"]["ConcertCard"][];
         };
+        ConfirmRequest: {
+            /** @description `RESET` (or `RESETUJ`). */
+            confirm: string;
+        };
         ContentResponse: {
             abandoned: components["schemas"]["Ranked"][];
             completion: components["schemas"]["Completion"][];
@@ -6009,13 +6134,13 @@ export interface components {
         };
         /**
          * @description Cosmetics: fox skins and board themes, each unlocked by an achievement
-         *     (`None`: from the start). Purely visual.
+         *     (`None`: from the start). Purely visual. Names come from the language
+         *     files (`games.cosmetics.<key>`).
          */
         Cosmetic: {
             key: string;
             /** @description `skin` or `theme`. */
             kind: string;
-            name: string;
             unlocked_by?: string | null;
         };
         /** @description A picture the cover can be taken from. */
@@ -6973,13 +7098,22 @@ export interface components {
             seconds: number;
         };
         GamesStatsResponse: {
+            /** Format: int64 */
+            achievement_players: number;
+            /**
+             * @description Faza 40: achievements — how many players hold each (rarity), the
+             *     latest earned, players by the number of badges.
+             */
+            achievement_rarity: components["schemas"]["RarityRow"][];
             anonymized: boolean;
+            badge_ranking: components["schemas"]["BadgeEntry"][];
             days: components["schemas"]["DayPoint"][];
             eye_accuracy: components["schemas"]["LevelAccuracy"][];
             games: components["schemas"]["GameSlice"][];
             hardest: components["schemas"]["HardTitle"][];
             mistakes: components["schemas"]["Mistake"][];
             players: components["schemas"]["StatsPlayer"][];
+            recent_achievements: components["schemas"]["RecentAchievement"][];
         };
         GenreRow: {
             /** Format: int64 */
@@ -7977,7 +8111,8 @@ export interface components {
             moved_files: number;
         };
         MetaResponse: {
-            achievements: components["schemas"]["Achievement"][];
+            /** @description The achievements left on, with their rarity (Faza 40); texts come from the app's language files. */
+            achievements: components["schemas"]["AchievementInfo"][];
             cosmetics: components["schemas"]["Cosmetic"][];
             games: components["schemas"]["GameInfo"][];
         };
@@ -8000,7 +8135,7 @@ export interface components {
             languages: string[];
         };
         /** @enum {string} */
-        Metric: "flappy_runs" | "flappy_best" | "flappy_best_hard" | "flappy_best_nightmare" | "flappy_feathers_in_run" | "flappy_combo_in_run" | "flappy_power_ups" | "snake_runs" | "snake_length" | "snake_best" | "snake_best_hard" | "snake_best_nightmare" | "snake_best_obstacles" | "snake_best_marathon" | "snake_goldens" | "eye_correct" | "eye_streak" | "eye_very_hard_correct" | "eye_full_series" | "eye_daily_perfect" | "eye_daily_days" | "eye_daily_streak" | "eye_no_zoom_hard" | "games_tried" | "play_days_streak" | "midnight_runs" | "total_minutes" | "top_ranks";
+        Metric: "flappy_runs" | "flappy_best" | "flappy_best_hard" | "flappy_best_nightmare" | "flappy_feathers_in_run" | "flappy_combo_in_run" | "flappy_power_ups" | "snake_runs" | "snake_length" | "snake_best" | "snake_best_hard" | "snake_best_nightmare" | "snake_best_obstacles" | "snake_best_marathon" | "snake_goldens" | "eye_correct" | "eye_streak" | "eye_very_hard_correct" | "eye_full_series" | "eye_daily_perfect" | "eye_daily_days" | "eye_daily_streak" | "eye_no_zoom_hard" | "games_tried" | "play_days_streak" | "midnight_runs" | "total_minutes" | "top_ranks" | "flappy_best_normal" | "flappy_zero_runs" | "flappy_zero_streak" | "flappy_near_in_run" | "flappy_zen_best" | "flappy_longest_seconds" | "flappy_best_classic" | "flappy_feathers_total" | "snake_fill_percent" | "snake_per_minute" | "snake_almost" | "snake_goldens_in_run" | "snake_modes" | "snake_best_timed" | "eye_very_hard_full_first" | "eye_daily_perfect_clean" | "eye_minimal_clean" | "eye_genres" | "eye_series" | "eye_fast" | "eye_third_try" | "eye_daily_wins" | "play_days_in_year" | "play_days" | "weekend_streak" | "clean_days_streak" | "night_owl_runs" | "magic_hour_runs" | "early_bird_runs" | "new_year_runs" | "new_years_eve_runs" | "hours_covered" | "palindrome_days" | "max_minutes_in_day" | "all_three_days" | "levels_played" | "top_three_games" | "top_games" | "skins_unlocked" | "complete_flappy" | "complete_snake" | "complete_eye" | "complete_non_secret" | "complete_all";
         MigrateFallbackResponse: {
             backdrop_migrated: boolean;
             poster_migrated: boolean;
@@ -8435,6 +8570,12 @@ export interface components {
              */
             video_bitrate_kbps?: number;
         };
+        PlayerAchievements: {
+            achievements: components["schemas"]["Unlocked"][];
+            progress: {
+                [key: string]: number;
+            };
+        };
         PlayerDetail: {
             achievements: components["schemas"]["Unlocked"][];
             history: components["schemas"]["HistoryRow"][];
@@ -8852,6 +8993,16 @@ export interface components {
             category: components["schemas"]["Category"];
             rows: components["schemas"]["Ranked"][];
         };
+        RarityRow: {
+            /** Format: int64 */
+            holders: number;
+            key: string;
+            /**
+             * Format: double
+             * @description Percent of players; `null` with too few players.
+             */
+            percent?: number | null;
+        };
         ReaderFile: components["schemas"]["EbookFileRow"] & {
             /** @description For `convert`: the server has the tool (else download only). */
             convertible: boolean;
@@ -8868,6 +9019,19 @@ export interface components {
             built_until: string;
             planned: number;
             warnings: string[];
+        };
+        RecentAchievement: components["schemas"]["RecentUnlock"] & {
+            avatar_url?: string | null;
+        };
+        RecentUnlock: {
+            achievement: string;
+            /** Format: int64 */
+            avatar_version?: number | null;
+            /** Format: date-time */
+            unlocked_at: string;
+            /** Format: uuid */
+            user_id: string;
+            username: string;
         };
         Record: {
             /** Format: int32 */
@@ -8974,6 +9138,8 @@ export interface components {
             /** @description `title`, `season` or `episode` (what a series answer needs). */
             series_mode: string;
             substituted: boolean;
+            /** @description The answer came too late (timed mode). */
+            timed_out: boolean;
             wrong: string[];
             zoom: number;
             zoom_steps: number;
@@ -9839,6 +10005,13 @@ export interface components {
             /** Format: double */
             watched_seconds: number;
         };
+        SwitchRequest: {
+            enabled: boolean;
+            /** @description `a:<key>` (one achievement), `c:<category>` or `o:grace_per_30`. */
+            scope: string;
+            /** Format: int32 */
+            value?: number | null;
+        };
         TemporaryPassword: {
             temporary_password: string;
         };
@@ -9846,7 +10019,7 @@ export interface components {
             ok: boolean;
         };
         /** @enum {string} */
-        Tier: "bronze" | "silver" | "gold";
+        Tier: "bronze" | "silver" | "gold" | "platinum" | "legendary";
         TimeshiftBody: {
             /** Format: int32 */
             minutes?: number;
@@ -10132,6 +10305,8 @@ export interface components {
         };
         Unlocked: {
             achievement: string;
+            /** @description `game` (earned while playing) or `backfill` (found in past games). */
+            source: string;
             /** Format: date-time */
             unlocked_at: string;
         };
@@ -12214,6 +12389,119 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAchievementsResponse"];
+                };
+            };
+        };
+    };
+    admin_switch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchRequest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_backfill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_player: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerAchievements"];
+                };
+            };
+        };
+    };
+    admin_reset_player: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

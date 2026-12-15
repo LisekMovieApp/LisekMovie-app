@@ -109,7 +109,9 @@ async fn achievement_facts() {
     let ola = user(pool, "ola").await;
     score(pool, ola, "flappy-fox", "nightmare", "extended", 14, serde_json::json!({"feathers": 21, "combo": 5, "powerups": 3})).await;
     score(pool, ola, "dlugi-lis", "hard", "marathon", 61, serde_json::json!({"length": 52, "goldens": 2})).await;
-    let facts: std::collections::HashMap<String, i64> = g::facts(pool, ola, "Europe/Warsaw").await.unwrap().into_iter().collect();
+    let raw = g::facts(pool, ola, "Europe/Warsaw").await.unwrap();
+    assert_eq!(raw.play_days.len(), 1, "one local day with games");
+    let facts: std::collections::HashMap<String, i64> = raw.values.into_iter().collect();
     assert_eq!(facts["flappy_best_nightmare"], 14);
     assert_eq!(facts["flappy_feathers_in_run"], 21);
     assert_eq!(facts["flappy_combo_in_run"], 5);
@@ -117,10 +119,12 @@ async fn achievement_facts() {
     assert_eq!(facts["snake_best_marathon"], 61);
     assert_eq!(facts["games_tried"], 2);
     assert_eq!(facts["total_minutes"], 3);
-    assert_eq!(facts["play_days_streak"], 1);
-    let new = g::unlock(pool, ola, &["flappy_first", "snake_len_50"]).await.unwrap();
+    let new = g::unlock(pool, ola, &["flappy_first", "snake_len_50"], "game").await.unwrap();
     assert_eq!(new.len(), 2);
-    assert!(g::unlock(pool, ola, &["flappy_first"]).await.unwrap().is_empty(), "once");
+    assert!(g::unlock(pool, ola, &["flappy_first"], "backfill").await.unwrap().is_empty(), "once");
+    let source: String = sqlx::query_scalar("SELECT source FROM game_achievements WHERE user_id = $1 AND achievement = 'flappy_first'").bind(ola).fetch_one(pool).await.unwrap();
+    assert_eq!(source, "game", "a repeated unlock keeps the first source");
+    assert_eq!(g::reset_achievements(pool, ola).await.unwrap(), 2);
     db.drop().await;
 }
 

@@ -33,7 +33,20 @@
 		fox: 'M4 4l4 5h8l4-5-1 9-7 7-7-7-1-9Zm5 8h.01M15 12h.01M11 16h2',
 		balloon: 'M12 3a6 6 0 0 1 6 6c0 4-3 7-6 7s-6-3-6-7a6 6 0 0 1 6-6Zm0 13v5',
 		pause: 'M8 5v14M16 5v14',
-		lock: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5V11Z'
+		lock: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5V11Z',
+		// Faza 40: icons of the new achievements.
+		film: 'M4 4h16v16H4V4Zm4 0v16m8-16v16M4 8h4m-4 4h4m-4 4h4m8-8h4m-4 4h4m-4 4h4',
+		hourglass: 'M6 3h12M6 21h12M7 3c0 5 10 6 10 9s-10 4-10 9M17 3c0 5-10 6-10 9s10 4 10 9',
+		infinity:
+			'M12 12c-2-3-4-4-6-4a4 4 0 0 0 0 8c2 0 4-1 6-4Zm0 0c2 3 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1-6 4Z',
+		medal:
+			'M8 3h8l-2 6h-4L8 3Zm4 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12Zm0-8 1 2h2l-1.5 1.5.5 2-2-1-2 1 .5-2L9 15h2l1-2Z',
+		mirror: 'M12 3v18M9 6 4 12l5 6M15 6l5 6-5 6',
+		oops: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8 9l2 2m0-2-2 2m6-2 2 2m0-2-2 2m-6 6c2-2 6-2 8 0',
+		sparkle: 'M12 3c1 5 3 7 8 8-5 1-7 3-8 8-1-5-3-7-8-8 5-1 7-3 8-8Zm7-1v4m-2-2h4',
+		spiral:
+			'M12 12a1 1 0 1 1 1-1c0 2-2 3-3 3a3 3 0 0 1-3-3 5 5 0 0 1 5-5 7 7 0 0 1 7 7 9 9 0 0 1-9 9',
+		sunrise: 'M3 18h18M6 18a6 6 0 0 1 12 0M12 4v4M4.9 9.9l1.4 1.4M19.1 9.9l-1.4 1.4M8 21h8'
 	} as const;
 	export type GameIconName = keyof typeof GAME_ICONS;
 </script>

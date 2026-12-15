@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { t } from '$lib/i18n';
+	import { intlLocale } from '$lib/stats/format';
 	import Icon from '$lib/components/Icon.svelte';
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import { player } from '$lib/player/player.svelte';
@@ -184,7 +185,7 @@
 							</select>
 						</label>
 						{#if player.sleep}
-							<span class="flex items-center gap-1 text-gold"><Icon name="moon" class="size-4" />{player.sleep.kind === 'chapter' ? t('player.sleep_chapter') : t('audiobooks.sleep_until', { time: new Date(player.sleep.until).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }) })}</span>
+							<span class="flex items-center gap-1 text-gold"><Icon name="moon" class="size-4" />{player.sleep.kind === 'chapter' ? t('player.sleep_chapter') : t('audiobooks.sleep_until', { time: new Date(player.sleep.until).toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit' }) })}</span>
 							<button type="button" class="text-xs text-neutral-400 hover:text-gold" onclick={() => player.setSleep(null)}>{t('player.sleep_off')}</button>
 						{:else}
 							<span class="flex items-center gap-1"><Icon name="moon" class="size-4" />{t('player.sleep')}:</span>

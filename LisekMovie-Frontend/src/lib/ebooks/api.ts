@@ -3,6 +3,7 @@
  * the reader's files, the account's reading position and annotations.
  */
 import { timedFetch } from '$lib/net/timeout';
+import { intlLocale } from '$lib/stats/format';
 import { buildAuthHeader } from '$lib/auth';
 import type { components } from '$lib/api/schema';
 import { assertOk } from '$lib/admin/api';
@@ -73,7 +74,7 @@ export function size(bytes: number | null | undefined): string {
 		v /= 1024;
 		i++;
 	}
-	return `${v.toLocaleString('pl-PL', { maximumFractionDigits: i === 0 ? 0 : 1 })} ${units[i]}`;
+	return `${v.toLocaleString(intlLocale(), { maximumFractionDigits: i === 0 ? 0 : 1 })} ${units[i]}`;
 }
 
 /** Reader settings kept in this browser. */

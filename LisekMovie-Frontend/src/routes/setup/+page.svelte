@@ -12,7 +12,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { t, setLocale, getLocale, setLocaleCookie, SUPPORTED_LOCALES, type Locale } from '$lib/i18n';
+	import { t, setLocale, getLocale, setLocaleCookie, SUPPORTED_LOCALES, type Locale, languageName } from '$lib/i18n';
 	import { setSessionCookie } from '$lib/auth';
 	import logoText from '$lib/assets/logo_text.svg';
 
@@ -212,7 +212,7 @@
                     {#each SUPPORTED_LOCALES as locale (locale)}
                         <button type="button"
                             class="rounded-md border px-4 py-3 text-left transition-colors {uiLanguage === locale ? 'border-gold bg-gold/10 text-gold' : 'border-neutral-700 text-neutral-200 hover:border-gold-dim'}"
-                            onclick={() => selectLanguage(locale)}>{t(`languages.${locale}`)}</button>
+                            onclick={() => selectLanguage(locale)}>{languageName(locale)}</button>
                     {/each}
                 </div>
 

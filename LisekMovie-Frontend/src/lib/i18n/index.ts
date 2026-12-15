@@ -4,6 +4,10 @@ export {
 	DEFAULT_LOCALE,
 	isSupportedLocale,
 	translate,
+	languageName,
+	hasKey,
+	dictionary,
+	isPluralNode,
 	type Locale
 } from './translations';
 export { LOCALE_COOKIE_NAME, setLocaleCookie, parseLocaleCookie } from './cookie';

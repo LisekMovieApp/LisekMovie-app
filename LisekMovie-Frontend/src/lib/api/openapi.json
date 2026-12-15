@@ -3601,6 +3601,156 @@
         ]
       }
     },
+    "/api/admin/games/achievements": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "admin_list",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAchievementsResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "admin_switch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/games/achievements/backfill": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "admin_backfill",
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/games/achievements/players/{user_id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "admin_player",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerAchievements"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/games/achievements/players/{user_id}/reset": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "admin_reset_player",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "400": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/games/lisie-oko/coverage": {
       "get": {
         "tags": [
@@ -17702,16 +17852,16 @@
         "required": [
           "key",
           "game",
+          "category",
           "tier",
           "icon",
-          "title",
-          "description",
           "metric",
-          "threshold"
+          "threshold",
+          "secret"
         ],
         "properties": {
-          "description": {
-            "type": "string"
+          "category": {
+            "$ref": "#/components/schemas/Category"
           },
           "game": {
             "type": "string",
@@ -17726,17 +17876,39 @@
           "metric": {
             "$ref": "#/components/schemas/Metric"
           },
+          "secret": {
+            "type": "boolean",
+            "description": "Name and description stay hidden (\"???\") until earned."
+          },
           "threshold": {
             "type": "integer",
             "format": "int64"
           },
           "tier": {
             "$ref": "#/components/schemas/Tier"
-          },
-          "title": {
-            "type": "string"
           }
         }
+      },
+      "AchievementInfo": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Achievement"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "rarity": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "double",
+                "description": "Percent of players holding it; `null` with too few players."
+              }
+            }
+          }
+        ],
+        "description": "An achievement as the players' pages get it."
       },
       "ActiveUsers": {
         "type": "object",
@@ -17756,6 +17928,88 @@
             "format": "int64"
           },
           "wau": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AdminAchievement": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Achievement"
+          },
+          {
+            "type": "object",
+            "required": [
+              "enabled",
+              "holders"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "holders": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "rarity": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "double"
+              }
+            }
+          }
+        ]
+      },
+      "AdminAchievementsResponse": {
+        "type": "object",
+        "required": [
+          "achievements",
+          "categories",
+          "grace_per_30",
+          "players",
+          "min_sample",
+          "pack_version"
+        ],
+        "properties": {
+          "achievements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAchievement"
+            }
+          },
+          "backfill": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BackfillRun"
+              }
+            ]
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategorySwitch"
+            }
+          },
+          "grace_per_30": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "min_sample": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pack_version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "players": {
             "type": "integer",
             "format": "int64"
           }
@@ -19088,6 +19342,86 @@
           }
         }
       },
+      "BackfillRun": {
+        "type": "object",
+        "required": [
+          "version",
+          "started_at",
+          "users",
+          "unlocked"
+        ],
+        "properties": {
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "unlocked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "users": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "BadgeEntry": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/BadgeRow"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "avatar_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "BadgeRow": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "username",
+          "badges"
+        ],
+        "properties": {
+          "avatar_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "badges": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
       "BalancingInfo": {
         "type": "object",
         "required": [
@@ -19471,19 +19805,30 @@
       },
       "Category": {
         "type": "string",
-        "description": "What a ranking ranks.",
+        "description": "Groups for the achievements page and for the administrator's switches.",
         "enum": [
-          "movies",
-          "series",
-          "episodes",
-          "concerts",
-          "tracks",
-          "albums",
-          "artists",
-          "audiobooks",
-          "ebooks",
-          "channels"
+          "flappy",
+          "snake",
+          "eye",
+          "streaks",
+          "time",
+          "meta"
         ]
+      },
+      "CategorySwitch": {
+        "type": "object",
+        "required": [
+          "category",
+          "enabled"
+        ],
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/Category"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
       },
       "ChangePassword": {
         "type": "object",
@@ -20244,6 +20589,18 @@
           }
         }
       },
+      "ConfirmRequest": {
+        "type": "object",
+        "required": [
+          "confirm"
+        ],
+        "properties": {
+          "confirm": {
+            "type": "string",
+            "description": "`RESET` (or `RESETUJ`)."
+          }
+        }
+      },
       "ContentResponse": {
         "type": "object",
         "required": [
@@ -20345,11 +20702,10 @@
       },
       "Cosmetic": {
         "type": "object",
-        "description": "Cosmetics: fox skins and board themes, each unlocked by an achievement\n(`None`: from the start). Purely visual.",
+        "description": "Cosmetics: fox skins and board themes, each unlocked by an achievement\n(`None`: from the start). Purely visual. Names come from the language\nfiles (`games.cosmetics.<key>`).",
         "required": [
           "key",
-          "kind",
-          "name"
+          "kind"
         ],
         "properties": {
           "key": {
@@ -20358,9 +20714,6 @@
           "kind": {
             "type": "string",
             "description": "`skin` or `theme`."
-          },
-          "name": {
-            "type": "string"
           },
           "unlocked_by": {
             "type": [
@@ -23389,11 +23742,32 @@
           "eye_accuracy",
           "hardest",
           "mistakes",
-          "anonymized"
+          "anonymized",
+          "achievement_rarity",
+          "recent_achievements",
+          "badge_ranking",
+          "achievement_players"
         ],
         "properties": {
+          "achievement_players": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "achievement_rarity": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RarityRow"
+            },
+            "description": "Faza 40: achievements — how many players hold each (rarity), the\nlatest earned, players by the number of badges."
+          },
           "anonymized": {
             "type": "boolean"
+          },
+          "badge_ranking": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BadgeEntry"
+            }
           },
           "days": {
             "type": "array",
@@ -23429,6 +23803,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StatsPlayer"
+            }
+          },
+          "recent_achievements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecentAchievement"
             }
           }
         }
@@ -26222,8 +26602,9 @@
           "achievements": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Achievement"
-            }
+              "$ref": "#/components/schemas/AchievementInfo"
+            },
+            "description": "The achievements left on, with their rarity (Faza 40); texts come from the app's language files."
           },
           "cosmetics": {
             "type": "array",
@@ -26306,7 +26687,51 @@
           "play_days_streak",
           "midnight_runs",
           "total_minutes",
-          "top_ranks"
+          "top_ranks",
+          "flappy_best_normal",
+          "flappy_zero_runs",
+          "flappy_zero_streak",
+          "flappy_near_in_run",
+          "flappy_zen_best",
+          "flappy_longest_seconds",
+          "flappy_best_classic",
+          "flappy_feathers_total",
+          "snake_fill_percent",
+          "snake_per_minute",
+          "snake_almost",
+          "snake_goldens_in_run",
+          "snake_modes",
+          "snake_best_timed",
+          "eye_very_hard_full_first",
+          "eye_daily_perfect_clean",
+          "eye_minimal_clean",
+          "eye_genres",
+          "eye_series",
+          "eye_fast",
+          "eye_third_try",
+          "eye_daily_wins",
+          "play_days_in_year",
+          "play_days",
+          "weekend_streak",
+          "clean_days_streak",
+          "night_owl_runs",
+          "magic_hour_runs",
+          "early_bird_runs",
+          "new_year_runs",
+          "new_years_eve_runs",
+          "hours_covered",
+          "palindrome_days",
+          "max_minutes_in_day",
+          "all_three_days",
+          "levels_played",
+          "top_three_games",
+          "top_games",
+          "skins_unlocked",
+          "complete_flappy",
+          "complete_snake",
+          "complete_eye",
+          "complete_non_secret",
+          "complete_all"
         ]
       },
       "MigrateFallbackResponse": {
@@ -27214,6 +27639,31 @@
           }
         },
         "additionalProperties": false
+      },
+      "PlayerAchievements": {
+        "type": "object",
+        "required": [
+          "achievements",
+          "progress"
+        ],
+        "properties": {
+          "achievements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Unlocked"
+            }
+          },
+          "progress": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
       },
       "PlayerDetail": {
         "type": "object",
@@ -28283,6 +28733,30 @@
           }
         }
       },
+      "RarityRow": {
+        "type": "object",
+        "required": [
+          "key",
+          "holders"
+        ],
+        "properties": {
+          "holders": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "key": {
+            "type": "string"
+          },
+          "percent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Percent of players; `null` with too few players."
+          }
+        }
+      },
       "ReaderFile": {
         "allOf": [
           {
@@ -28347,6 +28821,56 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "RecentAchievement": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RecentUnlock"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "avatar_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "RecentUnlock": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "username",
+          "achievement",
+          "unlocked_at"
+        ],
+        "properties": {
+          "achievement": {
+            "type": "string"
+          },
+          "avatar_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "unlocked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
           }
         }
       },
@@ -28637,7 +29161,8 @@
           "done",
           "points",
           "wrong",
-          "substituted"
+          "substituted",
+          "timed_out"
         ],
         "properties": {
           "answer": {
@@ -28703,6 +29228,10 @@
           },
           "substituted": {
             "type": "boolean"
+          },
+          "timed_out": {
+            "type": "boolean",
+            "description": "The answer came too late (timed mode)."
           },
           "wrong": {
             "type": "array",
@@ -31204,6 +31733,29 @@
           }
         }
       },
+      "SwitchRequest": {
+        "type": "object",
+        "required": [
+          "scope",
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "scope": {
+            "type": "string",
+            "description": "`a:<key>` (one achievement), `c:<category>` or `o:grace_per_30`."
+          },
+          "value": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "TemporaryPassword": {
         "type": "object",
         "required": [
@@ -31231,7 +31783,9 @@
         "enum": [
           "bronze",
           "silver",
-          "gold"
+          "gold",
+          "platinum",
+          "legendary"
         ]
       },
       "TimeshiftBody": {
@@ -32016,11 +32570,16 @@
         "type": "object",
         "required": [
           "achievement",
-          "unlocked_at"
+          "unlocked_at",
+          "source"
         ],
         "properties": {
           "achievement": {
             "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "description": "`game` (earned while playing) or `backfill` (found in past games)."
           },
           "unlocked_at": {
             "type": "string",

@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use lisek_db::games as db;
-use lisek_games::achievements::{self, Achievement, COSMETICS, Cosmetic, Facts, Metric};
+use lisek_games::achievements::{COSMETICS, Cosmetic};
 
 use crate::auth::{AdminUser, AuthUser};
 use crate::state::SharedState;
@@ -124,7 +124,8 @@ pub struct GameInfo {
 #[derive(Serialize, utoipa::ToSchema)]
 pub struct MetaResponse {
     pub games: Vec<GameInfo>,
-    pub achievements: Vec<Achievement>,
+    /// The achievements left on, with their rarity (Faza 40); texts come from the app's language files.
+    pub achievements: Vec<crate::achievements::AchievementInfo>,
     pub cosmetics: Vec<Cosmetic>,
 }
 
@@ -144,7 +145,8 @@ pub async fn meta(_auth: AuthUser, State(state): State<SharedState>) -> Result<J
             leaderboard_enabled: g.leaderboard_enabled,
         })
         .collect();
-    Ok(Json(MetaResponse { games, achievements: achievements::ALL.to_vec(), cosmetics: COSMETICS.to_vec() }))
+    let pool = pool(&state)?;
+    Ok(Json(MetaResponse { games, achievements: crate::achievements::infos(&pool).await?, cosmetics: COSMETICS.to_vec() }))
 }
 
 /// The player's game settings (stored on the server; the browser keeps a
@@ -202,10 +204,10 @@ impl PlayerSettings {
         self.sfx = unit(self.sfx);
         self.difficulty.retain(|g, d| lisek_games::difficulties(g).contains(&d.as_str()));
         self.mode.retain(|g, m| lisek_games::modes(g).contains(&m.as_str()));
-        if !achievements::cosmetic_allowed(&self.skin, "skin", unlocked) {
+        if !lisek_games::achievements::cosmetic_allowed(&self.skin, "skin", unlocked) {
             self.skin = "rudy".into();
         }
-        if !achievements::cosmetic_allowed(&self.theme, "theme", unlocked) {
+        if !lisek_games::achievements::cosmetic_allowed(&self.theme, "theme", unlocked) {
             self.theme = "las".into();
         }
         self.eye_excluded_libraries.truncate(200);
@@ -236,13 +238,13 @@ pub struct MeResponse {
 pub async fn me(auth: AuthUser, State(state): State<SharedState>) -> Result<Json<MeResponse>, GamesError> {
     let pool = pool(&state)?;
     let tz = crate::analytics::timezone(&pool).await;
-    let (settings, unlocked, records, facts) = tokio::try_join!(
+    let (settings, unlocked, records, progress) = tokio::try_join!(
         load_settings(&pool, auth.user.id),
         async { Ok::<_, GamesError>(db::achievements(&pool, auth.user.id).await?) },
         async { Ok::<_, GamesError>(db::records(&pool, auth.user.id).await?) },
-        async { Ok::<_, GamesError>(db::facts(&pool, auth.user.id, &tz).await?) },
+        crate::achievements::progress(&pool, &auth, &tz),
     )?;
-    Ok(Json(MeResponse { settings, achievements: unlocked, records, progress: facts.into_iter().collect() }))
+    Ok(Json(MeResponse { settings, achievements: unlocked, records, progress }))
 }
 
 #[utoipa::path(put, path = "/api/games/me/settings", tag = "games", request_body = PlayerSettings, responses((status = 200, body = PlayerSettings), (status = 400)), security(("lisek_auth" = [])))]
@@ -401,7 +403,8 @@ pub async fn save_and_award(pool: &lisek_db::PgPool, auth: &AuthUser, run: &db::
         None
     };
     let top = rank == Some(1) && !settings.hidden && score > 0;
-    let new_achievements = award(pool, auth.user.id, &tz, top).await?;
+    let _ = top;
+    let new_achievements = crate::achievements::award(pool, auth.user.id, &tz, "game").await?;
     Ok(RunFinishResponse {
         score: i64::from(score),
         verified,
@@ -410,26 +413,6 @@ pub async fn save_and_award(pool: &lisek_db::PgPool, auth: &AuthUser, run: &db::
         rank: if settings.hidden { None } else { rank },
         new_achievements,
     })
-}
-
-/// Checks every achievement for an account; returns the new ones.
-pub async fn award(pool: &lisek_db::PgPool, user_id: Uuid, timezone: &str, top: bool) -> Result<Vec<String>, GamesError> {
-    let raw = db::facts(pool, user_id, timezone).await?;
-    let mut facts = Facts::default();
-    for a in achievements::ALL.iter() {
-        let name = metric_name(a.metric);
-        if let Some((_, v)) = raw.iter().find(|(k, _)| *k == name) {
-            facts.0.insert(a.metric, *v);
-        }
-    }
-    if top {
-        facts.0.insert(Metric::TopRanks, 1);
-    }
-    Ok(db::unlock(pool, user_id, &facts.reached()).await?)
-}
-
-pub fn metric_name(m: Metric) -> String {
-    serde_json::to_value(m).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default()
 }
 
 /// Faza 8's score submission: scores now need a ticket.
@@ -520,10 +503,18 @@ pub struct ResetRequest {
 
 pub const CONFIRM_WORD: &str = "RESETUJ";
 
+/// Faza 40: the confirmation of a reset is a fixed token, not a word of a
+/// language: `RESET` (what the web app sends, whatever word the player
+/// typed in their language) or `RESETUJ` (Faza 38 clients).
+pub fn confirmed(word: &str) -> bool {
+    let w = word.trim().to_uppercase();
+    w == "RESET" || w == CONFIRM_WORD
+}
+
 /// Removes the player's own scores (one game or all).
 #[utoipa::path(post, path = "/api/games/me/reset", tag = "games", request_body = ResetRequest, responses((status = 200), (status = 400)), security(("lisek_auth" = [])))]
 pub async fn reset_mine(auth: AuthUser, State(state): State<SharedState>, Json(req): Json<ResetRequest>) -> Result<Json<Value>, GamesError> {
-    if req.confirm.trim() != CONFIRM_WORD {
+    if !confirmed(&req.confirm) {
         return Err(err(StatusCode::BAD_REQUEST, "confirmation_required"));
     }
     let pool = pool(&state)?;
@@ -547,7 +538,7 @@ pub async fn export_mine(auth: AuthUser, State(state): State<SharedState>) -> Re
     Ok((
         [
             (header::CONTENT_TYPE, "application/json; charset=utf-8".to_owned()),
-            (header::CONTENT_DISPOSITION, "attachment; filename=\"lisek-gry-wyniki.json\"".to_owned()),
+            (header::CONTENT_DISPOSITION, "attachment; filename=\"lisek-games-scores.json\"".to_owned()),
             (header::CACHE_CONTROL, "no-store".to_owned()),
         ],
         serde_json::to_string_pretty(&body).unwrap_or_default(),
@@ -692,7 +683,7 @@ pub async fn admin_scores(_admin: AdminUser, State(state): State<SharedState>, Q
         return Ok((
             [
                 (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_owned()),
-                (header::CONTENT_DISPOSITION, "attachment; filename=\"lisek-gry-wyniki.csv\"".to_owned()),
+                (header::CONTENT_DISPOSITION, "attachment; filename=\"lisek-games-scores.csv\"".to_owned()),
             ],
             out,
         )
@@ -740,7 +731,7 @@ pub struct AdminResetRequest {
 /// can be restored from the log (`batch`).
 #[utoipa::path(post, path = "/api/admin/games/reset", tag = "admin", request_body = AdminResetRequest, responses((status = 200), (status = 400)), security(("lisek_auth" = [])))]
 pub async fn admin_reset(admin: AdminUser, State(state): State<SharedState>, Json(req): Json<AdminResetRequest>) -> Result<Json<Value>, GamesError> {
-    if req.confirm.trim() != CONFIRM_WORD {
+    if !confirmed(&req.confirm) {
         return Err(err(StatusCode::BAD_REQUEST, "confirmation_required"));
     }
     let pool = pool(&state)?;
@@ -772,6 +763,34 @@ pub struct GamesStatsResponse {
     pub hardest: Vec<lisek_db::eye::HardTitle>,
     pub mistakes: Vec<lisek_db::eye::Mistake>,
     pub anonymized: bool,
+    /// Faza 40: achievements — how many players hold each (rarity), the
+    /// latest earned, players by the number of badges.
+    pub achievement_rarity: Vec<RarityRow>,
+    pub recent_achievements: Vec<RecentAchievement>,
+    pub badge_ranking: Vec<BadgeEntry>,
+    pub achievement_players: i64,
+}
+
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct RarityRow {
+    pub key: String,
+    pub holders: i64,
+    /// Percent of players; `null` with too few players.
+    pub percent: Option<f64>,
+}
+
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct RecentAchievement {
+    #[serde(flatten)]
+    pub row: db::RecentUnlock,
+    pub avatar_url: Option<String>,
+}
+
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct BadgeEntry {
+    #[serde(flatten)]
+    pub row: db::BadgeRow,
+    pub avatar_url: Option<String>,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -800,16 +819,42 @@ pub async fn stats(_admin: AdminUser, State(state): State<SharedState>, Query(q)
     )?;
     let players = players
         .into_iter()
-        .enumerate()
-        .map(|(i, mut row)| {
+        .map(|mut row| {
             let avatar_url = if anonymize { None } else { crate::profile::avatar_url(row.user_id, row.avatar_version) };
             if anonymize {
-                row.username = format!("Gracz {}", i + 1);
+                row.username = crate::analytics::pseudonym(row.user_id);
             }
             StatsPlayer { row, avatar_url }
         })
         .collect();
-    Ok(Json(GamesStatsResponse { days, games, players, eye_accuracy, hardest, mistakes, anonymized: anonymize }))
+    let (achievement_players, held) = crate::achievements::rarity(&pool).await?;
+    let mut achievement_rarity: Vec<RarityRow> = held.into_iter().map(|(key, (holders, percent))| RarityRow { key, holders, percent }).collect();
+    achievement_rarity.sort_by(|a, b| a.holders.cmp(&b.holders).then(a.key.cmp(&b.key)));
+    let hide = |user_id: Uuid, name: &mut String, version: Option<i64>| {
+        if anonymize {
+            *name = crate::analytics::pseudonym(user_id);
+            None
+        } else {
+            crate::profile::avatar_url(user_id, version)
+        }
+    };
+    let recent_achievements = db::recent_unlocks(&pool, &f.users, 20)
+        .await?
+        .into_iter()
+        .map(|mut row| {
+            let avatar_url = hide(row.user_id, &mut row.username, row.avatar_version);
+            RecentAchievement { row, avatar_url }
+        })
+        .collect();
+    let badge_ranking = db::badge_ranking(&pool, &f.users, 15)
+        .await?
+        .into_iter()
+        .map(|mut row| {
+            let avatar_url = hide(row.user_id, &mut row.username, row.avatar_version);
+            BadgeEntry { row, avatar_url }
+        })
+        .collect();
+    Ok(Json(GamesStatsResponse { days, games, players, eye_accuracy, hardest, mistakes, anonymized: anonymize, achievement_rarity, recent_achievements, badge_ranking, achievement_players }))
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -828,12 +873,12 @@ pub async fn stats_player(_admin: AdminUser, State(state): State<SharedState>, P
     let tz = crate::analytics::timezone(&pool).await;
     let anonymize = lisek_db::analytics::settings::get(&pool).await.map(|s| s.anonymize).unwrap_or(false);
     let username = if anonymize {
-        "Gracz".to_owned()
+        crate::analytics::pseudonym(user_id)
     } else {
         lisek_db::devices::user_by_id(&pool, user_id).await?.map(|u| u.username).ok_or(err(StatusCode::NOT_FOUND, "score_not_found"))?
     };
     let facts = db::facts(&pool, user_id, &tz).await?;
-    let minutes = facts.iter().find(|(k, _)| k == "total_minutes").map_or(0, |(_, v)| *v);
+    let minutes = facts.values.iter().find(|(k, _)| k == "total_minutes").map_or(0, |(_, v)| *v);
     Ok(Json(PlayerDetail {
         username,
         records: db::records(&pool, user_id).await?,
@@ -846,6 +891,54 @@ pub async fn stats_player(_admin: AdminUser, State(state): State<SharedState>, P
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Faza 40: the server sends ids only, so every achievement, cosmetic and
+    /// error code must have a text in every language the web app ships
+    /// (`LisekMovie-Frontend/src/lib/i18n/games/<code>.json`).
+    #[test]
+    fn every_id_has_a_text_in_every_language() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../LisekMovie-Frontend/src/lib/i18n/games");
+        let Ok(entries) = std::fs::read_dir(&dir) else { return };
+        let source = include_str!("games.rs");
+        let codes: Vec<&str> = source
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix('"')?.split_once("\" => ("))
+            .map(|(code, _)| code)
+            .collect();
+        assert!(codes.len() >= 20, "error codes found: {codes:?}");
+        let mut languages = 0;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().is_none_or(|e| e != "json") {
+                continue;
+            }
+            languages += 1;
+            let text = std::fs::read_to_string(&path).unwrap();
+            let dict: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).unwrap();
+            let has = |pointer: String| dict.pointer(&pointer).and_then(|v| v.as_str()).is_some_and(|v| !v.trim().is_empty());
+            let lang = path.display();
+            for a in lisek_games::achievements::ALL.iter() {
+                assert!(has(format!("/ach/{}/name", a.key)), "{lang}: games.ach.{}.name", a.key);
+                assert!(has(format!("/ach/{}/description", a.key)), "{lang}: games.ach.{}.description", a.key);
+                let tier = serde_json::to_value(a.tier).unwrap();
+                let tier = tier.as_str().unwrap();
+                assert!(has(format!("/achievements/tiers/{tier}")), "{lang}: tier {tier}");
+                assert!(has(format!("/achievements/categories/{}", a.category.key())), "{lang}: category {}", a.category.key());
+            }
+            for c in COSMETICS.iter() {
+                assert!(has(format!("/cosmetics/{}", c.key)), "{lang}: games.cosmetics.{}", c.key);
+            }
+            for code in &codes {
+                assert!(has(format!("/errors/{code}")), "{lang}: games.errors.{code}");
+            }
+        }
+        assert!(languages >= 2, "en and pl at least");
+        // And every icon is drawn by the web app's `GameIcon.svelte`.
+        let icons = std::fs::read_to_string(dir.join("../../games/GameIcon.svelte")).unwrap();
+        for a in lisek_games::achievements::ALL.iter() {
+            assert!(icons.contains(&format!("\t\t{}: ", a.icon)) || icons.contains(&format!("\t\t{}:\n", a.icon)), "GameIcon lacks {}", a.icon);
+        }
+    }
 
     #[test]
     fn settings_are_cleaned() {
@@ -866,10 +959,9 @@ mod tests {
     }
 
     #[test]
-    fn metric_names_match_the_database_facts() {
-        assert_eq!(metric_name(Metric::FlappyPowerUps), "flappy_power_ups");
-        assert_eq!(metric_name(Metric::EyeNoZoomHard), "eye_no_zoom_hard");
-        assert_eq!(metric_name(Metric::TopRanks), "top_ranks");
+    fn reset_confirmation_is_a_token() {
+        assert!(confirmed("RESET") && confirmed(" resetuj ") && confirmed("Reset"));
+        assert!(!confirmed("tak") && !confirmed(""));
     }
 
     #[test]

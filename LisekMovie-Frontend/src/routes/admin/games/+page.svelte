@@ -3,6 +3,9 @@
   limit of games per player; Lisie Oko's rules (levels, points, daily set)
   and frame coverage; every player's scores (filters, sorting, removing,
   restoring, resetting, CSV) and the log of what administrators did.
+  Faza 40: achievements — each one or a whole category on or off, grace
+  days in streaks, a player's achievements (view, reset with a confirmation
+  word, logged) and the backfill from past games.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -14,8 +17,14 @@
 	import { formatDateTime } from '$lib/stats/format';
 	import { imageUrl } from '$lib/media/api';
 	import GameIcon from '$lib/games/GameIcon.svelte';
-	import { call, GameApiError } from '$lib/games/engine/api';
-	import { levelLabel, modeLabel } from '$lib/games/ui/labels';
+	import { call } from '$lib/games/engine/api';
+	import {
+		achievementName,
+		errorText,
+		formatNumber,
+		levelLabel,
+		modeLabel
+	} from '$lib/games/ui/labels';
 	import type { components } from '$lib/api/schema';
 
 	type S = components['schemas'];
@@ -28,6 +37,9 @@
 	};
 	type ScoreRow = S['AdminScoreEntry'];
 	type LogRow = S['GameLogEntry'];
+	type AchAdmin = S['AdminAchievementsResponse'];
+	type PlayerAch = S['PlayerAchievements'];
+	type Account = { id: string; username: string };
 	type Level = { area: number; points: number; series_mode: string; full_identification: boolean };
 	type EyeConfig = {
 		easy: Level;
@@ -98,6 +110,16 @@
 	let resetOpen = $state(false);
 	let resetWord = $state('');
 
+	// Achievements.
+	let ach = $state<AchAdmin | null>(null);
+	let achCategory = $state('flappy');
+	let accounts = $state<Account[]>([]);
+	let player = $state('');
+	let playerAch = $state<PlayerAch | null>(null);
+	let achResetOpen = $state(false);
+	let achResetWord = $state('');
+	const accountName = $derived(accounts.find((a) => a.id === player)?.username ?? '');
+
 	const selectedGame = $derived(games.find((g) => g.game_key === filter.game));
 	const levelOptions = $derived(
 		filter.game === 'lisie-oko'
@@ -122,13 +144,83 @@
 		void loadCoverage();
 		void loadScores();
 		void loadLog();
+		void loadAchievements();
+		call<Account[]>(token, '/api/admin/users')
+			.then((list) => (accounts = list))
+			.catch(() => (accounts = []));
 	});
 
+	async function loadAchievements() {
+		try {
+			ach = await call<AchAdmin>(token, '/api/admin/games/achievements');
+		} catch {
+			ach = null;
+		}
+	}
+
+	async function achSwitch(scope: string, enabled: boolean, value: number | null = null) {
+		busy = true;
+		try {
+			await call(token, '/api/admin/games/achievements', 'PUT', { scope, enabled, value });
+			showToast('success', t('games.admin.ach.saved'));
+			void loadAchievements();
+			void loadLog();
+		} catch (e) {
+			problem(e);
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function loadPlayer() {
+		playerAch = null;
+		if (!player) return;
+		try {
+			playerAch = await call<PlayerAch>(token, `/api/admin/games/achievements/players/${player}`);
+		} catch (e) {
+			problem(e);
+		}
+	}
+
+	async function doAchReset(e: SubmitEvent) {
+		e.preventDefault();
+		busy = true;
+		try {
+			const r = await call<{ removed: number }>(
+				token,
+				`/api/admin/games/achievements/players/${player}/reset`,
+				'POST',
+				{ confirm: achResetWord }
+			);
+			showToast('success', t('games.admin.ach.reset_done', { count: r.removed }));
+			achResetOpen = false;
+			achResetWord = '';
+			void loadPlayer();
+			void loadAchievements();
+			void loadLog();
+		} catch (err) {
+			problem(err);
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function backfill() {
+		busy = true;
+		try {
+			await call(token, '/api/admin/games/achievements/backfill', 'POST');
+			showToast('success', t('games.admin.ach.backfill_started'));
+			setTimeout(() => void loadAchievements(), 1500);
+			void loadLog();
+		} catch (e) {
+			problem(e);
+		} finally {
+			busy = false;
+		}
+	}
+
 	function problem(e: unknown) {
-		showToast(
-			'error',
-			e instanceof GameApiError && e.messagePl ? e.messagePl : t('games.admin.failed')
-		);
+		showToast('error', errorText(e, 'games.admin.failed'));
 	}
 
 	async function loadGames() {
@@ -298,7 +390,7 @@
 			if (!r.ok) throw new Error();
 			const a = document.createElement('a');
 			a.href = URL.createObjectURL(await r.blob());
-			a.download = 'lisek-gry-wyniki.csv';
+			a.download = 'lisek-games-scores.csv';
 			a.click();
 			setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 		} catch {
@@ -694,6 +786,157 @@
 		</div>
 	</section>
 
+	{#if ach}
+		{@const a = ach}
+		<section class="panel" aria-labelledby="g-ach" data-testid="admin-achievements">
+			<h2 id="g-ach">{t('games.admin.ach.title')}</h2>
+			<p class="hint mb-3">{t('games.admin.ach.hint')}</p>
+			<div class="mb-3 flex flex-wrap gap-2" role="tablist">
+				{#each a.categories as c (c.category)}
+					<button
+						type="button"
+						role="tab"
+						aria-selected={achCategory === c.category}
+						class="btn {achCategory === c.category ? 'sel' : ''} {c.enabled ? '' : 'off'}"
+						onclick={() => (achCategory = c.category)}
+						data-testid="ach-tab-{c.category}"
+						>{t(`games.achievements.categories.${c.category}`)}</button
+					>
+				{/each}
+			</div>
+			{#each a.categories.filter((c) => c.category === achCategory) as c (c.category)}
+				<label class="check mb-2"
+					><input
+						type="checkbox"
+						checked={c.enabled}
+						disabled={busy}
+						data-testid="ach-category-switch"
+						onchange={(e) => achSwitch(`c:${c.category}`, e.currentTarget.checked)}
+					/>{t('games.admin.ach.category_on')}</label
+				>
+			{/each}
+			<div class="overflow-x-auto">
+				<table class="tbl">
+					<thead
+						><tr
+							><th>{t('games.stats.achievement')}</th><th>{t('games.admin.ach.holders')}</th><th
+								>{t('games.achievements.rarity_label')}</th
+							><th>{t('games.admin.ach.achievement_on')}</th></tr
+						></thead
+					>
+					<tbody>
+						{#each a.achievements.filter((x) => x.category === achCategory) as x (x.key)}
+							<tr data-testid="admin-ach-{x.key}">
+								<td
+									><GameIcon name={x.icon} class="mr-1 inline size-4 text-gold" />{achievementName(
+										x.key
+									)}
+									<span class="text-xs text-neutral-400"
+										>{t(`games.achievements.tiers.${x.tier}`)}{x.secret
+											? ` · ${t('games.achievements.secret_name')}`
+											: ''}</span
+									></td
+								>
+								<td class="tabular-nums">{formatNumber(x.holders)}</td>
+								<td class="tabular-nums"
+									>{x.rarity == null ? '–' : `${formatNumber(Math.round(x.rarity * 10) / 10)}%`}</td
+								>
+								<td
+									><input
+										type="checkbox"
+										checked={x.enabled}
+										disabled={busy}
+										aria-label={t('games.admin.ach.achievement_on')}
+										onchange={(e) => achSwitch(`a:${x.key}`, e.currentTarget.checked)}
+									/></td
+								>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+			<label class="check mt-4">
+				{t('games.admin.ach.grace')}
+				<input
+					type="number"
+					min="0"
+					max="5"
+					class="inp w-20"
+					value={a.grace_per_30}
+					disabled={busy}
+					data-testid="ach-grace"
+					onchange={(e) =>
+						achSwitch(
+							'o:grace_per_30',
+							true,
+							Math.max(0, Math.min(5, Number(e.currentTarget.value) || 0))
+						)}
+				/>
+			</label>
+			<p class="hint">{t('games.admin.ach.grace_hint')}</p>
+
+			<h3 class="mt-5 font-semibold">{t('games.admin.ach.backfill')}</h3>
+			<p class="text-sm text-neutral-300" data-testid="ach-backfill">
+				{#if !a.backfill}
+					{t('games.admin.ach.backfill_never')}
+				{:else if a.backfill.finished_at}
+					{t('games.admin.ach.backfill_done', {
+						when: formatDateTime(a.backfill.finished_at),
+						users: formatNumber(a.backfill.users),
+						unlocked: formatNumber(a.backfill.unlocked)
+					})}
+				{:else}
+					{t('games.admin.ach.backfill_running', {
+						when: formatDateTime(a.backfill.started_at),
+						users: formatNumber(a.backfill.users)
+					})}
+				{/if}
+			</p>
+			<p class="hint">{t('games.admin.ach.backfill_hint')}</p>
+			<button type="button" class="btn mt-2" disabled={busy} onclick={backfill}
+				><Icon name="refresh" class="size-4" />{t('games.admin.ach.backfill_run')}</button
+			>
+
+			<h3 class="mt-5 font-semibold">{t('games.admin.ach.player')}</h3>
+			<div class="mt-2 flex flex-wrap items-center gap-2">
+				<select
+					class="inp"
+					bind:value={player}
+					onchange={loadPlayer}
+					aria-label={t('games.admin.ach.player_pick')}
+					data-testid="ach-player"
+				>
+					<option value="">{t('games.admin.ach.player_pick')}</option>
+					{#each accounts as u (u.id)}<option value={u.id}>{u.username}</option>{/each}
+				</select>
+				{#if player && playerAch?.achievements.length}
+					<button
+						type="button"
+						class="btn danger"
+						onclick={() => (achResetOpen = true)}
+						data-testid="ach-player-reset">{t('games.admin.ach.reset')}</button
+					>
+				{/if}
+			</div>
+			{#if playerAch}
+				{#if playerAch.achievements.length}
+					<ul class="mt-3 grid gap-1 text-sm sm:grid-cols-2" data-testid="ach-player-list">
+						{#each playerAch.achievements as u (u.achievement)}
+							<li class="flex items-center gap-2">
+								<span class="flex-1 truncate">{achievementName(u.achievement)}</span>
+								<span class="text-xs text-neutral-400 tabular-nums"
+									>{formatDateTime(u.unlocked_at)} · {t(`games.admin.ach.source_${u.source}`)}</span
+								>
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="mt-2 text-sm text-neutral-400">{t('games.admin.ach.player_empty')}</p>
+				{/if}
+			{/if}
+		</section>
+	{/if}
+
 	<section class="panel" aria-labelledby="g-log">
 		<h2 id="g-log">{t('games.admin.log')}</h2>
 		<ul class="flex flex-col gap-1 text-sm">
@@ -732,7 +975,7 @@
 			})}
 		</p>
 		<p class="mt-3 text-sm text-neutral-300">
-			{t('games.settings.reset_warning', { word: 'RESETUJ' })}
+			{t('games.settings.reset_warning', { word: t('games.settings.confirm_word') })}
 		</p>
 		<input
 			class="inp mt-2 w-full"
@@ -745,14 +988,56 @@
 			<button type="button" class="btn" onclick={() => (resetOpen = false)}
 				>{t('games.settings.cancel')}</button
 			>
-			<button type="submit" class="btn danger" disabled={resetWord.trim() !== 'RESETUJ' || busy}
+			<button
+				type="submit"
+				class="btn danger"
+				disabled={resetWord.trim().toUpperCase() !== t('games.settings.confirm_word') || busy}
 				>{t('games.settings.reset_confirm')}</button
 			>
 		{/snippet}
 	</Modal>
 {/if}
 
+{#if achResetOpen}
+	<Modal
+		title={t('games.admin.ach.reset')}
+		size="sm"
+		onclose={() => (achResetOpen = false)}
+		{busy}
+		onsubmit={doAchReset}
+	>
+		<p class="text-sm font-medium">{accountName}</p>
+		<p class="mt-2 text-sm text-neutral-300">
+			{t('games.admin.ach.reset_hint', { word: t('games.settings.confirm_word') })}
+		</p>
+		<input
+			class="inp mt-2 w-full"
+			bind:value={achResetWord}
+			autocomplete="off"
+			aria-label={t('games.settings.reset_word')}
+			data-testid="ach-reset-word"
+		/>
+		{#snippet footer()}
+			<button type="button" class="btn" onclick={() => (achResetOpen = false)}
+				>{t('games.settings.cancel')}</button
+			>
+			<button
+				type="submit"
+				class="btn danger"
+				disabled={achResetWord.trim().toUpperCase() !== t('games.settings.confirm_word') || busy}
+				data-testid="ach-reset-confirm">{t('games.settings.reset_confirm')}</button
+			>
+		{/snippet}
+	</Modal>
+{/if}
+
 <style>
+	.sel {
+		border-color: var(--color-gold, #bda24d);
+	}
+	.off {
+		opacity: 0.55;
+	}
 	.panel {
 		margin-top: 1.5rem;
 		border-radius: 1rem;

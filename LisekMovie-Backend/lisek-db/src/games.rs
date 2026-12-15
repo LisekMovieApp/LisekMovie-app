@@ -358,125 +358,371 @@ pub async fn save_user_settings(pool: &PgPool, user_id: Uuid, settings: &serde_j
 pub struct Unlocked {
     pub achievement: String,
     pub unlocked_at: DateTime<Utc>,
+    /// `game` (earned while playing) or `backfill` (found in past games).
+    pub source: String,
 }
 
 pub async fn achievements(pool: &PgPool, user_id: Uuid) -> Result<Vec<Unlocked>, DbError> {
-    Ok(sqlx::query_as("SELECT achievement, unlocked_at FROM game_achievements WHERE user_id = $1 ORDER BY unlocked_at")
+    Ok(sqlx::query_as("SELECT achievement, unlocked_at, source FROM game_achievements WHERE user_id = $1 ORDER BY unlocked_at")
         .bind(user_id)
         .fetch_all(pool)
         .await?)
 }
 
-/// Records achievements; returns the ones that are new.
-pub async fn unlock(pool: &PgPool, user_id: Uuid, keys: &[&str]) -> Result<Vec<String>, DbError> {
+/// Records achievements; returns the ones that are new. `source`: `game`
+/// or `backfill` (Faza 40). Idempotent: one row per account and key.
+pub async fn unlock(pool: &PgPool, user_id: Uuid, keys: &[&str], source: &str) -> Result<Vec<String>, DbError> {
     if keys.is_empty() {
         return Ok(Vec::new());
     }
     let keys: Vec<String> = keys.iter().map(|k| (*k).to_owned()).collect();
     Ok(sqlx::query_scalar(
-        "INSERT INTO game_achievements (user_id, achievement) SELECT $1, k FROM unnest($2::text[]) k \
+        "INSERT INTO game_achievements (user_id, achievement, source) SELECT $1, k, $3 FROM unnest($2::text[]) k \
          ON CONFLICT DO NOTHING RETURNING achievement",
     )
     .bind(user_id)
     .bind(&keys)
+    .bind(source)
     .fetch_all(pool)
     .await?)
 }
 
-type ScoreFacts = (i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64);
+/// Faza 40: when a best-score achievement was first earned, from the history
+/// (the backfill dates them): the first live score at or above `threshold`
+/// in `game` (optionally one level or mode).
+pub async fn first_reached(pool: &PgPool, user_id: Uuid, game: &str, difficulty: Option<&str>, mode: Option<&str>, threshold: i64) -> Result<Option<DateTime<Utc>>, DbError> {
+    Ok(sqlx::query_scalar(
+        "SELECT min(achieved_at) FROM game_scores WHERE user_id = $1 AND game_key = $2 AND removed_at IS NULL AND score >= $3 \
+           AND ($4::text IS NULL OR difficulty = $4) AND ($5::text IS NULL OR mode = $5)",
+    )
+    .bind(user_id)
+    .bind(game)
+    .bind(threshold)
+    .bind(difficulty)
+    .bind(mode)
+    .fetch_one(pool)
+    .await?)
+}
+
+/// Sets when a backfilled achievement was earned (only rows the backfill made just now).
+pub async fn date_unlock(pool: &PgPool, user_id: Uuid, key: &str, at: DateTime<Utc>) -> Result<(), DbError> {
+    sqlx::query("UPDATE game_achievements SET unlocked_at = $3 WHERE user_id = $1 AND achievement = $2 AND source = 'backfill'")
+        .bind(user_id)
+        .bind(key)
+        .bind(at)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+// --- Achievement switches, rarity, backfill (Faza 40) -------------------------------------
+
+/// The administrator's switches: (`a:<key>` / `c:<category>` / `o:<option>`, enabled, value).
+pub async fn achievement_config(pool: &PgPool) -> Result<Vec<(String, bool, Option<i32>)>, DbError> {
+    Ok(sqlx::query_as("SELECT scope, enabled, value FROM game_achievement_config ORDER BY scope").fetch_all(pool).await?)
+}
+
+pub async fn set_achievement_config(pool: &PgPool, scope: &str, enabled: bool, value: Option<i32>) -> Result<(), DbError> {
+    sqlx::query(
+        "INSERT INTO game_achievement_config (scope, enabled, value) VALUES ($1, $2, $3) \
+         ON CONFLICT (scope) DO UPDATE SET enabled = EXCLUDED.enabled, value = EXCLUDED.value, updated_at = now()",
+    )
+    .bind(scope)
+    .bind(enabled)
+    .bind(value)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// How many players hold each achievement, and how many players there are
+/// (accounts with at least one live score).
+pub async fn achievement_holders(pool: &PgPool) -> Result<(i64, Vec<(String, i64)>), DbError> {
+    let players: i64 = sqlx::query_scalar("SELECT count(DISTINCT user_id) FROM game_scores WHERE removed_at IS NULL").fetch_one(pool).await?;
+    let rows = sqlx::query_as("SELECT achievement, count(*) FROM game_achievements GROUP BY achievement").fetch_all(pool).await?;
+    Ok((players, rows))
+}
+
+#[derive(Debug, Clone, Serialize, sqlx::FromRow, utoipa::ToSchema)]
+pub struct RecentUnlock {
+    pub user_id: Uuid,
+    pub username: String,
+    pub avatar_version: Option<i64>,
+    pub achievement: String,
+    pub unlocked_at: DateTime<Utc>,
+}
+
+/// The latest achievements earned (players in `users` only, when given).
+pub async fn recent_unlocks(pool: &PgPool, users: &[Uuid], limit: i64) -> Result<Vec<RecentUnlock>, DbError> {
+    Ok(sqlx::query_as(
+        "SELECT a.user_id, u.username, u.avatar_version, a.achievement, a.unlocked_at FROM game_achievements a JOIN users u ON u.id = a.user_id \
+         WHERE (cardinality($1::uuid[]) = 0 OR a.user_id = ANY($1)) ORDER BY a.unlocked_at DESC LIMIT $2",
+    )
+    .bind(users)
+    .bind(limit)
+    .fetch_all(pool)
+    .await?)
+}
+
+#[derive(Debug, Clone, Serialize, sqlx::FromRow, utoipa::ToSchema)]
+pub struct BadgeRow {
+    pub user_id: Uuid,
+    pub username: String,
+    pub avatar_version: Option<i64>,
+    pub badges: i64,
+}
+
+/// Players by the number of achievements.
+pub async fn badge_ranking(pool: &PgPool, users: &[Uuid], limit: i64) -> Result<Vec<BadgeRow>, DbError> {
+    Ok(sqlx::query_as(
+        "SELECT a.user_id, u.username, u.avatar_version, count(*) AS badges FROM game_achievements a JOIN users u ON u.id = a.user_id \
+         WHERE (cardinality($1::uuid[]) = 0 OR a.user_id = ANY($1)) GROUP BY 1, 2, 3 ORDER BY badges DESC, u.username LIMIT $2",
+    )
+    .bind(users)
+    .bind(limit)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Removes an account's achievements (the administrator's reset); returns how many.
+pub async fn reset_achievements(pool: &PgPool, user_id: Uuid) -> Result<u64, DbError> {
+    Ok(sqlx::query("DELETE FROM game_achievements WHERE user_id = $1").bind(user_id).execute(pool).await?.rows_affected())
+}
+
+/// Accounts with any game history (the backfill walks them in batches).
+pub async fn players_after(pool: &PgPool, after: Option<Uuid>, limit: i64) -> Result<Vec<Uuid>, DbError> {
+    Ok(sqlx::query_scalar(
+        "SELECT id FROM users u WHERE ($1::uuid IS NULL OR id > $1) \
+           AND (EXISTS (SELECT 1 FROM game_scores s WHERE s.user_id = u.id) OR EXISTS (SELECT 1 FROM game_guesses g WHERE g.user_id = u.id)) \
+         ORDER BY id LIMIT $2",
+    )
+    .bind(after)
+    .bind(limit)
+    .fetch_all(pool)
+    .await?)
+}
+
+#[derive(Debug, Clone, Serialize, sqlx::FromRow, utoipa::ToSchema)]
+pub struct BackfillRun {
+    pub version: i32,
+    pub started_at: DateTime<Utc>,
+    pub finished_at: Option<DateTime<Utc>>,
+    pub users: i32,
+    pub unlocked: i32,
+}
+
+pub async fn backfill_run(pool: &PgPool, version: i32) -> Result<Option<BackfillRun>, DbError> {
+    Ok(sqlx::query_as("SELECT version, started_at, finished_at, users, unlocked FROM game_achievement_backfill WHERE version = $1")
+        .bind(version)
+        .fetch_optional(pool)
+        .await?)
+}
+
+/// Starts (or restarts) a backfill run of a version.
+pub async fn backfill_start(pool: &PgPool, version: i32) -> Result<(), DbError> {
+    sqlx::query(
+        "INSERT INTO game_achievement_backfill (version) VALUES ($1) \
+         ON CONFLICT (version) DO UPDATE SET started_at = now(), finished_at = NULL, users = 0, unlocked = 0",
+    )
+    .bind(version)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub async fn backfill_progress(pool: &PgPool, version: i32, users: i32, unlocked: i32, done: bool) -> Result<(), DbError> {
+    sqlx::query("UPDATE game_achievement_backfill SET users = $2, unlocked = $3, finished_at = CASE WHEN $4 THEN now() END WHERE version = $1")
+        .bind(version)
+        .bind(users)
+        .bind(unlocked)
+        .bind(done)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 
 /// The numbers the achievements are checked against (`lisek_games::achievements::Metric`, by name).
-pub async fn facts(pool: &PgPool, user_id: Uuid, timezone: &str) -> Result<Vec<(String, i64)>, DbError> {
-    let row: ScoreFacts = sqlx::query_as(
-        "SELECT \
-           count(*) FILTER (WHERE game_key = 'flappy-fox'), \
-           COALESCE(max(score) FILTER (WHERE game_key = 'flappy-fox'), 0)::bigint, \
-           COALESCE(max(score) FILTER (WHERE game_key = 'flappy-fox' AND difficulty = 'hard'), 0)::bigint, \
-           COALESCE(max(score) FILTER (WHERE game_key = 'flappy-fox' AND difficulty = 'nightmare'), 0)::bigint, \
-           COALESCE(max((meta->>'feathers')::bigint) FILTER (WHERE game_key = 'flappy-fox'), 0), \
-           COALESCE(max((meta->>'combo')::bigint) FILTER (WHERE game_key = 'flappy-fox'), 0), \
-           COALESCE(sum((meta->>'powerups')::bigint) FILTER (WHERE game_key = 'flappy-fox'), 0)::bigint, \
-           count(*) FILTER (WHERE game_key = 'dlugi-lis'), \
-           COALESCE(max((meta->>'length')::bigint) FILTER (WHERE game_key = 'dlugi-lis'), 0), \
-           COALESCE(max(score) FILTER (WHERE game_key = 'dlugi-lis'), 0)::bigint, \
-           COALESCE(max(score) FILTER (WHERE game_key = 'dlugi-lis' AND difficulty = 'hard'), 0)::bigint, \
-           COALESCE(max(score) FILTER (WHERE game_key = 'dlugi-lis' AND difficulty = 'nightmare'), 0)::bigint, \
-           COALESCE(max(score) FILTER (WHERE game_key = 'dlugi-lis' AND mode = 'obstacles'), 0)::bigint, \
-           COALESCE(max(score) FILTER (WHERE game_key = 'dlugi-lis' AND mode = 'marathon'), 0)::bigint, \
-           COALESCE(sum((meta->>'goldens')::bigint) FILTER (WHERE game_key = 'dlugi-lis'), 0)::bigint \
-         FROM game_scores WHERE user_id = $1",
-    )
-    .bind(user_id)
-    .fetch_one(pool)
-    .await?;
-    let totals: (i64, i64) = sqlx::query_as("SELECT count(DISTINCT game_key), (COALESCE(sum(duration_ms), 0) / 60000)::bigint FROM game_scores WHERE user_id = $1")
-        .bind(user_id)
-        .fetch_one(pool)
-        .await?;
-    let eye: (i64, i64, i64, i64, i64) = sqlx::query_as(
-        "SELECT count(*) FILTER (WHERE correct), \
-                count(*) FILTER (WHERE correct AND difficulty = 'very_hard'), \
-                count(*) FILTER (WHERE correct AND series_id IS NOT NULL AND season_ok AND episode_ok), \
-                count(*) FILTER (WHERE correct AND difficulty IN ('hard', 'very_hard') AND zooms = 0), \
-                COALESCE((SELECT max(c) FROM (SELECT count(*) AS c FROM ( \
-                    SELECT correct, row_number() OVER (ORDER BY created_at, id) - row_number() OVER (PARTITION BY correct ORDER BY created_at, id) AS grp \
-                    FROM game_guesses WHERE user_id = $1) g WHERE correct GROUP BY grp) x), 0) \
-         FROM game_guesses WHERE user_id = $1",
-    )
-    .bind(user_id)
-    .fetch_one(pool)
-    .await?;
-    let daily: (i64, i64, i64) = sqlx::query_as(
-        "WITH d AS (SELECT DISTINCT r.day, s.meta FROM game_runs r JOIN game_scores s ON s.run_id = r.id \
-                    WHERE r.user_id = $1 AND r.day IS NOT NULL AND r.status = 'finished'), \
-              g AS (SELECT day, day - (row_number() OVER (ORDER BY day))::int AS grp FROM (SELECT DISTINCT day FROM d) x) \
-         SELECT (SELECT count(*) FROM d WHERE (meta->>'correct')::int >= 10 AND (meta->>'correct')::int = (meta->>'total')::int), \
-                (SELECT count(DISTINCT day) FROM d), \
-                COALESCE((SELECT max(c) FROM (SELECT count(*) AS c FROM g GROUP BY grp) y), 0)",
-    )
-    .bind(user_id)
-    .fetch_one(pool)
-    .await?;
-    let general: (i64, i64) = sqlx::query_as(
-        "WITH d AS (SELECT DISTINCT (achieved_at AT TIME ZONE $2)::date AS day FROM game_scores WHERE user_id = $1), \
-              g AS (SELECT day, day - (row_number() OVER (ORDER BY day))::int AS grp FROM d) \
-         SELECT COALESCE((SELECT max(c) FROM (SELECT count(*) AS c FROM g GROUP BY grp) x), 0), \
-                (SELECT count(*) FROM game_scores WHERE user_id = $1 AND extract(hour FROM achieved_at AT TIME ZONE $2) = 0)",
+/// Faza 40: everything the achievements are counted from, for one account.
+/// Only live (not removed) scores count; days are calendar days in the
+/// server's time zone (`AT TIME ZONE`, summer time included).
+#[derive(Debug, Clone, Default)]
+pub struct RawFacts {
+    /// Metric name (as in `lisek_games::achievements::Metric`) to value.
+    pub values: Vec<(String, i64)>,
+    /// Days (numbers since 1970-01-01) with a finished game.
+    pub play_days: Vec<i32>,
+    /// Days with Flappy Fox flights and none that died at the first obstacle.
+    pub clean_days: Vec<i32>,
+    /// Obstacles passed in each Flappy Fox flight, oldest first (-1: unknown).
+    pub flappy_passed: Vec<i64>,
+}
+
+fn json_values(v: &serde_json::Value, out: &mut Vec<(String, i64)>) {
+    if let Some(map) = v.as_object() {
+        for (k, x) in map {
+            out.push((k.clone(), x.as_i64().or_else(|| x.as_f64().map(|f| f as i64)).unwrap_or(0)));
+        }
+    }
+}
+
+pub async fn facts(pool: &PgPool, user_id: Uuid, timezone: &str) -> Result<RawFacts, DbError> {
+    let mut out = RawFacts::default();
+    // Scores: Flappy Fox, Długi Lis, time of day.
+    let scores: serde_json::Value = sqlx::query_scalar(
+        "WITH s AS (SELECT s.*, s.achieved_at AT TIME ZONE $2 AS local FROM game_scores s WHERE s.user_id = $1 AND s.removed_at IS NULL), \
+              f AS (SELECT * FROM s WHERE game_key = 'flappy-fox'), \
+              k AS (SELECT * FROM s WHERE game_key = 'dlugi-lis') \
+         SELECT jsonb_build_object( \
+           'flappy_runs', (SELECT count(*) FROM f), \
+           'flappy_best', (SELECT COALESCE(max(score), 0) FROM f), \
+           'flappy_best_normal', (SELECT COALESCE(max(score), 0) FROM f WHERE difficulty = 'normal'), \
+           'flappy_best_hard', (SELECT COALESCE(max(score), 0) FROM f WHERE difficulty = 'hard'), \
+           'flappy_best_nightmare', (SELECT COALESCE(max(score), 0) FROM f WHERE difficulty = 'nightmare'), \
+           'flappy_best_classic', (SELECT COALESCE(max(score), 0) FROM f WHERE mode = 'classic'), \
+           'flappy_feathers_in_run', (SELECT COALESCE(max((meta->>'feathers')::bigint), 0) FROM f), \
+           'flappy_feathers_total', (SELECT COALESCE(sum((meta->>'feathers')::bigint), 0) FROM f), \
+           'flappy_combo_in_run', (SELECT COALESCE(max((meta->>'combo')::bigint), 0) FROM f), \
+           'flappy_power_ups', (SELECT COALESCE(sum((meta->>'powerups')::bigint), 0) FROM f), \
+           'flappy_zero_runs', (SELECT count(*) FROM f WHERE (meta->>'passed')::bigint = 0), \
+           'flappy_near_in_run', (SELECT COALESCE(max((meta->>'near')::bigint), 0) FROM f), \
+           'flappy_zen_best', (SELECT COALESCE(max((meta->>'passed')::bigint), 0) FROM f WHERE meta ? 'near' AND (meta->>'near')::bigint = 0), \
+           'flappy_longest_seconds', (SELECT COALESCE(max(duration_ms) / 1000, 0) FROM f), \
+           'snake_runs', (SELECT count(*) FROM k), \
+           'snake_length', (SELECT COALESCE(max((meta->>'length')::bigint), 0) FROM k), \
+           'snake_best', (SELECT COALESCE(max(score), 0) FROM k), \
+           'snake_best_hard', (SELECT COALESCE(max(score), 0) FROM k WHERE difficulty = 'hard'), \
+           'snake_best_nightmare', (SELECT COALESCE(max(score), 0) FROM k WHERE difficulty = 'nightmare'), \
+           'snake_best_obstacles', (SELECT COALESCE(max(score), 0) FROM k WHERE mode = 'obstacles'), \
+           'snake_best_marathon', (SELECT COALESCE(max(score), 0) FROM k WHERE mode = 'marathon'), \
+           'snake_best_timed', (SELECT COALESCE(max(score), 0) FROM k WHERE mode = 'timed'), \
+           'snake_goldens', (SELECT COALESCE(sum((meta->>'goldens')::bigint), 0) FROM k), \
+           'snake_goldens_in_run', (SELECT COALESCE(max((meta->>'goldens')::bigint), 0) FROM k), \
+           'snake_fill_percent', (SELECT COALESCE(max((meta->>'length')::bigint * 100 / NULLIF((meta->>'cells')::bigint, 0)), 0) FROM k), \
+           'snake_per_minute', (SELECT COALESCE(max((meta->>'per_minute')::bigint), 0) FROM k), \
+           'snake_almost', (SELECT count(*) FROM k WHERE meta->>'death' = 'body' AND (meta->>'since_eat')::bigint <= 30), \
+           'snake_modes', (SELECT count(DISTINCT mode) FROM k), \
+           'games_tried', (SELECT count(DISTINCT game_key) FROM s), \
+           'total_minutes', (SELECT COALESCE(sum(duration_ms), 0) / 60000 FROM s), \
+           'midnight_runs', (SELECT count(*) FROM s WHERE extract(hour FROM local) = 0), \
+           'night_owl_runs', (SELECT count(*) FROM s WHERE extract(hour FROM local) IN (2, 3)), \
+           'magic_hour_runs', (SELECT count(*) FROM s WHERE extract(hour FROM local) = 3 AND extract(minute FROM local) = 33), \
+           'early_bird_runs', (SELECT count(*) FROM s WHERE extract(hour FROM local) IN (4, 5)), \
+           'new_years_eve_runs', (SELECT count(*) FROM s WHERE extract(month FROM local) = 12 AND extract(day FROM local) = 31 AND extract(hour FROM local) = 23), \
+           'hours_covered', (SELECT count(DISTINCT extract(hour FROM local)) FROM s), \
+           'game_levels', (SELECT count(DISTINCT (game_key, difficulty)) FROM s WHERE game_key IN ('flappy-fox', 'dlugi-lis')))",
     )
     .bind(user_id)
     .bind(timezone)
     .fetch_one(pool)
     .await?;
-    let n = |s: &str, v: i64| (s.to_owned(), v);
-    Ok(vec![
-        n("flappy_runs", row.0),
-        n("flappy_best", row.1),
-        n("flappy_best_hard", row.2),
-        n("flappy_best_nightmare", row.3),
-        n("flappy_feathers_in_run", row.4),
-        n("flappy_combo_in_run", row.5),
-        n("flappy_power_ups", row.6),
-        n("snake_runs", row.7),
-        n("snake_length", row.8),
-        n("snake_best", row.9),
-        n("snake_best_hard", row.10),
-        n("snake_best_nightmare", row.11),
-        n("snake_best_obstacles", row.12),
-        n("snake_best_marathon", row.13),
-        n("snake_goldens", row.14),
-        n("games_tried", totals.0),
-        n("total_minutes", totals.1),
-        n("eye_correct", eye.0),
-        n("eye_very_hard_correct", eye.1),
-        n("eye_full_series", eye.2),
-        n("eye_no_zoom_hard", eye.3),
-        n("eye_streak", eye.4),
-        n("eye_daily_perfect", daily.0),
-        n("eye_daily_days", daily.1),
-        n("eye_daily_streak", daily.2),
-        n("play_days_streak", general.0),
-        n("midnight_runs", general.1),
-    ])
+    json_values(&scores, &mut out.values);
+
+    // Lisie Oko: every answered frame.
+    let eye: serde_json::Value = sqlx::query_scalar(
+        "WITH g AS (SELECT * FROM game_guesses WHERE user_id = $1) \
+         SELECT jsonb_build_object( \
+           'eye_correct', (SELECT count(*) FROM g WHERE correct), \
+           'eye_very_hard_correct', (SELECT count(*) FROM g WHERE correct AND difficulty = 'very_hard'), \
+           'eye_full_series', (SELECT count(*) FROM g WHERE correct AND series_id IS NOT NULL AND season_ok AND episode_ok), \
+           'eye_no_zoom_hard', (SELECT count(*) FROM g WHERE correct AND difficulty IN ('hard', 'very_hard') AND zooms = 0), \
+           'eye_very_hard_full_first', (SELECT count(*) FROM g WHERE correct AND difficulty = 'very_hard' AND series_id IS NOT NULL AND season_ok AND episode_ok AND attempts = 1), \
+           'eye_minimal_clean', (SELECT count(*) FROM g WHERE correct AND difficulty = 'very_hard' AND zooms = 0 AND NOT choices), \
+           'eye_series', (SELECT count(DISTINCT series_id) FROM g WHERE correct), \
+           'eye_fast', (SELECT count(*) FROM g WHERE correct AND response_ms > 0 AND response_ms < 3000), \
+           'eye_third_try', (SELECT count(*) FROM g WHERE correct AND attempts = 3), \
+           'eye_levels', (SELECT count(DISTINCT difficulty) FROM g), \
+           'eye_genres', (SELECT count(DISTINCT lower(CASE jsonb_typeof(x) WHEN 'string' THEN x #>> '{}' ELSE x->>'name' END)) \
+                          FROM g JOIN media_items m ON m.id = g.item_id \
+                          LEFT JOIN episodes e ON e.media_item_id = m.id LEFT JOIN series sr ON sr.id = e.series_id \
+                          LEFT JOIN media_items r ON r.id = sr.representative_item_id \
+                          CROSS JOIN LATERAL jsonb_array_elements(CASE \
+                              WHEN jsonb_typeof(COALESCE(r.metadata, m.metadata)->'provider_data'->'genres') = 'array' THEN COALESCE(r.metadata, m.metadata)->'provider_data'->'genres' \
+                              WHEN jsonb_typeof(COALESCE(r.metadata, m.metadata)->'genres') = 'array' THEN COALESCE(r.metadata, m.metadata)->'genres' \
+                              ELSE '[]'::jsonb END) x \
+                          WHERE g.correct), \
+           'eye_streak', COALESCE((SELECT max(c) FROM (SELECT count(*) AS c FROM ( \
+                SELECT correct, row_number() OVER (ORDER BY created_at, id) - row_number() OVER (PARTITION BY correct ORDER BY created_at, id) AS grp \
+                FROM g) z WHERE correct GROUP BY grp) y), 0))",
+    )
+    .bind(user_id)
+    .fetch_one(pool)
+    .await?;
+    json_values(&eye, &mut out.values);
+
+    // Lisie Oko daily sets: perfect ones, days, the longest run, the clean perfect ones, days won.
+    let daily: serde_json::Value = sqlx::query_scalar(
+        "WITH d AS (SELECT DISTINCT r.id, r.day, s.meta FROM game_runs r JOIN game_scores s ON s.run_id = r.id \
+                    WHERE r.user_id = $1 AND r.day IS NOT NULL AND r.status = 'finished' AND s.removed_at IS NULL), \
+              g AS (SELECT day, day - (row_number() OVER (ORDER BY day))::int AS grp FROM (SELECT DISTINCT day FROM d) x), \
+              best AS (SELECT r.day, s.user_id, max(s.score) AS sc FROM game_scores s JOIN game_runs r ON r.id = s.run_id \
+                       WHERE s.game_key = 'lisie-oko' AND r.day IS NOT NULL AND s.removed_at IS NULL GROUP BY 1, 2), \
+              top AS (SELECT day, max(sc) AS m FROM best GROUP BY day) \
+         SELECT jsonb_build_object( \
+           'eye_daily_perfect', (SELECT count(*) FROM d WHERE (meta->>'correct')::int >= 10 AND (meta->>'correct')::int = (meta->>'total')::int), \
+           'eye_daily_days', (SELECT count(DISTINCT day) FROM d), \
+           'eye_daily_streak', COALESCE((SELECT max(c) FROM (SELECT count(*) AS c FROM g GROUP BY grp) y), 0), \
+           'eye_daily_perfect_clean', (SELECT count(*) FROM (SELECT q.run_id FROM game_guesses q JOIN d ON d.id = q.run_id \
+                GROUP BY q.run_id HAVING count(*) >= 10 AND bool_and(q.correct) AND sum(q.zooms) = 0 AND NOT bool_or(q.choices)) w), \
+           'eye_daily_wins', (SELECT count(*) FROM best b JOIN top t USING (day) WHERE b.user_id = $1 AND b.sc = t.m AND b.sc > 0))",
+    )
+    .bind(user_id)
+    .fetch_one(pool)
+    .await?;
+    json_values(&daily, &mut out.values);
+
+    // Leaderboards: games where the player is first / in the top three on some board
+    // (players who hide from the boards are not counted, as on the boards).
+    let boards: (i64, i64) = sqlx::query_as(
+        "WITH best AS (SELECT s.game_key, s.difficulty, s.mode, s.user_id, max(s.score) AS sc FROM game_scores s \
+                       LEFT JOIN game_user_settings gs ON gs.user_id = s.user_id \
+                       WHERE s.removed_at IS NULL AND s.score > 0 AND NOT COALESCE((gs.settings->>'hidden')::boolean, false) \
+                       GROUP BY 1, 2, 3, 4), \
+              r AS (SELECT *, rank() OVER (PARTITION BY game_key, difficulty, mode ORDER BY sc DESC) AS rk FROM best) \
+         SELECT count(DISTINCT game_key) FILTER (WHERE rk = 1), count(DISTINCT game_key) FILTER (WHERE rk <= 3) FROM r WHERE user_id = $1",
+    )
+    .bind(user_id)
+    .fetch_one(pool)
+    .await?;
+    out.values.push(("top_games".into(), boards.0));
+    out.values.push(("top_three_games".into(), boards.1));
+
+    // Days: which, which were "clean" Flappy days, the longest day, days with all three games.
+    let days: Vec<(chrono::NaiveDate, i64, bool, bool, i64)> = sqlx::query_as(
+        "SELECT (achieved_at AT TIME ZONE $2)::date AS day, count(DISTINCT game_key), \
+                bool_or(game_key = 'flappy-fox'), bool_or(game_key = 'flappy-fox' AND (meta->>'passed')::bigint = 0), \
+                (COALESCE(sum(duration_ms), 0) / 60000)::bigint \
+         FROM game_scores WHERE user_id = $1 AND removed_at IS NULL GROUP BY 1 ORDER BY 1",
+    )
+    .bind(user_id)
+    .bind(timezone)
+    .fetch_all(pool)
+    .await?;
+    let epoch = chrono::NaiveDate::from_ymd_opt(1970, 1, 1).unwrap_or_default();
+    let mut max_minutes = 0;
+    let mut all_three = 0;
+    for (day, games, flappy, zero, minutes) in &days {
+        let n = (*day - epoch).num_days() as i32;
+        out.play_days.push(n);
+        if *flappy && !*zero {
+            out.clean_days.push(n);
+        }
+        max_minutes = max_minutes.max(*minutes);
+        if *games >= 3 {
+            all_three += 1;
+        }
+    }
+    out.values.push(("max_minutes_in_day".into(), max_minutes));
+    out.values.push(("all_three_days".into(), all_three));
+
+    out.flappy_passed = sqlx::query_scalar(
+        "SELECT COALESCE((meta->>'passed')::bigint, -1) FROM game_scores \
+         WHERE user_id = $1 AND game_key = 'flappy-fox' AND removed_at IS NULL ORDER BY achieved_at, id",
+    )
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(out)
 }
 
 // --- Resets, removals, export ------------------------------------------------------------

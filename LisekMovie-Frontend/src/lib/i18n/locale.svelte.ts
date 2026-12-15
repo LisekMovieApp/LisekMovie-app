@@ -17,7 +17,18 @@
 // component's own top-level/`$effect` code — never from inside an async
 // `load` function.
 
-import { DEFAULT_LOCALE, translate, type Locale } from './translations';
+import { DEFAULT_LOCALE, setPseudo, translate, type Locale } from './translations';
+
+// Faza 40: a test-only pseudo-language (every text 40% longer) to check
+// that layouts survive long languages; switched on only by hand in a
+// browser's storage, never offered to users.
+if (typeof localStorage !== 'undefined') {
+	try {
+		setPseudo(localStorage.getItem('lisek.i18n.pseudo') === '1');
+	} catch {
+		/* Storage blocked: no pseudo-language. */
+	}
+}
 
 const localeState = $state<{ current: Locale }>({ current: DEFAULT_LOCALE });
 

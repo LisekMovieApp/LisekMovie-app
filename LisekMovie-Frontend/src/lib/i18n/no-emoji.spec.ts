@@ -6,8 +6,11 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import en from './en.json';
-import pl from './pl.json';
+import { dictionary } from './translations';
+
+// Faza 40: the whole language (base file and the games' file).
+const en = dictionary('en')!;
+const pl = dictionary('pl')!;
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 

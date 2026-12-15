@@ -26,6 +26,7 @@ mod env_file;
 mod media;
 mod playback;
 mod profile;
+mod achievements;
 mod eye;
 mod games;
 mod hardware;
@@ -138,6 +139,7 @@ async fn main() {
     tokio::spawn(scan_jobs::run_worker(state.clone()));
     tokio::spawn(trickplay::run_worker(state.clone()));
     tokio::spawn(eye::run_worker(state.clone()));
+    tokio::spawn(achievements::backfill_on_start(state.clone()));
     tokio::spawn(livetv::run(state.clone()));
     tokio::spawn(tv::run_builder(state.clone()));
     tokio::spawn(tvlive::run_reaper(state.clone()));

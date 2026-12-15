@@ -3,6 +3,7 @@
 //! achievements. Pure code, no I/O: tested without a browser or database.
 
 pub mod achievements;
+pub mod days;
 pub mod eye;
 pub mod flappy;
 pub mod rng;
@@ -73,6 +74,9 @@ pub fn run_params(game: &str, difficulty: &str, mode: &str, board: Option<(i32, 
     }
 }
 
+/// How a Długi Lis game ended (`meta.death`, Faza 40).
+const DEATHS: [&str; 5] = ["", "wall", "body", "rock", "time"];
+
 /// What the browser sends at the end of a run.
 #[derive(Debug, Clone, Default, Deserialize, utoipa::ToSchema)]
 pub struct RunInputs {
@@ -122,7 +126,7 @@ pub fn verify(params: &RunParams, seed: u32, inputs: &RunInputs, ticks: u32, cla
             Ok(Verified {
                 score: r.score,
                 ticks: r.ticks,
-                meta: serde_json::json!({"passed": r.passed, "feathers": r.coins, "combo": r.best_combo, "powerups": r.powerups, "crashed": r.crashed}),
+                meta: serde_json::json!({"passed": r.passed, "feathers": r.coins, "combo": r.best_combo, "powerups": r.powerups, "crashed": r.crashed, "near": r.near}),
             })
         }
         RunParams::DlugiLis { params, cols, rows, timed } => {
@@ -133,7 +137,7 @@ pub fn verify(params: &RunParams, seed: u32, inputs: &RunInputs, ticks: u32, cla
             Ok(Verified {
                 score: r.score,
                 ticks: r.ticks,
-                meta: serde_json::json!({"eaten": r.eaten, "length": r.max_length, "goldens": r.goldens, "over": r.over}),
+                meta: serde_json::json!({"eaten": r.eaten, "length": r.max_length, "goldens": r.goldens, "over": r.over, "death": DEATHS[usize::from(r.death.min(4))], "since_eat": r.since_eat, "per_minute": r.best_minute, "cells": cols * rows}),
             })
         }
     }

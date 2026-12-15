@@ -116,6 +116,13 @@ pub struct Snake {
     pub streak: i64,
     pub last_eat: u32,
     pub goldens_eaten: i64,
+    /// Faza 40 (achievements only): how the game ended (0 not yet, 1 wall,
+    /// 2 own body, 3 rock, 4 time), ticks between the last treat and the end,
+    /// the most treats eaten within one minute.
+    pub death: u8,
+    pub since_eat: u32,
+    pub best_minute: i64,
+    eat_ticks: std::collections::VecDeque<u32>,
     /// Set on the step the fox moved (for the renderer and the sounds).
     pub moved: bool,
     pub ate: Option<Treat>,
@@ -164,6 +171,10 @@ impl Snake {
             streak: 0,
             last_eat: 0,
             goldens_eaten: 0,
+            death: 0,
+            since_eat: 0,
+            best_minute: 0,
+            eat_ticks: std::collections::VecDeque::new(),
             moved: false,
             ate: None,
         };
@@ -233,6 +244,8 @@ impl Snake {
         self.ate = None;
         if self.timed && self.tick >= TIMED_TICKS {
             self.alive = false;
+            self.death = 4;
+            self.since_eat = self.tick - self.last_eat;
             return false;
         }
         if self.power.is_some_and(|p| self.tick >= p.until) {
@@ -266,6 +279,8 @@ impl Snake {
                 return true;
             }
             self.alive = false;
+            self.death = if hits_body { 2 } else if self.rocks.contains(&next) { 3 } else { 1 };
+            self.since_eat = self.tick - self.last_eat;
             return false;
         }
         self.body.push_front(next);
@@ -279,6 +294,11 @@ impl Snake {
             let treat = self.food.treat;
             self.streak = if self.tick - self.last_eat < 60 * 6 { self.streak + 1 } else { 0 };
             self.last_eat = self.tick;
+            self.eat_ticks.push_back(self.tick);
+            while self.eat_ticks.front().is_some_and(|&t| self.tick - t >= 3600) {
+                self.eat_ticks.pop_front();
+            }
+            self.best_minute = self.best_minute.max(self.eat_ticks.len() as i64);
             self.score += treat.points() * if self.golden > 0 { 2 } else { 1 };
             self.eaten += 1;
             self.grow += 1;
@@ -327,6 +347,9 @@ pub struct Replay {
     pub eaten: i64,
     pub max_length: i64,
     pub goldens: i64,
+    pub death: u8,
+    pub since_eat: u32,
+    pub best_minute: i64,
 }
 
 /// Replays a run: `turns` are `(step, direction)` pairs, steps
@@ -346,7 +369,7 @@ pub fn replay(params: SnakeParams, cols: i32, rows: i32, timed: bool, seed: u32,
             break;
         }
     }
-    Some(Replay { score: s.score, ticks: s.tick, over: !s.alive, eaten: s.eaten, max_length: s.max_length, goldens: s.goldens_eaten })
+    Some(Replay { score: s.score, ticks: s.tick, over: !s.alive, eaten: s.eaten, max_length: s.max_length, goldens: s.goldens_eaten, death: s.death, since_eat: s.since_eat, best_minute: s.best_minute })
 }
 
 #[cfg(test)]

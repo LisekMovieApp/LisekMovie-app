@@ -7,7 +7,7 @@
 	import { t } from '$lib/i18n';
 	import { fetchBoard, type BoardResponse } from '../engine/api';
 	import GameIcon from '../GameIcon.svelte';
-	import { achievementIcon } from './labels';
+	import { achievementIcon, achievementName, findAchievement, formatNumber } from './labels';
 
 	let {
 		token,
@@ -113,12 +113,32 @@
 			>
 		{/if}
 		<span class="min-w-0 flex-1 truncate text-sm">{row.username}</span>
-		<span class="hidden gap-0.5 sm:flex" aria-label={t('games.board.badges')}>
-			{#each row.badges as b (b)}<GameIcon
-					name={achievementIcon(b)}
-					class="size-3.5 text-gold/80"
-				/>{/each}
+		<span class="hidden gap-0.5 sm:flex" role="img" aria-label={t('games.board.badges')}>
+			{#each row.badges as b (b)}<span
+					class="badge badge-{findAchievement(b)?.tier ?? 'gold'}"
+					title={achievementName(b)}
+					data-testid="board-badge"><GameIcon name={achievementIcon(b)} class="size-3.5" /></span
+				>{/each}
 		</span>
-		<span class="text-sm font-semibold tabular-nums">{row.score}</span>
+		<span class="text-sm font-semibold tabular-nums">{formatNumber(row.score)}</span>
 	</li>
 {/snippet}
+
+<style>
+	.badge {
+		color: #e8c65a;
+	}
+	.badge-bronze {
+		color: #d08a54;
+	}
+	.badge-silver {
+		color: #d6dbe4;
+	}
+	.badge-platinum {
+		color: #9fe3e8;
+	}
+	.badge-legendary {
+		color: #d79bff;
+		filter: drop-shadow(0 0 3px rgb(215 155 255 / 0.6));
+	}
+</style>

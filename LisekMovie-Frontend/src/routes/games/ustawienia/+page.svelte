@@ -17,7 +17,7 @@
 	import { gameSettings } from '$lib/games/engine/settings.svelte';
 	import { fetchMeta, resetMine, call, type MetaResponse } from '$lib/games/engine/api';
 	import { ACTIONS, DEFAULT_KEYS, keymap, type Action } from '$lib/games/engine/input';
-	import { levelLabel } from '$lib/games/ui/labels';
+	import { cosmeticName, levelLabel } from '$lib/games/ui/labels';
 	import { device, type DeviceChoice } from '$lib/games/engine/device.svelte';
 	import type { components } from '$lib/api/schema';
 
@@ -90,7 +90,7 @@
 			const blob = await r.blob();
 			const a = document.createElement('a');
 			a.href = URL.createObjectURL(blob);
-			a.download = 'lisek-gry-wyniki.json';
+			a.download = 'lisek-games-scores.json';
 			a.click();
 			setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 		} catch {
@@ -191,7 +191,7 @@
 							onclick={() =>
 								gameSettings.update(kind === 'skin' ? { skin: c.key } : { theme: c.key })}
 						>
-							{#if !ok}<GameIcon name="lock" class="size-3.5" />{/if}{c.name}
+							{#if !ok}<GameIcon name="lock" class="size-3.5" />{/if}{cosmeticName(c.key)}
 						</button>
 					{/each}
 				</div>
@@ -338,7 +338,7 @@
 			</select>
 		</label>
 		<p class="mt-3 text-sm text-neutral-300">
-			{t('games.settings.reset_warning', { word: 'RESETUJ' })}
+			{t('games.settings.reset_warning', { word: t('games.settings.confirm_word') })}
 		</p>
 		<input
 			class="sel mt-2 w-full"
@@ -353,7 +353,7 @@
 			<button
 				type="submit"
 				class="chip danger"
-				disabled={resetWord.trim() !== 'RESETUJ' || resetBusy}
+				disabled={resetWord.trim().toUpperCase() !== t('games.settings.confirm_word') || resetBusy}
 				>{t('games.settings.reset_confirm')}</button
 			>
 		{/snippet}

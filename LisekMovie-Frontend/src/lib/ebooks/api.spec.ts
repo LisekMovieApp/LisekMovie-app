@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { comicStep, findAll, size } from './api';
 import { chapterAt, groupBy, locate } from '$lib/audiobooks/api';
 import type { Book } from '$lib/audiobooks/api';
+import { setLocale } from '$lib/i18n';
 
 describe('e-book helpers', () => {
 	it('turns comic pages in both directions', () => {
@@ -16,9 +17,12 @@ describe('e-book helpers', () => {
 		expect(findAll('abc', 'a')).toEqual([]);
 	});
 
-	it('formats sizes', () => {
+	it('formats sizes in the interface language', () => {
 		expect(size(512)).toBe('512 B');
+		expect(size(1536)).toBe('1.5 KB');
+		setLocale('pl');
 		expect(size(1536)).toBe('1,5 KB');
+		setLocale('en');
 	});
 });
 

@@ -3,7 +3,7 @@
     import { goto, invalidateAll } from '$app/navigation';
     import { resolve } from '$app/paths';
     import { page } from '$app/state';
-    import { t, getLocale, SUPPORTED_LOCALES } from '$lib/i18n';
+    import { t, getLocale, SUPPORTED_LOCALES, languageName } from '$lib/i18n';
     import { getSessionCookieClientSide, clearSessionCookie } from '$lib/auth';
     import { accountRequest, accountErrorKey, type Account } from '$lib/users/api';
     import { listRestricted } from '$lib/users/restrictions';
@@ -157,7 +157,7 @@
                 <form onsubmit={save} class="flex flex-col gap-4">
                     <fieldset disabled={busy || signedOut} class="flex flex-col gap-4">
                         <label>{t('accounts.username')}<input required maxlength="128" autocomplete="off" bind:value={name} /></label>
-                        <label>{t('accounts.interface_language')}<select bind:value={language}>{#each SUPPORTED_LOCALES as locale (locale)}<option value={locale}>{t(`languages.${locale}`)}</option>{/each}</select></label>
+                        <label>{t('accounts.interface_language')}<select bind:value={language}>{#each SUPPORTED_LOCALES as locale (locale)}<option value={locale}>{languageName(locale)}</option>{/each}</select></label>
                         <label class="check"><input type="checkbox" bind:checked={admin} />{t('accounts.allow_server_management_administrator')}</label>
                         {#if !creating}<label class="check"><input type="checkbox" bind:checked={disabled} />{t('accounts.disable_account')}</label><p class="text-xs text-neutral-400">{t('accounts.access_hint')}</p>{/if}
                         {#if creating}<label>{t('accounts.custom_temporary_password_optional')}<input type="password" minlength="8" maxlength="1024" autocomplete="new-password" bind:value={password} /></label><p class="text-xs text-neutral-400">{t('accounts.generate_password_hint')}</p>{/if}

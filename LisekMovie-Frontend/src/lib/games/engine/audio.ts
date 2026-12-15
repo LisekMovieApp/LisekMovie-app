@@ -8,8 +8,14 @@
  * - Master, music and effects volumes are separate; `muted` silences all.
  * - Library music wins: while the Faza 28 player bar is playing, the game's
  *   music does not start (and stops if the bar starts); effects still play.
+ * - Faza 40: one engine for the whole app (`sharedAudio()`), subscribed to
+ *   the game settings store — the same store the mute icon reads — so the
+ *   volumes and `muted` reach the gain nodes when the engine is made, when
+ *   the server's copy arrives later and on every change. Muting zeroes the
+ *   master gain, the one way out to the speakers, so nothing bypasses it.
  */
 import { player } from '$lib/player/player.svelte';
+import { gameSettings } from './settings.svelte';
 
 export type Sfx =
 	| 'flap'
@@ -311,6 +317,10 @@ export class GameAudio {
 				this.#sfx = ctx.createGain();
 				this.#music.connect(this.#master);
 				this.#sfx.connect(this.#master);
+				// Born with the stored volumes: no burst at full volume before the ramp.
+				this.#master.gain.value = this.volumes.muted ? 0 : this.volumes.master;
+				this.#music.gain.value = this.volumes.music * 0.35;
+				this.#sfx.gain.value = this.volumes.sfx * 0.6;
 				const len = ctx.sampleRate;
 				this.#noise = ctx.createBuffer(1, len, ctx.sampleRate);
 				const data = this.#noise.getChannelData(0);
@@ -336,7 +346,11 @@ export class GameAudio {
 		if (!this.#ctx || !this.#master || !this.#music || !this.#sfx) return;
 		const t = this.#ctx.currentTime;
 		const v = this.volumes;
-		this.#master.gain.setTargetAtTime(v.muted ? 0 : v.master, t, 0.02);
+		if (v.muted) {
+			// Silence at once (a ramp would let the first notes through).
+			this.#master.gain.cancelScheduledValues(t);
+			this.#master.gain.setValueAtTime(0, t);
+		} else this.#master.gain.setTargetAtTime(v.master, t, 0.02);
 		this.#music.gain.setTargetAtTime(v.music * 0.35, t, 0.05);
 		this.#sfx.gain.setTargetAtTime(v.sfx * 0.6, t, 0.02);
 	}
@@ -511,6 +525,17 @@ export class GameAudio {
 		}
 	}
 
+	/** Leaving a game page: the music stops, the context sleeps (one engine stays). */
+	stop(): void {
+		this.#stopMusic();
+		this.suspend();
+	}
+
+	/** The master gain right now (tests, diagnostics). */
+	get masterGain(): number | null {
+		return this.#master ? this.#master.gain.value : null;
+	}
+
 	suspend(): void {
 		void this.#ctx?.suspend().catch(() => undefined);
 	}
@@ -525,4 +550,22 @@ export class GameAudio {
 		this.#ctx = null;
 		void ctx?.close().catch(() => undefined);
 	}
+}
+
+let shared: GameAudio | null = null;
+
+/**
+ * Faza 40: the app's one audio engine, following the game settings store.
+ * Pages call `stop()` when they go, never `dispose()`: coming back reuses
+ * the same context (no second, unmuted "ghost" stream).
+ */
+export function sharedAudio(): GameAudio {
+	if (!shared) {
+		const audio = new GameAudio();
+		gameSettings.subscribe((s) =>
+			audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx, muted: s.muted })
+		);
+		shared = audio;
+	}
+	return shared;
 }

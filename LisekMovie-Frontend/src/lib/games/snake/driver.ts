@@ -44,7 +44,7 @@ export class SnakeDriver implements GameDriver {
 
 	start(run: RunResponse): void {
 		const p = run.params;
-		if (p.game !== 'dlugi-lis') throw new Error('not a Długi Lis ticket');
+		if (p.game !== 'dlugi-lis') throw new Error('not a dlugi-lis ticket');
 		this.game = new Snake(p.params as SnakeParams, p.cols, p.rows, p.timed, run.seed);
 		this.turns = [];
 		this.#pending = [];

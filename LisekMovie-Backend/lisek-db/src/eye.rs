@@ -431,12 +431,14 @@ pub struct NewGuess<'a> {
     pub response_ms: i32,
     pub points: i32,
     pub wrong: &'a [String],
+    /// Faza 40: answered from the six-title list.
+    pub choices: bool,
 }
 
 pub async fn add_guess(pool: &PgPool, g: &NewGuess<'_>) -> Result<(), DbError> {
     sqlx::query(
-        "INSERT INTO game_guesses (run_id, user_id, round, item_id, series_id, title, difficulty, correct, season_ok, episode_ok, attempts, zooms, skipped, response_ms, points, wrong_titles) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)",
+        "INSERT INTO game_guesses (run_id, user_id, round, item_id, series_id, title, difficulty, correct, season_ok, episode_ok, attempts, zooms, skipped, response_ms, points, wrong_titles, choices) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)",
     )
     .bind(g.run_id)
     .bind(g.user_id)
@@ -454,6 +456,7 @@ pub async fn add_guess(pool: &PgPool, g: &NewGuess<'_>) -> Result<(), DbError> {
     .bind(g.response_ms)
     .bind(g.points)
     .bind(g.wrong)
+    .bind(g.choices)
     .execute(pool)
     .await?;
     Ok(())

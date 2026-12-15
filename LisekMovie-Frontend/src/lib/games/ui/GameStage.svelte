@@ -49,7 +49,7 @@
 	import { createCleanupStack } from '$lib/util/dispose';
 	import Icon from '$lib/components/Icon.svelte';
 	import { GameLoop } from '../engine/loop';
-	import { GameAudio } from '../engine/audio';
+	import { sharedAudio, type GameAudio } from '../engine/audio';
 	import { fitCanvas, watchSize } from '../engine/canvas';
 	import {
 		GamepadReader,
@@ -60,12 +60,12 @@
 		swipeDirection
 	} from '../engine/input';
 	import { gameOwnsKey, guardGame, isBack, isMediaPause } from '../engine/guard';
-	import { GameApiError, fetchMeta, finishRun, startRun, type FinishResponse } from '../engine/api';
+	import { fetchMeta, finishRun, startRun, type FinishResponse } from '../engine/api';
 	import { gameSettings } from '../engine/settings.svelte';
 	import { device, FrameMeter } from '../engine/device.svelte';
 	import GameIcon from '../GameIcon.svelte';
 	import Leaderboard from './Leaderboard.svelte';
-	import { levelLabel, modeLabel, rememberAchievements } from './labels';
+	import { errorText, levelLabel, modeLabel, rememberAchievements } from './labels';
 	import { announceAchievements } from './announce';
 
 	let {
@@ -111,9 +111,8 @@
 
 	const s = $derived(gameSettings.value);
 
-	$effect(() => {
-		audio?.setVolumes({ master: s.master, music: s.music, sfx: s.sfx, muted: s.muted });
-	});
+	// Faza 40: the engine follows the settings store itself (`sharedAudio`);
+	// this component no longer copies volumes into it.
 
 	function choose(kind: 'difficulty' | 'mode', value: string) {
 		audio?.play('click');
@@ -145,7 +144,7 @@
 			canvas?.focus();
 		} catch (e) {
 			phase = 'title';
-			error = e instanceof GameApiError && e.messagePl ? e.messagePl : t('games.start_failed');
+			error = errorText(e, 'games.start_failed');
 		}
 	}
 
@@ -177,7 +176,7 @@
 			announceAchievements(result.new_achievements, audio);
 			if (result.new_achievements.length) void gameSettings.load(token);
 		} catch (e) {
-			error = e instanceof GameApiError && e.messagePl ? e.messagePl : t('games.save_failed');
+			error = errorText(e, 'games.save_failed');
 		} finally {
 			saving = false;
 		}
@@ -347,9 +346,9 @@
 		void fetchMeta(token)
 			.then((m) => rememberAchievements(m.achievements))
 			.catch(() => undefined);
-		audio = new GameAudio();
+		audio = sharedAudio();
 		driver.sound = (name, pitch) => audio?.play(name, pitch);
-		cleanup.add('audio', () => audio?.dispose());
+		cleanup.add('audio', () => audio?.stop());
 		const ctx = canvas!.getContext('2d', { alpha: false })!;
 		const resize = () => fitCanvas(canvas!);
 		resize();
@@ -628,8 +627,20 @@
 	}
 	/* Low windows: a compact menu card, the essentials only. */
 	@media (max-height: 560px) {
+		/* Faza 40: wider, so long languages wrap less; if the card still has
+		   to scroll, "Play" stays at its bottom edge, always in view. */
 		.card {
-			padding: 0.75rem 1rem;
+			width: min(40rem, 100%);
+			padding: 0.75rem 1rem 0;
+		}
+		.card .play {
+			position: sticky;
+			bottom: 0;
+			box-shadow: 0 -0.75rem 0.75rem rgba(12, 12, 14, 0.9);
+		}
+		.card .play + .help,
+		.card .play {
+			margin-bottom: 0.75rem;
 		}
 		.card :global(h1) {
 			font-size: 1.35rem;

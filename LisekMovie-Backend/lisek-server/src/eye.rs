@@ -417,6 +417,8 @@ pub struct RoundView {
     pub substituted: bool,
     /// The six-title list, once asked for (Faza 39).
     pub choices: Option<Vec<EyeChoice>>,
+    /// The answer came too late (timed mode).
+    pub timed_out: bool,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -475,6 +477,7 @@ async fn round_view(pool: &lisek_db::PgPool, run: &db::Run, token: &str, st: &Se
         answer,
         substituted: r.substituted,
         choices: r.choices.clone(),
+        timed_out: r.timed_out,
     }))
 }
 
@@ -742,6 +745,7 @@ async fn finish_round(pool: &lisek_db::PgPool, auth: &AuthUser, run: &db::Run, s
             response_ms: r.response_ms.min(i64::from(i32::MAX)) as i32,
             points: r.points as i32,
             wrong: &r.wrong,
+            choices: r.choices.is_some(),
         },
     )
     .await?;
@@ -786,7 +790,10 @@ pub async fn guess(auth: AuthUser, State(state): State<SharedState>, Path(token)
             r.points = r.points * (100 - cfg.choices_penalty_percent) / 100;
         }
     } else {
-        r.wrong.push(if timed_out { "(czas minął)".to_owned() } else { picked.title.clone() });
+        // Faza 40: titles only (metadata); "out of time" is a flag, worded by the app.
+        if !timed_out {
+            r.wrong.push(picked.title.clone());
+        }
         r.timed_out = timed_out;
         if r.attempts < cfg.max_attempts && !timed_out && r.choices.is_none() {
             db::save_state(&pool, run.id, &serde_json::to_value(&st).unwrap_or(Value::Null)).await?;

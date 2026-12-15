@@ -6,9 +6,12 @@ import { getLocale, t } from '$lib/i18n';
 
 const INTL_LOCALES: Record<string, string> = { pl: 'pl-PL', en: 'en-GB' };
 
-function locale(): string {
-	return INTL_LOCALES[getLocale()] ?? 'en-GB';
+/** Intl locale for numbers and dates: the interface language (a new language's own code). */
+export function intlLocale(): string {
+	const l = getLocale();
+	return INTL_LOCALES[l] ?? l;
 }
+const locale = intlLocale;
 
 /** Time spent: "12 godz. 40 min", "40 min", "45 s", "3 dni 4 godz." for long totals. */
 export function formatDuration(seconds: number | null | undefined): string {

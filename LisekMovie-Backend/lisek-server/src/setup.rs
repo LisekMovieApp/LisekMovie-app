@@ -148,7 +148,7 @@ pub async fn finish(
     let _guard = SETUP_LOCK.lock().await;
     guard_setup_not_already_done(&state).await?;
 
-    if !matches!(req.ui_language.as_str(), "en" | "pl") || req.admin_username.len() > 128 || req.admin_password.len() > 1024 {
+    if !crate::profile::valid_ui_language(&req.ui_language) || req.admin_username.len() > 128 || req.admin_password.len() > 1024 {
         return Err(setup_error("invalid_request", "Invalid account settings."));
     }
 

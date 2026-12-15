@@ -5,7 +5,7 @@
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 	import { t } from '$lib/i18n';
-	import { dismissToast, toasts } from '$lib/toast/toast.svelte';
+	import { dismissToast, toastText, toasts } from '$lib/toast/toast.svelte';
 
 	const STYLE = {
 		success: 'border-gold/40 bg-surface text-neutral-100',
@@ -35,7 +35,7 @@
 							: 'info'}
 				class="mt-0.5 size-4 shrink-0"
 			/>
-			<p class="min-w-0 flex-1 break-words">{toast.message}</p>
+			<p class="min-w-0 flex-1 break-words">{toastText(toast)}</p>
 			<button
 				type="button"
 				aria-label={t('toast.close')}

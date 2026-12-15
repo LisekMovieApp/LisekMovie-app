@@ -2,6 +2,8 @@
   Faza 38 — the "Gry" section: games started per day, players and time
   played, each game and level, the most active players, and Lisie Oko's
   accuracy per level, the hardest titles and the most common mistakes.
+  Faza 40: achievements — rarity (share of players holding each), the
+  latest earned and players ranked by badges.
   The range and users come from the shared filter bar.
 -->
 <script lang="ts">
@@ -14,8 +16,14 @@
 	import { Loader } from '../loader.svelte';
 	import { statsGet } from '../api';
 	import { paletteColor } from '../colors';
-	import { formatDuration, formatNumber, formatPercent } from '../format';
-	import { levelLabel } from '$lib/games/ui/labels';
+	import {
+		formatDateTime,
+		formatDuration,
+		formatNumber,
+		formatPercent,
+		intlLocale
+	} from '../format';
+	import { achievementName, levelLabel } from '$lib/games/ui/labels';
 
 	type GamesStats = components['schemas']['GamesStatsResponse'];
 
@@ -48,7 +56,7 @@
 		const days = d?.days ?? [];
 		return {
 			labels: days.map((p) =>
-				new Date(`${p.day}T12:00:00`).toLocaleDateString('pl-PL', {
+				new Date(`${p.day}T12:00:00`).toLocaleDateString(intlLocale(), {
 					day: 'numeric',
 					month: 'short'
 				})
@@ -56,13 +64,13 @@
 			series: [
 				{
 					key: 'runs',
-					label: t('analytics.game_stats.runs'),
+					label: t('games.stats.runs'),
 					color: paletteColor(0),
 					values: days.map((p) => p.runs)
 				},
 				{
 					key: 'players',
-					label: t('analytics.game_stats.players'),
+					label: t('games.stats.players'),
 					color: paletteColor(1),
 					values: days.map((p) => p.players)
 				}
@@ -83,7 +91,7 @@
 			label: gameName(key),
 			value: s.runs,
 			display: formatNumber(s.runs),
-			sub: t('analytics.game_stats.game_sub', {
+			sub: t('games.stats.game_sub', {
 				time: formatDuration(s.seconds),
 				players: s.players
 			}),
@@ -106,7 +114,31 @@
 			label: p.username,
 			value: p.seconds,
 			display: formatDuration(p.seconds),
-			sub: t('analytics.game_stats.player_sub', { runs: p.runs, achievements: p.achievements })
+			sub: t('games.stats.player_sub', { runs: p.runs, achievements: p.achievements })
+		}))
+	);
+
+	// Rarest first: the share of players (among those who played) holding it.
+	const rarity = $derived(
+		[...(d?.achievement_rarity ?? [])]
+			.sort((a, b) => a.holders - b.holders)
+			.map((r) => ({
+				key: r.key,
+				label: achievementName(r.key),
+				value: r.holders,
+				display:
+					r.percent == null
+						? formatNumber(r.holders)
+						: `${formatNumber(Math.round(r.percent * 10) / 10)}%`,
+				sub: t('games.units.players', { count: r.holders })
+			}))
+	);
+	const badges = $derived(
+		(d?.badge_ranking ?? []).map((b) => ({
+			key: b.user_id,
+			label: b.username,
+			value: b.badges,
+			display: formatNumber(b.badges)
 		}))
 	);
 
@@ -116,7 +148,7 @@
 			label: h.title,
 			value: h.rounds ? h.correct / h.rounds : 0,
 			display: formatPercent(h.rounds ? h.correct / h.rounds : 0),
-			sub: t('analytics.game_stats.rounds', { count: h.rounds })
+			sub: t('games.stats.rounds', { count: h.rounds })
 		}))
 	);
 </script>
@@ -124,26 +156,26 @@
 <div class="flex flex-col gap-5">
 	<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
 		<KpiCard
-			label={t('analytics.game_stats.runs')}
+			label={t('games.stats.runs')}
 			value={formatNumber(totals.runs)}
 			current={totals.runs}
 			{loading}
 			spark={(d?.days ?? []).map((p) => p.runs)}
 		/>
 		<KpiCard
-			label={t('analytics.game_stats.players')}
+			label={t('games.stats.players')}
 			value={formatNumber(totals.players)}
 			current={totals.players}
 			{loading}
 		/>
 		<KpiCard
-			label={t('analytics.game_stats.time')}
+			label={t('games.stats.time')}
 			value={formatDuration(totals.seconds)}
 			current={totals.seconds}
 			{loading}
 		/>
 		<KpiCard
-			label={t('analytics.game_stats.eye_accuracy')}
+			label={t('games.stats.eye_accuracy')}
 			value={totals.accuracy === null ? '–' : formatPercent(totals.accuracy)}
 			current={totals.accuracy ?? 0}
 			{loading}
@@ -151,11 +183,11 @@
 	</div>
 
 	<StatsCard
-		title={t('analytics.game_stats.per_day')}
+		title={t('games.stats.per_day')}
 		{loading}
 		error={data.error}
 		{empty}
-		emptyText={t('analytics.game_stats.empty')}
+		emptyText={t('games.stats.empty')}
 		onretry={() => data.load(query)}
 		exportable
 	>
@@ -164,36 +196,36 @@
 			series={chart.series}
 			format={(v) => formatNumber(v)}
 			mode="lines"
-			title={t('analytics.game_stats.per_day')}
+			title={t('games.stats.per_day')}
 		/>
 	</StatsCard>
 
 	<div class="grid gap-5 lg:grid-cols-2">
-		<StatsCard title={t('analytics.game_stats.by_game')} {loading} {empty} skeleton="list">
-			<BarList items={byGame} label={t('analytics.game_stats.by_game')} />
+		<StatsCard title={t('games.stats.by_game')} {loading} {empty} skeleton="list">
+			<BarList items={byGame} label={t('games.stats.by_game')} />
 		</StatsCard>
-		<StatsCard title={t('analytics.game_stats.by_level')} {loading} {empty} skeleton="list">
-			<BarList items={byLevel} label={t('analytics.game_stats.by_level')} max={12} />
+		<StatsCard title={t('games.stats.by_level')} {loading} {empty} skeleton="list">
+			<BarList items={byLevel} label={t('games.stats.by_level')} max={12} />
 		</StatsCard>
 	</div>
 
 	<StatsCard
-		title={t('analytics.game_stats.top_players')}
-		subtitle={d?.anonymized ? t('analytics.game_stats.anonymized') : undefined}
+		title={t('games.stats.top_players')}
+		subtitle={d?.anonymized ? t('games.stats.anonymized') : undefined}
 		{loading}
 		empty={!!d && players.length === 0}
 		skeleton="list"
 	>
 		<BarList
 			items={players}
-			label={t('analytics.game_stats.top_players')}
+			label={t('games.stats.top_players')}
 			onselect={d?.anonymized ? undefined : onuser}
 		/>
 	</StatsCard>
 
 	<div class="grid gap-5 lg:grid-cols-2">
 		<StatsCard
-			title={t('analytics.game_stats.eye_levels')}
+			title={t('games.stats.eye_levels')}
 			{loading}
 			empty={!!d && (d.eye_accuracy ?? []).length === 0}
 			skeleton="list"
@@ -202,9 +234,9 @@
 				<thead class="text-left text-neutral-400">
 					<tr
 						><th class="py-1 font-normal"></th><th class="font-normal"
-							>{t('analytics.game_stats.accuracy')}</th
-						><th class="font-normal">{t('analytics.game_stats.avg_zooms')}</th><th
-							class="font-normal">{t('analytics.game_stats.avg_time')}</th
+							>{t('games.stats.accuracy')}</th
+						><th class="font-normal">{t('games.stats.avg_zooms')}</th><th class="font-normal"
+							>{t('games.stats.avg_time')}</th
 						></tr
 					>
 				</thead>
@@ -225,17 +257,63 @@
 			</table>
 		</StatsCard>
 		<StatsCard
-			title={t('analytics.game_stats.hardest')}
+			title={t('games.stats.hardest')}
 			{loading}
 			empty={!!d && hardest.length === 0}
 			skeleton="list"
 		>
-			<BarList items={hardest} label={t('analytics.game_stats.hardest')} share={false} />
+			<BarList items={hardest} label={t('games.stats.hardest')} share={false} />
+		</StatsCard>
+	</div>
+
+	<div class="grid gap-5 lg:grid-cols-2">
+		<StatsCard
+			title={t('games.stats.rarity')}
+			subtitle={t('games.stats.rarity_sub')}
+			{loading}
+			empty={!!d && rarity.length === 0}
+			skeleton="list"
+		>
+			<BarList items={rarity} label={t('games.stats.rarity')} share={false} max={12} />
+		</StatsCard>
+		<StatsCard
+			title={t('games.stats.badges')}
+			subtitle={t('games.stats.badges_sub')}
+			{loading}
+			empty={!!d && badges.length === 0}
+			skeleton="list"
+		>
+			<BarList
+				items={badges}
+				label={t('games.stats.badges')}
+				onselect={d?.anonymized ? undefined : onuser}
+			/>
 		</StatsCard>
 	</div>
 
 	<StatsCard
-		title={t('analytics.game_stats.mistakes')}
+		title={t('games.stats.recent')}
+		{loading}
+		empty={!!d && (d.recent_achievements ?? []).length === 0}
+		skeleton="list"
+	>
+		<ul class="flex flex-col gap-1.5 text-sm" data-testid="games-recent-achievements">
+			{#each d?.recent_achievements ?? [] as r, i (i)}
+				<li class="flex justify-between gap-3 border-b border-white/5 pb-1.5">
+					<span class="min-w-0 truncate"
+						><span class="font-medium">{r.username}</span>{` · ${achievementName(
+							r.achievement
+						)}`}</span
+					>
+					<span class="shrink-0 text-neutral-400 tabular-nums">{formatDateTime(r.unlocked_at)}</span
+					>
+				</li>
+			{/each}
+		</ul>
+	</StatsCard>
+
+	<StatsCard
+		title={t('games.stats.mistakes')}
 		{loading}
 		empty={!!d && (d.mistakes ?? []).length === 0}
 		skeleton="list"
@@ -244,7 +322,7 @@
 			{#each d?.mistakes ?? [] as m, i (i)}
 				<li class="flex justify-between gap-3 border-b border-white/5 pb-1.5">
 					<span class="min-w-0 truncate"
-						>{t('analytics.game_stats.mistake', { title: m.title, answered: m.answered })}</span
+						>{t('games.stats.mistake', { title: m.title, answered: m.answered })}</span
 					>
 					<span class="shrink-0 text-neutral-400 tabular-nums">{formatNumber(m.times)}</span>
 				</li>

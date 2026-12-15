@@ -1,0 +1,890 @@
+{
+	"title": "Gry w Lisku",
+	"subtitle": "Trzy lisie gry: lot, długi ogon i bystre oko. Wyniki sprawdza serwer.",
+	"back": "Wróć do gier",
+	"play": "Graj",
+	"starting": "Przygotowanie…",
+	"pause": "Pauza",
+	"paused": "Pauza",
+	"paused_hint": "Esc lub P — wróć do gry",
+	"resume": "Wznów",
+	"over": "Koniec gry",
+	"again": "Zagraj jeszcze raz",
+	"change_level": "Zmień poziom",
+	"mute": "Wycisz (M)",
+	"unmute": "Włącz dźwięk (M)",
+	"fullscreen": "Pełny ekran",
+	"exit_fullscreen": "Zamknij pełny ekran",
+	"canvas_label": "Plansza gry {game}",
+	"difficulty": "Poziom",
+	"mode": "Tryb",
+	"saving": "Zapisywanie wyniku…",
+	"new_record": "Nowy rekord!",
+	"best": "Poprzedni rekord: {best}",
+	"first_score": "Pierwszy wynik na tej tablicy",
+	"rank": "Miejsce w rankingu: {rank}",
+	"verified": "Wynik sprawdzony przez serwer",
+	"start_failed": "Nie udało się rozpocząć gry.",
+	"save_failed": "Nie udało się zapisać wyniku.",
+	"music_blocked": "Muzyka gry milknie, gdy gra odtwarzacz Liska.",
+	"achievement_unlocked": "Osiągnięcie: {title}",
+	"load_failed": "Nie udało się wczytać gier.",
+	"your_best": "Twój rekord: {score} ({level}, {mode})",
+	"not_played": "Jeszcze nie grano",
+	"game_disabled": "Gra wyłączona przez administratora",
+	"recent_achievements": "Ostatnie osiągnięcia",
+	"board": {
+		"title": "Ranking",
+		"period": "Okres",
+		"periods": {
+			"today": "Dziś",
+			"week": "Tydzień",
+			"month": "Miesiąc",
+			"all": "Od początku"
+		},
+		"failed": "Nie udało się wczytać rankingu.",
+		"empty": "Nikt jeszcze nie zagrał.",
+		"badges": "Odznaki"
+	},
+	"levels": {
+		"easy": "Łatwy",
+		"normal": "Normalny",
+		"hard": "Trudny",
+		"nightmare": "Koszmar",
+		"medium": "Średni",
+		"very_hard": "Bardzo trudny",
+		"daily": "Zestaw dnia"
+	},
+	"modes": {
+		"flappy_fox": {
+			"classic": "Klasyczny",
+			"extended": "Rozszerzony"
+		},
+		"dlugi_lis": {
+			"classic": "Klasyczny",
+			"nowalls": "Bez ścian",
+			"obstacles": "Z przeszkodami",
+			"marathon": "Maraton",
+			"timed": "Na czas"
+		},
+		"lisie_oko": {
+			"daily": "Zestaw dnia",
+			"training": "Trening",
+			"timed": "Na czas"
+		}
+	},
+	"names": {
+		"flappy_fox": "Flappy Fox",
+		"dlugi_lis": "Długi Lis",
+		"lisie_oko": "Lisie Oko"
+	},
+	"blurb": {
+		"flappy_fox": "Lis z balonowym plecakiem leci przez las. Omijaj pnie, łap pióra i tarcze.",
+		"dlugi_lis": "Lis zjada smakołyki i rośnie mu ogon. Nie gryź się w ogon i nie wpadaj na ściany.",
+		"lisie_oko": "Rozpoznaj film albo serial z Twojej biblioteki po jednym kadrze."
+	},
+	"flappy": {
+		"subtitle": "Lot lisa z balonowym plecakiem",
+		"help": "Spacja, klik lub dotyk — wznoszenie. Esc lub P — pauza, M — dźwięk, F — pełny ekran.",
+		"combo": "Seria ×{combo}"
+	},
+	"snake": {
+		"subtitle": "Lis, który rośnie od smakołyków",
+		"help": "Strzałki, WASD, przesunięcie palcem lub pad — skręt. Esc lub P — pauza, M — dźwięk.",
+		"length": "Długość: {length}"
+	},
+	"eye": {
+		"subtitle": "Zgadnij film lub serial po kadrze",
+		"loading": "Wczytywanie puli kadrów…",
+		"ready": "Gotowe do gry: filmy {movies}, seriale {series}.",
+		"ready_short": "filmy {movies}, seriale {series}",
+		"empty": "Brak kadrów do gry. Potrzebne są tytuły z wygenerowanym trickplay — administrator może je zeskanować w panelu gier.",
+		"daily_hint": "{count} kadrów, ten sam zestaw dla wszystkich, raz dziennie.",
+		"daily_done": "Dzisiejszy zestaw zagrany",
+		"resume": "Wróć do zestawu",
+		"rounds": "Liczba rund",
+		"endless": "Bez końca",
+		"timed_hint": "{seconds} s na kadr. Szybkie odpowiedzi dostają premię.",
+		"rules": "Na kadr masz {attempts} próby. Oddalenie i błędna odpowiedź obniżają punkty.",
+		"action_failed": "Nie udało się wykonać ruchu.",
+		"round": "Kadr {n} z {total}",
+		"score": "Punkty: {score}",
+		"end": "Zakończ grę",
+		"frame_alt": "Kadr do odgadnięcia",
+		"zoom": "Widok {step}/{steps}",
+		"zoom_out": "Oddal (Z)",
+		"skip": "Pomiń",
+		"attempts": "Pozostałe próby: {count}",
+		"answer": "Twoja odpowiedź",
+		"answer_placeholder": "Wpisz tytuł…",
+		"kinds": {
+			"movie": "film",
+			"series": "serial",
+			"concert": "koncert"
+		},
+		"season": "Sezon",
+		"episode": "Odcinek",
+		"choose": "Wybierz",
+		"wrong": "Nie: {list}",
+		"guess": "Zgaduję",
+		"right": "Trafione! +{points} pkt",
+		"missed": "Tym razem nie",
+		"season_episode": "Sezon {season}, odcinek {episode}",
+		"hit_parts": "Sezon: {season}, odcinek: {episode}",
+		"yes": "tak",
+		"no": "nie",
+		"see": "Zobacz na Lisku",
+		"next": "Następny kadr",
+		"finish": "Podsumowanie",
+		"substituted": "Ten kadr zastępuje tytuł z zestawu dnia, którego nie widzisz w swoich bibliotekach.",
+		"correct_of": "Trafione: {correct} z {total}",
+		"results": "Wyniki rund",
+		"share": "Kopiuj wynik",
+		"copied": "Skopiowano wynik (bez tytułów).",
+		"copy_failed": "Nie udało się skopiować.",
+		"points_short": "pkt",
+		"keys_hint": "Skróty: / — pole odpowiedzi, Z — oddal, Enter lub N — dalej.",
+		"choices": "Wybierz z listy",
+		"choices_hint": "Sześć tytułów do wyboru pilotem: mniej punktów i jedna próba.",
+		"choices_title": "Wybierz tytuł",
+		"timed_out": "Czas minął"
+	},
+	"achievements": {
+		"title": "Osiągnięcia",
+		"none_yet": "Jeszcze żadnych osiągnięć — czas zagrać.",
+		"count": "Zdobyte: {got} z {total}",
+		"general": "Ogólne",
+		"tiers": {
+			"bronze": "Brąz",
+			"silver": "Srebro",
+			"gold": "Złoto",
+			"platinum": "Platynowe",
+			"legendary": "Legendarne"
+		},
+		"unlocked": "Zdobyte {when}",
+		"rewards": "Nagrody",
+		"rewards_hint": "Skórki lisa i motywy plansz odblokowują osiągnięcia.",
+		"secret_name": "???",
+		"secret_description": "Ukryte osiągnięcie. Odkryjesz je, grając.",
+		"categories": {
+			"flappy": "Flappy Fox",
+			"snake": "Długi Lis",
+			"eye": "Lisie Oko",
+			"streaks": "Serie dni",
+			"time": "Pora dnia i kalendarz",
+			"meta": "Ponad grami"
+		},
+		"rarity": "{percent}% graczy",
+		"rarity_unknown": "Rzadkość pojawi się, gdy zagra więcej osób",
+		"rarity_label": "Rzadkość",
+		"progress": "Postęp: {value} z {target}",
+		"secret_count": "Ukryte: {got} z {total}",
+		"filter": "Pokaż",
+		"filter_all": "Wszystkie",
+		"filter_got": "Zdobyte",
+		"filter_missing": "Jeszcze niezdobyte",
+		"locked": "Jeszcze niezdobyte",
+		"badge": "Odznaka: {tier}",
+		"badge_count": {
+			"one": "{count} odznaka",
+			"few": "{count} odznaki",
+			"many": "{count} odznak",
+			"other": "{count} odznaki"
+		}
+	},
+	"settings": {
+		"title": "Ustawienia gier",
+		"offline": "Brak połączenia z serwerem — ustawienia zapisane tylko w tej przeglądarce.",
+		"sound": "Dźwięk",
+		"master": "Głośność ogólna",
+		"music": "Muzyka",
+		"sfx": "Efekty",
+		"muted": "Wycisz wszystko",
+		"music_note": "Muzyka gier nie gra, gdy działa odtwarzacz Liska.",
+		"look": "Wygląd",
+		"reduced_motion": "Mniej ruchu (bez wstrząsów i cząsteczek)",
+		"colorblind": "Kolory dla daltonistów",
+		"skin": "Skórka lisa",
+		"theme": "Motyw planszy",
+		"locked": "Zablokowane — zdobądź osiągnięcie",
+		"levels": "Domyślne poziomy",
+		"keys": "Klawisze",
+		"actions": {
+			"flap": "Wznoszenie",
+			"up": "Góra",
+			"down": "Dół",
+			"left": "Lewo",
+			"right": "Prawo",
+			"pause": "Pauza",
+			"mute": "Dźwięk",
+			"fullscreen": "Pełny ekran"
+		},
+		"change": "Zmień",
+		"press_key": "Naciśnij klawisz…",
+		"default_keys": "Przywróć domyślne klawisze",
+		"eye_libraries": "Biblioteki, z których Lisie Oko bierze kadry i podpowiedzi.",
+		"excluded_by_admin": "wyłączona przez administratora",
+		"privacy": "Prywatność i dane",
+		"hidden": "Ukryj mnie w rankingach",
+		"export": "Eksportuj moje wyniki (JSON)",
+		"export_failed": "Nie udało się pobrać eksportu.",
+		"reset": "Wyzeruj moje wyniki",
+		"reset_which": "Które wyniki",
+		"reset_all": "Wszystkie gry",
+		"reset_warning": "Tego nie da się cofnąć. Wpisz {word}, aby potwierdzić.",
+		"reset_word": "Słowo potwierdzenia",
+		"reset_confirm": "Wyzeruj",
+		"reset_done": "Usunięto wyników: {count}.",
+		"reset_failed": "Nie udało się wyzerować wyników.",
+		"cancel": "Anuluj",
+		"device": "To urządzenie",
+		"tv_mode": "Tryb TV (duży ekran, pilot)",
+		"low_quality": "Niska jakość grafiki",
+		"choice": {
+			"auto": "Automatycznie",
+			"on": "Włączony",
+			"off": "Wyłączony"
+		},
+		"device_hint": "Zapisywane tylko w tej przeglądarce. Automatycznie: telewizor rozpoznany po przeglądarce, niska jakość po zbyt wolnych klatkach.",
+		"confirm_word": "RESETUJ"
+	},
+	"admin": {
+		"title": "Gry",
+		"failed": "Nie udało się — spróbuj ponownie.",
+		"games": "Gry na serwerze",
+		"enabled": "Włączona",
+		"leaderboard": "Ranking",
+		"daily_limit": "Limit gier dziennie",
+		"daily_limit_hint": "0 — bez limitu. Limit liczy rozpoczęte gry jednego gracza w ciągu doby.",
+		"saved": "Zapisano.",
+		"coverage": "Gotowe do gry: filmy {movies}, seriale {series}, kadry {frames}.",
+		"library": "Biblioteka",
+		"movies": "Filmy",
+		"series": "Seriale",
+		"frames": "Kadry",
+		"no_trickplay": "Bez trickplay",
+		"use": "W grze",
+		"use_library": "Używaj biblioteki {name}",
+		"rescan": "Zmierz kadry od nowa",
+		"rescan_started": "Pomiar kadrów ruszył w tle.",
+		"levels": "Poziomy",
+		"area": "Pole kadru (0–1)",
+		"points": "Punkty",
+		"series_mode": "Serial: co trzeba podać",
+		"series_modes": {
+			"title": "tytuł",
+			"season": "tytuł i sezon",
+			"episode": "tytuł, sezon i odcinek"
+		},
+		"full_id": "Pełna identyfikacja",
+		"area_hint": "Pole kadru to część obrazu widoczna na starcie (1 — cały kadr). Oddalanie powiększa je ×1,8 aż do całego kadru.",
+		"scoring": "Punktacja i zasady",
+		"cfg": {
+			"max_attempts": "Próby na kadr",
+			"zoom_penalty_percent": "Kara za oddalenie (%)",
+			"attempt_penalty_percent": "Kara za błędną odpowiedź (%)",
+			"fast_seconds": "Szybka odpowiedź (s)",
+			"speed_bonus_percent": "Premia za szybkość (%)",
+			"combo_percent": "Premia za serię (%)",
+			"combo_max_percent": "Najwyższa premia za serię (%)",
+			"series_title_percent": "Serial: część za tytuł (%)",
+			"series_season_percent": "Serial: część za sezon (%)",
+			"series_episode_percent": "Serial: część za odcinek (%)",
+			"timed_seconds": "Czas na kadr w trybie na czas (s)",
+			"daily_mix": "Zestaw dnia (poziomy po przecinku)",
+			"suggest_concerts": "Koncerty w podpowiedziach",
+			"choices_penalty_percent": "Kara za wybór z listy (%)"
+		},
+		"daily_mix_hint": "Poziomy: easy, medium, hard, very_hard. Zmiana obowiązuje od jutrzejszego zestawu.",
+		"save": "Zapisz zasady",
+		"discard": "Odrzuć zmiany",
+		"scores": "Wyniki graczy",
+		"game": "Gra",
+		"all": "Wszystkie",
+		"sort": "Kolejność",
+		"sorts": {
+			"score": "Najwyższe",
+			"score_asc": "Najniższe",
+			"recent": "Najnowsze",
+			"oldest": "Najstarsze",
+			"user": "Gracz",
+			"duration": "Najdłuższe"
+		},
+		"show_removed": "Pokaż usunięte",
+		"csv": "CSV",
+		"reset": "Wyzeruj wyniki",
+		"player": "Gracz",
+		"score": "Wynik",
+		"duration": "Czas",
+		"when": "Kiedy",
+		"only_player": "Pokaż tylko tego gracza",
+		"unverified": "niesprawdzony",
+		"restore": "Przywróć",
+		"remove": "Usuń wynik",
+		"removed": "Wynik usunięty (można go przywrócić).",
+		"restored": "Przywrócono wyników: {count}.",
+		"no_scores": "Brak wyników dla tych filtrów.",
+		"page": "{from}–{to} z {total}",
+		"log": "Dziennik zmian",
+		"system": "System",
+		"actions": {
+			"configure": "zmienił ustawienia gry",
+			"eye_rescan": "zlecił ponowny pomiar kadrów",
+			"remove_score": "usunął wynik",
+			"reset": "wyzerował wyniki",
+			"restore": "przywrócił wyniki",
+			"achievements_switch": "zmienił ustawienia osiągnięć",
+			"achievements_reset": "wyzerował osiągnięcia gracza",
+			"achievements_backfill": "uruchomił uzupełnianie osiągnięć"
+		},
+		"restore_batch": "Cofnij to zerowanie",
+		"log_empty": "Jeszcze nic nie zmieniano.",
+		"reset_scope": "Zakres: gra — {game}, gracz — {player}. Działają też filtry poziomu i trybu.",
+		"everyone": "wszyscy",
+		"reset_hint": "Usunięte wyniki zostają w bazie i można je przywrócić z dziennika.",
+		"reset_done": "Usunięto wyników: {count}.",
+		"ach": {
+			"title": "Osiągnięcia",
+			"hint": "Wyłączone osiągnięcia nie są przyznawane i znikają u graczy. Już zdobyte zostają w bazie.",
+			"category": "Kategoria",
+			"category_on": "Kategoria włączona",
+			"achievement_on": "Włączone",
+			"holders": "Zdobyło",
+			"grace": "Dni ulgi w seriach",
+			"grace_hint": "Ile opuszczonych dni na każde 30 nie przerywa serii. 0 oznacza ścisłe serie.",
+			"saved": "Zapisano ustawienia osiągnięć",
+			"backfill": "Uzupełnienie z historii",
+			"backfill_hint": "Sprawdza dawne gry wszystkich graczy i przyznaje to, co już zdobyli. Można uruchomić ponownie.",
+			"backfill_run": "Uruchom uzupełnienie ponownie",
+			"backfill_started": "Uzupełnianie rozpoczęte",
+			"backfill_never": "Jeszcze nie uruchomione",
+			"backfill_running": "Trwa od {when}: sprawdzono graczy: {users}",
+			"backfill_done": "Zakończone {when}: graczy {users}, przyznano osiągnięć: {unlocked}",
+			"player": "Osiągnięcia gracza",
+			"player_pick": "Wybierz gracza",
+			"player_empty": "Ten gracz nie ma jeszcze osiągnięć.",
+			"source_game": "w grze",
+			"source_backfill": "z historii",
+			"reset": "Wyzeruj osiągnięcia gracza",
+			"reset_hint": "Usuwa wszystkie osiągnięcia gracza. Odblokowane nimi wyglądy znów będą zablokowane. Wpisz {word}, aby potwierdzić.",
+			"reset_done": {
+				"one": "Usunięto {count} osiągnięcie",
+				"few": "Usunięto {count} osiągnięcia",
+				"many": "Usunięto {count} osiągnięć",
+				"other": "Usunięto {count} osiągnięcia"
+			}
+		}
+	},
+	"stats": {
+		"runs": "Rozpoczęte gry",
+		"players": "Gracze",
+		"time": "Czas gry",
+		"eye_accuracy": "Trafność w Lisim Oku",
+		"per_day": "Gry dzień po dniu",
+		"empty": "W tym okresie nikt nie grał.",
+		"by_game": "Gry",
+		"by_level": "Poziomy",
+		"game_sub": "{time} · graczy: {players}",
+		"top_players": "Najaktywniejsi gracze",
+		"player_sub": "gier: {runs} · osiągnięć: {achievements}",
+		"anonymized": "Nazwy graczy ukryte (anonimizacja w ustawieniach statystyk)",
+		"eye_levels": "Lisie Oko: poziomy",
+		"accuracy": "Trafność",
+		"avg_zooms": "Śr. oddaleń",
+		"avg_time": "Śr. czas",
+		"hardest": "Najtrudniejsze tytuły",
+		"rounds": "rund: {count}",
+		"mistakes": "Najczęstsze pomyłki",
+		"mistake": "{title} — wzięty za: {answered}",
+		"rarity": "Rzadkość osiągnięć",
+		"rarity_sub": "Odsetek graczy, którzy je zdobyli",
+		"recent": "Ostatnio zdobyte",
+		"badges": "Ranking odznak",
+		"badges_sub": "Gracze według liczby zdobytych osiągnięć",
+		"achievement": "Osiągnięcie",
+		"earned": "Zdobyte",
+		"points": "Punkty"
+	},
+	"ach": {
+		"flappy_first": {
+			"name": "Pierwszy lot",
+			"description": "Przeleć przez pierwszą przeszkodę."
+		},
+		"flappy_10": {
+			"name": "Lisi zwiadowca",
+			"description": "Zdobądź 10 punktów w Flappy Fox."
+		},
+		"flappy_50": {
+			"name": "Nad koronami drzew",
+			"description": "Zdobądź 50 punktów w Flappy Fox."
+		},
+		"flappy_100": {
+			"name": "Król przestworzy",
+			"description": "Zdobądź 100 punktów w Flappy Fox."
+		},
+		"flappy_hard_25": {
+			"name": "Ruchome pnie",
+			"description": "Zdobądź 25 punktów na poziomie Trudnym."
+		},
+		"flappy_nightmare_10": {
+			"name": "Przez wichurę",
+			"description": "Zdobądź 10 punktów na poziomie Koszmar."
+		},
+		"flappy_feathers_20": {
+			"name": "Zbieracz piór",
+			"description": "Zbierz 20 piór w jednym locie."
+		},
+		"flappy_combo_5": {
+			"name": "Na włos",
+			"description": "Przeleć 5 razy z rzędu tuż przy krawędzi."
+		},
+		"flappy_powerups_10": {
+			"name": "Lisi arsenał",
+			"description": "Złap 10 wzmocnień."
+		},
+		"flappy_runs_50": {
+			"name": "Wytrwały lotnik",
+			"description": "Rozegraj 50 lotów."
+		},
+		"flappy_normal_25": {
+			"name": "Lot na Normalnym",
+			"description": "Zdobądź 25 punktów na poziomie Normalnym."
+		},
+		"flappy_normal_50": {
+			"name": "Pewne skrzydła",
+			"description": "Zdobądź 50 punktów na poziomie Normalnym."
+		},
+		"flappy_normal_100": {
+			"name": "Setka nad lasem",
+			"description": "Zdobądź 100 punktów na poziomie Normalnym."
+		},
+		"flappy_hard_50": {
+			"name": "Pnie w tańcu",
+			"description": "Zdobądź 50 punktów na poziomie Trudnym."
+		},
+		"flappy_nightmare_25": {
+			"name": "Oko cyklonu",
+			"description": "Zdobądź 25 punktów na poziomie Koszmar."
+		},
+		"flappy_nightmare_100": {
+			"name": "Pan Wichury",
+			"description": "Zdobądź 100 punktów na poziomie Koszmar."
+		},
+		"flappy_oops": {
+			"name": "Ups",
+			"description": "Rozbij się na pierwszej przeszkodzie."
+		},
+		"flappy_bad_luck": {
+			"name": "Pech w rodzinie",
+			"description": "Rozbij się na pierwszej przeszkodzie 10 razy z rzędu."
+		},
+		"flappy_perfectionist": {
+			"name": "Perfekcjonista",
+			"description": "Przeleć 20 razy tuż przy krawędzi w jednym locie."
+		},
+		"flappy_zen": {
+			"name": "Zen",
+			"description": "Przeleć 50 przeszkód w jednym locie, ani razu nie muskając krawędzi."
+		},
+		"flappy_marathon": {
+			"name": "Maraton",
+			"description": "Leć bez przerwy dłużej niż 10 minut."
+		},
+		"flappy_purist": {
+			"name": "Wolniej, Lisie",
+			"description": "Zdobądź 75 punktów w trybie Klasycznym (bez wzmocnień)."
+		},
+		"flappy_feathers_1000": {
+			"name": "Pierzasty skarbiec",
+			"description": "Zbierz łącznie 1000 piór."
+		},
+		"flappy_runs_1000": {
+			"name": "Lis niezniszczalny",
+			"description": "Rozegraj 1000 lotów."
+		},
+		"snake_len_20": {
+			"name": "Rośnie ogon",
+			"description": "Osiągnij długość 20."
+		},
+		"snake_len_50": {
+			"name": "Lis na wydłużeniu",
+			"description": "Osiągnij długość 50."
+		},
+		"snake_len_100": {
+			"name": "Najdłuższy lis w lesie",
+			"description": "Osiągnij długość 100."
+		},
+		"snake_score_100": {
+			"name": "Uczta",
+			"description": "Zdobądź 100 punktów w Długim Lisie."
+		},
+		"snake_hard_50": {
+			"name": "Szybkie łapy",
+			"description": "Zdobądź 50 punktów na poziomie Trudnym."
+		},
+		"snake_nightmare_30": {
+			"name": "Koszmarny apetyt",
+			"description": "Zdobądź 30 punktów na poziomie Koszmar."
+		},
+		"snake_obstacles_40": {
+			"name": "Slalom",
+			"description": "Zdobądź 40 punktów w trybie Z przeszkodami."
+		},
+		"snake_marathon_60": {
+			"name": "Maratończyk",
+			"description": "Zdobądź 60 punktów w Maratonie."
+		},
+		"snake_golden_10": {
+			"name": "Złote przysmaki",
+			"description": "Zjedz 10 złotych przysmaków."
+		},
+		"snake_runs_50": {
+			"name": "Głodny lis",
+			"description": "Rozegraj 50 gier w Długiego Lisa."
+		},
+		"snake_len_25": {
+			"name": "Ćwierć setki",
+			"description": "Osiągnij długość 25."
+		},
+		"snake_len_200": {
+			"name": "Lis jak pociąg",
+			"description": "Osiągnij długość 200."
+		},
+		"snake_infinite": {
+			"name": "Nieskończony Lis",
+			"description": "Wypełnij lisem 60% planszy."
+		},
+		"snake_minute_20": {
+			"name": "Żarłok",
+			"description": "Zjedz 20 przysmaków w ciągu jednej minuty."
+		},
+		"snake_nightmare_60": {
+			"name": "Głód koszmaru",
+			"description": "Zdobądź 60 punktów na poziomie Koszmar."
+		},
+		"snake_almost": {
+			"name": "Prawie",
+			"description": "Wpadnij na własny ogon tuż po zjedzeniu przysmaku."
+		},
+		"snake_golden_run": {
+			"name": "Złota seria",
+			"description": "Zjedz 10 złotych przysmaków w jednej grze."
+		},
+		"snake_all_modes": {
+			"name": "Lis wszechstronny",
+			"description": "Zagraj w każdy z pięciu trybów Długiego Lisa."
+		},
+		"snake_timed_100": {
+			"name": "Wyścig z czasem",
+			"description": "Zdobądź 100 punktów w trybie Na czas."
+		},
+		"eye_first": {
+			"name": "Bystre oko",
+			"description": "Rozpoznaj pierwszy kadr."
+		},
+		"eye_100": {
+			"name": "Kinoman",
+			"description": "Rozpoznaj 100 kadrów."
+		},
+		"eye_500": {
+			"name": "Chodząca filmoteka",
+			"description": "Rozpoznaj 500 kadrów."
+		},
+		"eye_streak_10": {
+			"name": "Dziesięć z rzędu",
+			"description": "Rozpoznaj 10 kadrów z rzędu."
+		},
+		"eye_very_hard": {
+			"name": "Lisie oko",
+			"description": "Trafienie na poziomie Bardzo trudnym."
+		},
+		"eye_full_series": {
+			"name": "Co do odcinka",
+			"description": "Odgadnij serial, sezon i odcinek."
+		},
+		"eye_daily_perfect": {
+			"name": "Komplet",
+			"description": "Zdobądź 10/10 w dziennym zestawie."
+		},
+		"eye_daily_7": {
+			"name": "Tydzień z kadrem",
+			"description": "Zagraj w dzienny zestaw 7 dni z rzędu."
+		},
+		"eye_daily_30": {
+			"name": "Stały bywalec",
+			"description": "Zagraj w 30 dziennych zestawów."
+		},
+		"eye_no_zoom_hard": {
+			"name": "Bez lupy",
+			"description": "Trafienie na Trudnym bez powiększania."
+		},
+		"eye_10": {
+			"name": "Dziesięć kadrów",
+			"description": "Rozpoznaj 10 kadrów."
+		},
+		"eye_1000": {
+			"name": "Żywa kinoteka",
+			"description": "Rozpoznaj 1000 kadrów."
+		},
+		"eye_streak_25": {
+			"name": "Ćwierć setki z rzędu",
+			"description": "Rozpoznaj 25 kadrów z rzędu."
+		},
+		"eye_streak_50": {
+			"name": "Pięćdziesiątka bez pudła",
+			"description": "Rozpoznaj 50 kadrów z rzędu."
+		},
+		"eye_streak_100": {
+			"name": "Sto z rzędu",
+			"description": "Rozpoznaj 100 kadrów z rzędu."
+		},
+		"eye_very_hard_first": {
+			"name": "Co do joty",
+			"description": "Na Bardzo trudnym odgadnij serial, sezon i odcinek w pierwszej próbie."
+		},
+		"eye_daily_clean": {
+			"name": "Dzienny perfekt",
+			"description": "10/10 w dziennym zestawie bez oddalania i bez wyboru z listy."
+		},
+		"eye_pinhole": {
+			"name": "Przez dziurkę od klucza",
+			"description": "Trafienie na Bardzo trudnym przy najmniejszym kadrze, bez żadnej podpowiedzi."
+		},
+		"eye_genres_20": {
+			"name": "Filmowy maniak",
+			"description": "Trafiaj tytuły z 20 różnych gatunków."
+		},
+		"eye_series_50": {
+			"name": "Seriale to moje życie",
+			"description": "Trafiaj odcinki z 50 różnych seriali."
+		},
+		"eye_lightning": {
+			"name": "Szybki jak błyskawica",
+			"description": "Odpowiedz poprawnie w mniej niż 3 sekundy."
+		},
+		"eye_detective_20": {
+			"name": "Serialowy detektyw",
+			"description": "Traf 20 odcinków co do sezonu i numeru."
+		},
+		"eye_third_try": {
+			"name": "Do trzech razy sztuka",
+			"description": "Traf za trzecim podejściem."
+		},
+		"eye_daily_streak_30": {
+			"name": "Miesiąc kadrów",
+			"description": "Ukończ dzienny zestaw 30 dni z rzędu."
+		},
+		"eye_daily_streak_100": {
+			"name": "Sto dni kadrów",
+			"description": "Ukończ dzienny zestaw 100 dni z rzędu."
+		},
+		"eye_daily_365": {
+			"name": "Codzienny kinoman",
+			"description": "Ukończ 365 dziennych zestawów."
+		},
+		"eye_first_blood": {
+			"name": "Pierwsza krew",
+			"description": "Zajmij pierwsze miejsce w dziennym rankingu Lisiego Oka."
+		},
+		"all_streak_7": {
+			"name": "Tydzień gry",
+			"description": "Graj 7 dni z rzędu."
+		},
+		"all_streak_30": {
+			"name": "Miesiąc z lisem",
+			"description": "Graj 30 dni z rzędu."
+		},
+		"all_streak_100": {
+			"name": "Lisi stały bywalec",
+			"description": "Graj 100 dni z rzędu."
+		},
+		"all_streak_365": {
+			"name": "Rok z lisem",
+			"description": "Graj codziennie przez 365 dni z rzędu."
+		},
+		"all_year_365": {
+			"name": "Przez cały rok",
+			"description": "Graj w każdy dzień jednego roku kalendarzowego."
+		},
+		"all_days_365": {
+			"name": "Rok gier",
+			"description": "Graj łącznie przez 365 dni."
+		},
+		"all_days_1000": {
+			"name": "Lisi weteran",
+			"description": "Graj łącznie przez 1000 dni."
+		},
+		"all_weekends_10": {
+			"name": "Weekendowy wojownik",
+			"description": "Graj w 10 weekendów z rzędu."
+		},
+		"all_week_zero": {
+			"name": "Tydzień zero",
+			"description": "Lataj 7 dni z rzędu, ani razu nie rozbijając się na pierwszej przeszkodzie."
+		},
+		"all_midnight": {
+			"name": "Nocny lis",
+			"description": "Zagraj o północy."
+		},
+		"all_night_owl": {
+			"name": "Nocny marek",
+			"description": "Ukończ grę między 2:00 a 4:00."
+		},
+		"all_magic_hour": {
+			"name": "Magiczna godzina",
+			"description": "Ukończ grę dokładnie o 3:33."
+		},
+		"all_early_bird": {
+			"name": "Ranny ptaszek",
+			"description": "Ukończ grę między 4:00 a 6:00."
+		},
+		"all_new_year": {
+			"name": "Noworoczny lis",
+			"description": "Zagraj 1 stycznia."
+		},
+		"all_new_years_eve": {
+			"name": "Lis i Sylwester",
+			"description": "Zagraj 31 grudnia, w ostatniej godzinie roku."
+		},
+		"all_insomnia": {
+			"name": "Bezsenność",
+			"description": "Ukończ grę o każdej z 24 godzin doby."
+		},
+		"all_palindrome": {
+			"name": "Data jak lustro",
+			"description": "Zagraj w dzień, którego data czytana wspak jest taka sama."
+		},
+		"all_tried": {
+			"name": "Wszystkiego po trochu",
+			"description": "Zagraj w każdą z trzech gier."
+		},
+		"all_hours_10": {
+			"name": "Dziesięć godzin",
+			"description": "Spędź w grach 10 godzin."
+		},
+		"all_hours_100": {
+			"name": "Sto godzin",
+			"description": "Spędź w grach 100 godzin."
+		},
+		"all_hours_500": {
+			"name": "Pięćset godzin",
+			"description": "Spędź w grach 500 godzin."
+		},
+		"all_marathon_day": {
+			"name": "Maraton gier",
+			"description": "Spędź w grach 3 godziny jednego dnia."
+		},
+		"all_three_in_one": {
+			"name": "Trzy w jednym",
+			"description": "Zagraj we wszystkie trzy gry jednego dnia."
+		},
+		"all_levels": {
+			"name": "Na każdym poziomie",
+			"description": "Zagraj na każdym poziomie każdej gry."
+		},
+		"all_top": {
+			"name": "Na szczycie",
+			"description": "Zajmij pierwsze miejsce w tablicy wyników."
+		},
+		"all_around": {
+			"name": "Dookoła gier",
+			"description": "Bądź w pierwszej trójce rankingu w każdej grze."
+		},
+		"all_record_holder": {
+			"name": "Rekord rekordów",
+			"description": "Zajmij pierwsze miejsce w rankingu każdej gry."
+		},
+		"all_collector": {
+			"name": "Kolekcjoner",
+			"description": "Odblokuj wszystkie skórki lisa."
+		},
+		"flappy_complete": {
+			"name": "Pełny zestaw: Flappy Fox",
+			"description": "Zdobądź wszystkie (jawne) osiągnięcia Flappy Foxa."
+		},
+		"snake_complete": {
+			"name": "Pełny zestaw: Długi Lis",
+			"description": "Zdobądź wszystkie (jawne) osiągnięcia Długiego Lisa."
+		},
+		"eye_complete": {
+			"name": "Pełny zestaw: Lisie Oko",
+			"description": "Zdobądź wszystkie (jawne) osiągnięcia Lisiego Oka."
+		},
+		"all_everything": {
+			"name": "Zdobywca wszystkiego",
+			"description": "Zdobądź wszystkie jawne osiągnięcia."
+		},
+		"all_legend": {
+			"name": "Lis legenda",
+			"description": "Zdobądź absolutnie wszystkie osiągnięcia, także sekretne."
+		}
+	},
+	"errors": {
+		"game_not_found": "Nie ma takiej gry.",
+		"game_disabled": "Ta gra jest wyłączona na tym serwerze.",
+		"invalid_difficulty": "Nieznany poziom trudności lub tryb.",
+		"daily_limit": "Na dziś wykorzystano limit gier w tę grę. Wróć jutro.",
+		"too_many_runs": "Za dużo gier rozpoczętych w ciągu minuty. Odczekaj chwilę.",
+		"run_not_found": "Ten bilet gry jest nieznany albo został już użyty.",
+		"run_token_required": "Wyniki wymagają teraz biletu gry. Odśwież stronę.",
+		"score_rejected": "Wynik nie zgadza się z przebiegiem gry i nie został zapisany.",
+		"invalid_settings": "Nieprawidłowe ustawienia.",
+		"confirmation_required": "Wpisz słowo potwierdzające.",
+		"leaderboard_disabled": "Tablica wyników tej gry jest wyłączona.",
+		"score_not_found": "Nie ma takiego wyniku.",
+		"pool_too_small": "Za mało kadrów do gry. Administrator może wygenerować miniatury (trickplay) w Panelu → Miniatury.",
+		"session_not_found": "Ta rozgrywka się zakończyła albo nie istnieje.",
+		"round_finished": "Ta runda jest już rozstrzygnięta.",
+		"no_more_zoom": "Widać już cały kadr.",
+		"invalid_guess": "Tego tytułu nie można tu wybrać.",
+		"daily_done": "Dzisiejszy zestaw jest już rozegrany. Nowy jutro.",
+		"rate_limited": "Za dużo zapytań. Odczekaj chwilę.",
+		"server_not_ready": "Serwer nie jest jeszcze gotowy.",
+		"invalid_range": "Nieprawidłowy zakres dat.",
+		"internal_error": "Coś poszło nie tak po stronie serwera.",
+		"unknown": "Nie udało się wykonać tej czynności w grze."
+	},
+	"cosmetics": {
+		"rudy": "Rudy (klasyczny)",
+		"polarny": "Polarny",
+		"srebrny": "Srebrny",
+		"zloty": "Złoty",
+		"jesienny": "Jesienny",
+		"las": "Las",
+		"noc": "Noc",
+		"zima": "Zima",
+		"zlota_jesien": "Złota jesień"
+	},
+	"units": {
+		"points": {
+			"one": "{count} punkt",
+			"few": "{count} punkty",
+			"many": "{count} punktów",
+			"other": "{count} punktu"
+		},
+		"days": {
+			"one": "{count} dzień",
+			"few": "{count} dni",
+			"many": "{count} dni",
+			"other": "{count} dnia"
+		},
+		"games": {
+			"one": "{count} gra",
+			"few": "{count} gry",
+			"many": "{count} gier",
+			"other": "{count} gry"
+		},
+		"minutes": {
+			"one": "{count} minuta",
+			"few": "{count} minuty",
+			"many": "{count} minut",
+			"other": "{count} minuty"
+		},
+		"players": {
+			"one": "{count} gracz",
+			"few": "{count} graczy",
+			"many": "{count} graczy",
+			"other": "{count} gracza"
+		}
+	}
+}

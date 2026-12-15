@@ -11,7 +11,13 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import GameIcon from '$lib/games/GameIcon.svelte';
 	import { fetchMe, fetchMeta, type MeResponse, type MetaResponse } from '$lib/games/engine/api';
-	import { levelLabel, modeLabel, rememberAchievements } from '$lib/games/ui/labels';
+	import {
+		achievementDescription,
+		achievementName,
+		levelLabel,
+		modeLabel,
+		rememberAchievements
+	} from '$lib/games/ui/labels';
 
 	let meta = $state<MetaResponse | null>(null);
 	let me = $state<MeResponse | null>(null);
@@ -134,8 +140,8 @@
 							>
 								<span class="tier tier-{a.tier}"><GameIcon name={a.icon} class="size-5" /></span>
 								<span
-									><span class="block font-medium">{a.title}</span><span
-										class="block text-xs text-neutral-400">{a.description}</span
+									><span class="block font-medium">{achievementName(a.key)}</span><span
+										class="block text-xs text-neutral-400">{achievementDescription(a.key)}</span
 									></span
 								>
 							</li>

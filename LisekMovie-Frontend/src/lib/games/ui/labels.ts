@@ -1,9 +1,12 @@
 /**
  * Faza 38 — names of levels, modes and achievements in the interface.
- * Achievement texts come from the server's list (Polish); icons too.
+ * Faza 40: the server sends only identifiers and numbers; every text
+ * (achievements, cosmetics, errors) comes from the language files by the
+ * identifier, so another language is only another file.
  */
-import { t } from '$lib/i18n';
-import type { Achievement } from '../engine/api';
+import { intlLocale } from '$lib/stats/format';
+import { getLocale, hasKey, t } from '$lib/i18n';
+import { GameApiError, type Achievement } from '../engine/api';
 
 let known: Achievement[] = [];
 
@@ -27,3 +30,29 @@ export function modeLabel(game: string, mode: string): string {
 }
 
 export const gameName = (key: string): string => t(`games.names.${key.replace('-', '_')}`);
+
+/** An achievement's name; a secret one not yet earned is "???". */
+export function achievementName(key: string, hidden = false): string {
+	return hidden ? t('games.achievements.secret_name') : t(`games.ach.${key}.name`);
+}
+
+export function achievementDescription(key: string, hidden = false): string {
+	return hidden ? t('games.achievements.secret_description') : t(`games.ach.${key}.description`);
+}
+
+export const cosmeticName = (key: string): string => t(`games.cosmetics.${key}`);
+
+/** A server error in the player's language, by its code (else `fallbackKey`). */
+export function errorText(e: unknown, fallbackKey: string): string {
+	if (e instanceof GameApiError && e.code) {
+		const key = `games.errors.${e.code}`;
+		if (hasKey(getLocale(), key) || hasKey('en', key)) return t(key);
+	}
+	return t(fallbackKey);
+}
+
+export { intlLocale };
+
+export const formatNumber = (n: number): string => new Intl.NumberFormat(intlLocale()).format(n);
+export const formatDay = (d: Date): string =>
+	new Intl.DateTimeFormat(intlLocale(), { dateStyle: 'medium' }).format(d);

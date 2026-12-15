@@ -16,11 +16,11 @@
 	import GameIcon from '$lib/games/GameIcon.svelte';
 	import Leaderboard from '$lib/games/ui/Leaderboard.svelte';
 	import GameShell from '$lib/games/ui/GameShell.svelte';
-	import { GameAudio } from '$lib/games/engine/audio';
+	import { sharedAudio, type GameAudio } from '$lib/games/engine/audio';
 	import { gameSettings } from '$lib/games/engine/settings.svelte';
 	import { isTyping } from '$lib/games/engine/input';
 	import { announceAchievements } from '$lib/games/ui/announce';
-	import { levelLabel } from '$lib/games/ui/labels';
+	import { errorText, formatDay, levelLabel, rememberAchievements } from '$lib/games/ui/labels';
 	import { secondsLeft, shareText } from '$lib/games/eye/share';
 	import {
 		eyeAction,
@@ -29,7 +29,7 @@
 		eyeSeasons,
 		eyeStart,
 		eyeSuggest,
-		GameApiError,
+		fetchMeta,
 		type EyePool,
 		type EyeSeasons,
 		type EyeSession,
@@ -86,24 +86,23 @@
 			? secondsLeft(session.time_limit, roundStarted, now)
 			: null
 	);
-	const today = new Date().toLocaleDateString('pl-PL');
+	const today = formatDay(new Date());
 
 	onMount(() => {
 		token = getSessionCookieClientSide() ?? '';
 		void gameSettings.load(token);
 		void refreshPool();
-		audio = new GameAudio();
+		// Achievement icons and tiers for the leaderboard's badges.
+		fetchMeta(token)
+			.then((m) => rememberAchievements(m.achievements))
+			.catch(() => {});
+		audio = sharedAudio();
 		const tick = setInterval(() => (now = Date.now()), 250);
 		return () => {
 			clearInterval(tick);
-			audio?.dispose();
+			audio?.stop();
 			void gameSettings.flush();
 		};
-	});
-
-	$effect(() => {
-		const s = gameSettings.value;
-		audio?.setVolumes({ master: s.master, music: s.music, sfx: s.sfx, muted: s.muted });
 	});
 
 	// A new round: clear the answer box, restart the clock.
@@ -128,13 +127,12 @@
 			pool = await eyePool(token);
 			loadError = null;
 		} catch (e) {
-			loadError = e instanceof GameApiError && e.messagePl ? e.messagePl : t('games.load_failed');
+			loadError = errorText(e, 'games.load_failed');
 		}
 	}
 
 	function failed(e: unknown) {
-		const message =
-			e instanceof GameApiError && e.messagePl ? e.messagePl : t('games.eye.action_failed');
+		const message = errorText(e, 'games.eye.action_failed');
 		showToast('error', message);
 	}
 
@@ -732,7 +730,9 @@
 							<p class="font-semibold {round.correct ? 'text-gold' : 'text-neutral-300'}">
 								{round.correct
 									? t('games.eye.right', { points: round.points })
-									: t('games.eye.missed')}
+									: round.timed_out
+										? t('games.eye.timed_out')
+										: t('games.eye.missed')}
 							</p>
 							<h3 class="reveal-title">
 								{a.title}{#if a.year}<span class="font-normal text-neutral-400"
