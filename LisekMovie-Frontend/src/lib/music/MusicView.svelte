@@ -4,6 +4,7 @@
   the current tab (case and Polish letters do not matter).
 -->
 <script lang="ts">
+	import { sized } from '$lib/media/api';
 	import ListError from '$lib/components/ListError.svelte';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
@@ -159,7 +160,7 @@
 							<a href={resolve('/music/artist/[id]', { id: artist.id })} class="group block text-center">
 								<div class="mx-auto aspect-square w-full overflow-hidden rounded-full bg-surface">
 									{#if artist.cover_album_id && !brokenArtist[artist.id]}
-										<img src={coverUrl(artist.cover_album_id, token)} alt="" loading="lazy" class="size-full object-cover" onerror={() => (brokenArtist[artist.id] = true)} />
+										<img {...sized(coverUrl(artist.cover_album_id, token), 200, '(min-width: 1024px) 200px, 40vw')} alt="" loading="lazy" class="size-full object-cover" onerror={() => (brokenArtist[artist.id] = true)} />
 									{:else}
 										<div class="grid size-full place-items-center text-neutral-600"><Icon name="user" class="size-10" /></div>
 									{/if}

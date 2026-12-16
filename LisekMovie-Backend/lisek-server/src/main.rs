@@ -9,6 +9,7 @@
 //! that output (`npm run gen:api`).
 
 mod clients;
+mod compression;
 mod device_code;
 mod discovery;
 mod admin;
@@ -24,12 +25,14 @@ mod editor;
 mod identify;
 mod env_file;
 mod media;
+mod metrics;
 mod playback;
 mod profile;
 mod achievements;
 mod eye;
 mod games;
 mod hardware;
+mod live_events;
 mod livetv;
 mod livetv_parse;
 mod iptv;
@@ -47,6 +50,8 @@ mod concerts;
 mod tvwatch;
 mod logging;
 mod http_cache;
+mod http_client;
+mod images;
 mod notifications;
 mod people;
 mod browser_notifications;
@@ -54,6 +59,7 @@ mod openapi;
 mod metadata_cascade;
 mod metadata_enrichment;
 mod refetch;
+mod provider_limits;
 mod provider_registry;
 mod rate_limit;
 mod routes;
@@ -98,6 +104,8 @@ async fn main() {
     // the file writer at exit.
     let _log_guard = logging::init();
     tokio::spawn(logging::run_retention());
+    // Faza 41: the picture copies' size limit and clean-up.
+    tokio::spawn(images::upkeep());
 
     // Resolved and logged here, up front, rather than lazily on whichever
     // request happens to touch it first — an admin comparing this line
@@ -135,6 +143,10 @@ async fn main() {
     // request — see background_refresh.rs's own doc comment for exactly
     // what it does and how it stays safe around locked items/fields.
     tokio::spawn(background_refresh::run(state.clone()));
+    // Faza 41: a fresh installation tries its hardware encoders once.
+    tokio::spawn(hardware::autodetect_on_start(state.clone()));
+    // Faza 41: database notices for the notification sockets.
+    tokio::spawn(live_events::run(state.clone()));
     tokio::spawn(notifications::run(state.clone()));
     tokio::spawn(scan_jobs::run_worker(state.clone()));
     tokio::spawn(trickplay::run_worker(state.clone()));

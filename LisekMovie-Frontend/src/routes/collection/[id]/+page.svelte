@@ -15,13 +15,7 @@
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import { navGroup } from '$lib/spatial/spatial';
 	import Icon from '$lib/components/Icon.svelte';
-	import {
-		fetchCollection,
-		imageUrl,
-		MediaNotFoundError,
-		yearSpan,
-		type Collection
-	} from '$lib/media/api';
+	import { fetchCollection, imageUrl, sized, MediaNotFoundError, yearSpan, type Collection } from '$lib/media/api';
 
 	const collectionId = $derived(page.params.id ?? '');
 
@@ -170,7 +164,7 @@
 							>
 								{#if !failedPosters[film.id]}
 									<img
-										src={imageUrl(film.poster_url, token)}
+										{...sized(imageUrl(film.poster_url, token), 152)}
 										alt=""
 										loading="lazy"
 										onerror={() => (failedPosters = { ...failedPosters, [film.id]: true })}

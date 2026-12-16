@@ -93,8 +93,7 @@ pub async fn logo(_auth: AuthUser, State(state): State<SharedState>, Path(id): P
     let pool = pool(&state)?;
     let not_found = || TvError::new(StatusCode::NOT_FOUND, "channel_not_found");
     let path = db::logo_path(&pool, id).await?.ok_or_else(not_found)?;
-    let bytes = tokio::fs::read(path).await.map_err(|_| not_found())?;
-    Ok(crate::media::image_response(bytes, "image/png"))
+    crate::images::file_image(std::path::Path::new(&path), "image/png").await.ok_or_else(not_found)
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -136,11 +135,19 @@ pub fn valid_file(file: &str) -> bool {
 }
 
 pub async fn read_file(dir: &std::path::Path, file: &str) -> Response {
-    let Ok(bytes) = tokio::fs::read(dir.join(file)).await else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let content_type = if file.ends_with(".m3u8") { "application/vnd.apple.mpegurl" } else { "video/mp2t" };
-    ([(header::CONTENT_TYPE, content_type), (header::CACHE_CONTROL, "no-store")], bytes).into_response()
+    // The playlist is rewritten all the time: read whole (small, and its
+    // length cannot change under the answer).
+    if file.ends_with(".m3u8") {
+        let Ok(bytes) = tokio::fs::read(dir.join(file)).await else {
+            return StatusCode::NOT_FOUND.into_response();
+        };
+        return ([(header::CONTENT_TYPE, "application/vnd.apple.mpegurl"), (header::CACHE_CONTROL, "no-store")], bytes).into_response();
+    }
+    // Faza 41: a segment (written once) streamed instead of read whole per viewer.
+    match crate::images::stream_file(&dir.join(file), "video/mp2t", "no-store").await {
+        Some(response) => response,
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 #[utoipa::path(get,path="/api/tv/stream/{session_id}/{ticket}/{file}",tag="media",params(("session_id"=Uuid,Path),("ticket"=String,Path),("file"=String,Path)),responses((status=200,description="HLS playlist or MPEG-TS segment"),(status=403),(status=404)))]

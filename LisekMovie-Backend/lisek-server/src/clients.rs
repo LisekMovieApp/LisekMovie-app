@@ -148,7 +148,7 @@ pub fn verdict(settings: &ClientSettings, id: &Identity) -> VersionVerdict {
 const LIBRARY_TYPES: [&str; 7] = ["movies", "tv_shows", "concerts", "music", "audiobooks", "ebooks", "live_tv"];
 
 /// Feature flags (strings, so a client ignores the ones it does not know).
-const FEATURES: [&str; 22] = [
+const FEATURES: [&str; 24] = [
     "password_login",
     "device_code",
     "refresh_tokens",
@@ -171,6 +171,10 @@ const FEATURES: [&str; 22] = [
     "livetv",
     "tv_channels",
     "notifications_socket",
+    // Faza 41: `?w=` copies of pictures (widths in `image_variants`).
+    "image_variants",
+    // Faza 41: gzip/brotli JSON for clients that send `Accept-Encoding`.
+    "http_compression",
 ];
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -204,6 +208,8 @@ pub struct HelloResponse {
     pub api_version: u32,
     pub min_api_version: u32,
     pub features: Vec<&'static str>,
+    /// Faza 41: the widths `?w=` is rounded up to on picture addresses.
+    pub image_variants: Vec<u32>,
     pub library_types: Vec<&'static str>,
     /// The First-Run Wizard has not been finished.
     pub setup_required: bool,
@@ -241,6 +247,7 @@ async fn hello_response(state: &SharedState, headers: &HeaderMap) -> HelloRespon
         api_version: API_VERSION,
         min_api_version: MIN_API_VERSION,
         features: FEATURES.to_vec(),
+        image_variants: crate::images::STEPS.to_vec(),
         library_types: LIBRARY_TYPES.to_vec(),
         setup_required: state.pool().is_none(),
         https,

@@ -7,15 +7,14 @@
 import { intlLocale } from '$lib/stats/format';
 import { getLocale, hasKey, t } from '$lib/i18n';
 import { GameApiError, type Achievement } from '../engine/api';
-
-let known: Achievement[] = [];
+import { known } from './known.svelte';
 
 export function rememberAchievements(list: Achievement[]): void {
-	known = list;
+	known.list = list;
 }
 
 export const findAchievement = (key: string): Achievement | undefined =>
-	known.find((a) => a.key === key);
+	known.list.find((a) => a.key === key);
 export const achievementIcon = (key: string): string => findAchievement(key)?.icon ?? 'star';
 
 export function levelLabel(game: string, difficulty: string): string {

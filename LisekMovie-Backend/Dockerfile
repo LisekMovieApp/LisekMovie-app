@@ -41,12 +41,10 @@ COPY LisekMovie-app/LisekMovie-Backend/ LisekMovie-app/LisekMovie-Backend/
 
 WORKDIR /src/LisekMovie-app/LisekMovie-Backend
 # Queries are checked against the committed `.sqlx` data, not a live database.
-# Release tuning for the image only (Cargo.toml keeps fast local builds).
+# Faza 41: the release profile (thin LTO, one codegen unit, stripped) lives
+# in the workspace Cargo.toml, one source of truth for every release build.
 ENV SQLX_OFFLINE=true \
-    CARGO_TERM_COLOR=never \
-    CARGO_PROFILE_RELEASE_LTO=thin \
-    CARGO_PROFILE_RELEASE_CODEGEN_UNITS=4 \
-    CARGO_PROFILE_RELEASE_STRIP=symbols
+    CARGO_TERM_COLOR=never
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \

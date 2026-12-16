@@ -232,8 +232,7 @@ pub async fn get_avatar(
 ) -> Result<Response, ProfileError> {
     let not_found = || ProfileError(StatusCode::NOT_FOUND, "avatar_not_found");
     db::avatar_version(&pool(&state)?, id).await?.flatten().ok_or_else(not_found)?;
-    let bytes = tokio::fs::read(avatar_path(id)).await.map_err(|_| not_found())?;
-    Ok(crate::media::image_response(bytes, "image/jpeg"))
+    crate::images::file_image(&avatar_path(id), "image/jpeg").await.ok_or_else(not_found)
 }
 
 /// Keep-alive from an open app tab. The request itself marks the session

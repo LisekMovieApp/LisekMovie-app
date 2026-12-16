@@ -4157,6 +4157,95 @@
         ]
       }
     },
+    "/api/admin/hardware/auto": {
+      "get": {
+        "operationId": "auto",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/hardware/auto/apply": {
+      "post": {
+        "summary": "Switches the suggestion on (one click; from now on a manual choice).",
+        "operationId": "auto_apply",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "nothing_to_apply"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/hardware/auto/detect": {
+      "post": {
+        "summary": "\"Wykryj ponownie\": the survey again; the result is a suggestion (the\nsetting changes only with \"apply\").",
+        "operationId": "auto_detect",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/hardware/diagnostics": {
       "post": {
         "summary": "Runs the hardware survey with the saved playback settings (FFmpeg\npath, balancing) and returns it. Takes a few seconds.",
@@ -4218,6 +4307,62 @@
             "description": ""
           },
           "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/images/cache": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "admin_usage",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CacheUsage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "admin_clear",
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "500": {
             "description": ""
           }
         },
@@ -5928,6 +6073,51 @@
             "description": ""
           },
           "503": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/metrics": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "metrics",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "path",
+            "description": "`prometheus` for the text exposition format.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Metrics"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
             "description": ""
           }
         },
@@ -19330,6 +19520,70 @@
           }
         }
       },
+      "AutoChoice": {
+        "type": "object",
+        "description": "Faza 41: the hardware LisekMovie switches on by itself (a fresh\ninstall) or offers with one click, from the test encodes of a survey.",
+        "required": [
+          "mode",
+          "encoder"
+        ],
+        "properties": {
+          "device": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "NVIDIA index, render node or `auto`."
+          },
+          "encoder": {
+            "type": "string",
+            "description": "The test encode that passed (`h264_nvenc` ...)."
+          },
+          "mode": {
+            "type": "string",
+            "description": "The `hardware_acceleration` setting: `nvenc`, `qsv` or `vaapi`."
+          }
+        }
+      },
+      "AutoStatus": {
+        "type": "object",
+        "required": [
+          "current_mode",
+          "manual"
+        ],
+        "properties": {
+          "current_mode": {
+            "type": "string",
+            "description": "The `hardware_acceleration` setting now."
+          },
+          "last": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HardwareAutodetect",
+                "description": "The last survey of this kind (at the first start or on request)."
+              }
+            ]
+          },
+          "manual": {
+            "type": "boolean",
+            "description": "An administrator saved a hardware setting: the server only suggests."
+          },
+          "suggestion": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AutoChoice",
+                "description": "What the survey would switch on (`null`: the CPU stays)."
+              }
+            ]
+          }
+        }
+      },
       "AvatarResponse": {
         "type": "object",
         "properties": {
@@ -19734,6 +19988,80 @@
             ],
             "format": "uuid",
             "description": "A filler file under the text instead of the colour."
+          }
+        }
+      },
+      "CacheUsage": {
+        "type": "object",
+        "required": [
+          "bytes",
+          "files",
+          "limit_bytes",
+          "hits",
+          "misses",
+          "generated",
+          "originals",
+          "failed",
+          "not_modified",
+          "webp",
+          "steps"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "files": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "generated": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "hits": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "limit_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "misses": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "not_modified": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "originals": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          "webp": {
+            "type": "boolean"
           }
         }
       },
@@ -21180,6 +21508,43 @@
           },
           "username": {
             "type": "string"
+          }
+        }
+      },
+      "DatabaseMetrics": {
+        "type": "object",
+        "required": [
+          "max_connections",
+          "open",
+          "idle",
+          "in_use",
+          "acquire_timeout_seconds"
+        ],
+        "properties": {
+          "acquire_timeout_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "idle": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "in_use": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "max_connections": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "open": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -24038,6 +24403,49 @@
           }
         }
       },
+      "HardwareAutodetect": {
+        "type": "object",
+        "required": [
+          "ran_at",
+          "applied",
+          "tests",
+          "hints"
+        ],
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "device": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "encoder": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ran_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tests": {}
+        }
+      },
       "HardwareDevice": {
         "type": "object",
         "description": "One transcoding device of the pool (Faza 14).",
@@ -24431,6 +24839,7 @@
           "api_version",
           "min_api_version",
           "features",
+          "image_variants",
           "library_types",
           "setup_required",
           "https",
@@ -24481,6 +24890,15 @@
           "https": {
             "type": "boolean",
             "description": "The request arrived over HTTPS (directly or through a proxy that said so)."
+          },
+          "image_variants": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "Faza 41: the widths `?w=` is rounded up to on picture addresses."
           },
           "library_types": {
             "type": "array",
@@ -24756,6 +25174,49 @@
               "null"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "ImageMetrics": {
+        "type": "object",
+        "required": [
+          "hits",
+          "misses",
+          "generated",
+          "originals",
+          "failed",
+          "not_modified"
+        ],
+        "properties": {
+          "failed": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "generated": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "hits": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "misses": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "not_modified": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "originals": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },
@@ -26733,6 +27194,54 @@
           "complete_non_secret",
           "complete_all"
         ]
+      },
+      "Metrics": {
+        "type": "object",
+        "required": [
+          "uptime_seconds",
+          "requests",
+          "server_errors",
+          "slow_requests",
+          "average_ms",
+          "image_cache",
+          "transcodes",
+          "database"
+        ],
+        "properties": {
+          "average_ms": {
+            "type": "number",
+            "format": "double"
+          },
+          "database": {
+            "$ref": "#/components/schemas/DatabaseMetrics"
+          },
+          "image_cache": {
+            "$ref": "#/components/schemas/ImageMetrics"
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "server_errors": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "slow_requests": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "transcodes": {
+            "$ref": "#/components/schemas/TranscodeMetrics"
+          },
+          "uptime_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
       },
       "MigrateFallbackResponse": {
         "type": "object",
@@ -32030,6 +32539,31 @@
               "null"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "TranscodeMetrics": {
+        "type": "object",
+        "required": [
+          "active",
+          "hardware",
+          "cpu"
+        ],
+        "properties": {
+          "active": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "cpu": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "hardware": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },

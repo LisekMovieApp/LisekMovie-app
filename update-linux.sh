@@ -753,8 +753,7 @@ build_from_source() {
     info "$(t build_backend)"
     (
         cd "$backend"
-        run env SQLX_OFFLINE=true CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_CODEGEN_UNITS=4 \
-            CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked -p lisek-server
+        run env SQLX_OFFLINE=true cargo build --release --locked -p lisek-server
     )
     info "$(t build_frontend)"
     (

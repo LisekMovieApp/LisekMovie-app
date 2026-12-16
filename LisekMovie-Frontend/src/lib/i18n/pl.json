@@ -3224,5 +3224,66 @@
 		"more": "Wczytaj starsze",
 		"csv": "Pobierz CSV"
 	},
-	"notifications_new_device": "Nowe urządzenie zalogowało się na Twoje konto: {name}"
+	"notifications_new_device": "Nowe urządzenie zalogowało się na Twoje konto: {name}",
+	"image_cache": {
+		"title": "Pamięć podręczna obrazów",
+		"hint": "Mniejsze kopie plakatów, teł i okładek, robione raz i potem podawane z dysku. Telefony i telewizory pobierają ułamek oryginalnego rozmiaru.",
+		"size": "Rozmiar",
+		"of_limit": "{size} z {limit}",
+		"files": "Kopie",
+		"hit_rate": "Podane z pamięci",
+		"made": "Zrobione kopie",
+		"details": "Szerokości: {steps} px. Format: {format}.",
+		"webp_on": "WebP dla przeglądarek, które go przyjmują, inaczej JPEG/PNG",
+		"webp_off": "JPEG/PNG",
+		"clear": "Wyczyść pamięć obrazów",
+		"cleared": "Pamięć obrazów wyczyszczona",
+		"clear_failed": "Nie udało się wyczyścić pamięci obrazów"
+	},
+	"hw_auto": {
+		"title": "Akceleracja sprzętowa",
+		"hint": "Serwer robi krótką próbę kodowania na każdej znalezionej karcie graficznej i układzie multimedialnym. Działający enkoder transkoduje wideo za ułamek czasu procesora.",
+		"current": "Teraz: {mode}",
+		"cpu": "procesor (bez akceleracji sprzętowej)",
+		"applied": "Wykryto {mode} ({encoder}) i włączono. Możesz to zmienić w ustawieniach poniżej.",
+		"suggestion": "{mode} ({encoder}) działa na tym serwerze. Włącz jednym kliknięciem.",
+		"apply": "Włącz",
+		"detect": "Wykryj ponownie",
+		"detecting": "Trwa próba…",
+		"last_run": "Ostatnia próba: {when}",
+		"ok": "działa",
+		"error": "błąd",
+		"no_tests": "Ta kompilacja FFmpeg nie ma enkoderów sprzętowych.",
+		"cpu_note": "Transkodowanie na procesorze działa wszędzie, ale zajmuje kilka rdzeni na strumień; enkoder sprzętowy prawie nie obciąża procesora. Jeśli sesja sprzętowa zawiedzie, odtwarzanie przechodzi na procesor.",
+		"failed": "Nie udało się wykonać próby",
+		"applied_toast": "Akceleracja sprzętowa włączona",
+		"api": {
+			"nvenc": "NVIDIA NVENC",
+			"qsv": "Intel Quick Sync",
+			"vaapi": "VA-API",
+			"pool": "pula urządzeń",
+			"none": "procesor"
+		},
+		"hints": {
+			"docker_devices": "Serwer działa w kontenerze, który nie widzi żadnego urządzenia graficznego. Intel/AMD: dodaj do usługi w docker-compose „devices: - /dev/dri:/dev/dri” (zobacz docker-compose.intel.yml). NVIDIA: zainstaluj NVIDIA Container Toolkit i użyj docker-compose.gpu.yml (runtime/gpus).",
+			"docker_nvidia": "Karta NVIDIA jest widoczna, ale NVENC nie działa w kontenerze. Zainstaluj na hoście NVIDIA Container Toolkit i uruchom kontener z dostępem do GPU (docker-compose.gpu.yml, NVIDIA_DRIVER_CAPABILITIES z „video”).",
+			"windows_drivers": "Karta graficzna jest, ale żaden enkoder sprzętowy nie przeszedł próby. Zaktualizuj sterownik karty (NVIDIA, Intel lub AMD) i użyj FFmpeg z enkoderami sprzętowymi.",
+			"no_gpu": "Nie znaleziono karty graficznej ani układu multimedialnego. Transkodowanie zostaje na procesorze.",
+			"ffmpeg_missing": "Nie znaleziono FFmpeg. Ustaw ścieżkę w ustawieniach poniżej."
+		}
+	},
+	"performance": {
+		"title": "Wydajność",
+		"hint": "Od startu serwera; odświeżane co 15 sekund.",
+		"requests": "Żądania",
+		"average": "średnio {ms} ms",
+		"transcodes": "Transkodowanie teraz",
+		"transcodes_split": "sprzętowo: {hardware}, procesor: {cpu}",
+		"database": "Połączenia z bazą w użyciu",
+		"of": "{used} z {max}",
+		"open": "otwarte: {open}",
+		"images": "Kopie obrazów z pamięci",
+		"not_modified": "bez zmian (304): {count}",
+		"slow": "Żądania dłuższe niż 1 s: {slow}. Błędy serwera: {errors}."
+	}
 }

@@ -9,7 +9,7 @@
 	import { fly } from 'svelte/transition';
 	import { t } from '$lib/i18n';
 	import Icon from '$lib/components/Icon.svelte';
-	import { imageUrl } from '$lib/media/api';
+	import { imageUrl, sized } from '$lib/media/api';
 	import type { NextEpisode } from '$lib/playback/api';
 	import { COUNTDOWN_SECONDS } from './nextUp';
 
@@ -60,7 +60,7 @@
 		<div class="relative aspect-video w-32 shrink-0 overflow-hidden rounded-md bg-surface md:w-40">
 			{#if !imageFailed}
 				<img
-					src={imageUrl(next.backdrop_url, token)}
+					{...sized(imageUrl(next.backdrop_url, token), 160, '(min-width: 768px) 160px, 128px')}
 					alt=""
 					class="size-full object-cover"
 					onerror={() => (imageFailed = true)}

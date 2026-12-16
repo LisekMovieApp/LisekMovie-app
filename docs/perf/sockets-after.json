@@ -1,0 +1,165 @@
+{
+  "mode": "self-contained",
+  "movies": 1,
+  "start_seconds": 0.09,
+  "scan": {
+    "seconds": 0.27,
+    "status": "completed",
+    "movies": 1,
+    "provider_calls": 0,
+    "provider_delay_ms": 0
+  },
+  "server_alone_db_transactions_per_minute": 172.0,
+  "server_version": "1.0.0-beta",
+  "features": [
+    "password_login",
+    "device_code",
+    "refresh_tokens",
+    "media_tokens",
+    "client_headers",
+    "devices",
+    "hls",
+    "direct_play",
+    "remux",
+    "transcode",
+    "subtitles",
+    "trickplay",
+    "chapters",
+    "syncplay",
+    "downloads",
+    "music",
+    "audiobooks",
+    "ebooks",
+    "concerts",
+    "livetv",
+    "tv_channels",
+    "notifications_socket",
+    "image_variants",
+    "http_compression"
+  ],
+  "library_items": {
+    "path": "/api/libraries/4fe89e8e-552b-403e-9275-ec817efeaae0/items?page_size=200",
+    "identity": {
+      "bytes": 557,
+      "content_encoding": "identity",
+      "median_ms": 3.4
+    },
+    "gzip": {
+      "bytes": 557,
+      "content_encoding": "identity",
+      "median_ms": 2.9
+    },
+    "br": {
+      "bytes": 557,
+      "content_encoding": "identity",
+      "median_ms": 2.8
+    }
+  },
+  "home": {
+    "path": "/api/home",
+    "identity": {
+      "bytes": 1950,
+      "content_encoding": "identity",
+      "median_ms": 6.1
+    },
+    "gzip": {
+      "bytes": 260,
+      "content_encoding": "gzip",
+      "median_ms": 5.3
+    },
+    "br": {
+      "bytes": 235,
+      "content_encoding": "br",
+      "median_ms": 4.7
+    }
+  },
+  "images": {
+    "variants_supported": [
+      342,
+      500,
+      780,
+      1280
+    ],
+    "poster": {
+      "count": 1,
+      "avg_kb": 225.5,
+      "first_ms": 2.8,
+      "again_ms": 2.0,
+      "content_types": [
+        "image/jpeg"
+      ]
+    },
+    "backdrop": {
+      "count": 1,
+      "avg_kb": 1020.5,
+      "first_ms": 3.3,
+      "again_ms": 1.6,
+      "content_types": [
+        "image/jpeg"
+      ]
+    },
+    "poster_w342_webp": {
+      "count": 1,
+      "avg_kb": 8.6,
+      "first_ms": 73.0,
+      "again_ms": 2.3,
+      "content_types": [
+        "image/webp"
+      ]
+    },
+    "poster_w342": {
+      "count": 1,
+      "avg_kb": 31.9,
+      "first_ms": 41.9,
+      "again_ms": 2.0,
+      "content_types": [
+        "image/jpeg"
+      ]
+    },
+    "backdrop_w1280_webp": {
+      "count": 1,
+      "avg_kb": 19.7,
+      "first_ms": 249.9,
+      "again_ms": 2.2,
+      "content_types": [
+        "image/webp"
+      ]
+    },
+    "backdrop_w1280": {
+      "count": 1,
+      "avg_kb": 84.6,
+      "first_ms": 148.7,
+      "again_ms": 2.0,
+      "content_types": [
+        "image/jpeg"
+      ]
+    },
+    "revalidate_304": {
+      "status": 304,
+      "median_ms": 0.9
+    },
+    "burst50": {
+      "wall_ms": 67,
+      "bytes_total_kb": 11276,
+      "ok": 50,
+      "rss_before_mb": 108.7,
+      "rss_peak_mb": 109.0,
+      "cpu_seconds": 0.02
+    },
+    "burst50_w342": {
+      "wall_ms": 42,
+      "bytes_total_kb": 431,
+      "ok": 50,
+      "rss_before_mb": 109.0,
+      "rss_peak_mb": 109.0,
+      "cpu_seconds": 0.01
+    }
+  },
+  "notification_sockets": {
+    "sockets": 10,
+    "seconds": 60,
+    "alone_per_minute": 521.0,
+    "with_sockets_per_minute": 70.0,
+    "socket_queries_per_socket_per_minute": 1.0
+  }
+}

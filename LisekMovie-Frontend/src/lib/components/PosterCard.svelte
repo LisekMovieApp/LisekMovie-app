@@ -9,7 +9,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
-	import { imageUrl, type MediaItem } from '$lib/media/api';
+	import { imageUrl, sized, type MediaItem } from '$lib/media/api';
 	import Icon from './Icon.svelte';
 
 	interface Props {
@@ -43,7 +43,7 @@
 	>
 		{#if !failed}
 			<img
-				src={imageUrl(item.poster_url, token)}
+				{...sized(imageUrl(item.poster_url, token), 152, fluid ? '(min-width: 1024px) 200px, (min-width: 640px) 25vw, 45vw' : '(min-width: 768px) 152px, (min-width: 640px) 132px, 112px')}
 				alt=""
 				loading="lazy"
 				onerror={() => (failed = true)}

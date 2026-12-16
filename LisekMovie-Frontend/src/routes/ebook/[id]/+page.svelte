@@ -4,6 +4,7 @@
   bookmarks and notes, "read", and the administrator's metadata form.
 -->
 <script lang="ts">
+	import { sized, withVersion } from '$lib/media/api';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
@@ -99,7 +100,7 @@
 		<header class="flex flex-col gap-6 sm:flex-row">
 			<div class="aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-lg bg-surface shadow-xl md:w-52">
 				{#if book.has_cover && !broken}
-					<img src={`${ebookCover(book.id, token)}&v=${coverVersion}`} alt="" class="size-full object-cover" onerror={() => (broken = true)} />
+					<img {...sized(withVersion(ebookCover(book.id, token), coverVersion), 300)} alt="" class="size-full object-cover" onerror={() => (broken = true)} />
 				{:else}
 					<div class="grid size-full place-items-center p-4 text-center text-neutral-400"><Icon name="book" class="mb-2 size-10 text-neutral-600" />{book.title}</div>
 				{/if}
@@ -132,7 +133,7 @@
 				kind="ebooks"
 				book={detail.book}
 				{token}
-				coverUrl={detail.book.has_cover ? `${ebookCover(detail.book.id, token)}&v=${coverVersion}` : null}
+				coverUrl={detail.book.has_cover ? withVersion(ebookCover(detail.book.id, token), coverVersion) : null}
 				files={detail.files}
 				{others}
 				onclose={() => (editing = false)}

@@ -398,38 +398,95 @@ async fn enrich(
     let language = lisek_db::profiles::default_language(&pool)
         .await
         .unwrap_or_else(|_| "en".to_owned());
-    let http = reqwest::Client::new();
+    let http = crate::http_client::shared();
     let config_dir = crate::state::config_dir();
-    let mut cache = EnrichCache::default();
 
+    // Faza 41: several items at once (`enrich_parallelism`), each provider
+    // within its shared request budget (`provider_limits`). Items that share
+    // lookups (the episodes of one series) stay together, in order, in one
+    // worker with its own cache, so nothing is asked twice; different films
+    // and series go to different workers.
+    let workers = plan_workers(targets, enrich_parallelism());
     progress.phase("enriching", targets.len()).await;
-    for (done, (item_id, target, file_path, forced_provider)) in targets.iter().enumerate() {
-        tracing::debug!(
-            job_id = %progress.job.id,
-            %item_id,
-            ?target,
-            file = %file_path.display(),
-            "scan: enriching item"
-        );
-        let outcome = metadata_enrichment::enrich_item_cached(
-            &mut cache,
-            &pool,
-            &http,
-            &config_dir,
-            &providers,
-            *item_id,
-            target,
-            file_path,
-            library.save_metadata_in_media_folder,
-            &language,
-            forced_provider.as_deref(),
-        )
-        .await;
-        progress.job.metadata_matched += i32::from(outcome.matched);
-        progress.job.images_saved += i32::from(outcome.image_saved);
-        progress.tick(done + 1).await;
-    }
+    let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel::<metadata_enrichment::EnrichOutcome>();
+    let run_workers = futures_util::future::join_all(workers.into_iter().map(|list| {
+        let sender = sender.clone();
+        let (pool, http, config_dir, providers, language) = (&pool, &http, &config_dir, &providers, &language);
+        async move {
+            let mut cache = EnrichCache::default();
+            for index in list {
+                let (item_id, target, file_path, forced_provider) = &targets[index];
+                tracing::debug!(%item_id, ?target, file = %file_path.display(), "scan: enriching item");
+                let outcome = metadata_enrichment::enrich_item_cached(
+                    &mut cache,
+                    pool,
+                    http,
+                    config_dir,
+                    providers,
+                    *item_id,
+                    target,
+                    file_path,
+                    library.save_metadata_in_media_folder,
+                    language,
+                    forced_provider.as_deref(),
+                )
+                .await;
+                let _ = sender.send(outcome);
+            }
+        }
+    }));
+    drop(sender);
+    let count = async {
+        let mut done = 0;
+        while let Some(outcome) = receiver.recv().await {
+            done += 1;
+            progress.job.metadata_matched += i32::from(outcome.matched);
+            progress.job.images_saved += i32::from(outcome.image_saved);
+            progress.tick(done).await;
+        }
+    };
+    tokio::join!(run_workers, count);
     Ok(())
+}
+
+/// Items enriched at once: `LISEK_ENRICH_PARALLELISM` (1-8), default 4.
+pub(crate) fn enrich_parallelism() -> usize {
+    std::env::var("LISEK_ENRICH_PARALLELISM")
+        .ok()
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .map_or(4, |n| n.clamp(1, 8))
+}
+
+/// Splits the items over `workers`: the episodes of one series (same
+/// lookup) in one group, kept in scan order; groups go, largest first, to
+/// the least loaded worker. Deterministic for the same input.
+pub(crate) fn plan_workers(
+    targets: &[(Uuid, lisek_db::EnrichTarget, PathBuf, Option<String>)],
+    workers: usize,
+) -> Vec<Vec<usize>> {
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    let mut by_key: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for (index, (item_id, target, _, forced)) in targets.iter().enumerate() {
+        let key = match target {
+            lisek_db::EnrichTarget::Series { title } => format!("s:{}:{}", title.to_lowercase(), forced.as_deref().unwrap_or("")),
+            lisek_db::EnrichTarget::Movie { .. } => format!("m:{item_id}"),
+        };
+        let group = *by_key.entry(key).or_insert_with(|| {
+            groups.push(Vec::new());
+            groups.len() - 1
+        });
+        groups[group].push(index);
+    }
+    let workers = workers.max(1).min(groups.len().max(1));
+    let mut order: Vec<usize> = (0..groups.len()).collect();
+    order.sort_by_key(|&g| (std::cmp::Reverse(groups[g].len()), groups[g][0]));
+    let mut plan: Vec<Vec<usize>> = vec![Vec::new(); workers];
+    for g in order {
+        let lightest = (0..workers).min_by_key(|&w| (plan[w].len(), w)).unwrap_or(0);
+        plan[lightest].extend(&groups[g]);
+    }
+    plan.retain(|w| !w.is_empty());
+    plan
 }
 
 type ProbeResult = (Uuid, Result<MediaProbe, String>);
@@ -497,5 +554,42 @@ async fn probe(progress: &mut Progress<'_>, targets: Vec<(Uuid, PathBuf)>) {
         if let Some(next) = pending.next() {
             spawn(&mut running, next);
         }
+    }
+}
+
+#[cfg(test)]
+mod enrich_plan_tests {
+    use super::*;
+    use lisek_db::EnrichTarget;
+
+    fn movie(n: u128) -> (Uuid, EnrichTarget, PathBuf, Option<String>) {
+        (Uuid::from_u128(n), EnrichTarget::Movie { title: format!("Film {n}"), year: None }, PathBuf::from(format!("/f/{n}.mkv")), None)
+    }
+
+    fn episode(n: u128, series: &str) -> (Uuid, EnrichTarget, PathBuf, Option<String>) {
+        (Uuid::from_u128(n), EnrichTarget::Series { title: series.into() }, PathBuf::from(format!("/s/{series}/{n}.mkv")), None)
+    }
+
+    #[test]
+    fn one_series_stays_in_one_worker_in_order_and_every_item_is_planned_once() {
+        let mut targets = vec![movie(1), episode(2, "Lis"), movie(3), episode(4, "Lis"), episode(5, "Las"), episode(6, "lis"), movie(7)];
+        targets.extend((10..20).map(movie));
+        let plan = plan_workers(&targets, 4);
+        assert_eq!(plan.len(), 4);
+        let mut all: Vec<usize> = plan.iter().flatten().copied().collect();
+        all.sort();
+        assert_eq!(all, (0..targets.len()).collect::<Vec<_>>(), "each item once");
+        let lis: Vec<&Vec<usize>> = plan.iter().filter(|w| w.contains(&1)).collect();
+        assert_eq!(lis.len(), 1);
+        let positions: Vec<usize> = lis[0].iter().copied().filter(|i| [1, 3, 5].contains(i)).collect();
+        assert_eq!(positions, vec![1, 3, 5], "one series, one worker, scan order (title case ignored)");
+        assert_eq!(plan, plan_workers(&targets, 4), "deterministic");
+        // Sizes stay close.
+        let sizes: Vec<usize> = plan.iter().map(Vec::len).collect();
+        assert!(sizes.iter().max().unwrap() - sizes.iter().min().unwrap() <= 3, "{sizes:?}");
+        // One worker: every item in it.
+        let single = plan_workers(&targets, 1);
+        assert_eq!((single.len(), single[0].len()), (1, targets.len()));
+        assert!(plan_workers(&[], 4).is_empty());
     }
 }

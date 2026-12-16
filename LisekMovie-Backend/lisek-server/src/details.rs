@@ -15,7 +15,7 @@ use std::path::{Path as FsPath, PathBuf};
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{StatusCode, header};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use serde::Serialize;
 use serde_json::Value;
 use uuid::Uuid;
@@ -507,19 +507,15 @@ fn image_path(item_id: Uuid, chapter: &MediaChapter) -> PathBuf {
     image_dir(item_id).join(format!("{}.jpg", start_millis(chapter)))
 }
 
-fn jpeg(bytes: Vec<u8>) -> Response {
-    (
-        [
-            (header::CONTENT_TYPE, "image/jpeg"),
-            // The URL carries the chapter's start: safe to keep for good.
-            (
-                header::CACHE_CONTROL,
-                "private, max-age=31536000, immutable",
-            ),
-        ],
-        bytes,
-    )
-        .into_response()
+/// A chapter thumbnail from disk, streamed (Faza 41: `?w=` copies too).
+async fn jpeg(path: &std::path::Path) -> Option<Response> {
+    let mut response = crate::images::file_image(path, "image/jpeg").await?;
+    // The URL carries the chapter's start: safe to keep for good.
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        header::HeaderValue::from_static(crate::images::IMMUTABLE),
+    );
+    Some(response)
 }
 
 /// FFmpeg runs for at most two thumbnails at a time, server-wide.
@@ -543,14 +539,14 @@ pub async fn chapter_image(
     let (chapters, _) = item_scenes(&pool, item_id).await?;
     let chapter = chapters.get(index).ok_or_else(unavailable)?;
     let path = image_path(item_id, chapter);
-    if let Ok(bytes) = tokio::fs::read(&path).await {
-        return Ok(jpeg(bytes));
+    if let Some(response) = jpeg(&path).await {
+        return Ok(response);
     }
 
     let _permit = GENERATING.acquire().await.map_err(|_| unavailable())?;
     // Another request may have made it while this one waited.
-    if let Ok(bytes) = tokio::fs::read(&path).await {
-        return Ok(jpeg(bytes));
+    if let Some(response) = jpeg(&path).await {
+        return Ok(response);
     }
     let source = lisek_db::playback::source(&pool, item_id)
         .await?
@@ -582,8 +578,7 @@ pub async fn chapter_image(
         return Err(unavailable());
     }
     tracing::debug!(%item_id, index, at, elapsed_ms = started.elapsed().as_millis() as u64, "chapter thumbnail made");
-    let bytes = tokio::fs::read(&path).await.map_err(|_| unavailable())?;
-    Ok(jpeg(bytes))
+    jpeg(&path).await.ok_or_else(unavailable)
 }
 
 /// Removes chapter thumbnails and episode stills of items that no longer

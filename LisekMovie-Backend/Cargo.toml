@@ -41,3 +41,13 @@ lisek-plugin-anisearch = { path = "../../LisekMovie-plugin-anisearch" }
 lisek-plugin-imvdb = { path = "../../LisekMovie-plugin-imvdb" }
 lisek-plugin-vgmdb = { path = "../../LisekMovie-plugin-vgmdb" }
 lisek-plugin-audiodb = { path = "../../LisekMovie-plugin-audiodb" }
+
+# Faza 41: the release build, one source of truth (the Dockerfile and the
+# release scripts use it as it is). Thin LTO across crates, symbols
+# stripped; `panic` stays `unwind` (a panicking request or background task
+# must not take the server down). codegen-units = 1: measured on 2 cores,
+# 705 s instead of 633 s for a 36 MB binary instead of 44 MB (WYNIKI.md).
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

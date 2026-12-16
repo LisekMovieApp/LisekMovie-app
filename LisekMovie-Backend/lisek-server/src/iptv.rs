@@ -335,9 +335,9 @@ pub async fn poster(State(state): State<SharedState>, Path(item_id): Path<Uuid>)
 pub async fn logo(State(state): State<SharedState>, Path(channel_id): Path<Uuid>) -> Response {
     let Some(pool) = state.pool() else { return problem("server_not_ready", StatusCode::SERVICE_UNAVAILABLE) };
     let Ok(Some(path)) = db::logo_path(&pool, channel_id).await else { return StatusCode::NOT_FOUND.into_response() };
-    match tokio::fs::read(path).await {
-        Ok(bytes) => crate::media::image_response(bytes, "image/png"),
-        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    match crate::images::file_image(std::path::Path::new(&path), "image/png").await {
+        Some(response) => response,
+        None => StatusCode::NOT_FOUND.into_response(),
     }
 }
 

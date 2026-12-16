@@ -14,7 +14,7 @@
  * device continues where this one stopped.
  */
 import { getSessionCookieClientSide } from '$lib/auth';
-import { imageUrl } from '$lib/media/api';
+import { imageUrl, withWidth } from '$lib/media/api';
 import { coverUrl, lookupTracks, streamUrl, type Track } from '$lib/music/api';
 import {
 	fetchBook,
@@ -793,6 +793,9 @@ export function itemCover(
 	book: BookDetail | null,
 	token: string
 ): string | null {
-	if (book) return book.book.has_cover ? bookCover(book.book.id, token) : null;
-	return item?.albumId ? imageUrl(`/api/music/albums/${item.albumId}/cover`, token) : null;
+	// Faza 41: a 500 px copy (the bar and the system's media controls).
+	if (book) return book.book.has_cover ? withWidth(bookCover(book.book.id, token), 500) : null;
+	return item?.albumId
+		? withWidth(imageUrl(`/api/music/albums/${item.albumId}/cover`, token), 500)
+		: null;
 }

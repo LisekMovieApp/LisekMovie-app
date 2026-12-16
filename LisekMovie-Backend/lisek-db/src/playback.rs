@@ -222,3 +222,55 @@ pub async fn end_owned_session(pool:&PgPool,user_id:Uuid,id:Uuid)->Result<bool,D
     let result=sqlx::query("UPDATE playback_sessions SET ended_at=COALESCE(ended_at,now()) WHERE id=$1 AND user_id=$2").bind(id).bind(user_id).execute(pool).await?;
     Ok(result.rows_affected()>0)
 }
+
+/// Faza 41: the administrator (or an earlier automatic choice) has saved a
+/// hardware setting: `hardware_acceleration` is in the stored JSON. A row
+/// that never had it serializes defaults the administrator never chose.
+pub async fn hardware_chosen(pool: &PgPool) -> Result<bool, DbError> {
+    Ok(sqlx::query_scalar("SELECT settings ? 'hardware_acceleration' FROM playback_settings WHERE id = true")
+        .fetch_optional(pool)
+        .await?
+        .unwrap_or(false))
+}
+
+#[derive(Debug, Clone, serde::Serialize, sqlx::FromRow, utoipa::ToSchema)]
+pub struct HardwareAutodetect {
+    pub ran_at: chrono::DateTime<chrono::Utc>,
+    pub mode: Option<String>,
+    pub encoder: Option<String>,
+    pub device: Option<String>,
+    pub applied: bool,
+    pub tests: serde_json::Value,
+    pub hints: Vec<String>,
+}
+
+pub async fn hardware_autodetect(pool: &PgPool) -> Result<Option<HardwareAutodetect>, DbError> {
+    Ok(sqlx::query_as("SELECT ran_at, mode, encoder, device, applied, tests, hints FROM hardware_autodetect WHERE id = true")
+        .fetch_optional(pool)
+        .await?)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn record_hardware_autodetect(
+    pool: &PgPool,
+    mode: Option<&str>,
+    encoder: Option<&str>,
+    device: Option<&str>,
+    applied: bool,
+    tests: &serde_json::Value,
+    hints: &[String],
+) -> Result<(), DbError> {
+    sqlx::query(
+        "INSERT INTO hardware_autodetect (id, ran_at, mode, encoder, device, applied, tests, hints) VALUES (true, now(), $1, $2, $3, $4, $5, $6) \
+         ON CONFLICT (id) DO UPDATE SET ran_at = now(), mode = $1, encoder = $2, device = $3, applied = $4, tests = $5, hints = $6",
+    )
+    .bind(mode)
+    .bind(encoder)
+    .bind(device)
+    .bind(applied)
+    .bind(sqlx::types::Json(tests))
+    .bind(hints)
+    .execute(pool)
+    .await?;
+    Ok(())
+}

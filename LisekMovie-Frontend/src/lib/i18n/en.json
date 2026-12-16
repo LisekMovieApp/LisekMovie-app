@@ -3224,5 +3224,66 @@
 		"more": "Load older",
 		"csv": "Download CSV"
 	},
-	"notifications_new_device": "A new device signed in to your account: {name}"
+	"notifications_new_device": "A new device signed in to your account: {name}",
+	"image_cache": {
+		"title": "Picture cache",
+		"hint": "Smaller copies of posters, backdrops and covers, made once and then served from disk. Phones and TVs download a fraction of the original size.",
+		"size": "Size",
+		"of_limit": "{size} of {limit}",
+		"files": "Copies",
+		"hit_rate": "Served from cache",
+		"made": "Copies made",
+		"details": "Widths: {steps} px. Format: {format}.",
+		"webp_on": "WebP for browsers that accept it, otherwise JPEG/PNG",
+		"webp_off": "JPEG/PNG",
+		"clear": "Clear picture cache",
+		"cleared": "Picture cache cleared",
+		"clear_failed": "Could not clear the picture cache"
+	},
+	"hw_auto": {
+		"title": "Hardware acceleration",
+		"hint": "The server tries a short test encode on each graphics card and media engine it finds. A working one transcodes video for a fraction of the processor time.",
+		"current": "Now: {mode}",
+		"cpu": "processor (no hardware acceleration)",
+		"applied": "Found {mode} ({encoder}) and switched it on. You can change this in the settings below.",
+		"suggestion": "{mode} ({encoder}) works on this server. Switch it on with one click.",
+		"apply": "Switch it on",
+		"detect": "Detect again",
+		"detecting": "Testing…",
+		"last_run": "Last test: {when}",
+		"ok": "works",
+		"error": "failed",
+		"no_tests": "No hardware encoder in this FFmpeg build.",
+		"cpu_note": "Transcoding on the processor works everywhere but uses several cores per stream; hardware encoders take almost no processor time. If a hardware session fails, it continues on the processor.",
+		"failed": "The test could not run",
+		"applied_toast": "Hardware acceleration switched on",
+		"api": {
+			"nvenc": "NVIDIA NVENC",
+			"qsv": "Intel Quick Sync",
+			"vaapi": "VA-API",
+			"pool": "device pool",
+			"none": "processor"
+		},
+		"hints": {
+			"docker_devices": "The server runs in a container that sees no graphics device. Intel/AMD: add \"devices: - /dev/dri:/dev/dri\" to the service in docker-compose (see docker-compose.intel.yml). NVIDIA: install the NVIDIA Container Toolkit and use docker-compose.gpu.yml (runtime/gpus).",
+			"docker_nvidia": "An NVIDIA card is visible, but NVENC fails in the container. Install the NVIDIA Container Toolkit on the host and start the container with GPU access (docker-compose.gpu.yml, NVIDIA_DRIVER_CAPABILITIES including \"video\").",
+			"windows_drivers": "A graphics card is present, but no hardware encoder passed the test. Update the graphics driver (NVIDIA, Intel or AMD) and use an FFmpeg build with hardware encoders.",
+			"no_gpu": "No graphics card or media engine was found. Transcoding stays on the processor.",
+			"ffmpeg_missing": "FFmpeg was not found. Set its path in the settings below."
+		}
+	},
+	"performance": {
+		"title": "Performance",
+		"hint": "Since the server started; refreshed every 15 seconds.",
+		"requests": "Requests",
+		"average": "average {ms} ms",
+		"transcodes": "Transcoding now",
+		"transcodes_split": "hardware: {hardware}, processor: {cpu}",
+		"database": "Database connections in use",
+		"of": "{used} of {max}",
+		"open": "open: {open}",
+		"images": "Picture copies from cache",
+		"not_modified": "unchanged (304): {count}",
+		"slow": "Requests over 1 s: {slow}. Server errors: {errors}."
+	}
 }

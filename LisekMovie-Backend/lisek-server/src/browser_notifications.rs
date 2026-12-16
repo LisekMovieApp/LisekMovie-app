@@ -11,6 +11,9 @@ use axum::{
 use std::{sync::Arc, sync::LazyLock, time::Duration};
 use tokio::sync::{Semaphore, broadcast};
 
+/// How often an open socket re-checks without an event (Faza 41; was 3 s).
+pub const FALLBACK_TICK: Duration = Duration::from_secs(60);
+
 static CONNECTIONS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(128)));
 
 #[utoipa::path(get,path="/api/notifications/socket",responses((status=101,description="WebSocket. First frame: JSON {token:string}. Server sends ready, then library_changed with items; administrators also receive scan_progress with the full scan job. Faza 37: new_device (a new device signed in to this account) and signed_out (this session was ended; the socket closes). Requires an active login."),(status=503)))]
@@ -68,7 +71,12 @@ async fn run(mut socket: WebSocket, state: SharedState) {
     {
         return;
     }
-    let mut interval = tokio::time::interval(Duration::from_secs(3));
+    // Faza 41: new items and deleted sessions come as events (database
+    // notices, `live_events.rs`); this slow tick only re-checks the role and
+    // is the safety net if the notices stop. Was every 3 s: two database
+    // queries per open tab every 3 s.
+    let mut interval = tokio::time::interval(FALLBACK_TICK);
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tokio::select! {
             incoming=socket.recv()=>match incoming {Some(Ok(Message::Ping(_)|Message::Pong(_)))=>{},_=>break},
@@ -78,6 +86,8 @@ async fn run(mut socket: WebSocket, state: SharedState) {
                 // Faza 37: only this account's devices; a revocation is
                 // checked at once, so a signed-out app knows immediately.
                 Ok(ServerEvent::NewDevice { user_id: owner, .. }) if owner != user_id => {}
+                // Checked at once, as if the tick came now.
+                Ok(ServerEvent::ItemsAdded) => interval.reset_immediately(),
                 Ok(ServerEvent::SessionsRevoked { user_id: owner }) => {
                     if owner == user_id && !matches!(lisek_db::access::find_session(&pool, &hash).await, Ok(Some(_))) {
                         let _ = socket.send(Message::Text(serde_json::json!({"type":"signed_out"}).to_string().into())).await;

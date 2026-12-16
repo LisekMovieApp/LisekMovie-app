@@ -2,6 +2,7 @@
   Faza 28 — album covers in a grid; the button on the cover plays the album.
 -->
 <script lang="ts">
+	import { sized } from '$lib/media/api';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
 	import Icon from '$lib/components/Icon.svelte';
@@ -30,7 +31,7 @@
 				<div class="relative aspect-square overflow-hidden rounded-lg bg-surface">
 					<a href={resolve('/music/album/[id]', { id: album.id })} class="block size-full" aria-label={album.title}>
 						{#if album.has_cover && !broken[album.id]}
-							<img src={coverUrl(album.id, token)} alt="" loading="lazy" class="size-full object-cover transition-transform group-hover:scale-105" onerror={() => (broken[album.id] = true)} />
+							<img {...sized(coverUrl(album.id, token), 200, '(min-width: 1024px) 200px, 40vw')} alt="" loading="lazy" class="size-full object-cover transition-transform group-hover:scale-105" onerror={() => (broken[album.id] = true)} />
 						{:else}
 							<div class="grid size-full place-items-center text-neutral-600"><Icon name="music" class="size-10" /></div>
 						{/if}

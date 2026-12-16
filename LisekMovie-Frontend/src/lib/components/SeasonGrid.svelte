@@ -11,7 +11,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
-	import { imageUrl } from '$lib/media/api';
+	import { imageUrl, sized } from '$lib/media/api';
 	import { seasonTitle, setSeasonState, type SeasonCard } from '$lib/media/series';
 	import { navGroup } from '$lib/spatial/spatial';
 	import Icon from './Icon.svelte';
@@ -108,7 +108,7 @@
 					>
 						{#if !posterFailed[card.season]}
 							<img
-								src={imageUrl(card.poster_url, token)}
+								{...sized(imageUrl(card.poster_url, token), 200, '(min-width: 1024px) 200px, 30vw')}
 								alt=""
 								loading="lazy"
 								onerror={() => (posterFailed = { ...posterFailed, [card.season]: true })}

@@ -29,7 +29,7 @@ use crate::state::SharedState;
 use crate::{
     book_edit,
     achievements, admin, analytics, api_keys, auth, clients, device_code, iptv, browser_notifications, collections, details, download, editor, eye, games, hardware, identify, livetv, logging, media,
-    notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks, tv_studio,
+    images, metrics, notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks, tv_studio,
 };
 
 #[derive(serde::Serialize, utoipa::ToSchema)]
@@ -283,6 +283,10 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(games::stats))
         .routes(routes!(games::stats_player))
         .routes(routes!(eye::coverage))
+        // Faza 41: the cache of picture copies.
+        .routes(routes!(images::admin_usage, images::admin_clear))
+        // Faza 41: requests, picture cache, transcodes, database pool.
+        .routes(routes!(metrics::metrics))
         .routes(routes!(achievements::admin_list, achievements::admin_switch))
         .routes(routes!(achievements::admin_player))
         .routes(routes!(achievements::admin_reset_player))
@@ -314,6 +318,10 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(api_keys::list, api_keys::create))
         .routes(routes!(api_keys::rename, api_keys::delete))
         .routes(routes!(hardware::diagnostics))
+        // Faza 41: hardware acceleration found by the server.
+        .routes(routes!(hardware::auto))
+        .routes(routes!(hardware::auto_detect))
+        .routes(routes!(hardware::auto_apply))
         .routes(routes!(hardware::status))
         .routes(routes!(hardware::set_pool))
         .routes(routes!(trickplay::status))
@@ -431,10 +439,20 @@ pub fn build(state: &SharedState) -> (Router<SharedState>, OpenApiDoc) {
             }
         }),
     );
+    // Faza 41: smaller copies of pictures (`?w=`), year-long caching of
+    // versioned picture addresses (`?v=`). Inside `not_modified`, which
+    // then sees the copy's own `ETag`.
+    let router = router.layer(middleware::from_fn(crate::images::variants));
     // Images under stable URLs: a 304 when the browser has the same bytes.
     let router = router.layer(middleware::from_fn(crate::http_cache::not_modified));
     // Faza 37: API level header and JSON for bodiless errors.
     let router = router.layer(middleware::from_fn(clients::api_meta));
+    // Faza 41: gzip/brotli for JSON and other text, for clients that ask
+    // (`compression.rs` lists what is never compressed); weak ETags then.
+    let router = router
+        .layer(crate::compression::layer())
+        .layer(middleware::from_fn(crate::compression::weak_etag))
+        .layer(middleware::from_fn(crate::metrics::count));
     (router, api)
 }
 

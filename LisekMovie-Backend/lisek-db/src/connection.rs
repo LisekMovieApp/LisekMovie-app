@@ -41,25 +41,81 @@ impl DatabaseConfig {
     }
 
     fn to_connect_options(&self) -> PgConnectOptions {
-        PgConnectOptions::new()
-            .host(&self.host)
-            .port(self.port)
-            .database(&self.database)
-            .username(&self.username)
-            .password(&self.password)
+        with_slow_log(
+            PgConnectOptions::new()
+                .host(&self.host)
+                .port(self.port)
+                .database(&self.database)
+                .username(&self.username)
+                .password(&self.password),
+        )
     }
 }
 
 /// Connects using discrete fields — used by both the wizard's "test
 /// connection" step and its final "finish" step.
 pub async fn connect_with_config(config: &DatabaseConfig) -> Result<PgPool, DbError> {
-    connect_with_timeout(PgPoolOptions::new().connect_with(config.to_connect_options())).await
+    connect_with_timeout(pool_options().connect_with(config.to_connect_options())).await
+}
+
+/// Faza 41: the pool's size and how long a request waits for a free
+/// connection, explicit instead of sqlx's defaults (10 connections, 30 s).
+/// Streams never hold a connection (Faza 31), so connections serve short
+/// queries; four per core, 10 to 32. `LISEK_DB_MAX_CONNECTIONS` (2-200) and
+/// `LISEK_DB_ACQUIRE_TIMEOUT_SECS` (1-120) override them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PoolLimits {
+    pub max_connections: u32,
+    pub acquire_timeout: Duration,
+}
+
+impl PoolLimits {
+    pub fn from_env() -> Self {
+        let cores = std::thread::available_parallelism().map_or(2, |n| n.get()) as u32;
+        let env = |name: &str| std::env::var(name).ok().and_then(|v| v.trim().parse::<u64>().ok());
+        Self {
+            max_connections: env("LISEK_DB_MAX_CONNECTIONS").map_or((cores * 4).clamp(10, 32), |v| v.clamp(2, 200) as u32),
+            acquire_timeout: Duration::from_secs(env("LISEK_DB_ACQUIRE_TIMEOUT_SECS").map_or(10, |v| v.clamp(1, 120))),
+        }
+    }
+}
+
+static LIMITS: std::sync::OnceLock<PoolLimits> = std::sync::OnceLock::new();
+
+/// The limits in effect (for the panel and the "pool exhausted" message).
+pub fn pool_limits() -> PoolLimits {
+    *LIMITS.get_or_init(PoolLimits::from_env)
+}
+
+fn pool_options() -> PgPoolOptions {
+    let limits = pool_limits();
+    PgPoolOptions::new()
+        .max_connections(limits.max_connections)
+        .acquire_timeout(limits.acquire_timeout)
 }
 
 /// Connects using a full `postgres://` URL — used at normal server startup,
 /// once a connection has already been saved from a completed wizard run.
 pub async fn connect(database_url: &str) -> Result<PgPool, DbError> {
-    connect_with_timeout(PgPoolOptions::new().connect(database_url)).await
+    let options: PgConnectOptions = database_url
+        .parse()
+        .map_err(|err: sqlx::Error| DbError::ConnectionFailed(err.to_string()))?;
+    connect_with_timeout(pool_options().connect_with(with_slow_log(options))).await
+}
+
+/// Faza 41: queries slower than `LISEK_DB_SLOW_MS` (default 1000; 100 for
+/// a diagnosis) are logged as warnings with their SQL; every other
+/// statement only at `trace`.
+fn with_slow_log(options: PgConnectOptions) -> PgConnectOptions {
+    use sqlx::ConnectOptions as _;
+    let millis = std::env::var("LISEK_DB_SLOW_MS")
+        .ok()
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .unwrap_or(1000)
+        .max(1);
+    options
+        .log_statements(log::LevelFilter::Trace)
+        .log_slow_statements(log::LevelFilter::Warn, Duration::from_millis(millis))
 }
 
 async fn connect_with_timeout<F>(connect_future: F) -> Result<PgPool, DbError>

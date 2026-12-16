@@ -10,7 +10,7 @@
 	import { lockScroll } from './Modal.svelte';
 	import { resolve } from '$app/paths';
 	import { getLocale, t } from '$lib/i18n';
-	import { imageUrl } from '$lib/media/api';
+	import { imageUrl, sized } from '$lib/media/api';
 	import {
 		fetchItemDetails,
 		formatRating,
@@ -104,7 +104,7 @@
 		<div class="relative aspect-video w-full shrink-0 overflow-hidden bg-black">
 			{#if !stillFailed}
 				<img
-					src={imageUrl(episode.thumb_url, token)}
+					{...sized(imageUrl(episode.thumb_url, token), 720, '(min-width: 768px) 720px, 100vw')}
 					alt=""
 					onerror={() => (stillFailed = true)}
 					class="size-full object-cover"

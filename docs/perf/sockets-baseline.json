@@ -1,0 +1,114 @@
+{
+  "mode": "self-contained",
+  "movies": 1,
+  "start_seconds": 0.09,
+  "scan": {
+    "seconds": 0.22,
+    "status": "completed",
+    "movies": 1,
+    "provider_calls": 0,
+    "provider_delay_ms": 0
+  },
+  "server_alone_db_transactions_per_minute": 141.0,
+  "server_version": "1.0.0-beta",
+  "features": [
+    "password_login",
+    "device_code",
+    "refresh_tokens",
+    "media_tokens",
+    "client_headers",
+    "devices",
+    "hls",
+    "direct_play",
+    "remux",
+    "transcode",
+    "subtitles",
+    "trickplay",
+    "chapters",
+    "syncplay",
+    "downloads",
+    "music",
+    "audiobooks",
+    "ebooks",
+    "concerts",
+    "livetv",
+    "tv_channels",
+    "notifications_socket"
+  ],
+  "library_items": {
+    "path": "/api/libraries/d1954457-56a8-4cc6-86f8-6fe82a807ad1/items?page_size=200",
+    "identity": {
+      "bytes": 557,
+      "content_encoding": "identity",
+      "median_ms": 2.7
+    },
+    "gzip": {
+      "bytes": 557,
+      "content_encoding": "identity",
+      "median_ms": 2.2
+    },
+    "br": {
+      "bytes": 557,
+      "content_encoding": "identity",
+      "median_ms": 2.3
+    }
+  },
+  "home": {
+    "path": "/api/home",
+    "identity": {
+      "bytes": 1950,
+      "content_encoding": "identity",
+      "median_ms": 6.7
+    },
+    "gzip": {
+      "bytes": 1950,
+      "content_encoding": "identity",
+      "median_ms": 5.0
+    },
+    "br": {
+      "bytes": 1950,
+      "content_encoding": "identity",
+      "median_ms": 3.6
+    }
+  },
+  "images": {
+    "variants_supported": [],
+    "poster": {
+      "count": 1,
+      "avg_kb": 225.5,
+      "first_ms": 2.3,
+      "again_ms": 1.7,
+      "content_types": [
+        "image/jpeg"
+      ]
+    },
+    "backdrop": {
+      "count": 1,
+      "avg_kb": 1020.5,
+      "first_ms": 6.0,
+      "again_ms": 2.8,
+      "content_types": [
+        "image/jpeg"
+      ]
+    },
+    "revalidate_304": {
+      "status": 304,
+      "median_ms": 1.3
+    },
+    "burst50": {
+      "wall_ms": 82,
+      "bytes_total_kb": 11276,
+      "ok": 50,
+      "rss_before_mb": 63.1,
+      "rss_peak_mb": 64.0,
+      "cpu_seconds": 0.01
+    }
+  },
+  "notification_sockets": {
+    "sockets": 10,
+    "seconds": 60,
+    "alone_per_minute": 3032.0,
+    "with_sockets_per_minute": 964.0,
+    "socket_queries_per_socket_per_minute": 20.0
+  }
+}

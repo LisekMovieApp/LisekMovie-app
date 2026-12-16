@@ -10,7 +10,7 @@
 -->
 <script lang="ts">
 	import { t } from '$lib/i18n';
-	import { imageUrl } from '$lib/media/api';
+	import { imageUrl, sized } from '$lib/media/api';
 	import { formatTimestamp, type Chapter } from '$lib/media/details';
 	import Carousel from './Carousel.svelte';
 	import Icon from './Icon.svelte';
@@ -48,7 +48,7 @@
 					>
 						{#if !failed[chapter.index]}
 							<img
-								src={imageUrl(chapter.image_url, token)}
+								{...sized(imageUrl(chapter.image_url, token), 280, '(min-width: 768px) 280px, (min-width: 640px) 240px, 200px')}
 								alt=""
 								loading="lazy"
 								onerror={() => (failed = { ...failed, [chapter.index]: true })}

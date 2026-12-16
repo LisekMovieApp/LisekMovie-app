@@ -3,6 +3,7 @@
   (by disc when there are several).
 -->
 <script lang="ts">
+	import { sized } from '$lib/media/api';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
@@ -52,7 +53,7 @@
 		<header class="flex flex-col gap-6 sm:flex-row sm:items-end">
 			<div class="size-48 shrink-0 overflow-hidden rounded-lg bg-surface shadow-xl md:size-56">
 				{#if album.has_cover && !broken}
-					<img src={coverUrl(album.id, token)} alt="" class="size-full object-cover" onerror={() => (broken = true)} />
+					<img {...sized(coverUrl(album.id, token), 300)} alt="" class="size-full object-cover" onerror={() => (broken = true)} />
 				{:else}
 					<div class="grid size-full place-items-center text-neutral-600"><Icon name="music" class="size-16" /></div>
 				{/if}

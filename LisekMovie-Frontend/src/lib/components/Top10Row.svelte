@@ -30,7 +30,7 @@
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
 	import Carousel from './Carousel.svelte';
-	import { imageUrl, type MediaItem } from '$lib/media/api';
+	import { imageUrl, sized, type MediaItem } from '$lib/media/api';
 
 	interface Props {
 		/** `null` = still loading (renders 10 skeletons); `[]` = loaded and empty (renders nothing). */
@@ -92,7 +92,7 @@
 						>
 							{#if !failedIds.has(item.id)}
 								<img
-									src={imageUrl(item.poster_url, token)}
+									{...sized(imageUrl(item.poster_url, token), 192, '(min-width: 768px) 192px, (min-width: 640px) 168px, 127px')}
 									alt={item.title}
 									loading="lazy"
 									onerror={() => failedIds.add(item.id)}

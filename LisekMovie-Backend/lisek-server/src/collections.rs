@@ -15,7 +15,7 @@ use lisek_db::collections::{self as db, CollectionSummary};
 
 use crate::auth::AuthUser;
 use crate::media::{
-    LibraryRowResponse, MediaError, MediaItemResponse, ensure_visible, image_response,
+    LibraryRowResponse, MediaError, MediaItemResponse, ensure_visible,
     serve_item_image, to_responses, visible_library,
 };
 use crate::metadata_enrichment::collection_image_path;
@@ -159,8 +159,8 @@ async fn serve_collection_image(
         .map_err(|_| MediaError::Internal)?
         .ok_or(MediaError::NotFound)?;
     let own = collection_image_path(&config_dir(), collection_id, file_name);
-    if let Ok(bytes) = tokio::fs::read(&own).await {
-        return Ok(image_response(bytes, "image/jpeg"));
+    if let Some(response) = crate::images::file_image(&own, "image/jpeg").await {
+        return Ok(response);
     }
     Ok(serve_item_image(state, stand_in, item_file, item_cache, "image/jpeg").await)
 }

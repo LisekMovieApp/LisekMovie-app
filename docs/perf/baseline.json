@@ -1,0 +1,137 @@
+{
+  "mode": "self-contained",
+  "movies": 120,
+  "start_seconds": 0.04,
+  "scan": {
+    "seconds": 3.07,
+    "status": "completed",
+    "movies": 120,
+    "provider_calls": 0,
+    "provider_delay_ms": 0
+  },
+  "server_alone_db_transactions_per_minute": 313.0,
+  "server_version": "1.0.0-beta",
+  "features": [
+    "password_login",
+    "device_code",
+    "refresh_tokens",
+    "media_tokens",
+    "client_headers",
+    "devices",
+    "hls",
+    "direct_play",
+    "remux",
+    "transcode",
+    "subtitles",
+    "trickplay",
+    "chapters",
+    "syncplay",
+    "downloads",
+    "music",
+    "audiobooks",
+    "ebooks",
+    "concerts",
+    "livetv",
+    "tv_channels",
+    "notifications_socket"
+  ],
+  "library_items": {
+    "path": "/api/libraries/8d757c1c-2773-445b-a70a-3f1b4e027c48/items?page_size=200",
+    "identity": {
+      "bytes": 45423,
+      "content_encoding": "identity",
+      "median_ms": 3.4
+    },
+    "gzip": {
+      "bytes": 45423,
+      "content_encoding": "identity",
+      "median_ms": 2.5
+    },
+    "br": {
+      "bytes": 45423,
+      "content_encoding": "identity",
+      "median_ms": 3.1
+    }
+  },
+  "home": {
+    "path": "/api/home",
+    "identity": {
+      "bytes": 20048,
+      "content_encoding": "identity",
+      "median_ms": 6.6
+    },
+    "gzip": {
+      "bytes": 20052,
+      "content_encoding": "identity",
+      "median_ms": 4.6
+    },
+    "br": {
+      "bytes": 20066,
+      "content_encoding": "identity",
+      "median_ms": 5.0
+    }
+  },
+  "images": {
+    "variants_supported": [],
+    "poster": {
+      "count": 20,
+      "avg_kb": 214.5,
+      "first_ms": 1.2,
+      "again_ms": 1.2,
+      "content_types": [
+        "image/jpeg"
+      ]
+    },
+    "backdrop": {
+      "count": 20,
+      "avg_kb": 1021.9,
+      "first_ms": 1.9,
+      "again_ms": 1.8,
+      "content_types": [
+        "image/jpeg"
+      ]
+    },
+    "revalidate_304": {
+      "status": 304,
+      "median_ms": 0.9
+    },
+    "burst50": {
+      "wall_ms": 68,
+      "bytes_total_kb": 10814,
+      "ok": 50,
+      "rss_before_mb": 62.7,
+      "rss_peak_mb": 63.1,
+      "cpu_seconds": 0.03
+    }
+  },
+  "browser": {
+    "home": {
+      "total_kb": 34079,
+      "requests": 102,
+      "by_type_kb": {
+        "Document": 31,
+        "Fetch": 22,
+        "Image": 33836,
+        "Script": 174,
+        "Stylesheet": 17
+      }
+    },
+    "idle": {
+      "seconds": 60,
+      "http_requests": 5,
+      "per_minute": 5.0,
+      "db_transactions_per_minute": 89.0
+    },
+    "library": {
+      "total_kb": 54535,
+      "requests": 198,
+      "by_type_kb": {
+        "Document": 18,
+        "Fetch": 56,
+        "Image": 54260,
+        "Script": 186,
+        "Stylesheet": 16
+      }
+    }
+  }
+}

@@ -29,7 +29,7 @@ use std::path::{Path as FsPath, PathBuf};
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
-use axum::http::{StatusCode, header};
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
@@ -899,13 +899,16 @@ pub(crate) async fn serve_item_image(
     cache_path_fn: fn(&FsPath, Uuid) -> PathBuf,
     content_type: &'static str,
 ) -> Response {
-    if let Some(bytes) = read_media_folder_image(state, item_id, media_folder_filename).await {
-        return image_response(bytes, content_type);
+    if let Some(path) = media_folder_image(state, item_id, media_folder_filename).await
+        && let Some(response) = crate::images::file_image(&path, content_type).await
+    {
+        return response;
     }
 
     let cache_path = cache_path_fn(&crate::state::config_dir(), item_id);
-    match tokio::fs::read(&cache_path).await {
-        Ok(bytes) => image_response(bytes, content_type),
+    // Faza 41: streamed from disk, never read whole (`images::file_image`).
+    match crate::images::file_image(&cache_path, content_type).await {
+        Some(response) => response,
         // Neither a media-folder copy nor a cached one — either this item
         // has no provider match yet, or no provider is configured at all.
         // A 404 is exactly right here: the frontend's `<img>` `onerror`
@@ -919,11 +922,10 @@ pub(crate) async fn serve_item_image(
         // time, so a mismatch here (missing file, wrong drive, stale
         // `media_items.file_path`) is visible immediately instead of only
         // as an opaque 404 in the browser's network tab.
-        Err(err) => {
+        None => {
             tracing::warn!(
                 %item_id,
                 cache_path = %cache_path.display(),
-                %err,
                 "no image at the media-folder location or the local cache — see this item's \
                  media_items.file_path and metadata_fallback if this is unexpected"
             );
@@ -932,11 +934,11 @@ pub(crate) async fn serve_item_image(
     }
 }
 
-async fn read_media_folder_image(
+async fn media_folder_image(
     state: &SharedState,
     item_id: Uuid,
     filename: &str,
-) -> Option<Vec<u8>> {
+) -> Option<PathBuf> {
     let pool = state.pool()?;
     // Faza 20: a manual replacement of this kind also makes older
     // media-folder files of it stale.
@@ -967,8 +969,8 @@ async fn read_media_folder_image(
     folders.push(parent.to_path_buf());
     for folder in folders {
         let media_path = folder.join(filename);
-        if let Some(bytes) = read_fresh_media_file(&media_path, reset_at).await {
-            return Some(bytes);
+        if fresh_media_file(&media_path, reset_at).await {
+            return Some(media_path);
         }
     }
     None
@@ -979,41 +981,31 @@ async fn read_media_folder_image(
 /// (or Jellyfin's artwork) and the server could not replace it — a
 /// read-only folder, or a library that keeps artwork in the cache. Then the
 /// cache copy of the new match is served instead.
-pub(crate) async fn read_fresh_media_file(path: &FsPath, reset_at: Option<i64>) -> Option<Vec<u8>> {
+pub(crate) async fn fresh_media_file(path: &FsPath, reset_at: Option<i64>) -> bool {
+    let Ok(meta) = tokio::fs::metadata(path).await else {
+        tracing::debug!(media_path = %path.display(), "no media-folder image at this path");
+        return false;
+    };
+    if !meta.is_file() {
+        return false;
+    }
     if let Some(reset_at) = reset_at {
-        let modified = tokio::fs::metadata(path).await.ok()?.modified().ok()?;
+        let Some(modified) = meta.modified().ok() else { return false };
         let modified = modified
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
         if modified < reset_at {
             tracing::debug!(path = %path.display(), "media-folder image predates the last fix match; ignored");
-            return None;
+            return false;
         }
     }
-    match tokio::fs::read(path).await {
-        Ok(bytes) => Some(bytes),
-        Err(err) => {
-            tracing::debug!(media_path = %path.display(), %err, "no media-folder image at this path");
-            None
-        }
-    }
+    true
 }
 
+/// A picture already in memory: content `ETag`, revalidation, and the
+/// `?w=` copies of `images::variants` (Faza 41).
 pub(crate) fn image_response(bytes: Vec<u8>, content_type: &'static str) -> Response {
-    let etag = crate::http_cache::etag(&bytes);
-    (
-        [
-            (header::CONTENT_TYPE, content_type.to_string()),
-            // The same URL serves new artwork after a Fix match or a
-            // refresh, so browsers revalidate every time (a 304 without the
-            // body when nothing changed, see `http_cache`) instead of
-            // keeping the old picture for an hour.
-            (header::CACHE_CONTROL, crate::http_cache::REVALIDATE.to_string()),
-            (header::ETAG, etag),
-        ],
-        bytes,
-    )
-        .into_response()
+    crate::images::bytes_image(bytes, content_type)
 }
 
 #[derive(Debug)]

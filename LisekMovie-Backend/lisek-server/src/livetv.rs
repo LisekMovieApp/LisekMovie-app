@@ -418,33 +418,31 @@ pub async fn logo(auth: AuthUser, State(state): State<SharedState>, Path(channel
     let Some(url) = channel.logo_url else { return Err(not_found()) };
     let key = crate::http_cache::etag(url.as_bytes()).replace('"', "");
     let path = crate::state::config_dir().join("livetv").join("logos").join(format!("{key}.png"));
-    let bytes = match tokio::fs::read(&path).await {
-        Ok(bytes) => bytes,
-        Err(_) => {
-            let raw = fetch(&url, 5 * 1024 * 1024).await.map_err(|_| not_found())?;
-            let png = tokio::task::spawn_blocking(move || -> Option<Vec<u8>> {
-                let picture = image::load_from_memory(&raw).ok()?;
-                let picture = if picture.width() > 512 || picture.height() > 512 {
-                    picture.resize(512, 512, image::imageops::FilterType::Lanczos3)
-                } else {
-                    picture
-                };
-                let mut out = std::io::Cursor::new(Vec::new());
-                picture.to_rgba8().write_to(&mut out, image::ImageFormat::Png).ok()?;
-                Some(out.into_inner())
-            })
-            .await
-            .ok()
-            .flatten()
-            .ok_or_else(not_found)?;
-            if let Some(parent) = path.parent() {
-                let _ = tokio::fs::create_dir_all(parent).await;
-            }
-            let _ = tokio::fs::write(&path, &png).await;
-            png
-        }
-    };
-    Ok(crate::media::image_response(bytes, "image/png"))
+    if let Some(response) = crate::images::file_image(&path, "image/png").await {
+        return Ok(response);
+    }
+    // Fetched once; later requests stream the file above.
+    let raw = fetch(&url, 5 * 1024 * 1024).await.map_err(|_| not_found())?;
+    let png = tokio::task::spawn_blocking(move || -> Option<Vec<u8>> {
+        let picture = image::load_from_memory(&raw).ok()?;
+        let picture = if picture.width() > 512 || picture.height() > 512 {
+            picture.resize(512, 512, image::imageops::FilterType::Lanczos3)
+        } else {
+            picture
+        };
+        let mut out = std::io::Cursor::new(Vec::new());
+        picture.to_rgba8().write_to(&mut out, image::ImageFormat::Png).ok()?;
+        Some(out.into_inner())
+    })
+    .await
+    .ok()
+    .flatten()
+    .ok_or_else(not_found)?;
+    if let Some(parent) = path.parent() {
+        let _ = tokio::fs::create_dir_all(parent).await;
+    }
+    let _ = tokio::fs::write(&path, &png).await;
+    Ok(crate::media::image_response(png, "image/png"))
 }
 
 // ---- Live streams ----------------------------------------------------------------

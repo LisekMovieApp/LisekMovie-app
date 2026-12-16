@@ -192,15 +192,13 @@ pub async fn picture_file(path: &Path) -> Option<Vec<u8>> {
 }
 
 pub fn picture_response(bytes: Vec<u8>) -> Response {
-    (
-        [
-            (header::CONTENT_TYPE, image_type(&bytes).to_string()),
-            (header::CACHE_CONTROL, "private, max-age=3600".to_string()),
-            (header::HeaderName::from_static("x-content-type-options"), "nosniff".to_string()),
-        ],
-        bytes,
-    )
-        .into_response()
+    // Faza 41: an `ETag` and `?w=` copies (`images`), cached for an hour as before.
+    let kind = image_type(&bytes);
+    let mut response = crate::images::bytes_image(bytes, kind);
+    let headers = response.headers_mut();
+    headers.insert(header::CACHE_CONTROL, header::HeaderValue::from_static("private, max-age=3600"));
+    headers.insert(header::HeaderName::from_static("x-content-type-options"), header::HeaderValue::from_static("nosniff"));
+    response
 }
 
 /// MIME type for audio and book files served as they are.

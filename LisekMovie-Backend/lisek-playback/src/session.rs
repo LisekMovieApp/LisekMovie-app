@@ -147,6 +147,17 @@ pub fn encoding_sessions() -> usize {
 }
 
 /// Sessions per transcoding device right now (`gpu::Target::id`).
+/// Faza 41: (all transcoding sessions, those on a hardware device) for the
+/// metrics endpoint.
+pub fn session_counts() -> (usize, usize) {
+    let sessions = registry();
+    let hardware = sessions
+        .values()
+        .filter(|s| s.spec.hw_target.is_some() && s.fallback.get().is_none())
+        .count();
+    (sessions.len(), hardware)
+}
+
 pub fn target_sessions() -> HashMap<String, usize> {
     let mut counts = HashMap::new();
     for session in registry().values() {

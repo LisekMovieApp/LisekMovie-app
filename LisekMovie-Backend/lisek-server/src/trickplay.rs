@@ -18,8 +18,8 @@ use std::time::{Duration, Instant};
 use axum::{
     Json,
     extract::{Path, State},
-    http::{StatusCode, header},
-    response::{IntoResponse, Response},
+    http::StatusCode,
+    response::Response,
 };
 use lisek_core::playback_settings::PlaybackSettings;
 use lisek_db::PgPool;
@@ -381,18 +381,10 @@ pub async fn sheet(
     }
     let path =
         trickplay::item_dir(&root(), &item_id.to_string()).join(trickplay::sheet_name(sheet));
-    let bytes = tokio::fs::read(&path).await.map_err(|_| not_ready())?;
-    Ok((
-        [
-            (header::CONTENT_TYPE, "image/jpeg"),
-            (
-                header::CACHE_CONTROL,
-                "private, max-age=31536000, immutable",
-            ),
-        ],
-        bytes,
-    )
-        .into_response())
+    // Faza 41: streamed from disk, never read whole.
+    crate::images::stream_file(&path, "image/jpeg", crate::images::IMMUTABLE)
+        .await
+        .ok_or_else(not_ready)
 }
 
 /// Throws an item's thumbnails away and queues it again (after replacing a

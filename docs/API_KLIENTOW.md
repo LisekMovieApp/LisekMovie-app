@@ -63,7 +63,10 @@ dodawaniu serwera i przy starcie. Zwraca:
   `device_code`, `refresh_tokens`, `media_tokens`, `devices`, `hls`,
   `direct_play`, `transcode`, `subtitles`, `trickplay`, `music`,
   `audiobooks`, `ebooks`, `concerts`, `livetv`, `tv_channels`,
-  `notifications_socket`.
+  `notifications_socket`, `image_variants` i `http_compression` (Faza 41,
+  rozdział 7).
+- `image_variants`: szerokości kopii obrazów, np. `[342, 500, 780, 1280]`
+  (Faza 41; starsze serwery nie mają tego pola).
 - `library_types`, `setup_required`, `https`, `discovery`.
 - `auth`: czasy życia (`access_ttl_seconds`, `refresh_ttl_seconds`,
   `device_code_ttl_seconds`, `media_token_ttl_seconds`) oraz `link_path`
@@ -256,3 +259,81 @@ Klient po swojej stronie:
 4. pokazuje listę po nazwie.
 
 Serwer widziany pod dwoma adresami rozpoznaje się po `server_id`.
+
+## 7. Obrazy i kompresja (Faza 41)
+
+Wszystko w tym rozdziale jest opcjonalne. Klient, który nic nie zmieni,
+działa jak dotąd.
+
+### Mniejsze kopie obrazów: `?w=`
+
+Gdy `features` zawiera `image_variants`, adresy obrazów przyjmują `?w=<px>`.
+Serwer oddaje wtedy kopię pomniejszoną do szerokości `w`, z zachowaniem
+proporcji. Dotyczy to: plakatu, tła, logo i miniatury pozycji
+(`/api/media/{id}/poster|backdrop|logo|thumb`), plakatu sezonu, obrazów
+kolekcji, zdjęć osób, okładek albumów, audiobooków i e-booków, miniatur
+rozdziałów, avatarów, logo kanałów TV i Live TV oraz `/iptv/poster` i
+`/iptv/logo`.
+
+- `w` zaokrągla się w górę do najbliższego kroku z `image_variants`
+  (dziś 342, 500, 780, 1280). Pytaj o same kroki, wtedy pamięć podręczna
+  klienta trzyma jedną kopię na rozmiar.
+- `w` większe od największego kroku oznacza oryginał.
+- Kopia nigdy nie jest większa od oryginału. Mały oryginał wraca bez zmian.
+- `w` niebędące dodatnią liczbą (`abc`, `0`) daje `400` z kodem
+  `invalid_width`.
+- Format:
+  - przeglądarka z `Accept: image/webp` dostaje WebP;
+  - inne klienty dostają format źródła: JPEG, albo PNG z zachowaną
+    przezroczystością;
+  - odpowiedź z `?w=` ma `Vary: Accept`.
+- Uszkodzony lub zbyt duży plik wraca jako oryginał, bez błędu.
+
+Kadry gry Lisie Oko (`/api/games/lisie-oko/frame/...`) nie mają kopii ani
+długiego cache. `?w=` jest tam ignorowane.
+
+### Cache obrazów
+
+- Każdy obraz ma `ETag`. Ponowne pytanie z `If-None-Match` daje `304` bez
+  treści. Dla kopii `?w=` ETag jest osobny dla każdego kroku i formatu.
+- `Cache-Control` zależy od adresu:
+
+  | Adres | `Cache-Control` |
+  |---|---|
+  | Avatary z `?v=` (wersja z serwera, np. `avatar_url`) | `private, max-age=31536000, immutable` |
+  | Miniatury rozdziałów | `private, max-age=31536000, immutable` |
+  | Okładki książek i albumów | `private, max-age=3600` |
+  | Pozostałe obrazy | `private, no-cache` (zawsze rewalidacja, czyli `304`) |
+
+  `?v=` w innych adresach traktujemy jak licznik „odśwież” klienta, nie jak
+  wersję treści.
+- Obrazy wymagają sesji, więc cache jest zawsze `private`. Nie wolno ich
+  trzymać we wspólnym cache pośredniczącym.
+
+### Kompresja odpowiedzi
+
+Gdy `features` zawiera `http_compression`, serwer kompresuje gzipem albo
+brotli JSON i inne teksty (XMLTV, lista M3U kanałów IPTV, CSV). Robi to
+tylko wtedy, gdy klient wyśle `Accept-Encoding`, i tylko dla treści od
+1 KiB w górę.
+
+- Typowa lista biblioteki zmniejsza się kilkukrotnie (liczby w
+  `docs/perf/WYNIKI.md`).
+- Nigdy nie są kompresowane:
+  - wideo, audio, playlisty i segmenty HLS;
+  - obrazy i pliki e-booków;
+  - odpowiedzi `206` (Range);
+  - WebSocket i kadry gry.
+- Skompresowana odpowiedź ma słaby ETag (`W/"..."`) i
+  `Vary: Accept-Encoding`. `If-None-Match` działa z obiema postaciami.
+- Bez `Accept-Encoding` odpowiedzi są takie jak przed Fazą 41.
+- Za reverse proxy, które samo kompresuje, kompresję serwera wyłącza
+  `LISEK_HTTP_COMPRESSION=0`.
+
+Przykłady w klientach:
+
+- OkHttp (Android) sam wysyła `Accept-Encoding: gzip` i rozpakowuje.
+- `URLSession` (iOS) robi to samo dla gzip.
+- reqwest (Desktop) potrzebuje cech `gzip` i `brotli`.
+
+Szczegóły i przykłady kodu: `INTEGRACJA_KLIENTA_OBRAZY_KOMPRESJA.md`.

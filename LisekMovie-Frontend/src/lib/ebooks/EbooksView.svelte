@@ -3,6 +3,7 @@
   filters (in progress, unread, read), sorting and search.
 -->
 <script lang="ts">
+	import { sized } from '$lib/media/api';
 	import ListError from '$lib/components/ListError.svelte';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
@@ -94,7 +95,7 @@
 							<a href={resolve('/ebook/[id]', { id: book.id })} class="group block">
 								<div class="relative aspect-[2/3] overflow-hidden rounded-lg bg-surface">
 									{#if book.has_cover && !broken[book.id]}
-										<img src={ebookCover(book.id, token)} alt="" loading="lazy" class="size-full object-cover transition-transform group-hover:scale-105" onerror={() => (broken[book.id] = true)} />
+										<img {...sized(ebookCover(book.id, token), 200, '(min-width: 1024px) 200px, 40vw')} alt="" loading="lazy" class="size-full object-cover transition-transform group-hover:scale-105" onerror={() => (broken[book.id] = true)} />
 									{:else}
 										<div class="grid size-full place-items-center p-3 text-center text-sm text-neutral-400"><Icon name="book" class="mb-2 size-8 text-neutral-600" />{book.title}</div>
 									{/if}

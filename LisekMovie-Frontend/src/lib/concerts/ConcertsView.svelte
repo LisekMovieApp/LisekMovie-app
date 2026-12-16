@@ -6,7 +6,7 @@
 	import ListError from '$lib/components/ListError.svelte';
 	import { resolve } from '$app/paths';
 	import { getLocale, t } from '$lib/i18n';
-	import { imageUrl } from '$lib/media/api';
+	import { imageUrl, withWidth } from '$lib/media/api';
 	import LibraryTitle from '$lib/libraries/LibraryTitle.svelte';
 	import { CONCERT_SORTS, concertDate, fetchConcerts, type ConcertList, type ConcertSort } from './api';
 
@@ -35,8 +35,8 @@
 	/** The backdrop first, then a frame of the video, then a plain card. */
 	function picture(id: string): string | null {
 		const step = broken[id] ?? 0;
-		if (step === 0) return imageUrl(`/api/media/${id}/backdrop`, token);
-		if (step === 1) return imageUrl(`/api/media/${id}/thumb`, token);
+		if (step === 0) return withWidth(imageUrl(`/api/media/${id}/backdrop`, token), 500);
+		if (step === 1) return withWidth(imageUrl(`/api/media/${id}/thumb`, token), 500);
 		return null;
 	}
 </script>

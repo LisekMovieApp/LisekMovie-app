@@ -403,6 +403,47 @@ export function imageUrl(path: string, _token?: string | null): string {
 	return path;
 }
 
+/**
+ * Faza 41: the widths the server makes smaller copies of pictures in
+ * (`?w=`, `image_variants` in `/api/client/hello`). Asking for one of them
+ * exactly keeps the browser's cache to one entry per size.
+ */
+export const IMAGE_STEPS = [342, 500, 780, 1280] as const;
+
+/** `path` with `w=<step>` (the smallest step at least `px` wide); unchanged past the largest. */
+export function withWidth(path: string, px: number): string {
+	const step = IMAGE_STEPS.find((s) => s >= px);
+	if (!path || !step) return path;
+	return `${path}${path.includes('?') ? '&' : '?'}w=${step}`;
+}
+
+/** `path` with `v=<version>` (a "reload" counter after an edit); unchanged for 0. */
+export function withVersion(path: string, version: number | string | null | undefined): string {
+	if (!path || !version) return path;
+	return `${path}${path.includes('?') ? '&' : '?'}v=${version}`;
+}
+
+/**
+ * `src`, `srcset` and `sizes` for a picture shown `cssWidth` pixels wide:
+ * the browser picks the copy for the screen's pixel density (up to 3x). The
+ * original is never listed, so a big copy is at most 1280 px wide.
+ * `sizes` may be given for fluid layouts (e.g. `"(min-width: 768px) 20vw, 45vw"`).
+ */
+export function sized(
+	path: string,
+	cssWidth: number,
+	sizes?: string
+): { src: string; srcset: string | undefined; sizes: string | undefined } {
+	if (!path) return { src: path, srcset: undefined, sizes: undefined };
+	const top = IMAGE_STEPS.find((s) => s >= cssWidth * 3) ?? IMAGE_STEPS[IMAGE_STEPS.length - 1];
+	const steps = IMAGE_STEPS.filter((s) => s <= top);
+	return {
+		src: withWidth(path, cssWidth),
+		srcset: steps.map((s) => `${withWidth(path, s)} ${s}w`).join(', '),
+		sizes: sizes ?? `${cssWidth}px`
+	};
+}
+
 /** Faza 36: what the library's "Shuffle" plays. */
 export type RandomPick = components['schemas']['RandomPick'];
 

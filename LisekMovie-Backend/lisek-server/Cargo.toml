@@ -43,7 +43,11 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 dotenvy = "0.15.7"
 uuid = { version = "1.26.0", features = ["serde"] }
-tower-http = { version = "0.7.1", features = ["cors"] }
+# Faza 41: gzip/brotli for JSON (`compression.rs`).
+tower-http = { version = "0.7.1", features = ["cors", "compression-gzip", "compression-br"] }
+http-body = "1"
+# Faza 41: the request budget wraps the providers' async trait.
+async-trait = "0.1"
 chrono = { version = "0.4.45", features = ["serde"] }
 reqwest = "0.13.4"
 tokio-util = { version = "0.7", features = ["io"] }
@@ -52,6 +56,11 @@ utoipa-axum = "0.2"
 arc-swap = "1"
 # Avatar uploads (Faza 19): decode JPEG/PNG/WebP/GIF, resize, encode JPEG.
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+# Faza 41: smaller picture copies in lossy WebP (libwebp, bundled C source;
+# `image` only writes lossless WebP), streamed bodies.
+webp = { version = "0.3", default-features = false }
+bytes = "1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 # Live TV (Faza 20): XMLTV guides, gzip-compressed guides.
 quick-xml = "0.38"
 # Faza 28: EPUB, CBZ and FB2.ZIP archives (read-only, deflate only).
@@ -63,6 +72,8 @@ mdns-sd = { version = "0.13", default-features = false }
 flate2 = "1.1"
 
 [dev-dependencies]
+# Faza 41: paused clocks in the request-budget tests.
+tokio = { version = "1.53.1", features = ["full", "test-util"] }
 tempfile = "3.27.0"
 tower = { version = "0.5", features = ["util"] }
 # Database-backed enrichment tests (opt-in, LISEK_TEST_DATABASE_URL).

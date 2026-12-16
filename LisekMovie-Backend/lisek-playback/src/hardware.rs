@@ -668,6 +668,85 @@ fn test_plans(
     plans
 }
 
+/// Faza 41: the hardware LisekMovie switches on by itself (a fresh
+/// install) or offers with one click, from the test encodes of a survey.
+#[derive(Debug, Clone, PartialEq, Serialize, utoipa::ToSchema)]
+pub struct AutoChoice {
+    /// The `hardware_acceleration` setting: `nvenc`, `qsv` or `vaapi`.
+    pub mode: String,
+    /// The test encode that passed (`h264_nvenc` ...).
+    pub encoder: String,
+    /// NVIDIA index, render node or `auto`.
+    pub device: Option<String>,
+}
+
+/// The best API whose H.264 test encode passed: NVENC (a separate encoder
+/// chip, the least CPU and no effect on the GPU's other work), then Quick
+/// Sync (Intel's media engine, better quality per bit than plain VA-API
+/// on the same chip), then VA-API (AMD and other GPUs on Linux). H.264,
+/// because that is what transcodes are made in; HEVC/AV1 alone do not count.
+/// Within an API the first device (lowest index, first render node).
+pub fn choose_auto(tests: &[EncoderTest]) -> Option<AutoChoice> {
+    ["nvenc", "qsv", "vaapi"].into_iter().find_map(|api| {
+        let mut passed: Vec<&EncoderTest> = tests
+            .iter()
+            .filter(|t| t.ok && t.api == api && t.codec == "h264")
+            .collect();
+        passed.sort_by_key(|t| {
+            let device = t.device.clone().unwrap_or_default();
+            (device.parse::<u32>().unwrap_or(u32::MAX), device)
+        });
+        passed.first().map(|t| AutoChoice {
+            mode: api.to_owned(),
+            encoder: t.encoder.clone(),
+            device: t.device.clone(),
+        })
+    })
+}
+
+/// Settings with `choice` applied (mode and device; everything else kept).
+pub fn apply_choice(settings: &PlaybackSettings, choice: &AutoChoice) -> PlaybackSettings {
+    let mut out = settings.clone();
+    out.hardware_acceleration = choice.mode.clone();
+    out.hardware_encoding = true;
+    match (choice.mode.as_str(), &choice.device) {
+        ("nvenc", Some(index)) => out.hardware_device_index = index.parse().unwrap_or(0),
+        ("qsv" | "vaapi", Some(device)) => out.hardware_device_path = device.clone(),
+        _ => {}
+    }
+    out
+}
+
+/// Hints for the panel when no hardware encoder works, as codes:
+/// `docker_devices` (a container without `/dev/dri` or the NVIDIA runtime),
+/// `docker_nvidia` (an NVIDIA card is seen but NVENC fails in a container),
+/// `windows_drivers`, `no_gpu`, `ffmpeg_missing`.
+pub fn hints(report: &HardwareReport) -> Vec<String> {
+    let mut out = Vec::new();
+    if report.ffmpeg.version.is_none() {
+        out.push("ffmpeg_missing".to_owned());
+        return out;
+    }
+    if choose_auto(&report.encoders).is_some() {
+        return out;
+    }
+    let nvidia = report.gpus.iter().any(|g| g.vendor == "nvidia");
+    if report.container {
+        if nvidia {
+            out.push("docker_nvidia".to_owned());
+        } else if report.vaapi.is_empty() && !report.gpus.iter().any(|g| g.render_node.is_some()) {
+            out.push("docker_devices".to_owned());
+        }
+    }
+    if report.os == "windows" && !report.gpus.is_empty() {
+        out.push("windows_drivers".to_owned());
+    }
+    if report.gpus.is_empty() && out.is_empty() {
+        out.push("no_gpu".to_owned());
+    }
+    out
+}
+
 /// FFmpeg decoder names for `vainfo` codec names.
 fn decode_name(codec: &str) -> &str {
     if codec == "mpeg2" {
@@ -1291,5 +1370,43 @@ mod tests {
             &nvenc[nvenc.len() - 7..],
             ["-c:v", "h264_nvenc", "-gpu", "1", "-f", "null", "-"]
         );
+    }
+
+    fn test(api: &str, codec: &str, device: &str, ok: bool) -> EncoderTest {
+        EncoderTest {
+            encoder: format!("{codec}_{api}"),
+            codec: codec.into(),
+            api: api.into(),
+            device: Some(device.into()),
+            ok,
+            error: (!ok).then(|| "failed".into()),
+            used_by_lisek: true,
+        }
+    }
+
+    #[test]
+    fn auto_choice_prefers_nvenc_then_qsv_then_vaapi() {
+        let all = [
+            test("vaapi", "h264", "/dev/dri/renderD128", true),
+            test("qsv", "h264", "/dev/dri/renderD128", true),
+            test("nvenc", "h264", "1", true),
+            test("nvenc", "h264", "0", true),
+        ];
+        let c = choose_auto(&all).unwrap();
+        assert_eq!((c.mode.as_str(), c.device.as_deref()), ("nvenc", Some("0")));
+        let no_nvenc = [all[0].clone(), all[1].clone(), test("nvenc", "h264", "0", false)];
+        assert_eq!(choose_auto(&no_nvenc).unwrap().mode, "qsv");
+        assert_eq!(choose_auto(&[all[0].clone()]).unwrap().mode, "vaapi");
+        // HEVC alone does not count; nothing passed: the CPU.
+        assert_eq!(choose_auto(&[test("nvenc", "hevc", "0", true)]), None);
+        assert_eq!(choose_auto(&[test("nvenc", "h264", "0", false)]), None);
+        assert_eq!(choose_auto(&[]), None);
+        // Applying keeps everything else.
+        let base = PlaybackSettings { encoder_preset: "slow".into(), ..Default::default() };
+        let applied = apply_choice(&base, &choose_auto(&[all[0].clone()]).unwrap());
+        assert_eq!((applied.hardware_acceleration.as_str(), applied.hardware_device_path.as_str(), applied.encoder_preset.as_str()), ("vaapi", "/dev/dri/renderD128", "slow"));
+        assert!(applied.validate());
+        let applied = apply_choice(&base, &AutoChoice { mode: "nvenc".into(), encoder: "h264_nvenc".into(), device: Some("1".into()) });
+        assert_eq!(applied.hardware_device_index, 1);
     }
 }

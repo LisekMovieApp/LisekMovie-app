@@ -3,17 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { getLocale, t } from '$lib/i18n';
 	import { getSessionCookieClientSide } from '$lib/auth';
-	import {
-		fetchMediaDetail,
-		fetchSeriesSeasons,
-		fetchItemCollection,
-		imageUrl,
-		ageLabel,
-		MediaNotFoundError,
-		type Collection,
-		type MediaItem,
-		type SeriesSeason
-	} from '$lib/media/api';
+	import { fetchMediaDetail, fetchSeriesSeasons, fetchItemCollection, imageUrl, ageLabel, MediaNotFoundError, type Collection, type MediaItem, type SeriesSeason, sized, withVersion } from '$lib/media/api';
 	import Carousel from '$lib/components/Carousel.svelte';
 	import MediaCard from '$lib/components/MediaCard.svelte';
 	import { fetchProviders, type ProviderConfig } from '$lib/admin/providers';
@@ -87,8 +77,7 @@
 	/** Changes after a fix so the browser loads the new artwork, not its
 	 * hour-long cached copy of the old one. */
 	let imageVersion = $state(0);
-	const img = (path: string) =>
-		imageUrl(path, token) + (imageVersion ? `&v=${imageVersion}` : '');
+	const img = (path: string) => withVersion(imageUrl(path, token), imageVersion);
 
 	async function download(id: string) {
 		if (!token || downloading) return;
@@ -396,7 +385,7 @@
 					>
 						{#if !posterFailed}
 							<img
-								src={img(item.poster_url)}
+								{...sized(img(item.poster_url), 340)}
 								alt=""
 								onerror={() => (posterFailed = true)}
 								class="size-full object-cover"

@@ -11,7 +11,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
-	import { imageUrl, type MediaItem } from '$lib/media/api';
+	import { imageUrl, sized, type MediaItem } from '$lib/media/api';
 	import { navGroup } from '$lib/spatial/spatial';
 	import Icon from './Icon.svelte';
 
@@ -139,7 +139,7 @@
 					<div class="flex min-h-20 items-end md:min-h-32">
 						{#if item.logo_url && !failedLogos.has(item.id)}
 							<img
-								src={imageUrl(item.logo_url, token)}
+								{...sized(imageUrl(item.logo_url, token), 420)}
 								alt={item.title}
 								onerror={() => failedLogos.add(item.id)}
 								class="max-h-20 max-w-[85%] object-contain object-left drop-shadow-[0_4px_12px_rgb(0_0_0/0.6)] md:max-h-36"

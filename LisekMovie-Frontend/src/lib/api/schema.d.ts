@@ -776,6 +776,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/hardware/auto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["auto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/hardware/auto/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switches the suggestion on (one click; from now on a manual choice). */
+        post: operations["auto_apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/hardware/auto/detect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * "Wykryj ponownie": the survey again; the result is a suggestion (the
+         *     setting changes only with "apply").
+         */
+        post: operations["auto_detect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/hardware/diagnostics": {
         parameters: {
             query?: never;
@@ -811,6 +864,22 @@ export interface paths {
         put: operations["set_pool"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/images/cache": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_usage"];
+        put?: never;
+        post?: never;
+        delete: operations["admin_clear"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1265,6 +1334,22 @@ export interface paths {
         };
         get: operations["get_metadata_languages"];
         put: operations["set_metadata_languages"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["metrics"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -5682,6 +5767,26 @@ export interface components {
             /** Format: int32 */
             year?: number | null;
         };
+        /**
+         * @description Faza 41: the hardware LisekMovie switches on by itself (a fresh
+         *     install) or offers with one click, from the test encodes of a survey.
+         */
+        AutoChoice: {
+            /** @description NVIDIA index, render node or `auto`. */
+            device?: string | null;
+            /** @description The test encode that passed (`h264_nvenc` ...). */
+            encoder: string;
+            /** @description The `hardware_acceleration` setting: `nvenc`, `qsv` or `vaapi`. */
+            mode: string;
+        };
+        AutoStatus: {
+            /** @description The `hardware_acceleration` setting now. */
+            current_mode: string;
+            last?: null | components["schemas"]["HardwareAutodetect"];
+            /** @description An administrator saved a hardware setting: the server only suggests. */
+            manual: boolean;
+            suggestion?: null | components["schemas"]["AutoChoice"];
+        };
         AvatarResponse: {
             /** @description Null after the avatar was removed. */
             avatar_url?: string | null;
@@ -5818,6 +5923,28 @@ export interface components {
              * @description A filler file under the text instead of the colour.
              */
             next_up_video_id?: string | null;
+        };
+        CacheUsage: {
+            /** Format: int64 */
+            bytes: number;
+            /** Format: int64 */
+            failed: number;
+            /** Format: int64 */
+            files: number;
+            /** Format: int64 */
+            generated: number;
+            /** Format: int64 */
+            hits: number;
+            /** Format: int64 */
+            limit_bytes: number;
+            /** Format: int64 */
+            misses: number;
+            /** Format: int64 */
+            not_modified: number;
+            /** Format: int64 */
+            originals: number;
+            steps: number[];
+            webp: boolean;
         };
         Capabilities: {
             encoders: string[];
@@ -6284,6 +6411,18 @@ export interface components {
             /** Format: int32 */
             port: number;
             username: string;
+        };
+        DatabaseMetrics: {
+            /** Format: int64 */
+            acquire_timeout_seconds: number;
+            /** Format: int32 */
+            idle: number;
+            /** Format: int32 */
+            in_use: number;
+            /** Format: int32 */
+            max_connections: number;
+            /** Format: int32 */
+            open: number;
         };
         DayPoint: {
             /** Format: date */
@@ -7190,6 +7329,16 @@ export interface components {
             rounds: number;
             title: string;
         };
+        HardwareAutodetect: {
+            applied: boolean;
+            device?: string | null;
+            encoder?: string | null;
+            hints: string[];
+            mode?: string | null;
+            /** Format: date-time */
+            ran_at: string;
+            tests: unknown;
+        };
         /** @description One transcoding device of the pool (Faza 14). */
         HardwareDevice: {
             /**
@@ -7372,6 +7521,8 @@ export interface components {
             features: string[];
             /** @description The request arrived over HTTPS (directly or through a proxy that said so). */
             https: boolean;
+            /** @description Faza 41: the widths `?w=` is rounded up to on picture addresses. */
+            image_variants: number[];
             library_types: string[];
             /** Format: int32 */
             min_api_version: number;
@@ -7462,6 +7613,20 @@ export interface components {
             warnings: string[];
             /** Format: int32 */
             year?: number | null;
+        };
+        ImageMetrics: {
+            /** Format: int64 */
+            failed: number;
+            /** Format: int64 */
+            generated: number;
+            /** Format: int64 */
+            hits: number;
+            /** Format: int64 */
+            misses: number;
+            /** Format: int64 */
+            not_modified: number;
+            /** Format: int64 */
+            originals: number;
         };
         ImportResult: {
             channel: components["schemas"]["TvChannel"];
@@ -8136,6 +8301,21 @@ export interface components {
         };
         /** @enum {string} */
         Metric: "flappy_runs" | "flappy_best" | "flappy_best_hard" | "flappy_best_nightmare" | "flappy_feathers_in_run" | "flappy_combo_in_run" | "flappy_power_ups" | "snake_runs" | "snake_length" | "snake_best" | "snake_best_hard" | "snake_best_nightmare" | "snake_best_obstacles" | "snake_best_marathon" | "snake_goldens" | "eye_correct" | "eye_streak" | "eye_very_hard_correct" | "eye_full_series" | "eye_daily_perfect" | "eye_daily_days" | "eye_daily_streak" | "eye_no_zoom_hard" | "games_tried" | "play_days_streak" | "midnight_runs" | "total_minutes" | "top_ranks" | "flappy_best_normal" | "flappy_zero_runs" | "flappy_zero_streak" | "flappy_near_in_run" | "flappy_zen_best" | "flappy_longest_seconds" | "flappy_best_classic" | "flappy_feathers_total" | "snake_fill_percent" | "snake_per_minute" | "snake_almost" | "snake_goldens_in_run" | "snake_modes" | "snake_best_timed" | "eye_very_hard_full_first" | "eye_daily_perfect_clean" | "eye_minimal_clean" | "eye_genres" | "eye_series" | "eye_fast" | "eye_third_try" | "eye_daily_wins" | "play_days_in_year" | "play_days" | "weekend_streak" | "clean_days_streak" | "night_owl_runs" | "magic_hour_runs" | "early_bird_runs" | "new_year_runs" | "new_years_eve_runs" | "hours_covered" | "palindrome_days" | "max_minutes_in_day" | "all_three_days" | "levels_played" | "top_three_games" | "top_games" | "skins_unlocked" | "complete_flappy" | "complete_snake" | "complete_eye" | "complete_non_secret" | "complete_all";
+        Metrics: {
+            /** Format: double */
+            average_ms: number;
+            database: components["schemas"]["DatabaseMetrics"];
+            image_cache: components["schemas"]["ImageMetrics"];
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            server_errors: number;
+            /** Format: int64 */
+            slow_requests: number;
+            transcodes: components["schemas"]["TranscodeMetrics"];
+            /** Format: int64 */
+            uptime_seconds: number;
+        };
         MigrateFallbackResponse: {
             backdrop_migrated: boolean;
             poster_migrated: boolean;
@@ -10121,6 +10301,14 @@ export interface components {
             track_number?: number | null;
             /** Format: int32 */
             year?: number | null;
+        };
+        TranscodeMetrics: {
+            /** Format: int64 */
+            active: number;
+            /** Format: int64 */
+            cpu: number;
+            /** Format: int64 */
+            hardware: number;
         };
         /** @enum {string} */
         TranscodeReason: "forced_by_client" | "container_not_supported" | "video_codec_not_supported" | "video_bit_depth_not_supported" | "video_profile_not_supported" | "hdr_not_supported" | "interlaced_not_supported" | "resolution_above_requested" | "bitrate_above_limit" | "audio_codec_not_supported" | "audio_channels_not_supported" | "audio_track_not_first" | "downmix_requested" | "subtitle_burn_in" | "subtitle_needs_hls" | "no_keyframe_index" | "remux_disabled";
@@ -12743,6 +12931,106 @@ export interface operations {
             };
         };
     };
+    auto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoStatus"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auto_apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoStatus"];
+                };
+            };
+            /** @description nothing_to_apply */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auto_detect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoStatus"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     diagnostics: {
         parameters: {
             query?: never;
@@ -12809,6 +13097,72 @@ export interface operations {
                 content?: never;
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_usage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CacheUsage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_clear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14314,6 +14668,40 @@ export interface operations {
                 content?: never;
             };
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    metrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `prometheus` for the text exposition format. */
+                format: string | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Metrics"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

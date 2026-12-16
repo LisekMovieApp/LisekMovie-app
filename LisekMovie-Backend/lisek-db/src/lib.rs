@@ -35,6 +35,7 @@ pub mod identity;
 pub mod livetv;
 pub mod notifications;
 pub mod people;
+pub mod live;
 pub mod playback;
 pub mod profiles;
 pub mod scan_jobs;
@@ -94,6 +95,20 @@ impl From<sqlx::Error> for DbError {
             && db_err.code().as_deref() == Some("23505")
         {
             return DbError::UsernameTaken;
+        }
+        // Faza 41: every connection busy for the whole wait: say so plainly.
+        if matches!(err, sqlx::Error::PoolTimedOut) {
+            let limits = crate::connection::pool_limits();
+            tracing::warn!(
+                max_connections = limits.max_connections,
+                waited_secs = limits.acquire_timeout.as_secs(),
+                "database pool exhausted: every connection stayed busy; raise LISEK_DB_MAX_CONNECTIONS or look for slow queries"
+            );
+            return DbError::Other(format!(
+                "database pool exhausted ({} connections busy for {} s)",
+                limits.max_connections,
+                limits.acquire_timeout.as_secs()
+            ));
         }
         DbError::Other(err.to_string())
     }

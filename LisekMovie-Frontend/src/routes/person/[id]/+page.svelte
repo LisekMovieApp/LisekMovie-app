@@ -19,7 +19,7 @@
 	import Carousel from '$lib/components/Carousel.svelte';
 	import MediaCard from '$lib/components/MediaCard.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { imageUrl, MediaNotFoundError } from '$lib/media/api';
+	import { imageUrl, sized, MediaNotFoundError } from '$lib/media/api';
 	import {
 		fetchPerson,
 		formatLifeDate,
@@ -146,7 +146,7 @@
 				<div class="relative aspect-[2/3]">
 					{#if person.image_url && !photoFailed}
 						<img
-							src={imageUrl(person.image_url, token)}
+							{...sized(imageUrl(person.image_url, token), 220)}
 							alt={person.name}
 							onerror={() => (photoFailed = true)}
 							class="size-full object-cover"

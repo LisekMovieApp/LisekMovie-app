@@ -20,7 +20,7 @@ use uuid::Uuid;
 use lisek_db::people::{self as db, Person, PersonDetails};
 
 use crate::auth::AuthUser;
-use crate::media::{MediaError, MediaItemResponse, ensure_visible, image_response, to_responses};
+use crate::media::{MediaError, MediaItemResponse, ensure_visible, to_responses};
 use crate::metadata_enrichment::{person_image_path, sync_artwork};
 use crate::provider_registry;
 use crate::state::{SharedState, config_dir};
@@ -187,7 +187,7 @@ async fn refresh_details(
     {
         let path = person_image_path(&config_dir(), person.id);
         let now = sync_artwork(
-            &reqwest::Client::new(),
+            &crate::http_client::shared(),
             &path,
             &tmdb_id,
             person.profile_url.clone(),
@@ -272,10 +272,9 @@ pub async fn person_image(
         .await
         .map_err(|_| MediaError::Internal)?
         .ok_or(MediaError::NotFound)?;
-    let bytes = tokio::fs::read(person_image_path(&config_dir(), person_id))
+    crate::images::file_image(&person_image_path(&config_dir(), person_id), "image/jpeg")
         .await
-        .map_err(|_| MediaError::NotFound)?;
-    Ok(image_response(bytes, "image/jpeg"))
+        .ok_or(MediaError::NotFound)
 }
 
 #[cfg(test)]

@@ -23,7 +23,7 @@ pub fn etag(bytes: &[u8]) -> String {
 }
 
 /// `If-None-Match: "a", W/"b"` contains `etag` (or is `*`).
-fn matches(if_none_match: &HeaderValue, etag: &HeaderValue) -> bool {
+pub(crate) fn matches(if_none_match: &HeaderValue, etag: &HeaderValue) -> bool {
     let (Ok(list), Ok(etag)) = (if_none_match.to_str(), etag.to_str()) else {
         return false;
     };

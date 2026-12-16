@@ -5,6 +5,7 @@
   (`$lib/player`), so it goes on after leaving this page.
 -->
 <script lang="ts">
+	import { sized, withVersion } from '$lib/media/api';
 	import { page } from '$app/state';
 	import { t } from '$lib/i18n';
 	import { intlLocale } from '$lib/stats/format';
@@ -144,7 +145,7 @@
 		<header class="flex flex-col gap-6 sm:flex-row">
 			<div class="size-48 shrink-0 overflow-hidden rounded-lg bg-surface shadow-xl md:size-60">
 				{#if book.has_cover && !broken}
-					<img src={`${bookCover(book.id, token)}&v=${coverVersion}`} alt="" class="size-full object-cover" onerror={() => (broken = true)} />
+					<img {...sized(withVersion(bookCover(book.id, token), coverVersion), 300)} alt="" class="size-full object-cover" onerror={() => (broken = true)} />
 				{:else}
 					<div class="grid size-full place-items-center text-neutral-600"><Icon name="headphones" class="size-16" /></div>
 				{/if}
@@ -204,7 +205,7 @@
 				kind="audiobooks"
 				book={detail.book}
 				{token}
-				coverUrl={detail.book.has_cover ? `${bookCover(detail.book.id, token)}&v=${coverVersion}` : null}
+				coverUrl={detail.book.has_cover ? withVersion(bookCover(detail.book.id, token), coverVersion) : null}
 				chapters={detail.chapters}
 				duration={detail.book.duration_seconds}
 				onclose={() => (editing = false)}

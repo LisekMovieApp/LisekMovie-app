@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { imageUrl } from '$lib/media/api';
+	import { imageUrl, sized } from '$lib/media/api';
 	import { episodeLabel, type EpisodeResult } from '$lib/media/search';
 
 	interface Props {
@@ -29,7 +29,7 @@
 	>
 		{#if !failed}
 			<img
-				src={imageUrl(episode.thumb_url, token)}
+				{...sized(imageUrl(episode.thumb_url, token), 300, '(min-width: 768px) 300px, (min-width: 640px) 260px, 220px')}
 				alt=""
 				loading="lazy"
 				onerror={() => (failed = true)}

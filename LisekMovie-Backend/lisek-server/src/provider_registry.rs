@@ -18,7 +18,32 @@ use lisek_plugin_api::MetadataProvider;
 /// that case and moves on to the next provider in the admin's priority
 /// list, the same way a real "no match" from a known provider already
 /// works.
-pub fn build_provider(provider_key: &str, api_key: &str) -> Option<Box<dyn MetadataProvider>> {
+///
+/// Faza 41: one instance per provider and key, kept for the server's life
+/// (its HTTP client, connection pool and TLS sessions are reused instead of
+/// made per item), wrapped in the provider's shared request budget
+/// (`provider_limits`).
+pub fn build_provider(provider_key: &str, api_key: &str) -> Option<std::sync::Arc<dyn MetadataProvider>> {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    type Built = std::collections::HashMap<(String, u64), std::sync::Arc<dyn MetadataProvider>>;
+    static BUILT: std::sync::LazyLock<std::sync::Mutex<Built>> = std::sync::LazyLock::new(Default::default);
+    let mut h = DefaultHasher::new();
+    (api_key, base_url_override(provider_key)).hash(&mut h);
+    let key = (provider_key.to_owned(), h.finish());
+    let mut built = BUILT.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(found) = built.get(&key) {
+        return Some(found.clone());
+    }
+    let provider: std::sync::Arc<dyn MetadataProvider> = std::sync::Arc::new(crate::provider_limits::Limited::new(new_provider(provider_key, api_key)?));
+    // Old keys of a provider are dropped with the map now and then.
+    if built.len() > 64 {
+        built.clear();
+    }
+    built.insert(key, provider.clone());
+    Some(provider)
+}
+
+fn new_provider(provider_key: &str, api_key: &str) -> Option<Box<dyn MetadataProvider>> {
     use lisek_plugin_anidb::{AnidbProvider, MIN_INTERVAL};
     use lisek_plugin_anilist::AnilistProvider;
     use lisek_plugin_imdb::ImdbProvider;

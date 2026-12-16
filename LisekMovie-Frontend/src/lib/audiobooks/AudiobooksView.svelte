@@ -3,6 +3,7 @@
   filters (in progress, unheard, heard), sorting and search.
 -->
 <script lang="ts">
+	import { sized } from '$lib/media/api';
 	import ListError from '$lib/components/ListError.svelte';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
@@ -93,7 +94,7 @@
 							<a href={resolve('/audiobook/[id]', { id: book.id })} class="group block">
 								<div class="relative aspect-square overflow-hidden rounded-lg bg-surface">
 									{#if book.has_cover && !broken[book.id]}
-										<img src={bookCover(book.id, token)} alt="" loading="lazy" class="size-full object-cover transition-transform group-hover:scale-105" onerror={() => (broken[book.id] = true)} />
+										<img {...sized(bookCover(book.id, token), 200, '(min-width: 1024px) 200px, 40vw')} alt="" loading="lazy" class="size-full object-cover transition-transform group-hover:scale-105" onerror={() => (broken[book.id] = true)} />
 									{:else}
 										<div class="grid size-full place-items-center p-3 text-center text-sm text-neutral-400"><Icon name="headphones" class="mb-2 size-8 text-neutral-600" />{book.title}</div>
 									{/if}

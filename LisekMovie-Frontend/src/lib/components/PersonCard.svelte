@@ -7,7 +7,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
-	import { imageUrl } from '$lib/media/api';
+	import { imageUrl, sized } from '$lib/media/api';
 	import { creditCaption, initials, type Credit } from '$lib/media/people';
 
 	interface Props {
@@ -30,7 +30,7 @@
 	>
 		{#if credit.image_url && !imageFailed}
 			<img
-				src={imageUrl(credit.image_url, token)}
+				{...sized(imageUrl(credit.image_url, token), 140, '(min-width: 768px) 140px, (min-width: 640px) 124px, 104px')}
 				alt=""
 				loading="lazy"
 				onerror={() => (imageFailed = true)}

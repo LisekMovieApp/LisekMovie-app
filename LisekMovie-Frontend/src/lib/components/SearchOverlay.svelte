@@ -11,6 +11,7 @@
   Escape or the close button leaves; following a result closes the layer.
 -->
 <script lang="ts">
+	import { withWidth } from '$lib/media/api';
 	import { beforeNavigate } from '$app/navigation';
 	import { t } from '$lib/i18n';
 	import {
@@ -205,23 +206,23 @@
 							{/each}
 						{:else if section.key === 'artists'}
 							{#each results.artists ?? [] as artist (artist.id)}
-								<SearchExtraCard href={resolve('/music/artist/[id]', { id: artist.id })} cover={artist.cover_album_id ? coverUrl(artist.cover_album_id, token) : null} title={artist.name} shape="round" icon="user" />
+								<SearchExtraCard href={resolve('/music/artist/[id]', { id: artist.id })} cover={artist.cover_album_id ? withWidth(coverUrl(artist.cover_album_id, token), 342) : null} title={artist.name} shape="round" icon="user" />
 							{/each}
 						{:else if section.key === 'albums'}
 							{#each results.albums ?? [] as album (album.id)}
-								<SearchExtraCard href={resolve('/music/album/[id]', { id: album.id })} cover={album.has_cover ? coverUrl(album.id, token) : null} title={album.title} subtitle={album.artist} />
+								<SearchExtraCard href={resolve('/music/album/[id]', { id: album.id })} cover={album.has_cover ? withWidth(coverUrl(album.id, token), 342) : null} title={album.title} subtitle={album.artist} />
 							{/each}
 						{:else if section.key === 'tracks'}
 							{#each results.tracks ?? [] as track, i (track.id)}
-								<SearchExtraCard onclick={() => player.playTracks(results?.tracks ?? [], i)} cover={track.has_cover ? coverUrl(track.album_id, token) : null} title={track.title} subtitle={track.artist} />
+								<SearchExtraCard onclick={() => player.playTracks(results?.tracks ?? [], i)} cover={track.has_cover ? withWidth(coverUrl(track.album_id, token), 342) : null} title={track.title} subtitle={track.artist} />
 							{/each}
 						{:else if section.key === 'audiobooks'}
 							{#each results.audiobooks ?? [] as book (book.id)}
-								<SearchExtraCard href={resolve('/audiobook/[id]', { id: book.id })} cover={book.has_cover ? bookCover(book.id, token) : null} title={book.title} subtitle={book.author ?? ''} icon="headphones" />
+								<SearchExtraCard href={resolve('/audiobook/[id]', { id: book.id })} cover={book.has_cover ? withWidth(bookCover(book.id, token), 342) : null} title={book.title} subtitle={book.author ?? ''} icon="headphones" />
 							{/each}
 						{:else if section.key === 'ebooks'}
 							{#each results.ebooks ?? [] as book (book.id)}
-								<SearchExtraCard href={resolve('/ebook/[id]', { id: book.id })} cover={book.has_cover ? ebookCover(book.id, token) : null} title={book.title} subtitle={book.author ?? ''} shape="book" icon="book" />
+								<SearchExtraCard href={resolve('/ebook/[id]', { id: book.id })} cover={book.has_cover ? withWidth(ebookCover(book.id, token), 342) : null} title={book.title} subtitle={book.author ?? ''} shape="book" icon="book" />
 							{/each}
 						{:else}
 							{#each results.collections as item (item.id)}

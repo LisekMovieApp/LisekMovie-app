@@ -1,6 +1,9 @@
 <script lang="ts">
     import PlaybackSettings from '$lib/components/PlaybackSettings.svelte';
     import HardwarePanel from '$lib/components/HardwarePanel.svelte';
+    import ImageCachePanel from '$lib/components/ImageCachePanel.svelte';
+    import HardwareAutoCard from '$lib/components/HardwareAutoCard.svelte';
+    import PerformancePanel from '$lib/components/PerformancePanel.svelte';
     import { onMount } from 'svelte';
     import { t } from '$lib/i18n';
     import { getSessionCookieClientSide } from '$lib/auth';
@@ -25,6 +28,7 @@
     }
 </script>
 <main class="mx-auto max-w-4xl px-4 py-8 text-white">
+    <HardwareAutoCard onchanged={() => settingsVersion++} />
     <HardwarePanel onsaved={() => settingsVersion++} />
     {#key settingsVersion}<PlaybackSettings />{/key}
     <h2 class="mb-3 text-2xl">{t('player.safety')}</h2>
@@ -40,4 +44,6 @@
     {/if}
     {#if failed}<p role="alert" class="mt-4">{t('player.save_failed')}</p>{/if}
     {#if saved}<p role="status" class="mt-4 text-gold">{t('player.saved')}</p>{/if}
+    <div class="mt-10"><PerformancePanel /></div>
+    <ImageCachePanel />
 </main>

@@ -407,6 +407,9 @@ pub async fn pick_cover(AdminUser(auth): AdminUser, State(state): State<SharedSt
 /// The cover chosen by hand, when there is one (for the public cover routes).
 pub async fn custom_cover_response(pool: &lisek_db::PgPool, table: BookTable, book_id: Uuid) -> Option<Response> {
     let (bytes, kind) = edits::custom_cover(pool, table, book_id).await.ok().flatten()?;
+    if matches!(kind.as_str(), "image/jpeg" | "image/png") {
+        return Some(audio_meta::picture_response(bytes));
+    }
     Some(([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "private, max-age=3600".to_string()), (header::HeaderName::from_static("x-content-type-options"), "nosniff".to_string())], bytes).into_response())
 }
 

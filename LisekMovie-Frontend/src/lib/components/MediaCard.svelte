@@ -33,7 +33,7 @@
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
 	import { t } from '$lib/i18n';
-	import { imageUrl, type MediaItem } from '$lib/media/api';
+	import { imageUrl, sized, type MediaItem } from '$lib/media/api';
 	import Icon from './Icon.svelte';
 
 	interface Props {
@@ -87,7 +87,7 @@
 >
 	{#if !imageFailed}
 		<img
-			src={imageUrl(item.backdrop_url, token)}
+			{...sized(imageUrl(item.backdrop_url, token), size === 'compact' ? 150 : 288, size === 'compact' ? '(min-width: 768px) 150px, (min-width: 640px) 130px, 110px' : '(min-width: 768px) 288px, (min-width: 640px) 240px, 185px')}
 			alt=""
 			loading="lazy"
 			onerror={() => {

@@ -359,7 +359,7 @@ pub async fn identify(
     let removed = lisek_db::people::reset_credits(&pool, &items).await?;
     tracing::info!(%item_id, removed, "fix match: previous cast and crew removed");
     let config = config_dir();
-    let http = reqwest::Client::new();
+    let http = crate::http_client::shared();
     let mut image_saved = false;
     let mut warnings: Vec<String> = Vec::new();
     let mut unsaved = 0usize;

@@ -167,6 +167,10 @@ pub enum ServerEvent {
     /// Faza 37: sessions of this account were ended; open sockets re-check
     /// theirs at once (and tell the app "signed_out").
     SessionsRevoked { user_id: uuid::Uuid },
+    /// Faza 41: new items were announced (a database notice, see
+    /// `live_events.rs`). Open notification sockets look at once instead of
+    /// every 3 seconds; never sent to clients as it is.
+    ItemsAdded,
     /// Faza 37: a new device signed in to this account.
     NewDevice {
         user_id: uuid::Uuid,

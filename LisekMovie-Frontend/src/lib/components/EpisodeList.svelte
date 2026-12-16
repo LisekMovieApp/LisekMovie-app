@@ -10,7 +10,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { getLocale, t } from '$lib/i18n';
-	import { imageUrl } from '$lib/media/api';
+	import { imageUrl, sized } from '$lib/media/api';
 	import { formatRating, formatRuntime } from '$lib/media/details';
 	import {
 		episodeEndsAt,
@@ -95,7 +95,7 @@
 			>
 				{#if !thumbFailed[episode.id]}
 					<img
-						src={imageUrl(episode.thumb_url, token)}
+						{...sized(imageUrl(episode.thumb_url, token), 320, '(min-width: 1024px) 320px, (min-width: 768px) 288px, (min-width: 640px) 224px, 100vw')}
 						alt=""
 						loading="lazy"
 						onerror={() => (thumbFailed = { ...thumbFailed, [episode.id]: true })}

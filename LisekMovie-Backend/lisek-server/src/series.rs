@@ -27,7 +27,8 @@ use lisek_playback::{chapters as thumbnails, transcode};
 
 use crate::auth::AuthUser;
 use crate::details::GENERATING;
-use crate::media::{image_response, read_fresh_media_file, serve_item_image};
+use crate::media::{fresh_media_file, serve_item_image};
+use crate::images::file_image;
 use crate::playback::{PlaybackError, checked_file, pool};
 use crate::state::{SharedState, config_dir};
 
@@ -251,13 +252,11 @@ pub async fn season_poster(
             .max(poster_override_at)
             .or(poster_override_at);
         for (i, path) in candidates.iter().enumerate() {
-            let bytes = if i + 1 < candidates.len() {
-                read_fresh_media_file(path, reset_at).await
-            } else {
-                tokio::fs::read(path).await.ok()
-            };
-            if let Some(bytes) = bytes {
-                return Ok(image_response(bytes, "image/jpeg"));
+            if i + 1 < candidates.len() && !fresh_media_file(path, reset_at).await {
+                continue;
+            }
+            if let Some(response) = file_image(path, "image/jpeg").await {
+                return Ok(response);
             }
         }
     }
@@ -291,15 +290,17 @@ pub async fn episode_thumb(
     let pool = visible(&state, &auth, item_id).await?;
     let key = item_id.to_string();
     let still = layout::episode_still_path(&config_dir(), &key);
-    if let Ok(bytes) = tokio::fs::read(&still).await {
-        return Ok(cached(bytes));
+    if let Some(response) = file_image(&still, "image/jpeg").await {
+        return Ok(response);
     }
     let frame = layout::episode_frame_path(&config_dir(), &key);
-    if let Ok(bytes) = tokio::fs::read(&frame).await {
-        return Ok(cached(bytes));
+    if let Some(response) = file_image(&frame, "image/jpeg").await {
+        return Ok(response);
     }
-    if let Some(bytes) = cut_frame(&pool, item_id, &frame).await {
-        return Ok(cached(bytes));
+    if cut_frame(&pool, item_id, &frame).await.is_some()
+        && let Some(response) = file_image(&frame, "image/jpeg").await
+    {
+        return Ok(response);
     }
     Ok(serve_item_image(
         &state,
@@ -309,10 +310,6 @@ pub async fn episode_thumb(
         "image/jpeg",
     )
     .await)
-}
-
-fn cached(bytes: Vec<u8>) -> Response {
-    image_response(bytes, "image/jpeg")
 }
 
 /// One frame of the episode into `out` (FFmpeg, at most two at a time

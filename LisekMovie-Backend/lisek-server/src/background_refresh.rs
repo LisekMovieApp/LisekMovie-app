@@ -94,7 +94,7 @@ async fn run_once(state: &Arc<AppState>) {
         return;
     }
 
-    let http = reqwest::Client::new();
+    let http = crate::http_client::shared();
     let config_dir = crate::state::config_dir();
 
     // Both caches are keyed per pass (not shared across passes) since a

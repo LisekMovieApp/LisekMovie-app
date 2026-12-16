@@ -12,7 +12,7 @@
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
 	import { getSessionCookieClientSide } from '$lib/auth';
-	import { fetchMediaDetail, imageUrl, MediaNotFoundError, type MediaItem } from '$lib/media/api';
+	import { fetchMediaDetail, imageUrl, MediaNotFoundError, type MediaItem, sized, withVersion } from '$lib/media/api';
 	import { downloadTicket, fetchMyAccess, startDownload } from '$lib/media/download';
 	import {
 		fetchSeasonPage,
@@ -218,10 +218,7 @@
 					>
 						{#if !posterFailed}
 							<img
-								src={imageUrl(
-									posterVersion ? `${season.poster_url}?v=${posterVersion}` : season.poster_url,
-									token
-								)}
+								{...sized(imageUrl(withVersion(season.poster_url, posterVersion), token), 220)}
 								alt=""
 								onerror={() => (posterFailed = true)}
 								class="size-full object-cover"

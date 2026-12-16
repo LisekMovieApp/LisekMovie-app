@@ -4,6 +4,7 @@
   appears when it has something; errors keep it hidden.
 -->
 <script lang="ts">
+	import { sized } from '$lib/media/api';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
 	import Icon from '$lib/components/Icon.svelte';
@@ -34,7 +35,7 @@
 					<a href={resolve('/audiobook/[id]', { id: book.id })} class="group block">
 						<div class="relative aspect-square overflow-hidden rounded-lg bg-surface">
 							{#if book.has_cover && !broken[book.id]}
-								<img src={bookCover(book.id, token)} alt="" loading="lazy" class="size-full object-cover" onerror={() => (broken[book.id] = true)} />
+								<img {...sized(bookCover(book.id, token), 152)} alt="" loading="lazy" class="size-full object-cover" onerror={() => (broken[book.id] = true)} />
 							{:else}
 								<div class="grid size-full place-items-center text-neutral-600"><Icon name="headphones" class="size-8" /></div>
 							{/if}
@@ -58,7 +59,7 @@
 					<a href={resolve('/ebook/[id]', { id: book.id })} class="group block">
 						<div class="relative aspect-[2/3] overflow-hidden rounded-lg bg-surface">
 							{#if book.has_cover && !broken[book.id]}
-								<img src={ebookCover(book.id, token)} alt="" loading="lazy" class="size-full object-cover" onerror={() => (broken[book.id] = true)} />
+								<img {...sized(ebookCover(book.id, token), 152)} alt="" loading="lazy" class="size-full object-cover" onerror={() => (broken[book.id] = true)} />
 							{:else}
 								<div class="grid size-full place-items-center p-2 text-center text-xs text-neutral-400">{book.title}</div>
 							{/if}
