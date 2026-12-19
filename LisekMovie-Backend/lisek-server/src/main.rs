@@ -8,6 +8,7 @@
 //! without touching a database; the frontend generates its API types from
 //! that output (`npm run gen:api`).
 
+mod bug_reports;
 mod clients;
 mod compression;
 mod device_code;
@@ -157,6 +158,8 @@ async fn main() {
     tokio::spawn(tvlive::run_reaper(state.clone()));
     // Faza 35: statistics aggregates, server samples, TV viewers.
     tokio::spawn(analytics::run(state.clone()));
+    // Faza 42: old problem reports and their pictures.
+    tokio::spawn(bug_reports::run_retention(state.clone()));
     tokio::spawn(analytics::run_tv(state.clone()));
     tokio::spawn(async {
         loop {

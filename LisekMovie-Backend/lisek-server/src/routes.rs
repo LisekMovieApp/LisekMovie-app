@@ -28,7 +28,7 @@ use crate::openapi::ApiDoc;
 use crate::state::SharedState;
 use crate::{
     book_edit,
-    achievements, admin, analytics, api_keys, auth, clients, device_code, iptv, browser_notifications, collections, details, download, editor, eye, games, hardware, identify, livetv, logging, media,
+    achievements, admin, bug_reports, analytics, api_keys, auth, clients, device_code, iptv, browser_notifications, collections, details, download, editor, eye, games, hardware, identify, livetv, logging, media,
     images, metrics, notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks, tv_studio,
 };
 
@@ -98,6 +98,8 @@ fn user() -> OpenApiRouter<SharedState> {
     OpenApiRouter::new()
         .routes(routes!(auth::me))
         .routes(routes!(auth::logout))
+        // Faza 42: problem reports from the apps (multipart, read in the handler).
+        .routes(routes!(bug_reports::create))
         .routes(routes!(clients::my_devices))
         .routes(routes!(clients::rename_device, clients::sign_out_device))
         .routes(routes!(clients::sign_out_session))
@@ -317,6 +319,11 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(analytics::delete_view))
         .routes(routes!(api_keys::list, api_keys::create))
         .routes(routes!(api_keys::rename, api_keys::delete))
+        // Faza 42: problem reports from the apps.
+        .routes(routes!(bug_reports::list))
+        .routes(routes!(bug_reports::count))
+        .routes(routes!(bug_reports::get, bug_reports::update, bug_reports::delete))
+        .routes(routes!(bug_reports::screenshot))
         .routes(routes!(hardware::diagnostics))
         // Faza 41: hardware acceleration found by the server.
         .routes(routes!(hardware::auto))

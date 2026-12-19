@@ -844,7 +844,8 @@
 		"menu_disable": "Powiadomienia: Wyłącz",
 		"state_on": "Wł.",
 		"state_off": "Wył.",
-		"new_device": "Nowe urządzenie zalogowało się na Twoje konto"
+		"new_device": "Nowe urządzenie zalogowało się na Twoje konto",
+		"bug_report": "Nowe zgłoszenie problemu"
 	},
 	"accounts": {
 		"title": "Użytkownicy",
@@ -3285,5 +3286,61 @@
 		"images": "Kopie obrazów z pamięci",
 		"not_modified": "bez zmian (304): {count}",
 		"slow": "Żądania dłuższe niż 1 s: {slow}. Błędy serwera: {errors}."
+	},
+	"reports_admin": {
+		"tab": "Zgłoszenia",
+		"title": "Zgłoszenia problemów",
+		"hint": "Problemy wysłane z aplikacji (Zgłoś problem). Każde zgłoszenie ma wersję aplikacji, system i końcówkę jej dziennika.",
+		"filter": "Status",
+		"filter_new": "Nowe",
+		"filter_seen": "Przeczytane",
+		"filter_resolved": "Rozwiązane",
+		"filter_all": "Wszystkie",
+		"refresh": "Odśwież",
+		"more": "Pokaż więcej",
+		"empty": "Brak zgłoszeń.",
+		"load_failed": "Nie udało się wczytać zgłoszeń.",
+		"action_failed": "Nie udało się. Spróbuj ponownie.",
+		"saved": "Zapisano.",
+		"deleted": "Zgłoszenie usunięte.",
+		"copied": "Skopiowano.",
+		"back": "Wszystkie zgłoszenia",
+		"deleted_user": "(usunięte konto)",
+		"col_date": "Data",
+		"col_user": "Użytkownik",
+		"col_app": "Aplikacja",
+		"col_category": "Kategoria",
+		"col_description": "Opis",
+		"screenshot": "Obraz",
+		"app": "Aplikacja",
+		"system": "System",
+		"device": "Urządzenie",
+		"language": "Język",
+		"screen": "Ekran",
+		"media": "Tytuł",
+		"server_version": "Wersja serwera",
+		"log": "Dziennik aplikacji",
+		"no_log": "Aplikacja nie dołączyła dziennika.",
+		"copy_log": "Kopiuj dziennik",
+		"copy_all": "Kopiuj zgłoszenie",
+		"note": "Notatka (widzą ją tylko administratorzy)",
+		"note_placeholder": "np. poprawione w 0.4.5",
+		"save_note": "Zapisz notatkę",
+		"resolve": "Oznacz jako rozwiązane",
+		"reopen": "Otwórz ponownie",
+		"delete": "Usuń",
+		"confirm_delete": "Kliknij jeszcze raz, aby usunąć",
+		"status": {
+			"new": "Nowe",
+			"seen": "Przeczytane",
+			"resolved": "Rozwiązane"
+		},
+		"category": {
+			"playback": "Odtwarzanie",
+			"ui": "Wygląd i obsługa",
+			"account": "Konto i logowanie",
+			"downloads": "Pobieranie",
+			"other": "Inne"
+		}
 	}
 }

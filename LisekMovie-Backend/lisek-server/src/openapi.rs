@@ -13,6 +13,7 @@ use utoipa::openapi::security::{ApiKey, ApiKeyValue, SecurityScheme};
         (name = "setup", description = "Health and the First-Run Wizard"),
         (name = "auth", description = "Sessions and passwords"),
         (name = "media", description = "Browsing the catalog"),
+        (name = "reports", description = "Problem reports from the apps"),
         (name = "admin", description = "Administration (administrators only)")
     )
 )]

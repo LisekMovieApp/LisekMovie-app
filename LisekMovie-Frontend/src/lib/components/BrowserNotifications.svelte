@@ -118,6 +118,17 @@
 						});
 						return;
 					}
+					// Faza 42 (administrators only): an app sent a problem report.
+					if (data.type === 'bug_report' && typeof data.id === 'string' && /^[0-9a-f-]{36}$/i.test(data.id)) {
+						const who = typeof data.username === 'string' ? data.username.slice(0, 64) : '';
+						void notify(t('browser_notifications.bug_report'), {
+							body: who,
+							icon,
+							tag: `lisek-report-${data.id}`,
+							data: { url: `/admin/reports?id=${data.id}` }
+						});
+						return;
+					}
 					if (data.type !== 'library_changed' || !Array.isArray(data.items)) return;
 					for (const item of data.items.slice(0, 3)) {
 						if (

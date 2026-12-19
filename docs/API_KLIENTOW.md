@@ -64,7 +64,7 @@ dodawaniu serwera i przy starcie. Zwraca:
   `direct_play`, `transcode`, `subtitles`, `trickplay`, `music`,
   `audiobooks`, `ebooks`, `concerts`, `livetv`, `tv_channels`,
   `notifications_socket`, `image_variants` i `http_compression` (Faza 41,
-  rozdział 7).
+  rozdział 7), `bug_reports` (Faza 42, rozdział 8).
 - `image_variants`: szerokości kopii obrazów, np. `[342, 500, 780, 1280]`
   (Faza 41; starsze serwery nie mają tego pola).
 - `library_types`, `setup_required`, `https`, `discovery`.
@@ -337,3 +337,37 @@ Przykłady w klientach:
 - reqwest (Desktop) potrzebuje cech `gzip` i `brotli`.
 
 Szczegóły i przykłady kodu: `INTEGRACJA_KLIENTA_OBRAZY_KOMPRESJA.md`.
+
+## 8. Zgłaszanie problemów (Faza 42)
+
+Gdy `features` zawiera `bug_reports`, aplikacja może pokazać „Zgłoś problem”.
+Limity są w powitaniu w `bug_reports`: `max_description` (5000 znaków),
+`max_log_bytes` (256 KB), `max_screenshot_bytes` (5 MB).
+
+`POST /api/reports` (zalogowane konto), `multipart/form-data`:
+
+- część `report` (`application/json`): `description` (wymagany, 1–5000
+  znaków), opcjonalnie `category` (`playback`, `ui`, `account`, `downloads`,
+  `other`; inne wartości zapisują się jako `other`), `app_version`,
+  `platform`, `os_version`, `device`, `language`, `screen` (do 200 znaków),
+  `media_id`, `log` (serwer zostawia koniec, 256 KB);
+- część `screenshot` (opcjonalna): PNG, JPEG albo WebP, do 5 MB. Typ serwer
+  sprawdza po pierwszych bajtach pliku.
+
+Odpowiedzi: `201 {"id", "created_at"}`, `400` (`description_required`,
+`description_too_long`, `bad_report`), `413 payload_too_large` (cała treść
+ponad 6 MB albo obraz ponad 5 MB), `415 unsupported_image`,
+`429 rate_limited` z `Retry-After` (5 zgłoszeń na godzinę i 20 na dobę na
+konto).
+
+Serwer czyści dziennik z tokenów i haseł także po swojej stronie. Brakujące
+pola uzupełnia z nagłówków `X-Lisek-*` i `User-Agent`. Zgłoszenia czytają
+tylko administratorzy: `GET /api/admin/reports` (`status`, `limit`, `before`),
+`GET /api/admin/reports/count`, `GET /api/admin/reports/{id}`,
+`GET /api/admin/reports/{id}/screenshot`, `PATCH /api/admin/reports/{id}`
+(`status`, `admin_note`), `DELETE /api/admin/reports/{id}`. W panelu web jest
+to karta Admin → Zgłoszenia. Administratorzy z włączonymi powiadomieniami
+dostają `{"type": "bug_report"}` przez gniazdo powiadomień.
+
+Rozwiązane zgłoszenia znikają po 90 dniach, pozostałe po 365 dniach. Obrazy
+leżą w `<config>/reports/`.

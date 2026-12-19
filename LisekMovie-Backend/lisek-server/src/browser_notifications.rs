@@ -83,6 +83,8 @@ async fn run(mut socket: WebSocket, state: SharedState) {
             event=events.recv()=>match event {
                 // Scan progress is admin-only; the role is re-read every tick below.
                 Ok(ServerEvent::ScanProgress { .. }) if !is_admin => {}
+                // Faza 42: new problem reports, for administrators only.
+                Ok(ServerEvent::BugReport { .. }) if !is_admin => {}
                 // Faza 37: only this account's devices; a revocation is
                 // checked at once, so a signed-out app knows immediately.
                 Ok(ServerEvent::NewDevice { user_id: owner, .. }) if owner != user_id => {}

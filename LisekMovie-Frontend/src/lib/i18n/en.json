@@ -844,7 +844,8 @@
 		"menu_disable": "Notifications: Turn off",
 		"state_on": "On",
 		"state_off": "Off",
-		"new_device": "A new device signed in to your account"
+		"new_device": "A new device signed in to your account",
+		"bug_report": "New problem report"
 	},
 	"accounts": {
 		"title": "Users",
@@ -3285,5 +3286,61 @@
 		"images": "Picture copies from cache",
 		"not_modified": "unchanged (304): {count}",
 		"slow": "Requests over 1 s: {slow}. Server errors: {errors}."
+	},
+	"reports_admin": {
+		"tab": "Reports",
+		"title": "Problem reports",
+		"hint": "Problems sent from the apps (Report a problem). Each report has the app's version, system and the end of its log.",
+		"filter": "Status",
+		"filter_new": "New",
+		"filter_seen": "Seen",
+		"filter_resolved": "Resolved",
+		"filter_all": "All",
+		"refresh": "Refresh",
+		"more": "Show more",
+		"empty": "No reports here.",
+		"load_failed": "Could not load the reports.",
+		"action_failed": "That did not work. Try again.",
+		"saved": "Saved.",
+		"deleted": "Report deleted.",
+		"copied": "Copied.",
+		"back": "All reports",
+		"deleted_user": "(deleted account)",
+		"col_date": "Date",
+		"col_user": "User",
+		"col_app": "App",
+		"col_category": "Category",
+		"col_description": "Description",
+		"screenshot": "Picture",
+		"app": "App",
+		"system": "System",
+		"device": "Device",
+		"language": "Language",
+		"screen": "Screen",
+		"media": "Title",
+		"server_version": "Server version",
+		"log": "App log",
+		"no_log": "The app did not attach a log.",
+		"copy_log": "Copy log",
+		"copy_all": "Copy report",
+		"note": "Note (only administrators see it)",
+		"note_placeholder": "e.g. fixed in 0.4.5",
+		"save_note": "Save note",
+		"resolve": "Mark as resolved",
+		"reopen": "Open again",
+		"delete": "Delete",
+		"confirm_delete": "Click again to delete",
+		"status": {
+			"new": "New",
+			"seen": "Seen",
+			"resolved": "Resolved"
+		},
+		"category": {
+			"playback": "Playback",
+			"ui": "Look and controls",
+			"account": "Account and sign-in",
+			"downloads": "Downloads",
+			"other": "Other"
+		}
 	}
 }

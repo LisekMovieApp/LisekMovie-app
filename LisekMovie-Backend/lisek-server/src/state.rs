@@ -178,6 +178,13 @@ pub enum ServerEvent {
         platform: String,
         name: Option<String>,
     },
+    /// Faza 42, admin-only: an app sent a problem report.
+    BugReport {
+        id: uuid::Uuid,
+        username: String,
+        category: String,
+        app: Option<String>,
+    },
 }
 
 fn rand_key(key: &mut [u8; 32]) {

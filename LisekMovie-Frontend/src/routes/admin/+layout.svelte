@@ -11,6 +11,8 @@
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
 	import ScrollTabs from '$lib/components/ScrollTabs.svelte';
+	import { getSessionCookieClientSide } from '$lib/auth';
+	import { countReports } from '$lib/admin/reports';
 
 	let { children } = $props();
 
@@ -30,8 +32,21 @@
 		{ href: '/admin/games', labelKey: 'nav.games' },
 		{ href: '/admin/libraries', labelKey: 'admin.tab_libraries' },
 		{ href: '/admin/media/fallback', labelKey: 'admin.tab_fallback' },
+		{ href: '/admin/reports', labelKey: 'reports_admin.tab' },
 		{ href: '/admin/logs', labelKey: 'logs.tab' }
 	] as const;
+
+	// Faza 42: unread problem reports, next to the "Zgłoszenia" tab; read
+	// again when the admin moves between tabs.
+	let newReports = $state(0);
+	$effect(() => {
+		void page.url.pathname;
+		const token = getSessionCookieClientSide();
+		if (!token) return;
+		countReports(token, 'new')
+			.then((count) => (newReports = count))
+			.catch(() => {});
+	});
 </script>
 
 <!--
@@ -56,6 +71,9 @@
 							: 'border-transparent text-neutral-400 hover:text-neutral-200'}"
 					>
 						{t(tab.labelKey)}
+						{#if tab.href === '/admin/reports' && newReports > 0}
+							<span class="ml-1 rounded-full bg-gold px-1.5 text-xs font-semibold text-black">{newReports}</span>
+						{/if}
 					</a>
 				{/each}
 			</ScrollTabs>

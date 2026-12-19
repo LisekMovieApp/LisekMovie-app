@@ -148,7 +148,7 @@ pub fn verdict(settings: &ClientSettings, id: &Identity) -> VersionVerdict {
 const LIBRARY_TYPES: [&str; 7] = ["movies", "tv_shows", "concerts", "music", "audiobooks", "ebooks", "live_tv"];
 
 /// Feature flags (strings, so a client ignores the ones it does not know).
-const FEATURES: [&str; 24] = [
+const FEATURES: [&str; 25] = [
     "password_login",
     "device_code",
     "refresh_tokens",
@@ -175,6 +175,9 @@ const FEATURES: [&str; 24] = [
     "image_variants",
     // Faza 41: gzip/brotli JSON for clients that send `Accept-Encoding`.
     "http_compression",
+    // Faza 42: `POST /api/reports` (the apps' "Zgłoś problem"); limits in
+    // the handshake's `bug_reports`.
+    "bug_reports",
 ];
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -223,6 +226,17 @@ pub struct HelloResponse {
     pub clients: Value,
     /// The local network announcement (`_lisek._tcp`) is on.
     pub discovery: bool,
+    /// Faza 42: the limits of `POST /api/reports`.
+    pub bug_reports: HelloBugReports,
+}
+
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct HelloBugReports {
+    /// Characters.
+    pub max_description: usize,
+    /// Bytes; a longer log keeps its end.
+    pub max_log_bytes: usize,
+    pub max_screenshot_bytes: usize,
 }
 
 async fn hello_response(state: &SharedState, headers: &HeaderMap) -> HelloResponse {
@@ -261,6 +275,11 @@ async fn hello_response(state: &SharedState, headers: &HeaderMap) -> HelloRespon
         client: HelloClient { app: id.app, platform: id.platform.clone(), version: id.version.clone(), verdict: verdict_value },
         clients: settings.as_ref().map(|s| s.client_versions.clone()).unwrap_or(Value::Object(Default::default())),
         discovery: settings.as_ref().is_some_and(|s| s.discovery_enabled),
+        bug_reports: HelloBugReports {
+            max_description: crate::bug_reports::MAX_DESCRIPTION,
+            max_log_bytes: crate::bug_reports::MAX_LOG_BYTES,
+            max_screenshot_bytes: crate::bug_reports::MAX_SCREENSHOT_BYTES,
+        },
     }
 }
 
