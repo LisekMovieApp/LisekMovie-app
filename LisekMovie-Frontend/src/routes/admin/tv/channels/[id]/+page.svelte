@@ -16,6 +16,8 @@
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import Icon from '$lib/components/Icon.svelte';
 	import ScrollTabs from '$lib/components/ScrollTabs.svelte';
+	import TabLabel from '$lib/components/TabLabel.svelte';
+	import { STUDIO_ICONS } from '$lib/admin/tabs';
 	import WatermarkEditor from '$lib/tv/WatermarkEditor.svelte';
 	import FillerPicker from '$lib/tv/FillerPicker.svelte';
 	import ScheduleEditor from '$lib/tv/studio/ScheduleEditor.svelte';
@@ -678,7 +680,7 @@
 		<div class="border-b border-white/10 px-2 lg:hidden">
 			<ScrollTabs class="gap-1" current={section}>
 				{#each SECTIONS.filter((s) => mode === 'advanced' || SIMPLE.includes(s)) as s (s)}
-					<button type="button" aria-current={section === s ? 'page' : undefined} class="border-b-2 px-3 py-2 text-sm whitespace-nowrap {section === s ? 'border-gold text-gold' : 'border-transparent text-neutral-400'}" onclick={() => go(s)}>{t(`tv_admin.studio.section.${s}`)}</button>
+					<button type="button" aria-current={section === s ? 'page' : undefined} data-icon={STUDIO_ICONS[s]} class="flex shrink-0 items-center border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors {section === s ? 'border-gold text-gold' : 'border-transparent text-neutral-400 hover:text-neutral-200'}" onclick={() => go(s)}><TabLabel icon={STUDIO_ICONS[s]} label={t(`tv_admin.studio.section.${s}`)} /></button>
 				{/each}
 			</ScrollTabs>
 		</div>
@@ -691,7 +693,7 @@
 						{@const hidden = mode === 'simple' && !SIMPLE.includes(s)}
 						{#if !hidden}
 							<button type="button" aria-current={section === s ? 'page' : undefined} class="flex items-center justify-between rounded-md px-3 py-2 text-left text-sm {section === s ? 'bg-white/10 text-gold' : 'text-neutral-300 hover:bg-white/5'}" onclick={() => go(s)}>
-								{t(`tv_admin.studio.section.${s}`)}
+								<TabLabel icon={STUDIO_ICONS[s]} label={t(`tv_admin.studio.section.${s}`)} />
 								{#if s === 'schedules' && errors > 0}<span class="rounded-full bg-red-500/30 px-1.5 text-[10px] text-red-200">{errors}</span>{/if}
 							</button>
 						{/if}

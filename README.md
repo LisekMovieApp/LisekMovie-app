@@ -398,3 +398,5 @@ The workflow checks out the app and every provider plugin side by side, builds `
 LisekMovie — the app and every `LisekMovie-plugin-*` provider extension — is released under the **[MIT License](LICENSE)**: use, copy, modify, fork and distribute it, also commercially, as long as the copyright notice and the license text stay with every copy or substantial portion.
 
 The software is provided "as is", without warranty of any kind; see [LICENSE](LICENSE) for the full terms.
+
+Icons from [Lucide](https://lucide.dev) (ISC) and their licence notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

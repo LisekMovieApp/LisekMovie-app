@@ -54,6 +54,12 @@ describe('no emoji in the interface', () => {
 		expect(found).toEqual([]);
 	});
 
+	// Faza 44: the tab bars' definitions (names, icons) are plain text too.
+	it('keeps the admin tab definitions free of emoji', () => {
+		const source = readFileSync(join(root, 'lib/admin/tabs.ts'), 'utf8');
+		expect(IN_MARKUP.exec(source)).toBeNull();
+	});
+
 	it('keeps translations free of emoji', () => {
 		const found = [...strings(pl), ...strings(en)]
 			.filter(([, text]) => IN_TEXT.test(text))

@@ -232,7 +232,7 @@
 	<div class="mx-auto max-w-2xl">
 		<div class="flex flex-wrap items-start justify-between gap-4">
 			<div>
-				<h1 class="text-2xl font-semibold text-neutral-100">{t('admin.libraries_title')}</h1>
+				<h1 class="flex items-center gap-2 text-2xl font-semibold text-neutral-100"><Icon name="library" class="size-6 shrink-0 text-gold" />{t('admin.libraries_title')}</h1>
 				<p class="mt-1 text-sm text-neutral-400">{t('admin.libraries_subtitle')}</p>
 			</div>
 			<button

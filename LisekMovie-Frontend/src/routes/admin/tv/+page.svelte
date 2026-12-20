@@ -290,7 +290,7 @@
 	<div class="mx-auto max-w-5xl">
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<div>
-				<h1 class="text-2xl font-semibold text-neutral-100">{t('tv_admin.title')}</h1>
+				<h1 class="flex items-center gap-2 text-2xl font-semibold text-neutral-100"><Icon name="tv" class="size-6 shrink-0 text-gold" />{t('tv_admin.title')}</h1>
 				<p class="mt-1 text-sm text-neutral-400">{t('tv_admin.subtitle')}</p>
 			</div>
 			<div class="flex flex-wrap gap-2">

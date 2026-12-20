@@ -63,7 +63,7 @@
 
 <main class="mx-auto max-w-4xl">
 	<h1 class="flex items-center gap-2 text-2xl font-semibold">
-		<Icon name="smartphone" class="size-6 text-gold" />{t('clients_admin.title')}
+		<Icon name="monitor_smartphone" class="size-6 shrink-0 text-gold" />{t('clients_admin.title')}
 	</h1>
 	<p class="mt-1 mb-6 text-sm text-neutral-400">{t('clients_admin.hint')}</p>
 

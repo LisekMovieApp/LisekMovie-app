@@ -24,6 +24,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import Icon from '$lib/components/Icon.svelte';
 	import { t } from '$lib/i18n';
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import { fetchProviders, updateProvider, type ProviderConfig } from '$lib/admin/providers';
@@ -89,7 +90,7 @@
 <main class="min-h-screen bg-base px-4 py-12 md:px-8">
 	<div class="mx-auto max-w-[110rem]">
 		<div class="max-w-2xl">
-			<h1 class="text-2xl font-semibold text-neutral-100">{t('admin.plugins_title')}</h1>
+			<h1 class="flex items-center gap-2 text-2xl font-semibold text-neutral-100"><Icon name="puzzle" class="size-6 shrink-0 text-gold" />{t('admin.plugins_title')}</h1>
 			<p class="mt-1 text-sm text-neutral-400">{t('admin.plugins_subtitle')}</p>
 			<p class="mt-2 text-xs text-neutral-500">{t('admin.plugins_order_hint')}</p>
 			<p class="mt-1 text-xs text-neutral-500">{t('admin.plugins_cascade_hint')}</p>

@@ -101,7 +101,7 @@
 
 <main class="mx-auto max-w-5xl px-4 py-8 text-white md:px-8">
 	<div class="mb-2 flex flex-wrap items-center justify-between gap-3">
-		<h1 class="text-2xl font-semibold">{t('trickplay_admin.title')}</h1>
+		<h1 class="flex items-center gap-2 text-2xl font-semibold"><Icon name="images" class="size-6 shrink-0 text-gold" />{t('trickplay_admin.title')}</h1>
 		{#if phase}
 			<span
 				class="flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ring-1 {STATE_STYLE[

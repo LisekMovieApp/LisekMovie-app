@@ -11,6 +11,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import Icon from '$lib/components/Icon.svelte';
 	import { t } from '$lib/i18n';
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import {
@@ -80,7 +81,7 @@
 
 <main class="min-h-screen bg-base px-4 py-12 md:px-8">
 	<div class="mx-auto max-w-2xl">
-		<h1 class="text-2xl font-semibold text-neutral-100">{t('admin.fallback_title')}</h1>
+		<h1 class="flex items-center gap-2 text-2xl font-semibold text-neutral-100"><Icon name="triangle_alert" class="size-6 shrink-0 text-gold" />{t('admin.fallback_title')}</h1>
 		<p class="mt-1 text-sm text-neutral-400">{t('admin.fallback_subtitle')}</p>
 
 		{#if loading}

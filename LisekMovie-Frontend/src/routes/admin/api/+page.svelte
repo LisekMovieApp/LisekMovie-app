@@ -142,7 +142,7 @@
 
 <main class="min-h-screen bg-base px-4 py-12 md:px-8">
 	<div class="mx-auto max-w-4xl">
-		<h1 class="text-2xl font-semibold text-neutral-100">{t('api_keys.title')}</h1>
+		<h1 class="flex items-center gap-2 text-2xl font-semibold text-neutral-100"><Icon name="key_round" class="size-6 shrink-0 text-gold" />{t('api_keys.title')}</h1>
 		<p class="mt-1 text-sm text-neutral-400">
 			{t('api_keys.subtitle', { header: API_KEY_HEADER })}
 		</p>

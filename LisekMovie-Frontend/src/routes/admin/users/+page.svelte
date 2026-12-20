@@ -111,7 +111,7 @@
 </script>
 <svelte:head><title>{t('accounts.title')} · LisekMovie</title></svelte:head>
 <main class="mx-auto max-w-5xl px-4 py-8 text-white md:px-8">
-    <div class="mb-6 flex items-center justify-between gap-4"><h1 class="text-2xl font-semibold">{t('accounts.title')}</h1><button class="primary" disabled={!loaded || busy || signedOut} onclick={() => edit(null)}>+ {t('accounts.add_user')}</button></div>
+    <div class="mb-6 flex items-center justify-between gap-4"><h1 class="flex items-center gap-2 text-2xl font-semibold"><Icon name="users" class="size-6 shrink-0 text-gold" />{t('accounts.title')}</h1><button class="primary" disabled={!loaded || busy || signedOut} onclick={() => edit(null)}>+ {t('accounts.add_user')}</button></div>
     <p class="mb-6 text-sm text-neutral-400">{t('accounts.creation_hint')}</p>
     {#if secret}
         <section class="mb-6 rounded-lg border border-gold/60 bg-surface p-5" aria-label={t('accounts.temporary_password')}>

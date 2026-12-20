@@ -32,6 +32,8 @@
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import Icon from '$lib/components/Icon.svelte';
 	import ScrollTabs from '$lib/components/ScrollTabs.svelte';
+	import TabLabel from '$lib/components/TabLabel.svelte';
+	import { STATS_ICONS } from '$lib/admin/tabs';
 	import { showToast } from '$lib/toast/toast.svelte';
 	import FilterBar from '$lib/stats/FilterBar.svelte';
 	import ItemDrill from '$lib/stats/ItemDrill.svelte';
@@ -196,7 +198,7 @@
 <main class="stats-page mx-auto w-full max-w-[160rem] px-4 pb-16 text-white md:px-8">
 	<div class="flex flex-wrap items-end justify-between gap-3 pt-8 pb-4">
 		<div>
-			<h1 class="text-2xl font-semibold">{t('analytics.title')}</h1>
+			<h1 class="flex items-center gap-2 text-2xl font-semibold"><Icon name="chart_column" class="size-6 shrink-0 text-gold" />{t('analytics.title')}</h1>
 			<p class="mt-1 text-sm text-neutral-400">{t('analytics.hint')}</p>
 		</div>
 		{#if options}
@@ -249,13 +251,14 @@
 			{#each SECTIONS as section (section)}
 				<button
 					type="button"
-					class="shrink-0 border-b-2 px-3 py-2.5 text-sm transition-colors {tab === section
+					data-icon={STATS_ICONS[section]}
+					class="flex shrink-0 items-center border-b-2 px-3 py-2.5 text-sm transition-colors {tab === section
 						? 'border-gold text-gold'
 						: 'border-transparent text-neutral-400 hover:text-neutral-100'}"
 					aria-current={tab === section ? 'page' : undefined}
 					onclick={() => setTab(section)}
 				>
-					{t(`analytics.tabs.${section}`)}
+					<TabLabel icon={STATS_ICONS[section]} label={t(`analytics.tabs.${section}`)} />
 				</button>
 			{/each}
 		</ScrollTabs>

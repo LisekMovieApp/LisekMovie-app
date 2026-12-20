@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount } from 'svelte';
+    import Icon from '$lib/components/Icon.svelte';
     import { t } from '$lib/i18n';
     import { getSessionCookieClientSide } from '$lib/auth';
     import { api } from '$lib/playback/api';
@@ -25,7 +26,7 @@
     }
 </script>
 <main class="mx-auto max-w-3xl px-4 py-8 text-white">
-    <h1 class="mb-3 text-2xl">{t('notifications.title')}</h1>
+    <h1 class="flex items-center gap-2 mb-3 text-2xl"><Icon name="bell" class="size-6 shrink-0 text-gold" />{t('notifications.title')}</h1>
     <p class="mb-6 text-sm text-neutral-400">{t('notifications.hint')}</p>
     <form onsubmit={create} class="mb-8 flex flex-col gap-4 rounded-lg bg-surface p-5">
         <label>{t('notifications.name')}<input class="mt-1 w-full rounded bg-base p-3" required maxlength="128" bind:value={name} /></label>

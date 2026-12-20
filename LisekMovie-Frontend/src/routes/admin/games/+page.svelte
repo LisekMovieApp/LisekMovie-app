@@ -415,8 +415,8 @@
 <svelte:head><title>{t('games.admin.title')} · LisekMovie</title></svelte:head>
 
 <main class="mx-auto max-w-6xl px-4 py-8 text-white">
-	<h1 class="mb-6 flex items-center gap-3 text-2xl font-semibold">
-		<GameIcon name="controller" class="size-7 text-gold" />{t('games.admin.title')}
+	<h1 class="mb-6 flex items-center gap-2 text-2xl font-semibold">
+		<Icon name="gamepad" class="size-6 shrink-0 text-gold" />{t('games.admin.title')}
 	</h1>
 	{#if failed}<p role="alert" class="mb-4 text-red-300">{t('games.admin.failed')}</p>{/if}
 
