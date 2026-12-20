@@ -146,6 +146,16 @@ pub async fn run_migrations(pool: &PgPool) -> Result<(), DbError> {
         .map_err(|err| DbError::MigrationFailed(err.to_string()))
 }
 
+/// Faza 42: applies the migrations up to and including `version` only. For
+/// upgrade tests: a database left by an older server, filled with that
+/// server's data, then migrated with `run_migrations`.
+pub async fn run_migrations_to(pool: &PgPool, version: i64) -> Result<(), DbError> {
+    sqlx::migrate!("./migrations")
+        .run_to(version, pool)
+        .await
+        .map_err(|err| DbError::MigrationFailed(err.to_string()))
+}
+
 /// sqlx checksums a migration file byte for byte, so the same migration
 /// checked out with CRLF (Windows `core.autocrlf`) and LF hashes
 /// differently, and the server would refuse to start ("migration was

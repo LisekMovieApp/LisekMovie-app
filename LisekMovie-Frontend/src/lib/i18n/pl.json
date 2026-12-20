@@ -2132,6 +2132,7 @@
 			"set_missing": "Kanał używa zestawu, którego już nie ma.",
 			"empty_set": "Zestaw „{name}” nie ma żadnych plików.",
 			"missing_files": "Zestaw „{name}”: {count} plików nie ma na dysku.",
+			"nothing_planned": "Kanał nie ma co planować: ramówka nie daje nic do odtworzenia. Sprawdź źródła slotów i czy biblioteki mają pozycje.",
 			"short_horizon": "Program jest zaplanowany tylko na {hours} godz. naprzód.",
 			"build_error": "Ostatnie planowanie: {message}",
 			"sets_share_folder": "Zestawy „{a}” i „{b}” używają tego samego folderu – ich pliki się mieszają.",

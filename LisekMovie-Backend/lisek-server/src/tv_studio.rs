@@ -295,8 +295,13 @@ pub async fn health(_admin: AdminUser, State(state): State<SharedState>, Path(id
     }
     let (built_until, last_error) = studio::build_state(&pool, id).await?;
     if channel.enabled && total_slots > 0 {
+        // Faza 42: planned, but nothing came out (empty sources, a schedule
+        // that gives nothing): "the channel has nothing to plan", not "plan more".
+        let ahead = studio::items_ahead(&pool, id).await?;
         let hours = built_until.map(|b| (b - Utc::now()).num_hours()).unwrap_or(0);
-        if hours < 12 {
+        if ahead == 0 && built_until.is_some() {
+            out.push(issue("error", "nothing_planned", "schedules", None, &[]));
+        } else if hours < 12 {
             out.push(issue("warning", "short_horizon", "advanced", None, &[("hours", hours.max(0).to_string())]));
         }
     }

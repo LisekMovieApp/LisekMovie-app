@@ -1,0 +1,222 @@
+//! Faza 42: the upgrade path as a standing test. A database left by an
+//! older server (schema up to migration 0041, Faza 37) with realistic data
+//! (`tests/fixtures/upgrade_seed_0041.sql`: Faza 8 scores, sessions,
+//! progress, TV, statistics, music, books, keys, devices) is migrated to the
+//! newest version, a few things only the new server writes are added
+//! (verified scores with facts, achievements earned in games and found by
+//! the backfill), and then every GET endpoint of the API is called as an
+//! administrator, an ordinary account, a new account with no data and the
+//! players. None may answer 5xx.
+//!
+//! Tests on a freshly migrated, empty database did not see the Faza 42 bug:
+//! `/api/games/me` answered 500 for players with Faza 8 scores, because the
+//! migrated scores have no facts of the run and an aggregate over them was
+//! NULL. Opt-in like the other database tests: `LISEK_TEST_DATABASE_URL`.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::Router;
+use axum::body::Body;
+use axum::extract::ConnectInfo;
+use axum::http::{Method, Request, StatusCode, header};
+use sqlx::{AssertSqlSafe, ConnectOptions};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+use crate::state::{AppState, ServerMode, SharedState};
+
+/// The last migration of the older server the seed was written for.
+const SEED_SCHEMA: i64 = 41;
+const SEED: &str = include_str!("../tests/fixtures/upgrade_seed_0041.sql");
+
+const ADMIN: &str = "00000000-0000-4000-8000-000000000001";
+const PLAIN: &str = "00000000-0000-4000-8000-000000000002";
+const NEW: &str = "00000000-0000-4000-8000-000000000003";
+const FAZA8: &str = "00000000-0000-4000-8000-000000000004";
+const FULL: &str = "00000000-0000-4000-8000-000000000005";
+const PARTIAL: &str = "00000000-0000-4000-8000-000000000006";
+
+/// Real ids from the seed, by the path segment before the parameter;
+/// anything else gets a random id (a 404 is a fine answer, a 500 is not).
+fn id_for(previous: &str, name: &str) -> String {
+    let id = match (previous, name) {
+        (_, "key") | (_, "game_key") | ("games", _) => "flappy-fox",
+        ("libraries", _) => "00000000-0000-4000-8000-0000000000a1",
+        ("media" | "items" | "movies", _) => "00000000-0000-4000-8000-0000000000b1",
+        ("episodes", _) => "00000000-0000-4000-8000-0000000000b4",
+        ("series" | "shows", _) => "00000000-0000-4000-8000-0000000000c1",
+        ("seasons", _) => "00000000-0000-4000-8000-0000000000c2",
+        ("artists", _) => "00000000-0000-4000-8000-0000000000d1",
+        ("albums", _) => "00000000-0000-4000-8000-0000000000d2",
+        ("tracks", _) => "00000000-0000-4000-8000-0000000000d3",
+        ("audiobooks", _) => "00000000-0000-4000-8000-0000000000e1",
+        ("ebooks", _) => "00000000-0000-4000-8000-0000000000e2",
+        ("channels", _) => "00000000-0000-4000-8000-0000000000f1",
+        ("users" | "players", _) => PLAIN,
+        (_, "season") | (_, "season_number") | (_, "number") => "1",
+        _ => return Uuid::new_v4().to_string(),
+    };
+    id.to_owned()
+}
+
+/// Every GET path of the API with its parameters filled in.
+fn get_paths(api: &utoipa::openapi::OpenApi) -> Vec<String> {
+    let mut out = Vec::new();
+    for (path, item) in &api.paths.paths {
+        if item.get.is_none() {
+            continue;
+        }
+        let mut previous = "";
+        let concrete: Vec<String> = path
+            .split('/')
+            .map(|segment| {
+                let filled = match segment.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
+                    Some(name) => id_for(previous, name),
+                    None => segment.to_owned(),
+                };
+                previous = segment;
+                filled
+            })
+            .collect();
+        out.push(concrete.join("/"));
+    }
+    out.sort();
+    out
+}
+
+async fn get(app: &Router, uri: &str, token: &str) -> Result<(StatusCode, Vec<u8>), String> {
+    let mut request = Request::builder()
+        .method(Method::GET)
+        .uri(uri)
+        .header(header::AUTHORIZATION, format!("LisekMovie Token={token}"))
+        .body(Body::empty())
+        .unwrap();
+    request.extensions_mut().insert(ConnectInfo(std::net::SocketAddr::from(([127, 0, 0, 1], 9))));
+    let response = tokio::time::timeout(Duration::from_secs(20), app.clone().oneshot(request))
+        .await
+        .map_err(|_| format!("{uri}: no answer in 20 s"))?
+        .unwrap();
+    let status = response.status();
+    // Streams (HLS, events) are not read to the end: the status decides.
+    let body = match tokio::time::timeout(Duration::from_secs(5), axum::body::to_bytes(response.into_body(), 4 << 20)).await {
+        Ok(Ok(bytes)) => bytes.to_vec(),
+        _ => Vec::new(),
+    };
+    Ok((status, body))
+}
+
+#[tokio::test]
+async fn every_get_endpoint_survives_an_upgrade_from_older_data() {
+    let Ok(url) = std::env::var("LISEK_TEST_DATABASE_URL") else {
+        eprintln!("LISEK_TEST_DATABASE_URL not set; skipping the upgrade test");
+        return;
+    };
+    let admin_options: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
+    let admin = sqlx::postgres::PgPoolOptions::new().max_connections(1).connect_with(admin_options.clone()).await.unwrap();
+    let name = format!("lisek_upgrade_{}", Uuid::new_v4().simple());
+    sqlx::query(AssertSqlSafe(format!("CREATE DATABASE {name}"))).execute(&admin).await.unwrap();
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(8)
+        .connect_with(admin_options.database(&name).disable_statement_logging())
+        .await
+        .unwrap();
+
+    // 1. The older server's database with its data, then the newest migrations.
+    lisek_db::run_migrations_to(&pool, SEED_SCHEMA).await.unwrap();
+    sqlx::raw_sql(SEED).execute(&pool).await.expect("the seed fits the old schema");
+    lisek_db::run_migrations(&pool).await.expect("the newest migrations apply over old data");
+
+    // 2. What only the new server writes: verified scores with facts, achievements
+    //    earned in games, settings; a player with one achievement from the backfill.
+    sqlx::raw_sql(AssertSqlSafe(format!(
+        "INSERT INTO game_scores (game_key, user_id, score, difficulty, mode, duration_ms, meta, verified) VALUES \
+           ('flappy-fox', '{FULL}', 42, 'hard', 'classic', 61000, '{{\"passed\": 42, \"feathers\": 3, \"combo\": 5}}', true), \
+           ('flappy-fox', '{FULL}', 0, 'normal', 'classic', 2000, '{{\"passed\": 0}}', true), \
+           ('dlugi-lis', '{FULL}', 18, 'normal', 'classic', 90000, '{{\"length\": 21, \"cells\": 400, \"death\": \"wall\"}}', true); \
+         INSERT INTO game_achievements (user_id, achievement, source) VALUES ('{FULL}', 'flappy_first', 'game'), ('{FULL}', 'flappy_10', 'game'), \
+           ('{PARTIAL}', 'flappy_first', 'backfill'); \
+         INSERT INTO game_user_settings (user_id, settings) VALUES ('{FULL}', '{{\"skin\": \"default\"}}');"
+    )))
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    // The achievements backfill counts Faza 8 players again (it skipped them
+    // while their facts failed; migration 0047 runs it once more).
+    let backfilled = crate::achievements::backfill_user(&pool, FAZA8.parse().unwrap(), "Europe/Warsaw").await;
+    assert!(backfilled.is_ok(), "backfill of a Faza 8 player: {:?}", backfilled.err().map(|e| e.1));
+    let rerun: Option<bool> = sqlx::query_scalar("SELECT bool_and(finished_at IS NULL) FROM game_achievement_backfill").fetch_one(&pool).await.unwrap();
+    assert_ne!(rerun, Some(false), "0047 leaves no backfill marked finished");
+
+    // The TV builder over a channel with no state row (the seed's channel was
+    // written straight into the table): it must plan, not fail on a NULL.
+    let due = lisek_db::tv::builds_due(&pool, chrono::Utc::now()).await.expect("builds_due reads channels without a state row");
+    assert!(due.iter().any(|(id, _)| id.to_string() == "00000000-0000-4000-8000-0000000000f1"), "{due:?}");
+
+    // 3. A session per account.
+    let accounts = [("admin", ADMIN), ("zwykly", PLAIN), ("nowy", NEW), ("gracz8", FAZA8), ("pelny", FULL), ("czesciowy", PARTIAL)];
+    let mut tokens = Vec::new();
+    for (i, (who, id)) in accounts.iter().enumerate() {
+        let token = format!("upgrade-test-token-{i}-{}", Uuid::new_v4().simple());
+        let expires = chrono::Utc::now() + chrono::Duration::days(1);
+        lisek_db::create_session(&pool, id.parse().unwrap(), &lisek_auth::hash_session_token(&token), "web", "Test", &format!("device-{i}"), expires)
+            .await
+            .unwrap();
+        tokens.push((*who, token));
+    }
+
+    let key = lisek_auth::secrets::SecretBox::generate_encoded_key();
+    let state: SharedState = Arc::new(AppState::new(
+        ServerMode::Ready(pool.clone()),
+        lisek_auth::secrets::SecretBox::from_encoded_key(&key).unwrap(),
+    ));
+    let (router, api) = crate::routes::build(&state);
+    let app: Router = router.with_state(state);
+
+    // 4. The page that broke: every player gets 200 and the JSON the page reads.
+    for (who, token) in &tokens {
+        let (status, body) = get(&app, "/api/games/me", token).await.unwrap();
+        assert_eq!(status, StatusCode::OK, "/api/games/me as {who}: {}", String::from_utf8_lossy(&body));
+        let me: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        for field in ["settings", "achievements", "records", "progress"] {
+            assert!(me.get(field).is_some(), "{field} for {who}: {me}");
+        }
+        if *who == "gracz8" {
+            let records = me["records"].as_array().unwrap();
+            assert_eq!(records.len(), 1, "{me}");
+            assert_eq!((records[0]["best"].as_i64(), records[0]["runs"].as_i64()), (Some(31), Some(2)));
+            // Faza 8 flights have no obstacle counts: no "clean days" from them.
+            assert_eq!(me["progress"]["clean_days_streak"].as_i64(), Some(0), "{me}");
+        }
+        if *who == "pelny" {
+            assert_eq!(me["achievements"].as_array().unwrap().len(), 2);
+        }
+    }
+
+    // 5. Every GET endpoint, as every account: no 5xx.
+    let paths = get_paths(&api);
+    assert!(paths.len() > 100, "the whole API is walked: {}", paths.len());
+    let mut failures = Vec::new();
+    for (who, token) in &tokens {
+        let mut ok = 0;
+        for path in &paths {
+            match get(&app, path, token).await {
+                Ok((status, body)) if status.is_server_error() => {
+                    failures.push(format!("{who} GET {path}: {status} {}", String::from_utf8_lossy(&body[..body.len().min(300)])));
+                }
+                Ok((status, _)) => ok += usize::from(status.is_success()),
+                Err(timeout) => failures.push(format!("{who} {timeout}")),
+            }
+        }
+        eprintln!("upgrade walk as {who}: {ok} of {} GET endpoints answered 2xx", paths.len());
+        if *who == "admin" {
+            // Not a walk of 404s: most of the API really answers with the seeded ids.
+            assert!(ok * 2 > paths.len(), "{ok} of {} answered 2xx as admin", paths.len());
+        }
+    }
+    assert!(failures.is_empty(), "{} failures:\n{}", failures.len(), failures.join("\n"));
+
+    pool.close().await;
+    sqlx::query(AssertSqlSafe(format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"))).execute(&admin).await.unwrap();
+}

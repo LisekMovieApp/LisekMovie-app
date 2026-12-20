@@ -1401,6 +1401,11 @@ pub async fn run_builder(state: SharedState) {
     }
 }
 
+/// Programmes not yet ended on a channel's timeline (`None` on a database error).
+async fn db_items_ahead(pool: &lisek_db::PgPool, channel: uuid::Uuid) -> Option<i64> {
+    lisek_db::tv_studio::items_ahead(pool, channel).await.ok()
+}
+
 pub async fn build_due(pool: &lisek_db::PgPool, state: &SharedState) {
     let due = match db::builds_due(pool, Utc::now()).await {
         Ok(due) => due,
@@ -1412,7 +1417,14 @@ pub async fn build_due(pool: &lisek_db::PgPool, state: &SharedState) {
     for (channel, mode) in due {
         match db::rebuild(pool, channel, mode, Utc::now()).await {
             Ok(Some(result)) => {
-                tracing::info!(%channel, ?mode, planned = result.planned, "TV timeline planned");
+                // Faza 42: a pass that planned nothing says why, once per pass
+                // (the builder retries every few hours; "Zdrowie kanału" shows it too).
+                if result.planned == 0 && !matches!(db_items_ahead(pool, channel).await, Some(n) if n > 0) {
+                    let reason = if result.warnings.is_empty() { "the schedules give nothing to play (empty slot sources?)".to_owned() } else { result.warnings.join("; ") };
+                    tracing::warn!(%channel, ?mode, %reason, "TV channel has nothing to plan");
+                } else {
+                    tracing::info!(%channel, ?mode, planned = result.planned, "TV timeline planned");
+                }
                 if mode != RebuildMode::Continue {
                     state.tv.restart_channel(channel);
                 }

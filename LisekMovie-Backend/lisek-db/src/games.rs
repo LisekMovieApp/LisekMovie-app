@@ -566,6 +566,19 @@ fn json_values(v: &serde_json::Value, out: &mut Vec<(String, i64)>) {
     }
 }
 
+/// One calendar day of an account's games (`facts`). Read by column name,
+/// so a decoding error names the column.
+#[derive(sqlx::FromRow)]
+struct PlayDay {
+    day: chrono::NaiveDate,
+    games: i64,
+    /// A Flappy Fox flight with a known obstacle count.
+    flappy_counted: bool,
+    /// A Flappy Fox flight that died at the first obstacle.
+    flappy_zero: bool,
+    minutes: i64,
+}
+
 pub async fn facts(pool: &PgPool, user_id: Uuid, timezone: &str) -> Result<RawFacts, DbError> {
     let mut out = RawFacts::default();
     // Scores: Flappy Fox, Długi Lis, time of day.
@@ -688,10 +701,15 @@ pub async fn facts(pool: &PgPool, user_id: Uuid, timezone: &str) -> Result<RawFa
     out.values.push(("top_three_games".into(), boards.1));
 
     // Days: which, which were "clean" Flappy days, the longest day, days with all three games.
-    let days: Vec<(chrono::NaiveDate, i64, bool, bool, i64)> = sqlx::query_as(
-        "SELECT (achieved_at AT TIME ZONE $2)::date AS day, count(DISTINCT game_key), \
-                bool_or(game_key = 'flappy-fox'), bool_or(game_key = 'flappy-fox' AND (meta->>'passed')::bigint = 0), \
-                (COALESCE(sum(duration_ms), 0) / 60000)::bigint \
+    // Faza 42: a Flappy flight counts for "clean" days only if its obstacle count is
+    // known. Faza 8 scores (migrated by 0042 with `meta = '{}'`) have none: before,
+    // `bool_or(... (meta->>'passed')::bigint = 0)` over only such flights was NULL,
+    // read as `bool`, and `/api/games/me` answered 500 for their players.
+    let days: Vec<PlayDay> = sqlx::query_as(
+        "SELECT (achieved_at AT TIME ZONE $2)::date AS day, count(DISTINCT game_key) AS games, \
+                COALESCE(bool_or(game_key = 'flappy-fox' AND meta ? 'passed'), false) AS flappy_counted, \
+                COALESCE(bool_or(game_key = 'flappy-fox' AND (meta->>'passed')::bigint = 0), false) AS flappy_zero, \
+                (COALESCE(sum(duration_ms), 0) / 60000)::bigint AS minutes \
          FROM game_scores WHERE user_id = $1 AND removed_at IS NULL GROUP BY 1 ORDER BY 1",
     )
     .bind(user_id)
@@ -701,14 +719,14 @@ pub async fn facts(pool: &PgPool, user_id: Uuid, timezone: &str) -> Result<RawFa
     let epoch = chrono::NaiveDate::from_ymd_opt(1970, 1, 1).unwrap_or_default();
     let mut max_minutes = 0;
     let mut all_three = 0;
-    for (day, games, flappy, zero, minutes) in &days {
-        let n = (*day - epoch).num_days() as i32;
+    for d in &days {
+        let n = (d.day - epoch).num_days() as i32;
         out.play_days.push(n);
-        if *flappy && !*zero {
+        if d.flappy_counted && !d.flappy_zero {
             out.clean_days.push(n);
         }
-        max_minutes = max_minutes.max(*minutes);
-        if *games >= 3 {
+        max_minutes = max_minutes.max(d.minutes);
+        if d.games >= 3 {
             all_three += 1;
         }
     }

@@ -63,6 +63,7 @@ mod refetch;
 mod provider_limits;
 mod provider_registry;
 mod rate_limit;
+mod request_id;
 mod routes;
 mod scan_jobs;
 mod search;
@@ -73,6 +74,8 @@ mod stats;
 mod syncplay;
 mod telemetry;
 mod trickplay;
+#[cfg(test)]
+mod upgrade_tests;
 
 use std::sync::Arc;
 use std::time::Duration;

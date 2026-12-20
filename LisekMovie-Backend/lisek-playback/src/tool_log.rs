@@ -28,11 +28,25 @@ fn is_error(line: &str) -> bool {
         .any(|word| lower.contains(word))
 }
 
+/// Faza 42: lines that describe a normal situation, not a problem. A text
+/// subtitle track gets its own WebVTT output in every HLS run (image
+/// subtitles are never converted to text: `subtitles::kind_of_codec`); a run
+/// with no cue in its stretch of the film (a quiet scene, the end titles, a
+/// run replaced by a seek after a few seconds) ends with FFmpeg's "Output
+/// file is empty" for that output, and the player simply gets no cues.
+fn is_routine(line: &str) -> bool {
+    line.contains("/webvtt @") && line.contains("Output file is empty")
+}
+
 /// One stderr line. `context` says what the run was for (a session id, a
 /// file path).
 pub fn line(tool: Tool, context: &str, line: &str) {
     let line = line.trim();
     if line.is_empty() {
+        return;
+    }
+    if is_routine(line) {
+        tracing::debug!(target: "ffmpeg", context, "[FFMPEG] {line}");
         return;
     }
     match (tool, is_error(line)) {
@@ -73,6 +87,13 @@ pub fn debug(tool: Tool, context: &str, bytes: &[u8]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_empty_subtitle_output_is_routine() {
+        assert!(is_routine("[out#1/webvtt @ 0x556d1835ddc0] Output file is empty, nothing was encoded(check -ss / -t / -frames parameters if used)"));
+        assert!(!is_routine("[out#0/mp4 @ 0x1] Output file is empty, nothing was encoded"), "an empty video output is a real problem");
+        assert!(!is_routine("[webvtt @ 0x1] Invalid data"));
+    }
 
     #[test]
     fn errors_are_told_from_warnings() {

@@ -2132,6 +2132,7 @@
 			"set_missing": "The channel uses a set that is gone.",
 			"empty_set": "Set “{name}” has no files.",
 			"missing_files": "Set “{name}”: {count} files are missing on disk.",
+			"nothing_planned": "The channel has nothing to plan: its schedules give nothing to play. Check the slot sources and whether the libraries have items.",
 			"short_horizon": "The programme is planned only {hours} h ahead.",
 			"build_error": "Last planning: {message}",
 			"sets_share_folder": "The sets “{a}” and “{b}” use the same folder – their files mix.",

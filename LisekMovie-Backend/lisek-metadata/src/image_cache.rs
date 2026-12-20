@@ -152,13 +152,54 @@ pub async fn store_image(
     Ok(media_folder_dest.is_some())
 }
 
+/// Faza 42: waits before the second and third try of an image download.
+const RETRY_DELAYS: [std::time::Duration; 2] =
+    [std::time::Duration::from_millis(500), std::time::Duration::from_millis(1500)];
+
+/// Up to three tries: a dropped connection, a timeout, 429 or a 5xx answer
+/// is often gone a second later, and one such blip used to leave a poster
+/// empty until the next refresh pass. A 404 or another 4xx is final.
 async fn fetch_bytes(http: &reqwest::Client, url: &str) -> Result<Vec<u8>, ImageCacheError> {
+    fetch_bytes_with(http, url, &RETRY_DELAYS).await
+}
+
+async fn fetch_bytes_with(
+    http: &reqwest::Client,
+    url: &str,
+    delays: &[std::time::Duration],
+) -> Result<Vec<u8>, ImageCacheError> {
+    let mut attempt = 0;
+    loop {
+        let result = fetch_once(http, url).await;
+        match result {
+            Err(ref err) if is_transient(err) && attempt < delays.len() => {
+                // A little jitter, so many downloads failing together do not retry together.
+                let jitter = std::time::Duration::from_millis(u64::from(uuid::Uuid::new_v4().as_bytes()[0]));
+                tracing::debug!(url, %err, attempt = attempt + 1, "image download failed; trying again");
+                tokio::time::sleep(delays[attempt] + jitter).await;
+                attempt += 1;
+            }
+            other => return other,
+        }
+    }
+}
+
+async fn fetch_once(http: &reqwest::Client, url: &str) -> Result<Vec<u8>, ImageCacheError> {
     let response = http.get(url).send().await?;
     let status = response.status();
     if !status.is_success() {
         return Err(ImageCacheError::UnexpectedStatus(status.as_u16()));
     }
     Ok(response.bytes().await?.to_vec())
+}
+
+/// Worth another try: network errors, 408, 429 and 5xx.
+fn is_transient(err: &ImageCacheError) -> bool {
+    match err {
+        ImageCacheError::Download(_) => true,
+        ImageCacheError::UnexpectedStatus(status) => matches!(status, 408 | 429 | 500..=599),
+        ImageCacheError::Io(_) => false,
+    }
 }
 
 /// Writes through a temporary file next to `dest` and renames it into
@@ -214,6 +255,38 @@ mod tests {
     use super::*;
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    /// Faza 42: a blip (503, then 200) is retried; a 404 is not.
+    #[tokio::test]
+    async fn a_failed_download_is_tried_again_but_a_missing_picture_is_not() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/blip.jpg"))
+            .respond_with(ResponseTemplate::new(503))
+            .up_to_n_times(2)
+            .expect(2)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/blip.jpg"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(b"jpeg".to_vec()))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET")).and(path("/gone.jpg")).respond_with(ResponseTemplate::new(404)).expect(1).mount(&server).await;
+        let http = reqwest::Client::new();
+        let quick = [std::time::Duration::from_millis(1); 2];
+        let bytes = fetch_bytes_with(&http, &format!("{}/blip.jpg", server.uri()), &quick).await.unwrap();
+        assert_eq!(bytes, b"jpeg");
+        let gone = fetch_bytes_with(&http, &format!("{}/gone.jpg", server.uri()), &quick).await;
+        assert!(matches!(gone, Err(ImageCacheError::UnexpectedStatus(404))));
+        // Three 503s in a row: the third answer is the error.
+        Mock::given(method("GET")).and(path("/down.jpg")).respond_with(ResponseTemplate::new(503)).expect(3).mount(&server).await;
+        let down = fetch_bytes_with(&http, &format!("{}/down.jpg", server.uri()), &quick).await;
+        assert!(matches!(down, Err(ImageCacheError::UnexpectedStatus(503))));
+        assert!(is_transient(&ImageCacheError::Download("reset".into())));
+        assert!(!is_transient(&ImageCacheError::Io("disk".into())));
+    }
 
     #[test]
     fn cache_paths_are_namespaced_by_kind_and_named_by_item_id() {

@@ -519,6 +519,8 @@ async fn resolve_hash(parts: &mut Parts, state: &SharedState, pool: &lisek_db::P
         });
     }
 
+    // Faza 42: the account on the request's log span (`request_id.rs`).
+    crate::request_id::record_user(user.id);
     let session = ResolvedSession {
         user,
         token_hash,

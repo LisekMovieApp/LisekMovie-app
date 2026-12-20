@@ -76,7 +76,7 @@ pub fn init() -> Option<WorkerGuard> {
             let (writer, guard) = tracing_appender::non_blocking(appender);
             let file = tracing_subscriber::fmt::layer()
                 .json()
-                .with_current_span(false)
+                .with_current_span(true)
                 .with_span_list(false)
                 .with_ansi(false)
                 .with_writer(writer)
@@ -209,6 +209,15 @@ pub fn parse_line(line: &str) -> Option<LogEntry> {
         Some(Value::Object(fields)) => fields,
         _ => Default::default(),
     };
+    // Faza 42: lines logged during an API request carry its span
+    // (`request_id`, `method`, `path`, `user_id`); shown as fields.
+    if let Some(Value::Object(span)) = object.remove("span") {
+        for (key, value) in span {
+            if key != "name" {
+                fields.entry(key).or_insert(value);
+            }
+        }
+    }
     let message = match fields.remove("message") {
         Some(Value::String(s)) => s,
         Some(other) => other.to_string(),
@@ -519,6 +528,12 @@ mod tests {
         let text = parse_line("thread 'main' panicked").unwrap();
         assert_eq!((text.source.as_str(), text.message.as_str()), ("backend", "thread 'main' panicked"));
         assert!(parse_line("  ").is_none());
+        // Faza 42: the request span's fields join the line's own.
+        let in_request = parse_line(r#"{"level":"WARN","fields":{"message":"games: database error"},"target":"lisek_server::games","span":{"request_id":"0123456789abcdef","method":"GET","path":"/api/games/me","user_id":"u1","name":"request"}}"#).unwrap();
+        assert_eq!(in_request.fields["request_id"], "0123456789abcdef");
+        assert_eq!(in_request.fields["path"], "/api/games/me");
+        assert_eq!(in_request.fields["user_id"], "u1");
+        assert!(in_request.fields.get("name").is_none());
     }
 
     #[test]

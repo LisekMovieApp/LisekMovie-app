@@ -361,7 +361,7 @@ python3 tools/smoke_test.py --server LisekMovie-Backend/target/debug/lisek-serve
   --hlsjs LisekMovie-Frontend/node_modules/hls.js/dist/hls.min.js
 ```
 
-Database-backed tests run only when `LISEK_TEST_DATABASE_URL` points at a role allowed to create databases; otherwise they are skipped. `lisek-playback/tests/hls_engine.rs` uses the `ffmpeg` on `PATH` and is skipped without it.
+Database-backed tests run only when `LISEK_TEST_DATABASE_URL` points at a role allowed to create databases; otherwise they are skipped. Among them, the upgrade test (`lisek-server/src/upgrade_tests.rs`) fills a database at an older schema with realistic old data (`lisek-server/tests/fixtures/upgrade_seed_0041.sql`), migrates it to the newest version and calls every GET endpoint as an administrator, an ordinary account, a new account and several players: no answer may be 5xx. A migration or a query that cannot handle old rows fails it. When a phase adds tables that old installations fill, extend the seed. `lisek-playback/tests/hls_engine.rs` uses the `ffmpeg` on `PATH` and is skipped without it.
 
 ### SQL and the offline cache
 

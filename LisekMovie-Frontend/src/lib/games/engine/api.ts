@@ -23,7 +23,9 @@ export class GameApiError extends Error {
 		readonly status: number,
 		readonly code: string | null,
 		/** The server's English message, for logs only; the UI translates `code`. */
-		readonly serverMessage: string | null
+		readonly serverMessage: string | null,
+		/** Faza 42: the id of the request in the server's log (`X-Request-Id`). */
+		readonly requestId: string | null = null
 	) {
 		super(serverMessage ?? `HTTP ${status}`);
 	}
@@ -52,8 +54,14 @@ export async function call<T>(
 		const data = (await response.json().catch(() => ({}))) as {
 			error_code?: string;
 			message?: string;
+			request_id?: string;
 		};
-		throw new GameApiError(response.status, data.error_code ?? null, data.message ?? null);
+		throw new GameApiError(
+			response.status,
+			data.error_code ?? null,
+			data.message ?? null,
+			data.request_id ?? response.headers?.get('x-request-id') ?? null
+		);
 	}
 	return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
 }

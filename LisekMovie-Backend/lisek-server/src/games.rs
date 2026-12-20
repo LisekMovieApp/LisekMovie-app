@@ -64,7 +64,17 @@ impl IntoResponse for GamesError {
 
 impl From<lisek_db::DbError> for GamesError {
     fn from(error: lisek_db::DbError) -> Self {
+        // The request span adds the path, the account and the request id (Faza 42).
         tracing::warn!(%error, "games: database error");
+        GamesError(StatusCode::INTERNAL_SERVER_ERROR, "internal_error")
+    }
+}
+
+/// Faza 42: a database error with the name of the query that failed, for
+/// the log (`map_err(failed("records"))`).
+pub fn failed(query: &'static str) -> impl FnOnce(lisek_db::DbError) -> GamesError {
+    move |error| {
+        tracing::warn!(%error, query, "games: database error");
         GamesError(StatusCode::INTERNAL_SERVER_ERROR, "internal_error")
     }
 }
@@ -222,7 +232,7 @@ impl PlayerSettings {
 }
 
 pub async fn load_settings(pool: &lisek_db::PgPool, user_id: Uuid) -> Result<PlayerSettings, GamesError> {
-    Ok(db::user_settings(pool, user_id).await?.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default())
+    Ok(db::user_settings(pool, user_id).await.map_err(failed("player settings"))?.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default())
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -240,8 +250,8 @@ pub async fn me(auth: AuthUser, State(state): State<SharedState>) -> Result<Json
     let tz = crate::analytics::timezone(&pool).await;
     let (settings, unlocked, records, progress) = tokio::try_join!(
         load_settings(&pool, auth.user.id),
-        async { Ok::<_, GamesError>(db::achievements(&pool, auth.user.id).await?) },
-        async { Ok::<_, GamesError>(db::records(&pool, auth.user.id).await?) },
+        async { db::achievements(&pool, auth.user.id).await.map_err(failed("achievements")) },
+        async { db::records(&pool, auth.user.id).await.map_err(failed("records")) },
         crate::achievements::progress(&pool, &auth, &tz),
     )?;
     Ok(Json(MeResponse { settings, achievements: unlocked, records, progress }))

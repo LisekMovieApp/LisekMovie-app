@@ -454,6 +454,9 @@ pub fn build(state: &SharedState) -> (Router<SharedState>, OpenApiDoc) {
     let router = router.layer(middleware::from_fn(crate::http_cache::not_modified));
     // Faza 37: API level header and JSON for bodiless errors.
     let router = router.layer(middleware::from_fn(clients::api_meta));
+    // Faza 42: `X-Request-Id`, the id in 5xx bodies and a log span per request.
+    // Outside `api_meta` (sees its JSON errors), inside compression.
+    let router = router.layer(middleware::from_fn(crate::request_id::assign));
     // Faza 41: gzip/brotli for JSON and other text, for clients that ask
     // (`compression.rs` lists what is never compressed); weak ETags then.
     let router = router

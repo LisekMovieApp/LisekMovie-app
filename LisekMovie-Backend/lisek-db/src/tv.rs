@@ -1920,7 +1920,7 @@ type StatusRow = (Uuid, Option<DateTime<Utc>>, Option<DateTime<Utc>>, Option<Str
 /// What the builder should do for each enabled channel now.
 pub async fn builds_due(pool: &PgPool, now: DateTime<Utc>) -> Result<Vec<(Uuid, RebuildMode)>, DbError> {
     let rows: Vec<DueRow> = sqlx::query_as(
-        "SELECT c.id, s.built_until, s.built_version, c.schedule_version, COALESCE(s.dirty, true), s.last_build_at \
+        "SELECT c.id, s.built_until, COALESCE(s.built_version, 0), c.schedule_version, COALESCE(s.dirty, true), s.last_build_at \
          FROM tv_channels c LEFT JOIN tv_channel_state s ON s.channel_id = c.id WHERE c.enabled AND c.timeshift_of IS NULL \
          ORDER BY c.position, c.sort_number",
     )

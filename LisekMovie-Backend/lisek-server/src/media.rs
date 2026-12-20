@@ -922,14 +922,44 @@ pub(crate) async fn serve_item_image(
         // time, so a mismatch here (missing file, wrong drive, stale
         // `media_items.file_path`) is visible immediately instead of only
         // as an opaque 404 in the browser's network tab.
+        // Faza 42: many items simply have no backdrop or logo, and every page
+        // view asked again: the warning is written once per picture in
+        // `MISSING_IMAGE_REPEAT`, repeats go to `debug`.
         None => {
-            tracing::warn!(
-                %item_id,
-                cache_path = %cache_path.display(),
-                "no image at the media-folder location or the local cache — see this item's \
-                 media_items.file_path and metadata_fallback if this is unexpected"
-            );
+            if first_miss(&cache_path, std::time::Instant::now()) {
+                tracing::warn!(
+                    %item_id,
+                    cache_path = %cache_path.display(),
+                    "no image at the media-folder location or the local cache — see this item's \
+                     media_items.file_path and metadata_fallback if this is unexpected (repeats of this \
+                     picture are logged at debug for 6 hours)"
+                );
+            } else {
+                tracing::debug!(%item_id, cache_path = %cache_path.display(), "no image (again)");
+            }
             StatusCode::NOT_FOUND.into_response()
+        }
+    }
+}
+
+/// How long a missing picture is not warned about again.
+const MISSING_IMAGE_REPEAT: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
+
+/// Pictures already reported missing, by path, with when.
+static MISSING_IMAGES: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<PathBuf, std::time::Instant>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// True the first time `path` is missing in `MISSING_IMAGE_REPEAT` (warn), false for repeats.
+fn first_miss(path: &FsPath, now: std::time::Instant) -> bool {
+    let Ok(mut seen) = MISSING_IMAGES.lock() else { return true };
+    if seen.len() > 20_000 {
+        seen.retain(|_, at| now.duration_since(*at) < MISSING_IMAGE_REPEAT);
+    }
+    match seen.get(path) {
+        Some(at) if now.duration_since(*at) < MISSING_IMAGE_REPEAT => false,
+        _ => {
+            seen.insert(path.to_path_buf(), now);
+            true
         }
     }
 }
@@ -1067,6 +1097,17 @@ impl IntoResponse for MediaError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_picture_is_warned_about_once_in_a_while() {
+        let now = std::time::Instant::now();
+        let path = PathBuf::from(format!("/nowhere/{}.jpg", Uuid::new_v4()));
+        let other = PathBuf::from(format!("/nowhere/{}.png", Uuid::new_v4()));
+        assert!(first_miss(&path, now), "the first miss is a warning");
+        assert!(!first_miss(&path, now + std::time::Duration::from_secs(60)), "repeats are not");
+        assert!(first_miss(&other, now), "another picture is");
+        assert!(first_miss(&path, now + MISSING_IMAGE_REPEAT + std::time::Duration::from_secs(1)), "again after the window");
+    }
 
     #[test]
     fn a_movie_added_this_instant_is_recent() {

@@ -309,6 +309,15 @@ pub async fn build_state(pool: &PgPool, channel_id: Uuid) -> Result<(Option<Date
     Ok(row.unwrap_or((None, None)))
 }
 
+/// Faza 42: programmes (films, episodes, breaks) on the timeline that have
+/// not ended yet. 0 on an enabled channel: it has nothing to show.
+pub async fn items_ahead(pool: &PgPool, channel_id: Uuid) -> Result<i64, DbError> {
+    Ok(sqlx::query_scalar("SELECT count(*) FROM tv_playout_items WHERE channel_id = $1 AND ends_at > now()")
+        .bind(channel_id)
+        .fetch_one(pool)
+        .await?)
+}
+
 /// How many films and episodes with a known length a slot source has.
 pub async fn source_size(pool: &PgPool, kind: &str, id: Uuid) -> Result<usize, DbError> {
     let mut conn = pool.acquire().await?;

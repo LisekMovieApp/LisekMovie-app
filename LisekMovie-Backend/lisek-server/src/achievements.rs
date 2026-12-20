@@ -84,7 +84,7 @@ fn longest_run(values: &[i64], target: i64) -> i64 {
 
 /// Every metric of an account (the progress bars show these too).
 pub async fn facts(pool: &lisek_db::PgPool, user_id: Uuid, timezone: &str, grace_per_30: u32) -> Result<Facts, GamesError> {
-    let raw = db::facts(pool, user_id, timezone).await?;
+    let raw = db::facts(pool, user_id, timezone).await.map_err(crate::games::failed("achievement facts"))?;
     let mut by_name: HashMap<String, i64> = raw.values.into_iter().collect();
     let d = &raw.play_days;
     by_name.insert("play_days_streak".into(), days::longest_streak(d, grace_per_30));
