@@ -14,9 +14,10 @@ use tokio::sync::{Semaphore, broadcast};
 /// How often an open socket re-checks without an event (Faza 41; was 3 s).
 pub const FALLBACK_TICK: Duration = Duration::from_secs(60);
 
-static CONNECTIONS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(128)));
+// Faza 43: the web app keeps one socket per tab for remote control (was 128).
+static CONNECTIONS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(512)));
 
-#[utoipa::path(get,path="/api/notifications/socket",responses((status=101,description="WebSocket. First frame: JSON {token:string}. Server sends ready, then library_changed with items; administrators also receive scan_progress with the full scan job. Faza 37: new_device (a new device signed in to this account) and signed_out (this session was ended; the socket closes). Requires an active login."),(status=503)))]
+#[utoipa::path(get,path="/api/notifications/socket",responses((status=101,description="WebSocket. First frame: JSON {token:string}. Server sends ready, then library_changed with items; administrators also receive scan_progress with the full scan job. Faza 37: new_device (a new device signed in to this account) and signed_out (this session was ended; the socket closes). Faza 43: the first frame may list `remote` commands the app carries out (and `app`); the server then sends remote_command frames ({v, id, command, ...}) and the app answers with remote_ack ({id, ok, state, error}); see docs/API_KLIENTOW.md, section 9. Requires an active login."),(status=503)))]
 pub async fn socket(
     State(state): State<SharedState>,
     ws: WebSocketUpgrade,
@@ -45,6 +46,11 @@ async fn run(mut socket: WebSocket, state: SharedState) {
     #[derive(serde::Deserialize)]
     struct Login {
         token: String,
+        /// Faza 43: the remote commands this app carries out (`remote.rs`).
+        #[serde(default)]
+        remote: Vec<String>,
+        #[serde(default)]
+        app: Option<String>,
     }
     let Ok(login) = serde_json::from_str::<Login>(&text) else {
         return;
@@ -57,6 +63,13 @@ async fn run(mut socket: WebSocket, state: SharedState) {
         Ok(Some((user, _))) if !user.must_change_password => (user.is_admin, user.id),
         _ => return,
     };
+    // Faza 43: registered for remote commands while the socket lives.
+    let session_id = match lisek_db::devices::session_context(&pool, &hash).await {
+        Ok(Some(context)) => context.session_id,
+        _ => return,
+    };
+    let app = login.app.as_deref().map(|a| crate::remote::clean_text(a, 32)).filter(|a| !a.is_empty());
+    let (_registration, mut commands) = state.remote.register(session_id, user_id, crate::remote::known_commands(&login.remote), app);
     // Subscribed before "ready" so no event between the two is missed.
     let mut events = state.events.subscribe();
     let started = chrono::Utc::now();
@@ -79,7 +92,24 @@ async fn run(mut socket: WebSocket, state: SharedState) {
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tokio::select! {
-            incoming=socket.recv()=>match incoming {Some(Ok(Message::Ping(_)|Message::Pong(_)))=>{},_=>break},
+            incoming=socket.recv()=>match incoming {
+                Some(Ok(Message::Ping(_)|Message::Pong(_)))=>{},
+                // Faza 43: an app's answer to a remote command; other text is ignored.
+                Some(Ok(Message::Text(text)))=>{
+                    #[derive(serde::Deserialize)]
+                    struct Frame { #[serde(rename = "type")] kind: String }
+                    if serde_json::from_str::<Frame>(&text).is_ok_and(|f| f.kind == "remote_ack")
+                        && let Ok(ack) = serde_json::from_str::<crate::remote::Ack>(&text)
+                    {
+                        state.remote.acknowledge(session_id, ack);
+                    }
+                },
+                _=>break
+            },
+            command=commands.recv()=>match command {
+                Some(frame)=>if socket.send(Message::Text(frame.into())).await.is_err(){break;},
+                None=>break,
+            },
             event=events.recv()=>match event {
                 // Scan progress is admin-only; the role is re-read every tick below.
                 Ok(ServerEvent::ScanProgress { .. }) if !is_admin => {}

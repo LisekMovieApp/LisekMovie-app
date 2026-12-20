@@ -371,3 +371,95 @@ dostają `{"type": "bug_report"}` przez gniazdo powiadomień.
 
 Rozwiązane zgłoszenia znikają po 90 dniach, pozostałe po 365 dniach. Obrazy
 leżą w `<config>/reports/`.
+
+## 9. Zdalne sterowanie z panelu administratora (Faza 43)
+
+Gdy `features` zawiera `remote_commands`, administrator może z „Panelu
+głównego” sterować aplikacją. Powitanie podaje polecenia, które serwer zna
+(`remote_commands`), i wersję protokołu (`remote_protocol`, teraz 1).
+
+### Kanał
+
+To samo gniazdo, co powiadomienia: `GET /api/notifications/socket`
+(WebSocket).
+
+- Pierwsza ramka niesie token i dodatkowo listę poleceń, które aplikacja
+  naprawdę wykona:
+
+  ```json
+  {"token": "…", "remote": ["pause", "resume", "stop", "seek", "goto_home", "message", "reload"], "app": "androidtv"}
+  ```
+
+- Aplikacja, która nie poda `remote`, nie dostanie żadnego polecenia. Panel
+  pokazuje wtedy przyciski wyszarzone z objaśnieniem: „ta wersja aplikacji
+  tego nie obsługuje”.
+- Aplikacja trzyma gniazdo otwarte, dopóki jest zalogowana.
+- Po zerwaniu łączy się ponownie z rosnącą przerwą (2 s, 4 s, … do 60 s).
+
+### Polecenie i potwierdzenie
+
+Serwer wysyła:
+
+```json
+{"type": "remote_command", "v": 1, "id": "1a2b3c4d-…", "command": "pause"}
+```
+
+Aplikacja odpowiada (ramka tekstowa w tym samym gnieździe) w ciągu 5 s:
+
+```json
+{"type": "remote_ack", "id": "1a2b3c4d-…", "ok": true, "state": "paused"}
+```
+
+- Przy niepowodzeniu: `"ok": false` i `"error"`, na przykład
+  `nothing_playing`, `unsupported`, `bad_parameters` albo `failed`.
+- Panel pokazuje to, co aplikacja odpowiedziała. Brak odpowiedzi w 5 s
+  pokazuje jako „brak odpowiedzi aplikacji”.
+- `state` po poleceniu: `paused`, `playing`, `stopped`, `home`, `shown`,
+  `reloading` albo `idle`.
+- Nieznana wersja `v` albo nieznane polecenie: odpowiedz `ok: false`,
+  `error: "unsupported"`.
+
+| Polecenie | Parametry | Co robi aplikacja |
+|---|---|---|
+| `pause` | brak | Wstrzymuje wideo lub audio, które gra |
+| `resume` | brak | Wznawia odtwarzanie |
+| `stop` | `note`? (do 120 znaków) | Kończy odtwarzanie, wychodzi z odtwarzacza; `note` pokazuje jak wiadomość |
+| `seek` | `seconds` (od -3600 do 3600, bez zera) | Przewija o tyle sekund |
+| `goto_home` | `note`? | Wstrzymuje odtwarzanie i przechodzi na ekran startowy; nie wylogowuje |
+| `message` | `title` (do 80), `text` (do 500), `level` (`info` lub `warning`), `duration_seconds` (0–300; 0 to „do zamknięcia”), `pause_video` | Nakładka na cały ekran, także nad odtwarzaczem |
+| `reload` | brak | Odświeża aplikację lub stronę |
+
+Teksty to zwykły tekst. Serwer usuwa z nich `<`, `>` i znaki sterujące, a
+aplikacja nie interpretuje ich jako HTML ani Markdown.
+
+### Nakładka wiadomości
+
+- Jest nad wszystkim, także nad wideo na pełnym ekranie.
+- Ma jeden przycisk „OK”, który od razu dostaje fokus: na TV zamyka go OK lub
+  Enter na pilocie, na telefonie dotknięcie, a w każdej aplikacji także Wstecz
+  lub Esc.
+- Po `duration_seconds` zamyka się sama.
+- Przy `pause_video` wideo czeka do jej zamknięcia, a potem gra dalej.
+
+### Wiadomości do aplikacji niepołączonych
+
+- „Wiadomość” do sesji bez otwartego gniazda czeka na serwerze do 10 minut i
+  przychodzi zaraz po połączeniu.
+- Pozostałe polecenia działają tylko na żywo; panel pokazuje wtedy
+  „aplikacja nie jest połączona”.
+
+Wylogowanie i blokada urządzenia z panelu to istniejące
+`DELETE /api/admin/sessions/{id}` i `PUT /api/admin/devices/{id}/blocked`
+(rozdział 4). Aplikacja dostaje wtedy `signed_out`.
+
+### Dla administratora (API panelu)
+
+`POST /api/admin/dashboard/command`:
+
+- Treść: `{"command": …, "session_id"}` albo `{"command": "message", "user_id"}`
+  albo `{"command": "message", "all": true}`, plus parametry z tabeli.
+- Odpowiedź: `{"id", "deliveries": [{"session_id", "outcome", "state", "error"}]}`.
+  `outcome` to jedno z: `ok`, `failed`, `unsupported`, `timeout`, `queued`,
+  `offline`.
+- Limity: 30 poleceń na minutę na administratora (429).
+- Każde polecenie trafia do dziennika audytu (`GET /api/admin/dashboard/audit`).

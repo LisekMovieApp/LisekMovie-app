@@ -13,6 +13,8 @@
 	import ScrollTabs from '$lib/components/ScrollTabs.svelte';
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import { countReports } from '$lib/admin/reports';
+	import { fetchErrorBadge } from '$lib/admin/dashboard/api';
+	import Icon from '$lib/components/Icon.svelte';
 
 	let { children } = $props();
 
@@ -20,6 +22,8 @@
 	// arrow buttons and the edge fade come from `ScrollTabs`.
 
 	const tabs = [
+		// Faza 43: the main panel first; /admin opens it.
+		{ href: '/admin/dashboard', labelKey: 'dashboard.tab' },
         { href: '/admin/users', labelKey: 'admin.tab_users' },
 		{ href: '/admin/plugins', labelKey: 'admin.tab_plugins' },
 		{ href: '/admin/stats', labelKey: 'player.stats' },
@@ -46,7 +50,12 @@
 		countReports(token, 'new')
 			.then((count) => (newReports = count))
 			.catch(() => {});
+		// Faza 43: new errors since the admin marked them read (panel and logs tabs).
+		fetchErrorBadge(token)
+			.then((b) => (newErrors = b.new_errors))
+			.catch(() => {});
 	});
+	let newErrors = $state(0);
 </script>
 
 <!--
@@ -70,7 +79,10 @@
 							? 'border-gold text-gold'
 							: 'border-transparent text-neutral-400 hover:text-neutral-200'}"
 					>
-						{t(tab.labelKey)}
+						{#if tab.href === '/admin/dashboard'}<Icon name="dashboard" class="mr-1 inline size-4 align-[-3px]" />{/if}{t(tab.labelKey)}
+						{#if (tab.href === '/admin/dashboard' || tab.href === '/admin/logs') && newErrors > 0}
+							<span class="ml-1 rounded-full bg-red-500 px-1.5 text-xs font-semibold text-white" data-testid="errors-badge">{newErrors}</span>
+						{/if}
 						{#if tab.href === '/admin/reports' && newReports > 0}
 							<span class="ml-1 rounded-full bg-gold px-1.5 text-xs font-semibold text-black">{newReports}</span>
 						{/if}

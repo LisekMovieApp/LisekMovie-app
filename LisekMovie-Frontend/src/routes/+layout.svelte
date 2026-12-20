@@ -4,6 +4,7 @@
 	import Navbar from '$lib/components/Navbar.svelte';
 	import Toaster from '$lib/components/Toaster.svelte';
 	import PlayerBar from '$lib/player/PlayerBar.svelte';
+	import RemoteControl from '$lib/remote/RemoteControl.svelte';
 	import NavigationGuard from '$lib/navigation/NavigationGuard.svelte';
 	import ErrorFallback from '$lib/navigation/ErrorFallback.svelte';
 	import { reportBoundaryError } from '$lib/logs/clientLog';
@@ -89,5 +90,11 @@
 {/if}
 {#if data.user}
 	<NavigationGuard />
+{/if}
+{#if data.user && !data.user.must_change_password}
+	<!-- Faza 43: commands and messages from the administrator's panel. -->
+	<svelte:boundary onerror={(error) => reportBoundaryError(error, 'RemoteControl')}>
+		<RemoteControl />
+	</svelte:boundary>
 {/if}
 <Toaster />

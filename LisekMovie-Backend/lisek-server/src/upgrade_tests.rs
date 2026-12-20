@@ -85,6 +85,18 @@ fn get_paths(api: &utoipa::openapi::OpenApi) -> Vec<String> {
     out
 }
 
+async fn send(app: &Router, method: Method, uri: &str, token: &str, body: Option<serde_json::Value>) -> (StatusCode, Vec<u8>) {
+    let mut request = Request::builder().method(method).uri(uri).header(header::AUTHORIZATION, format!("LisekMovie Token={token}"));
+    if body.is_some() {
+        request = request.header(header::CONTENT_TYPE, "application/json");
+    }
+    let mut request = request.body(body.map(|b| Body::from(b.to_string())).unwrap_or_else(Body::empty)).unwrap();
+    request.extensions_mut().insert(ConnectInfo(std::net::SocketAddr::from(([127, 0, 0, 1], 9))));
+    let response = app.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    (status, axum::body::to_bytes(response.into_body(), 4 << 20).await.map(|b| b.to_vec()).unwrap_or_default())
+}
+
 async fn get(app: &Router, uri: &str, token: &str) -> Result<(StatusCode, Vec<u8>), String> {
     let mut request = Request::builder()
         .method(Method::GET)
@@ -216,6 +228,51 @@ async fn every_get_endpoint_survives_an_upgrade_from_older_data() {
         }
     }
     assert!(failures.is_empty(), "{} failures:\n{}", failures.len(), failures.join("\n"));
+
+    // 6. Faza 43: the main panel. Every one of its endpoints (any method)
+    // answers 403 to a non-administrator, checked by the server.
+    let plain = &tokens.iter().find(|(w, _)| *w == "zwykly").unwrap().1;
+    let admin_token = &tokens.iter().find(|(w, _)| *w == "admin").unwrap().1;
+    let mut panel = 0;
+    for (path, item) in &api.paths.paths {
+        if !path.starts_with("/api/admin/dashboard") {
+            continue;
+        }
+        for (method, op) in [(Method::GET, &item.get), (Method::POST, &item.post), (Method::PUT, &item.put), (Method::DELETE, &item.delete)] {
+            if op.is_some() {
+                panel += 1;
+                let (status, _) = send(&app, method.clone(), path, plain, Some(serde_json::json!({}))).await;
+                assert_eq!(status, StatusCode::FORBIDDEN, "{method} {path} as an ordinary account");
+            }
+        }
+    }
+    assert!(panel >= 15, "{panel} panel endpoints");
+    // A command to a session without an app connected: live commands are
+    // "offline", a message waits; an ended session is a 404; bad input a 400.
+    let session: Uuid = sqlx::query_scalar("SELECT id FROM sessions WHERE token_hash = $1").bind(lisek_auth::hash_session_token(plain)).fetch_one(&pool).await.unwrap();
+    let command = |body: serde_json::Value| send(&app, Method::POST, "/api/admin/dashboard/command", admin_token, Some(body));
+    let (status, body) = command(serde_json::json!({"command": "pause", "session_id": session})).await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    let answer: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(answer["deliveries"][0]["outcome"], "offline");
+    let (_, body) = command(serde_json::json!({"command": "message", "session_id": session, "text": "Za chwilę restart"})).await;
+    assert_eq!(serde_json::from_slice::<serde_json::Value>(&body).unwrap()["deliveries"][0]["outcome"], "queued");
+    assert_eq!(command(serde_json::json!({"command": "pause", "session_id": Uuid::new_v4()})).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(command(serde_json::json!({"command": "pause", "all": true})).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(command(serde_json::json!({"command": "rm -rf", "session_id": session})).await.0, StatusCode::BAD_REQUEST);
+    // Written to the audit log (in the background).
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let audited: i64 = sqlx::query_scalar("SELECT count(*) FROM admin_audit WHERE action IN ('remote_pause', 'remote_message')").fetch_one(&pool).await.unwrap();
+    assert_eq!(audited, 2);
+    // The rate limit (30 a minute per administrator; 2 used above).
+    let mut limited = false;
+    for _ in 0..40 {
+        if command(serde_json::json!({"command": "pause", "session_id": session})).await.0 == StatusCode::TOO_MANY_REQUESTS {
+            limited = true;
+            break;
+        }
+    }
+    assert!(limited, "commands are rate-limited");
 
     pool.close().await;
     sqlx::query(AssertSqlSafe(format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"))).execute(&admin).await.unwrap();

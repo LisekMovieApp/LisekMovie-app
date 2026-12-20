@@ -87,8 +87,9 @@ describe('UserMenu', () => {
 		render(UserMenu, { username: 'admin', isAdmin: true });
 		await openByClick();
 		expect(screen.getByText('Role: Administrator')).toBeTruthy();
+		// Faza 43: the main panel is the admin's first page.
 		expect(screen.getByRole('menuitem', { name: /Admin Panel/ }).getAttribute('href')).toBe(
-			'/admin/plugins'
+			'/admin/dashboard'
 		);
 	});
 

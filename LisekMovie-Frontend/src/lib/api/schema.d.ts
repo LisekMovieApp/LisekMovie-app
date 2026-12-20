@@ -447,6 +447,253 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/dashboard/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dashboard/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["audit_log"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dashboard/command": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["command"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dashboard/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["errors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dashboard/errors/badge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** For the tab's badge: memory and one settings row. */
+        get: operations["errors_badge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dashboard/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dashboard/refresh-metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Runs the background metadata refresh now (instead of at its next turn). */
+        post: operations["refresh_metadata"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dashboard/resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["resources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dashboard/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ends the process so its supervisor starts it again (systemd
+         *     `Restart=on-failure`, Docker Compose `restart: unless-stopped`). Refused
+         *     when nothing would bring the server back.
+         */
+        post: operations["restart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dashboard/server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["server"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dashboard/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dashboard/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_settings"];
+        put: operations["put_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dashboard/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["storage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dashboard/updates/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["check_updates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/dashboard/updates/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/devices/{device_id}/blocked": {
         parameters: {
             query?: never;
@@ -1453,6 +1700,71 @@ export interface paths {
         put: operations["set_provider_key"];
         post?: never;
         delete: operations["clear_provider_key"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reports/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get"];
+        put?: never;
+        post?: never;
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch: operations["update"];
+        trace?: never;
+    };
+    "/api/admin/reports/{report_id}/screenshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The report's picture, with its stored type. */
+        get: operations["screenshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4893,6 +5205,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sends a problem report from an app (description, app details, the end
+         *     of its log, optionally a picture). Read by administrators only.
+         */
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -5363,6 +5695,19 @@ export interface components {
             /** Format: int64 */
             wau: number;
         };
+        ActivityRow: {
+            /** Format: date-time */
+            at: string;
+            /** Format: int64 */
+            avatar_version?: number | null;
+            detail?: string | null;
+            extra?: string | null;
+            /** @description login, login_failed, device, scan, admin, added. */
+            kind: string;
+            name?: string | null;
+            /** Format: uuid */
+            user_id?: string | null;
+        };
         AdminAchievement: components["schemas"]["Achievement"] & {
             enabled: boolean;
             /** Format: int64 */
@@ -5767,6 +6112,19 @@ export interface components {
             /** Format: int32 */
             year?: number | null;
         };
+        AuditEntry: {
+            action: string;
+            /** Format: uuid */
+            admin_id?: string | null;
+            admin_name: string;
+            /** Format: date-time */
+            at: string;
+            detail: Record<string, never>;
+            /** Format: int64 */
+            id: number;
+            outcome?: string | null;
+            target?: string | null;
+        };
         /**
          * @description Faza 41: the hardware LisekMovie switches on by itself (a fresh
          *     install) or offers with one click, from the test encodes of a survey.
@@ -5974,6 +6332,17 @@ export interface components {
             category: components["schemas"]["Category"];
             enabled: boolean;
         };
+        /** @enum {string} */
+        Certainty: "high" | "medium" | "low";
+        CgroupLimits: {
+            /**
+             * Format: double
+             * @description CPU quota in cores (`cpu.max`: 150000/100000 = 1.5).
+             */
+            cpus?: number | null;
+            /** Format: int64 */
+            memory_limit?: number | null;
+        };
         ChangePassword: {
             current_password?: string | null;
             new_password: string;
@@ -6029,6 +6398,15 @@ export interface components {
             logo_override?: string | null;
             /** @description Replaces the provider's number in the lists and the IPTV export; empty clears it. */
             number_override?: string | null;
+        };
+        ChannelViewers: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            now_title?: string | null;
+            number: string;
+            /** Format: int64 */
+            viewers: number;
         };
         ChapterInput: {
             /**
@@ -6186,6 +6564,40 @@ export interface components {
             pages: number;
             right_to_left: boolean;
         };
+        CommandRequest: {
+            all?: boolean;
+            /** @description pause, resume, stop, seek, goto_home, message, reload. */
+            command: string;
+            /** Format: int32 */
+            duration_seconds?: number | null;
+            level?: string | null;
+            /** @description `goto_home` / `stop`: a short note shown to the user. */
+            note?: string | null;
+            pause_video?: boolean;
+            /**
+             * Format: double
+             * @description `seek`: seconds forward (negative: back), up to an hour.
+             */
+            seconds?: number | null;
+            /**
+             * Format: uuid
+             * @description One target: a session, every session of an account, or everybody online.
+             */
+            session_id?: string | null;
+            text?: string | null;
+            /**
+             * @description `message`: title (80), text (500), `info` or `warning`, seconds on
+             *     screen (0: until closed), and whether to pause a video meanwhile.
+             */
+            title?: string | null;
+            /** Format: uuid */
+            user_id?: string | null;
+        };
+        CommandResponse: {
+            deliveries: components["schemas"]["Delivery"][];
+            /** Format: uuid */
+            id: string;
+        };
         /** @description Completion per kind: sessions and how many reached the end. */
         Completion: {
             /** Format: int64 */
@@ -6230,6 +6642,10 @@ export interface components {
         ConcertList: {
             artists: components["schemas"]["ArtistCount"][];
             items: components["schemas"]["ConcertCard"][];
+        };
+        Confirm: {
+            /** @description Must be `restart`. */
+            confirm: string;
         };
         ConfirmRequest: {
             /** @description `RESET` (or `RESETUJ`). */
@@ -6399,6 +6815,55 @@ export interface components {
             totals: components["schemas"]["Totals"];
             users: components["schemas"]["UserRank"][];
         };
+        /** @description A login session seen in the last 24 hours, with what it plays now. */
+        DashboardSession: {
+            /** Format: date-time */
+            activity_started_at?: string | null;
+            app: string;
+            app_version?: string | null;
+            /** Format: int64 */
+            avatar_version?: number | null;
+            /** Format: int32 */
+            bitrate_kbps?: number | null;
+            client: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            device_id?: string | null;
+            device_name?: string | null;
+            /** Format: double */
+            duration_seconds?: number | null;
+            game_key?: string | null;
+            /** Format: date-time */
+            heartbeat_at?: string | null;
+            image?: string | null;
+            ip?: string | null;
+            ip_local?: boolean | null;
+            /**
+             * @description What plays (heartbeat in the last 2 minutes): movie, episode, concert,
+             *     music, audiobook, ebook, tv, iptv; or a game (`game_key`).
+             */
+            kind?: string | null;
+            /** Format: date-time */
+            last_seen_at: string;
+            paused?: boolean | null;
+            platform: string;
+            play_method?: string | null;
+            /** Format: double */
+            position_seconds?: number | null;
+            /** Format: uuid */
+            session_id: string;
+            /** Format: int32 */
+            source_height?: number | null;
+            /** Format: uuid */
+            subject_id?: string | null;
+            subtitle?: string | null;
+            title?: string | null;
+            transcode_reasons?: string[] | null;
+            /** Format: uuid */
+            user_id: string;
+            username: string;
+        };
         /**
          * @description Discrete connection fields, as collected by the First-Run Wizard form.
          *     Kept separate from a raw connection-string type so the wizard never has
@@ -6423,6 +6888,12 @@ export interface components {
             max_connections: number;
             /** Format: int32 */
             open: number;
+        };
+        DayHours: {
+            /** Format: date */
+            day: string;
+            /** Format: double */
+            seconds: number;
         };
         DayPoint: {
             /** Format: date */
@@ -6458,6 +6929,18 @@ export interface components {
             /** Format: int64 */
             users: number;
         };
+        DbAlerts: {
+            /** @description Enabled channels with nothing on the timeline (Faza 42). */
+            empty_channels: components["schemas"]["NamedId"][];
+            /** Format: int64 */
+            failed_logins_24h: number;
+            /** Format: int64 */
+            failed_scans_24h: number;
+            /** Format: date-time */
+            last_failed_login_at?: string | null;
+            /** Format: int64 */
+            locked_keys: number;
+        };
         DefaultFileRequest: {
             /**
              * Format: uuid
@@ -6483,6 +6966,14 @@ export interface components {
             video_copied: boolean;
             /** Format: int32 */
             width: number;
+        };
+        Delivery: {
+            error?: string | null;
+            outcome: components["schemas"]["Outcome"];
+            /** Format: uuid */
+            session_id: string;
+            /** @description What the app reported after it (`paused`, `playing`, `home`...). */
+            state?: string | null;
         };
         DeviceCodeApproveRequest: {
             /** @description `false` declines (the device gets `access_denied`). */
@@ -6606,6 +7097,26 @@ export interface components {
             reasons: components["schemas"]["Breakdown"][];
             resolutions: components["schemas"]["Breakdown"][];
             video_codecs: components["schemas"]["Breakdown"][];
+        };
+        DiskInfo: {
+            /** Format: int64 */
+            available: number;
+            file_system: string;
+            kind: string;
+            mount_point: string;
+            removable: boolean;
+            /** Format: int64 */
+            total: number;
+            /** @description What of Lisek lives there: libraries and the server's own folders. */
+            uses: components["schemas"]["DiskUse"][];
+        };
+        DiskUse: {
+            /** @description library, config, images, trickplay, transcodes, metadata, logs. */
+            kind: string;
+            name: string;
+            path: string;
+            /** @description The folder answers (a library on an unmounted disk does not). */
+            reachable: boolean;
         };
         DownloadTicketResponse: {
             /**
@@ -6857,6 +7368,19 @@ export interface components {
             /** @description `/api/media/{id}/thumb` (16:9; `?token=` works). */
             thumb_url: string;
             title: string;
+        };
+        ErrorBadge: {
+            errors_24h: number;
+            new_errors: number;
+        };
+        ErrorsResponse: {
+            alerts: components["schemas"]["DbAlerts"];
+            groups: components["schemas"]["Group"][];
+            /** @description Errors after the administrator last marked them read. */
+            new_errors: number;
+            summary: components["schemas"]["Summary"];
+            /** @description Library folders that do not answer. */
+            unreachable_folders: string[];
         };
         ExportedChannel: {
             /** @description A preset name. */
@@ -7236,6 +7760,12 @@ export interface components {
             /** Format: int64 */
             seconds: number;
         };
+        GamesNow: {
+            daily_ready: boolean;
+            playing: components["schemas"]["PlayerNow"][];
+            /** Format: int64 */
+            runs_today: number;
+        };
         GamesStatsResponse: {
             /** Format: int64 */
             achievement_players: number;
@@ -7291,11 +7821,54 @@ export interface components {
             /** @description `nvidia`, `intel`, `amd` or `other`. */
             vendor: string;
         };
+        GpuSample: {
+            /** Format: float */
+            decoder?: number | null;
+            /** Format: float */
+            encoder?: number | null;
+            /** Format: int32 */
+            index: number;
+            /** Format: int64 */
+            memory_total?: number | null;
+            /** Format: int64 */
+            memory_used?: number | null;
+            name: string;
+            /** Format: float */
+            power_watts?: number | null;
+            /** Format: float */
+            temperature?: number | null;
+            /** Format: float */
+            utilization?: number | null;
+            vendor: string;
+        };
         /**
          * @description Grouping of charts over time.
          * @enum {string}
          */
         Granularity: "hour" | "day" | "week" | "month";
+        Group: {
+            /** @description A known message (`image_download_failed`, `http_5xx`...), explained by the panel. */
+            code?: string | null;
+            /** Format: int64 */
+            count: number;
+            /** @description The latest occurrence's fields (request id, path, item...), masked. */
+            fields: Record<string, never>;
+            /** Format: date-time */
+            first_at: string;
+            /** @description Stable for the same message: what "hide" remembers. */
+            key: string;
+            /** Format: date-time */
+            last_at: string;
+            /** @description `warn` or `error`. */
+            level: string;
+            /** @description The latest message, masked and cut. */
+            message: string;
+            /** @description Harmless and frequent: hidden unless asked for. */
+            noise: boolean;
+            /** @description server, http, client, transcode, metadata, scan, auth, tv, games, database. */
+            source: string;
+            target: string;
+        };
         GuessRequest: {
             /** Format: int32 */
             episode?: number | null;
@@ -7498,6 +8071,13 @@ export interface components {
             /** Format: int64 */
             refresh_ttl_seconds: number;
         };
+        HelloBugReports: {
+            /** @description Characters. */
+            max_description: number;
+            /** @description Bytes; a longer log keeps its end. */
+            max_log_bytes: number;
+            max_screenshot_bytes: number;
+        };
         HelloClient: components["schemas"]["VersionVerdict"] & {
             /** @description How the server sees the caller. */
             app: components["schemas"]["App"];
@@ -7508,6 +8088,8 @@ export interface components {
             /** Format: int32 */
             api_version: number;
             auth: components["schemas"]["HelloAuth"];
+            /** @description Faza 42: the limits of `POST /api/reports`. */
+            bug_reports: components["schemas"]["HelloBugReports"];
             /** @description The caller's version against the administrator's policy. */
             client: components["schemas"]["HelloClient"];
             /** @description The policy per application: `{"android": {"min", "recommended", "url"}}`. */
@@ -7633,6 +8215,27 @@ export interface components {
             /** @description What was left out or changed, one line each. */
             warnings: string[];
         };
+        Installation: {
+            /** @description Whether the server can restart itself (a supervisor brings it back). */
+            can_restart: boolean;
+            certainty: components["schemas"]["Certainty"];
+            /** @description Devices a container needs for hardware transcoding. */
+            dev_dri: boolean;
+            dev_nvidia: boolean;
+            /**
+             * @description What decided it (`build_mark`, `install_conf`, `dpkg`, `dockerenv`,
+             *     `cgroup`, `binary_path`, `cargo_target`).
+             */
+            evidence: string[];
+            /** @description The running binary. */
+            executable?: string | null;
+            in_container: boolean;
+            installed_version?: string | null;
+            kind: components["schemas"]["Kind"];
+            /** @description install-linux.sh's folder and the version it installed. */
+            prefix?: string | null;
+            systemd: boolean;
+        };
         ItemDay: {
             /** Format: date */
             day: string;
@@ -7737,6 +8340,8 @@ export interface components {
             user_id: string;
             username: string;
         };
+        /** @enum {string} */
+        Kind: "docker" | "deb" | "release" | "source" | "unknown";
         Kpis: {
             /** Format: int64 */
             completed: number;
@@ -7874,6 +8479,24 @@ export interface components {
             library_id?: string | null;
             library_type?: string | null;
             name?: string | null;
+            /** Format: double */
+            seconds: number;
+        };
+        LibrarySize: {
+            /** Format: int64 */
+            bytes: number;
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            items: number;
+            library_type: string;
+            name: string;
+            root_paths: string[];
+            scan_error?: string | null;
+            /** Format: date-time */
+            scan_finished_at?: string | null;
+            scan_phase?: string | null;
+            scan_status?: string | null;
             /** Format: double */
             seconds: number;
         };
@@ -8107,6 +8730,29 @@ export interface components {
             /** @description `lrc` (timed lines) or `plain`. */
             kind: string;
             text: string;
+        };
+        Machine: {
+            arch: string;
+            cgroup?: null | components["schemas"]["CgroupLimits"];
+            cpu_brand: string;
+            /** Format: int64 */
+            frequency_mhz?: number | null;
+            /** @description Why there are no GPU numbers (`no_gpu`, `nvidia_smi_missing`, ...). */
+            gpu_note?: string | null;
+            host_name?: string | null;
+            kernel?: string | null;
+            logical_cores: number;
+            /** Format: int64 */
+            memory_total: number;
+            os: string;
+            physical_cores?: number | null;
+            /** @description CPU sockets (Linux `/proc/cpuinfo`), when known. */
+            sockets?: number | null;
+            /** Format: int64 */
+            swap_total: number;
+            temperatures: components["schemas"]["Temperature"][];
+            /** Format: int64 */
+            uptime_seconds?: number | null;
         };
         /** @description The signed-in account as `/api/auth/me` returns it. */
         Me: components["schemas"]["User"] & {
@@ -8351,6 +8997,11 @@ export interface components {
             current_session?: string | null;
             devices: components["schemas"]["DeviceEntry"][];
         };
+        NamedId: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         NamedLink: {
             name: string;
             url: string;
@@ -8410,6 +9061,18 @@ export interface components {
         };
         OrderBody: {
             ids: string[];
+        };
+        /**
+         * @description What became of a command for one session.
+         * @enum {string}
+         */
+        Outcome: "ok" | "failed" | "unsupported" | "timeout" | "queued" | "offline";
+        Overview: {
+            games: components["schemas"]["GamesNow"];
+            recently_added: components["schemas"]["RecentlyAdded"];
+            stats: components["schemas"]["QuickStats"];
+            tasks: components["schemas"]["Tasks"];
+            tv: components["schemas"]["ChannelViewers"][];
         };
         OverviewResponse: {
             active: components["schemas"]["ActiveUsers"];
@@ -8768,6 +9431,16 @@ export interface components {
             /** @description `false`: converted by ffmpeg; seeking asks again with `?start=`. */
             native: boolean;
         };
+        PlayerNow: {
+            /** Format: int64 */
+            avatar_version?: number | null;
+            game_key: string;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: uuid */
+            user_id: string;
+            username: string;
+        };
         PlayerRow: {
             /** Format: int64 */
             achievements: number;
@@ -9111,6 +9784,22 @@ export interface components {
             /** @description Whether the side navigation shows the subtitle. */
             subtitle_in_nav: boolean;
         };
+        QuickStats: {
+            /** Format: double */
+            today_seconds: number;
+            /** Format: int64 */
+            today_sessions: number;
+            /** Format: int64 */
+            today_users: number;
+            /** @description Hours watched per day, the last 7 days (oldest first). */
+            week_days: components["schemas"]["DayHours"][];
+            /** Format: double */
+            week_seconds: number;
+            /** Format: int64 */
+            week_sessions: number;
+            /** Format: int64 */
+            week_users: number;
+        };
         /** @description Faza 36: what the library's "Shuffle" button plays. */
         RandomPick: {
             /**
@@ -9203,6 +9892,16 @@ export interface components {
         RecentAchievement: components["schemas"]["RecentUnlock"] & {
             avatar_url?: string | null;
         };
+        RecentItem: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            image: string;
+            item_type: string;
+            subtitle?: string | null;
+            title: string;
+        };
         RecentUnlock: {
             achievement: string;
             /** Format: int64 */
@@ -9212,6 +9911,13 @@ export interface components {
             /** Format: uuid */
             user_id: string;
             username: string;
+        };
+        RecentlyAdded: {
+            items: components["schemas"]["RecentItem"][];
+            /** Format: int64 */
+            last_day: number;
+            /** Format: int64 */
+            last_week: number;
         };
         Record: {
             /** Format: int32 */
@@ -9232,9 +9938,109 @@ export interface components {
         RefreshRequest: {
             refresh_token: string;
         };
+        Release: {
+            name: string;
+            notes: string;
+            prerelease: boolean;
+            /** Format: date-time */
+            published_at?: string | null;
+            tag: string;
+            url: string;
+        };
         RenameRequest: {
             /** @description Up to 64 characters; empty: back to the name the app reported. */
             name: string;
+        };
+        /** @description A whole report. */
+        Report: {
+            admin_note?: string | null;
+            app?: string | null;
+            app_version?: string | null;
+            category: string;
+            /** Format: date-time */
+            created_at: string;
+            description: string;
+            device?: string | null;
+            has_screenshot: boolean;
+            /** Format: uuid */
+            id: string;
+            language?: string | null;
+            log?: string | null;
+            /** Format: uuid */
+            media_id?: string | null;
+            /** @description The title of `media_id`, when the item still exists. */
+            media_title?: string | null;
+            os_version?: string | null;
+            platform?: string | null;
+            screen?: string | null;
+            /** @description `image/png`, `image/jpeg`, `image/webp`; null without a picture. */
+            screenshot_type?: string | null;
+            server_version: string;
+            status: string;
+            /** Format: uuid */
+            user_id?: string | null;
+            username?: string | null;
+        };
+        ReportCount: {
+            /** Format: int64 */
+            count: number;
+        };
+        ReportCreated: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+        };
+        /** @description The `report` part. */
+        ReportPart: {
+            app_version?: string | null;
+            /** @description `playback`, `ui`, `account`, `downloads` or `other` (anything else: `other`). */
+            category?: string | null;
+            /** @description 1–5000 characters after trimming. */
+            description: string;
+            device?: string | null;
+            language?: string | null;
+            /** @description The end of the app's log; the server keeps its last 256 KB. */
+            log?: string | null;
+            /** @description The film or episode the problem is about. */
+            media_id?: string | null;
+            os_version?: string | null;
+            platform?: string | null;
+            screen?: string | null;
+        };
+        /** @description One row of the administrator's list (no log, the description cut). */
+        ReportSummary: {
+            app?: string | null;
+            app_version?: string | null;
+            category: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description The first 200 characters. */
+            description: string;
+            has_screenshot: boolean;
+            /** Format: uuid */
+            id: string;
+            platform?: string | null;
+            /** @description `new`, `seen` or `resolved`. */
+            status: string;
+            /** @description Null when the account was deleted. */
+            username?: string | null;
+        };
+        ReportUpdate: {
+            /** @description The administrator's note; `""` clears it. At most 2000 characters. */
+            admin_note?: string | null;
+            /** @description `new`, `seen` or `resolved`. */
+            status?: string | null;
+        };
+        /** @description What `POST /api/reports` documents (the parts of the multipart body). */
+        ReportUpload: {
+            /** @description JSON, `application/json`. */
+            report: components["schemas"]["ReportPart"];
+            /**
+             * Format: binary
+             * @description PNG, JPEG or WebP, at most 5 MB.
+             */
+            screenshot?: string | null;
         };
         ResetPassword: {
             password?: string | null;
@@ -9244,6 +10050,61 @@ export interface components {
             confirm: string;
             /** @description One game, or every game when absent. */
             game?: string | null;
+        };
+        ResourceSample: {
+            /** Format: date-time */
+            at: string;
+            /**
+             * Format: int64
+             * @description The container's memory in use (cgroup), when limited.
+             */
+            cgroup_memory?: number | null;
+            /** @description Per logical core, percent. */
+            cores: number[];
+            /**
+             * Format: float
+             * @description Whole machine, percent.
+             */
+            cpu: number;
+            gpus: components["schemas"]["GpuSample"][];
+            load?: number[] | null;
+            /** Format: int64 */
+            memory_available: number;
+            /** Format: int64 */
+            memory_used: number;
+            /**
+             * Format: int64
+             * @description Bytes per second over every interface.
+             */
+            net_rx: number;
+            /** Format: int64 */
+            net_tx: number;
+            /**
+             * Format: float
+             * @description Lisek's own process: percent of one core (may exceed 100), bytes.
+             */
+            process_cpu: number;
+            /** Format: int64 */
+            process_memory: number;
+            /** Format: int64 */
+            swap_used: number;
+            /**
+             * Format: int64
+             * @description FFmpeg transcodes now (hardware / software).
+             */
+            transcodes_hardware: number;
+            /** Format: int64 */
+            transcodes_software: number;
+        };
+        Resources: {
+            /**
+             * Format: int64
+             * @description Seconds between samples now.
+             */
+            interval_seconds: number;
+            machine: components["schemas"]["Machine"];
+            /** @description Oldest first; only those after `since` when asked. */
+            samples: components["schemas"]["ResourceSample"][];
         };
         RestoreRequest: {
             /** Format: uuid */
@@ -9677,6 +10538,27 @@ export interface components {
             /** Format: int32 */
             season: number;
         };
+        ServerInfo: {
+            /** Format: int32 */
+            api_version: number;
+            arch: string;
+            bind_address: string;
+            build_date?: string | null;
+            commit?: string | null;
+            ffmpeg?: string | null;
+            installation: components["schemas"]["Installation"];
+            name: string;
+            os: string;
+            postgres?: string | null;
+            /** Format: date-time */
+            started_at: string;
+            timezone: string;
+            update?: null | components["schemas"]["UpdateStatus"];
+            update_settings: components["schemas"]["UpdateSettings"];
+            /** Format: int64 */
+            uptime_seconds: number;
+            version: string;
+        };
         ServerResponse: {
             latest?: null | components["schemas"]["Sample"];
             range: components["schemas"]["Range"];
@@ -9686,6 +10568,17 @@ export interface components {
              * @description Transcoding sessions running now.
              */
             transcodes: number;
+        };
+        /** @description A session for the panel: the database row, the socket and what it can do. */
+        SessionCard: components["schemas"]["DashboardSession"] & {
+            /** @description Commands this app carries out (empty: older app, or not connected). */
+            commands: string[];
+            /** @description The app keeps a socket open now (commands can reach it). */
+            connected: boolean;
+            /** @description `203.0.113.x`, or nothing for a local address (`ip_local`). */
+            ip_short?: string | null;
+            /** @description A heartbeat, an open socket or a request in the last 2 minutes. */
+            online: boolean;
         };
         SessionEntry: {
             /** Format: date-time */
@@ -9787,6 +10680,15 @@ export interface components {
             time_limit?: number | null;
             token: string;
             total?: number | null;
+        };
+        SessionsResponse: {
+            anonymized: boolean;
+            online: number;
+            /** Format: int32 */
+            protocol: number;
+            sessions: components["schemas"]["SessionCard"][];
+            transcoding: number;
+            watching: number;
         };
         SetLanguage: {
             /** @description `en` or `pl`. */
@@ -10078,6 +10980,14 @@ export interface components {
             database_connected: boolean;
             setup_required: boolean;
         };
+        StorageResponse: {
+            disks: components["schemas"]["DiskInfo"][];
+            /** @description Folders on no listed disk. */
+            elsewhere: components["schemas"]["DiskUse"][];
+            /** @description Seen from inside a container: mounts are the container's. */
+            in_container: boolean;
+            libraries: components["schemas"]["LibrarySize"][];
+        };
         /** @enum {string} */
         SubtitleDelivery: "external" | "hls" | "burn_in";
         SubtitleOption: {
@@ -10135,6 +11045,12 @@ export interface components {
         SuggestionEntry: components["schemas"]["Suggestion"] & {
             poster_url: string;
         };
+        Summary: {
+            errors_24h: number;
+            /** Format: date-time */
+            last_error_at?: string | null;
+            warnings_24h: number;
+        };
         SummaryContent: {
             /** @description `movie` or `series`. */
             content: string;
@@ -10191,6 +11107,24 @@ export interface components {
             scope: string;
             /** Format: int32 */
             value?: number | null;
+        };
+        Tasks: {
+            /** Format: date-time */
+            metadata_refresh_next?: string | null;
+            metadata_refresh_running: boolean;
+            /** @description Scans queued or running. */
+            scans: Record<string, never>;
+            /** Format: int64 */
+            trickplay_done: number;
+            /** @description Thumbnail generation (Faza 5). */
+            trickplay_running: boolean;
+            /** Format: int64 */
+            trickplay_total: number;
+        };
+        Temperature: {
+            /** Format: float */
+            celsius: number;
+            label: string;
         };
         TemporaryPassword: {
             temporary_password: string;
@@ -10615,6 +11549,23 @@ export interface components {
             /** @description "Sezon 1", "Specials" …; null: the provider's (or none). */
             name?: string | null;
             overview?: string | null;
+        };
+        UpdateSettings: {
+            /** @description `stable` or `beta` (pre-releases too). */
+            channel: string;
+            /** @description Check GitHub Releases once a day. */
+            check: boolean;
+        };
+        UpdateStatus: {
+            channel: string;
+            /** Format: date-time */
+            checked_at?: string | null;
+            current: string;
+            /** @description `network`, `rate_limited`, `bad_answer` when the last check failed. */
+            error?: string | null;
+            latest?: null | components["schemas"]["Release"];
+            /** @description A newer release than this server, on the chosen channel. */
+            update_available: boolean;
         };
         /**
          * @description A local account. Never carries the password hash — that stays inside the
@@ -12322,6 +13273,361 @@ export interface operations {
                 content?: never;
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    activity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityRow"][];
+                };
+            };
+        };
+    };
+    audit_log: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntry"][];
+                };
+            };
+        };
+    };
+    command: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommandRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    errors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorsResponse"];
+                };
+            };
+        };
+    };
+    errors_badge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBadge"];
+                };
+            };
+        };
+    };
+    overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+        };
+    };
+    refresh_metadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Only samples after this time (the panel asks for the new ones). */
+                since: string | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resources"];
+                };
+            };
+        };
+    };
+    restart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    server: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerInfo"];
+                };
+            };
+        };
+    };
+    sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsResponse"];
+                };
+            };
+        };
+    };
+    get_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    put_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    storage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageResponse"];
+                };
+            };
+        };
+    };
+    check_updates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+        };
+    };
+    update_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateSettings"];
+                };
+            };
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15087,6 +16393,253 @@ export interface operations {
                 content?: never;
             };
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: {
+                /** @description `new`, `seen`, `resolved`; missing or `all`: every report. */
+                status?: string;
+                /** @description 1–200, default 50. */
+                limit?: number;
+                /** @description `created_at` of the last report already shown (the next page). */
+                before?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSummary"][];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    count: {
+        parameters: {
+            query?: {
+                /** @description `new`, `seen`, `resolved`; missing or `all`: every report. */
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportCount"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportUpdate"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_status / note_too_long */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    screenshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": unknown;
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23513,6 +25066,63 @@ export interface operations {
                 content?: never;
             };
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ReportUpload"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportCreated"];
+                };
+            };
+            /** @description description_required / description_too_long / bad_report */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description payload_too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unsupported_image */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description rate_limited (with Retry-After) */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

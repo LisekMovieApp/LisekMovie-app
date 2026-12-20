@@ -69,7 +69,19 @@
 		| 'monitor'
 		| 'code'
 		| 'help'
-		| 'pencil';
+		| 'pencil'
+		| 'dashboard'
+		| 'cpu'
+		| 'memory'
+		| 'drive'
+		| 'server'
+		| 'activity'
+		| 'network'
+		| 'message'
+		| 'home'
+		| 'gpu'
+		| 'stop'
+		| 'copy';
 
 	interface Shape {
 		d: string;
@@ -159,7 +171,19 @@
 		monitor: { d: 'M3.5 4.5h17a1 1 0 0 1 1 1V16a1 1 0 0 1-1 1h-17a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1zM8.5 21h7M12 17v4' },
 		code: { d: 'M8.5 7.5L4 12l4.5 4.5M15.5 7.5L20 12l-4.5 4.5M13.5 5l-3 14' },
 		help: { d: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01' },
-		pencil: { d: 'M15.5 4.5l4 4L9 19H5v-4zM13.5 6.5l4 4' }
+		pencil: { d: 'M15.5 4.5l4 4L9 19H5v-4zM13.5 6.5l4 4' },
+		dashboard: { d: 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z' },
+		cpu: { d: 'M7 7h10v10H7zM10 10h4v4h-4zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4' },
+		memory: { d: 'M3 8h18v8H3zM7 11v2M11 11v2M15 11v2M6 16v3M18 16v3' },
+		drive: { d: 'M4 13l2.5-7.5h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 13h16M16.5 16h.01M13.5 16h.01' },
+		server: { d: 'M4.5 4h15a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4.5 14h15a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM7.5 7h.01M7.5 17h.01' },
+		activity: { d: 'M3 12h4l3-8 4 16 3-8h4' },
+		network: { d: 'M7 20V4M3.5 7.5L7 4l3.5 3.5M17 4v16M13.5 16.5L17 20l3.5-3.5' },
+		message: { d: 'M4.5 4.5h15a1 1 0 0 1 1 1V16a1 1 0 0 1-1 1H9l-4.5 3.5V5.5a1 1 0 0 1 1-1zM8 9h8M8 12.5h5' },
+		home: { d: 'M3.5 11L12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5h4v5' },
+		gpu: { d: 'M3 7h18v10H3zM7 17v3M17 17v3M7.5 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0M15.5 10h2.5M15.5 14h2.5' },
+		stop: { d: 'M6.5 6.5h11v11h-11z' },
+		copy: { d: 'M8.5 8.5h11v11h-11zM15.5 8.5v-4h-11v11h4' }
 	};
 </script>
 

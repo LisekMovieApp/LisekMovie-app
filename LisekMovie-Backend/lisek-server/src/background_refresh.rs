@@ -46,9 +46,43 @@ const REFRESH_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
 /// module leans on directly).
 pub async fn run(state: Arc<AppState>) {
     loop {
+        set_next(Some(chrono::Utc::now() + chrono::Duration::from_std(REFRESH_INTERVAL).unwrap_or_default()));
         tokio::time::sleep(REFRESH_INTERVAL).await;
-        run_once(&state).await;
+        guarded(&state).await;
     }
+}
+
+/// Faza 43: a pass is running (one at a time, also when started by hand).
+static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static NEXT: std::sync::Mutex<Option<chrono::DateTime<chrono::Utc>>> = std::sync::Mutex::new(None);
+
+fn set_next(at: Option<chrono::DateTime<chrono::Utc>>) {
+    if let Ok(mut next) = NEXT.lock() {
+        *next = at;
+    }
+}
+
+/// Whether a pass runs now and when the next one is due (the admin panel).
+pub fn status() -> (bool, Option<chrono::DateTime<chrono::Utc>>) {
+    (RUNNING.load(std::sync::atomic::Ordering::Relaxed), NEXT.lock().ok().and_then(|n| *n))
+}
+
+/// Starts a pass now ("Odśwież metadane" in the admin panel); false when
+/// one is already running.
+pub fn start_now(state: Arc<AppState>) -> bool {
+    if RUNNING.load(std::sync::atomic::Ordering::Relaxed) {
+        return false;
+    }
+    tokio::spawn(async move { guarded(&state).await });
+    true
+}
+
+async fn guarded(state: &Arc<AppState>) {
+    if RUNNING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    run_once(state).await;
+    RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
 }
 
 async fn run_once(state: &Arc<AppState>) {

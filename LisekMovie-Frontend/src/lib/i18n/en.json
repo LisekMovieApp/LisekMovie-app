@@ -3343,5 +3343,393 @@
 			"downloads": "Downloads",
 			"other": "Other"
 		}
+	},
+	"dashboard": {
+		"tab": "Dashboard",
+		"title": "Dashboard",
+		"subtitle": "What is happening on the server, live.",
+		"kiosk": "Display mode",
+		"retry": "Try again",
+		"loading": "Loading…",
+		"cancel": "Cancel",
+		"confirm": "Confirm",
+		"close": "Close",
+		"copy": "Copy",
+		"copied": "Copied",
+		"yes": "yes",
+		"no": "no",
+		"collapse": "Collapse: {title}",
+		"expand": "Expand: {title}",
+		"error": {
+			"load_failed": "Could not load.",
+			"rate_limited": "Too many commands. Wait a moment.",
+			"forbidden": "Administrators only.",
+			"gone": "This session has ended."
+		},
+		"shortcuts": {
+			"title": "Quick actions",
+			"scan_all": "Scan libraries",
+			"refresh_metadata": "Refresh metadata",
+			"clear_images": "Clear image cache",
+			"message_all": "Message everybody",
+			"restart": "Restart server",
+			"restart_unavailable": "This installation cannot start the server again by itself (no systemd or Docker).",
+			"restarting": "The server is restarting. The page will be back shortly.",
+			"scans_started": "Scans requested: {n}.",
+			"images_cleared": "The image cache is empty.",
+			"confirm_restart": {
+				"title": "Restart the server?",
+				"text": "Every playback stops for a few seconds. The server comes back by itself."
+			},
+			"confirm_scan_all": {
+				"title": "Scan every library?",
+				"text": "Scanning large libraries loads the disks and takes a while."
+			},
+			"confirm_clear_images": {
+				"title": "Clear the image cache?",
+				"text": "The smaller poster copies are made again when shown next."
+			}
+		},
+		"online": {
+			"title": "Online now",
+			"counts": "{online} online · {watching} watching · {transcoding} transcoding",
+			"search": "Search a user or device",
+			"nobody": "Nobody is online now.",
+			"recent": "Recently active (24 h): {n}",
+			"last_seen": "Last active: {time}",
+			"local_network": "local network",
+			"anonymized": "Users anonymised (statistics setting)",
+			"state": {
+				"playing": "playing",
+				"paused": "paused",
+				"idle": "idle"
+			},
+			"method": {
+				"direct_play": "Direct play",
+				"remux": "Remux",
+				"transcode": "Transcoding"
+			},
+			"doing": {
+				"movie": "Watching the film {title}",
+				"episode": "Watching {series} · {title}",
+				"concert": "Watching the concert {title}",
+				"music": "Listening: {title} · {artist}",
+				"audiobook": "Listening to the audiobook {title}",
+				"ebook": "Reading {title}",
+				"tv": "Watching the channel {title}",
+				"game": "Playing {game}",
+				"browsing": "Browsing"
+			}
+		},
+		"remote": {
+			"pause": "Pause",
+			"resume": "Resume",
+			"stop": "Stop",
+			"back30": "-30 s",
+			"forward30": "+30 s",
+			"goto_home": "To the home screen",
+			"goto_home_note": "The administrator ended the playback.",
+			"message": "Message",
+			"reload": "Reload the app",
+			"sign_out": "Sign out",
+			"sign_out_confirm": "Sign out this session of {user}? The app goes back to the sign-in screen.",
+			"block": "Block the device",
+			"block_confirm": "Block the device {device}? All its sessions end.",
+			"unsupported": "This version of the app does not support it.",
+			"not_connected": "The app is not connected now.",
+			"message_waits": "The app does not take messages now: it waits up to 10 minutes.",
+			"outcome": {
+				"ok": "Done",
+				"failed": "The app could not do it",
+				"unsupported": "This version of the app does not support it",
+				"timeout": "No answer from the app",
+				"queued": "The message waits for the app to connect",
+				"offline": "The app is not connected"
+			},
+			"state": {
+				"paused": "paused",
+				"playing": "playing",
+				"stopped": "stopped",
+				"home": "on the home screen",
+				"shown": "shown",
+				"reloading": "reloading",
+				"idle": "nothing playing"
+			}
+		},
+		"message": {
+			"title": "Message: {target}",
+			"heading": "Title",
+			"heading_placeholder": "e.g. Maintenance",
+			"text": "Text",
+			"duration": "Shown for",
+			"seconds": "{n} s",
+			"until_closed": "Until the user closes it",
+			"level": "Kind",
+			"info": "Information",
+			"warning": "Warning",
+			"pause_video": "Pause the video while it shows",
+			"plain_text": "Plain text: no formatting or links.",
+			"send": "Send",
+			"everybody": "everybody online",
+			"to_all": "To everybody",
+			"sent_to": "Delivered: {ok} of {total}."
+		},
+		"errors": {
+			"title": "Latest errors and warnings",
+			"badge": "{n} in 24 h",
+			"mark_read": "Mark as read",
+			"failed_logins": "Failed sign-ins in 24 h: {n}",
+			"locked": "Locked sign-ins: {n}",
+			"failed_scans": "Failed scans in 24 h: {n}",
+			"empty_channel": "The channel {name} has nothing to plan",
+			"folder": "Library folder unreachable: {path}",
+			"see": "See",
+			"studio": "Channel studio",
+			"level": "Level",
+			"source": "Source",
+			"all_levels": "All levels",
+			"only_errors": "Errors only",
+			"only_warnings": "Warnings only",
+			"all_sources": "All sources",
+			"show_noise": "Show information ({n})",
+			"all_logs": "All logs",
+			"none": "No errors. Nice.",
+			"times": "{n} times",
+			"details": "Details",
+			"copy": "Copy",
+			"copied": "Copied",
+			"hide": "Hide",
+			"count": "Count",
+			"first": "First",
+			"last": "Last",
+			"sources": {
+				"server": "Server",
+				"http": "5xx error",
+				"client": "App",
+				"transcode": "Transcoding",
+				"metadata": "Metadata",
+				"scan": "Scan",
+				"auth": "Sign-in",
+				"tv": "TV",
+				"games": "Games",
+				"database": "Database"
+			},
+			"code": {
+				"image_download_failed": "Could not download a picture from a provider (usually a passing network error; retried at the next refresh).",
+				"image_save_failed": "Could not save a picture to disk.",
+				"http_5xx": "A request ended with a server error (details: the request id).",
+				"games_db": "A database error in the games.",
+				"tv_nothing_to_plan": "A TV channel has nothing to plan (empty slot sources).",
+				"tv_plan_failed": "Planning a TV channel failed.",
+				"missing_image": "No picture for an item (normal for some items).",
+				"empty_output": "FFmpeg: an empty output (e.g. subtitles without cues in that part).",
+				"backfill_skipped": "The achievements backfill skipped an account.",
+				"db_pool": "Every database connection is busy.",
+				"slow_query": "A slow database query.",
+				"media_folder_read_only": "Media folder read-only: pictures went to the cache.",
+				"hardware": "A hardware acceleration problem.",
+				"login_limited": "Sign-in attempts were limited.",
+				"ffmpeg": "An FFmpeg message during playback.",
+				"client_error": "An error reported by an app.",
+				"scan_failed": "A library scan failed."
+			}
+		},
+		"resources": {
+			"title": "Server resources",
+			"cpu": "CPU",
+			"memory": "Memory",
+			"network": "Network",
+			"transcodes": "Transcodes",
+			"gpu": "Graphics cards",
+			"lisek": "Lisek: {n}%",
+			"load": "load {load}",
+			"cores": "{logical} threads, {physical} cores",
+			"sockets": "{n} sockets",
+			"available": "{size} available",
+			"lisek_memory": "Lisek: {size}",
+			"swap": "swap {used} / {total}",
+			"container_memory": "Container: {used} of the {limit} limit ({pct}%)",
+			"container_cpu": "Container: {n} core limit",
+			"net_rates": "sending {tx} · receiving {rx}",
+			"transcode_split": "hardware {hw} · CPU {sw}",
+			"gpu_load": "load {n}%",
+			"gpu_encoder": "encoder {n}%",
+			"gpu_decoder": "decoder {n}%",
+			"vram": "VRAM {used} / {total}",
+			"warming_up": "Collecting the first samples…",
+			"gpu_note": {
+				"no_gpu": "No graphics card or no data from it (NVIDIA: nvidia-smi; AMD: sysfs). Transcoding uses the CPU.",
+				"gpu_not_visible_in_container": "GPU not visible: check that the devices are passed to the container (/dev/dri, NVIDIA runtime)."
+			}
+		},
+		"unit": {
+			"ghz": "{n} GHz",
+			"celsius": "{n} °C",
+			"watts": "{n} W"
+		},
+		"server": {
+			"title": "Server",
+			"api_version": "v{n}",
+			"ffmpeg": "FFmpeg",
+			"postgres": "PostgreSQL",
+			"name": "Name",
+			"version": "Version",
+			"api": "API",
+			"uptime": "Uptime",
+			"system": "System",
+			"timezone": "Time zone",
+			"address": "Address",
+			"update_badge": "update",
+			"kind": {
+				"docker": "Docker",
+				"deb": "DEB package",
+				"release": "GitHub release",
+				"source": "Built from source",
+				"unknown": "Unknown installation"
+			},
+			"kind_help": {
+				"docker": "An image built from the Dockerfile (docker compose).",
+				"deb": "Installed from a Debian package.",
+				"release": "A GitHub Releases package (install-linux.sh, systemd service).",
+				"source": "Built from source (cargo build).",
+				"unknown": "The server could not tell how it was installed."
+			},
+			"certainty": {
+				"high": "certain",
+				"medium": "likely",
+				"low": "guessed"
+			},
+			"evidence": "Based on: {list}",
+			"container_devices": "In a container. /dev/dri: {dri} · NVIDIA: {nvidia}",
+			"check": "Check for updates",
+			"checking": "Checking…",
+			"daily": "Check once a day",
+			"channel": "Release channel",
+			"stable": "Stable",
+			"beta": "Beta (pre-releases too)",
+			"available": "Version {version} is available",
+			"release_page": "Release page",
+			"how_to_update": "How to update this installation:",
+			"migrations_warning": "Back up the database first: migrations only go forward.",
+			"up_to_date": "You have the latest version.",
+			"checked_at": "Checked: {time}",
+			"update_error": {
+				"network": "GitHub is not reachable.",
+				"rate_limited": "GitHub limits requests for now. Try later.",
+				"bad_answer": "GitHub answered unexpectedly."
+			}
+		},
+		"storage": {
+			"title": "Disks and libraries",
+			"container_view": "Seen from inside the container: its mounts and free space.",
+			"free": "{free} free of {total}",
+			"warn": "Low on space",
+			"critical": "Disk nearly full",
+			"unreachable": "unreachable",
+			"elsewhere": "On no detected disk",
+			"libraries": "Libraries",
+			"items": "{n} items",
+			"scanned": "scanned {time}: {status}",
+			"never_scanned": "never scanned",
+			"scan": "Scan",
+			"scan_started": "Scan requested.",
+			"scan_status": {
+				"queued": "queued",
+				"running": "running",
+				"completed": "completed",
+				"failed": "failed",
+				"unknown": "?"
+			},
+			"use": {
+				"config": "configuration",
+				"metadata": "metadata",
+				"images": "image cache",
+				"trickplay": "thumbnails",
+				"transcodes": "transcodes",
+				"logs": "logs"
+			}
+		},
+		"activity": {
+			"title": "Recent activity",
+			"none": "Nothing has happened yet.",
+			"login": "{name} signed in ({app})",
+			"login_failed": "Failed sign-in: {name}",
+			"device": "{name}: a new device ({app})",
+			"scan": "Scan of {name}: {status}, {files} files",
+			"added": "New items added: {n}",
+			"admin": "{name}: {action} {extra}",
+			"action": {
+				"remote_pause": "pause",
+				"remote_resume": "resume",
+				"remote_stop": "stop",
+				"remote_seek": "seek",
+				"remote_goto_home": "to the home screen",
+				"remote_message": "message",
+				"remote_reload": "app reload",
+				"update_check": "update check",
+				"update_settings": "update settings",
+				"restart": "server restart",
+				"refresh_metadata": "metadata refresh",
+				"sign_out_session": "session sign-out",
+				"block_device": "device block",
+				"unblock_device": "device unblock",
+				"other": "action"
+			}
+		},
+		"recent": {
+			"title": "Recently added",
+			"counts": "{day} in 24 h · {week} in 7 days",
+			"none": "Nothing new lately."
+		},
+		"tasks": {
+			"title": "Tasks",
+			"scans": "Scans running: {n}",
+			"phase": {
+				"queued": "queued",
+				"walking": "walking folders",
+				"saving": "saving",
+				"enriching": "fetching metadata",
+				"probing": "probing files",
+				"done": "done"
+			},
+			"trickplay": "Thumbnails: {done} of {total}",
+			"running": "Generating now",
+			"refresh_running": "Metadata refresh running",
+			"refresh_next": "Next metadata refresh: {time}",
+			"refresh_idle": "Background metadata refresh",
+			"refresh_started": "Metadata refresh started.",
+			"run_now": "Run now"
+		},
+		"stats": {
+			"title": "Quick statistics",
+			"today": "Today",
+			"week": "7 days",
+			"people": "{users} people · {sessions} sessions",
+			"more": "Statistics"
+		},
+		"tv": {
+			"title": "TV",
+			"none": "No channels enabled."
+		},
+		"games": {
+			"title": "Games",
+			"panel": "Games panel",
+			"today": "Games today: {n}",
+			"daily_ready": "the Lisie Oko daily set is ready",
+			"daily_missing": "the daily set is not drawn yet",
+			"playing": "{name} plays {game}",
+			"nobody": "Nobody is playing now."
+		},
+		"integrations": {
+			"title": "Integrations",
+			"ready": "ready",
+			"no_key": "no key",
+			"off": "off",
+			"note": "Keys and provider order: the Plugins tab."
+		}
+	},
+	"remote": {
+		"from_admin": "A message from the administrator",
+		"ok": "OK"
 	}
 }

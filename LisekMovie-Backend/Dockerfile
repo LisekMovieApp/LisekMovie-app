@@ -45,6 +45,11 @@ WORKDIR /src/LisekMovie-app/LisekMovie-Backend
 # in the workspace Cargo.toml, one source of truth for every release build.
 ENV SQLX_OFFLINE=true \
     CARGO_TERM_COLOR=never
+# Faza 43: the server knows it runs from the official image (the admin
+# panel's update instructions); the commit can be passed as a build arg.
+ARG LISEK_BUILD_COMMIT=""
+ENV LISEK_DISTRIBUTION=docker \
+    LISEK_BUILD_COMMIT=${LISEK_BUILD_COMMIT}
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \

@@ -49,7 +49,7 @@
 			class="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-neutral-200 hover:border-gold/50"
 			onclick={copy}
 		>
-			<Icon name="info" class="size-4" />{copied
+			<Icon name="copy" class="size-4" />{copied
 				? t('games.details_copied')
 				: t('games.copy_details')}
 		</button>

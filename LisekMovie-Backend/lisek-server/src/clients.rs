@@ -148,7 +148,7 @@ pub fn verdict(settings: &ClientSettings, id: &Identity) -> VersionVerdict {
 const LIBRARY_TYPES: [&str; 7] = ["movies", "tv_shows", "concerts", "music", "audiobooks", "ebooks", "live_tv"];
 
 /// Feature flags (strings, so a client ignores the ones it does not know).
-const FEATURES: [&str; 25] = [
+const FEATURES: [&str; 26] = [
     "password_login",
     "device_code",
     "refresh_tokens",
@@ -173,6 +173,9 @@ const FEATURES: [&str; 25] = [
     "notifications_socket",
     // Faza 41: `?w=` copies of pictures (widths in `image_variants`).
     "image_variants",
+    // Faza 43: commands from the admin panel over the notification socket
+    // (`remote_commands`, `remote_protocol`; docs/API_KLIENTOW.md, section 9).
+    "remote_commands",
     // Faza 41: gzip/brotli JSON for clients that send `Accept-Encoding`.
     "http_compression",
     // Faza 42: `POST /api/reports` (the apps' "Zgłoś problem"); limits in
@@ -213,6 +216,10 @@ pub struct HelloResponse {
     pub features: Vec<&'static str>,
     /// Faza 41: the widths `?w=` is rounded up to on picture addresses.
     pub image_variants: Vec<u32>,
+    /// Faza 43: commands the admin panel can send (an app announces the ones it carries out).
+    pub remote_commands: Vec<&'static str>,
+    /// Faza 43: version of the command frames (`remote_command.v`).
+    pub remote_protocol: u32,
     pub library_types: Vec<&'static str>,
     /// The First-Run Wizard has not been finished.
     pub setup_required: bool,
@@ -262,6 +269,8 @@ async fn hello_response(state: &SharedState, headers: &HeaderMap) -> HelloRespon
         min_api_version: MIN_API_VERSION,
         features: FEATURES.to_vec(),
         image_variants: crate::images::STEPS.to_vec(),
+        remote_commands: crate::remote::COMMANDS.to_vec(),
+        remote_protocol: crate::remote::PROTOCOL,
         library_types: LIBRARY_TYPES.to_vec(),
         setup_required: state.pool().is_none(),
         https,
@@ -429,10 +438,12 @@ pub struct BlockRequest {
 
 /// Blocks a device (its sessions end and it cannot sign in) or unblocks it.
 #[utoipa::path(put, path = "/api/admin/devices/{device_id}/blocked", tag = "admin", params(("device_id" = Uuid, Path)), request_body = BlockRequest, responses((status = 204), (status = 404)), security(("lisek_auth" = [])))]
-pub async fn admin_block_device(_admin: AdminUser, State(state): State<SharedState>, Path(device_id): Path<Uuid>, Json(req): Json<BlockRequest>) -> Result<StatusCode, ClientsError> {
+pub async fn admin_block_device(admin: AdminUser, State(state): State<SharedState>, Path(device_id): Path<Uuid>, Json(req): Json<BlockRequest>) -> Result<StatusCode, ClientsError> {
     let pool = pool(&state)?;
     let owner = db::device_owner(&pool, device_id).await?.ok_or(ClientsError(StatusCode::NOT_FOUND, "device_not_found"))?;
     db::set_blocked(&pool, device_id, req.blocked).await?;
+    // Faza 43: in the admin panel's activity.
+    crate::dashboard::audit(&state, &admin, if req.blocked { "block_device" } else { "unblock_device" }, Some(format!("device {device_id}")), serde_json::json!({"user_id": owner}), Some("ok".into()));
     if req.blocked {
         announce_revoked(&state, owner);
     }
@@ -451,11 +462,13 @@ pub async fn admin_sign_out_device(_admin: AdminUser, State(state): State<Shared
 
 /// Ends one session of any account.
 #[utoipa::path(delete, path = "/api/admin/sessions/{session_id}", tag = "admin", params(("session_id" = Uuid, Path)), responses((status = 200, body = SignedOut), (status = 404)), security(("lisek_auth" = [])))]
-pub async fn admin_sign_out_session(_admin: AdminUser, State(state): State<SharedState>, Path(session_id): Path<Uuid>) -> Result<Json<SignedOut>, ClientsError> {
+pub async fn admin_sign_out_session(admin: AdminUser, State(state): State<SharedState>, Path(session_id): Path<Uuid>) -> Result<Json<SignedOut>, ClientsError> {
     let pool = pool(&state)?;
     let owner = db::session_owner(&pool, session_id).await?.ok_or(ClientsError(StatusCode::NOT_FOUND, "session_not_found"))?;
     db::sign_out_session(&pool, owner, session_id).await?;
     announce_revoked(&state, owner);
+    // Faza 43: in the admin panel's activity.
+    crate::dashboard::audit(&state, &admin, "sign_out_session", Some(format!("session {session_id}")), serde_json::json!({"user_id": owner}), Some("ok".into()));
     Ok(Json(SignedOut { sessions: 1 }))
 }
 

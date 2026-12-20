@@ -34,6 +34,11 @@ static COUNTERS: Counters = Counters {
 
 static STARTED: std::sync::LazyLock<Instant> = std::sync::LazyLock::new(Instant::now);
 
+/// Faza 43: how long the server runs (the admin panel).
+pub fn uptime() -> std::time::Duration {
+    STARTED.elapsed()
+}
+
 /// Middleware: counts every request and its time to the response head.
 pub async fn count(request: Request, next: Next) -> Response {
     let _ = *STARTED;

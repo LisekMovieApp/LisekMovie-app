@@ -246,7 +246,7 @@
 				{/if}
 				{#if isAdmin}
 					<a
-						href={resolve('/admin/plugins')}
+						href={resolve('/admin/dashboard')}
 						role="menuitem"
 						class={ITEM}
 						style:--i={4}

@@ -59,6 +59,7 @@ pub mod music;
 pub mod audiobooks;
 pub mod ebooks;
 pub mod book_edit;
+pub mod dashboard;
 pub use media::*;
 pub use providers::*;
 pub use scan::*;

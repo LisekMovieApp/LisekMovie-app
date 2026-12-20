@@ -60,7 +60,6 @@ fn filter(variable: &str) -> EnvFilter {
 /// as long as the process. Without a writable logs folder only the console
 /// is used (with a warning there).
 pub fn init() -> Option<WorkerGuard> {
-    let console = tracing_subscriber::fmt::layer().with_filter(filter("RUST_LOG"));
     let dir = logs_dir();
     let appender = std::fs::create_dir_all(&dir).map_err(|err| err.to_string()).and_then(|()| {
         RollingFileAppender::builder()
@@ -80,12 +79,18 @@ pub fn init() -> Option<WorkerGuard> {
                 .with_span_list(false)
                 .with_ansi(false)
                 .with_writer(writer)
+                // The panel's error feed (Faza 43) shares the file's filter: a
+                // layer with a filter of its own next to these made the
+                // registry drop some events (the frontend warning).
+                .and_then(crate::error_feed::Capture)
                 .with_filter(filter("LISEK_LOG_LEVEL"));
+            let console = tracing_subscriber::fmt::layer().with_filter(filter("RUST_LOG"));
             tracing_subscriber::registry().with(console).with(file).init();
             tracing::info!(logs_dir = %dir.display(), retention_days = RETENTION_DAYS, "writing log files");
             Some(guard)
         }
         Err(err) => {
+            let console = tracing_subscriber::fmt::layer().and_then(crate::error_feed::Capture).with_filter(filter("RUST_LOG"));
             tracing_subscriber::registry().with(console).init();
             tracing::warn!(logs_dir = %dir.display(), %err, "cannot write log files; console only");
             None
@@ -514,6 +519,48 @@ pub async fn client(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Faza 43: a line written inside the request span (the file's JSON
+    /// format with the current span) parses with its own and the span's fields.
+    #[test]
+    fn json_lines_with_the_request_span_parse() {
+        use tracing_subscriber::layer::SubscriberExt;
+        #[derive(Clone, Default)]
+        struct Buf(std::sync::Arc<Mutex<Vec<u8>>>);
+        impl std::io::Write for Buf {
+            fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(b);
+                Ok(b.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let _turn = crate::error_feed::tests::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        crate::error_feed::clear();
+        let buf = Buf::default();
+        let writer = buf.clone();
+        let layer = tracing_subscriber::fmt::layer().json().with_current_span(true).with_span_list(false).with_ansi(false).with_writer(move || writer.clone()).and_then(crate::error_feed::Capture).with_filter(EnvFilter::new("info"));
+        let console = tracing_subscriber::fmt::layer().with_writer(std::io::sink).with_filter(EnvFilter::new("info"));
+        let subscriber = tracing_subscriber::registry().with(console).with(layer);
+        tracing::subscriber::with_default(subscriber, || {
+            let span = tracing::info_span!("request", request_id = "0123456789abcdef", method = "POST", path = "/api/logs/client", user_id = tracing::field::Empty);
+            let _in = span.enter();
+            span.record("user_id", tracing::field::display("u1"));
+            let user = Some("lemon");
+            tracing::event!(target: "frontend", tracing::Level::WARN, kind = "console", user, "[FRONTEND] {}", "Warning from Lisek");
+        });
+        let text = String::from_utf8(buf.0.lock().unwrap().clone()).unwrap();
+        let entry = parse_line(text.lines().next().unwrap()).unwrap();
+        assert_eq!((entry.level.as_str(), entry.source.as_str(), entry.message.as_str()), ("WARN", "frontend", "[FRONTEND] Warning from Lisek"), "{text}");
+        assert_eq!(entry.fields["request_id"], "0123456789abcdef");
+        assert_eq!(entry.fields["user"], "lemon");
+        // The panel's error feed saw it too, with the request's fields.
+        let groups = crate::error_feed::groups();
+        let group = groups.iter().find(|g| g.message.contains("Warning from Lisek")).expect("captured");
+        assert_eq!(group.fields["path"], "/api/logs/client");
+        crate::error_feed::clear();
+    }
 
     #[test]
     fn lines_parse_into_entries_with_their_source() {

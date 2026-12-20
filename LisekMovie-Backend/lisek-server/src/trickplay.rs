@@ -59,6 +59,13 @@ pub struct Progress {
     ffmpeg_missing: bool,
 }
 
+impl Progress {
+    /// Faza 43: thumbnails are being made right now (the admin panel).
+    pub fn is_working(&self) -> bool {
+        self.current.is_some()
+    }
+}
+
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 pub struct CurrentJob {
     pub item_id: Uuid,

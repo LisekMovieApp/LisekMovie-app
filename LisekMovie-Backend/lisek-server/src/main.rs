@@ -11,6 +11,7 @@
 mod bug_reports;
 mod clients;
 mod compression;
+mod dashboard;
 mod device_code;
 mod discovery;
 mod admin;
@@ -25,6 +26,8 @@ mod download;
 mod editor;
 mod identify;
 mod env_file;
+mod error_feed;
+mod install;
 mod media;
 mod metrics;
 mod playback;
@@ -60,6 +63,7 @@ mod openapi;
 mod metadata_cascade;
 mod metadata_enrichment;
 mod refetch;
+mod remote;
 mod provider_limits;
 mod provider_registry;
 mod rate_limit;
@@ -72,8 +76,10 @@ mod setup;
 mod state;
 mod stats;
 mod syncplay;
+mod sysmon;
 mod telemetry;
 mod trickplay;
+mod updates;
 #[cfg(test)]
 mod upgrade_tests;
 
@@ -151,6 +157,13 @@ async fn main() {
     tokio::spawn(hardware::autodetect_on_start(state.clone()));
     // Faza 41: database notices for the notification sockets.
     tokio::spawn(live_events::run(state.clone()));
+    // Faza 43: the admin panel's resources (fast only while it is open)
+    // and the daily update check (when the administrator allows it).
+    tokio::spawn(sysmon::run(|| {
+        let (all, hardware) = lisek_playback::session::session_counts();
+        (hardware as i64, all.saturating_sub(hardware) as i64)
+    }));
+    tokio::spawn(updates::daily(state.clone()));
     tokio::spawn(notifications::run(state.clone()));
     tokio::spawn(scan_jobs::run_worker(state.clone()));
     tokio::spawn(trickplay::run_worker(state.clone()));

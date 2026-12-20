@@ -71,11 +71,13 @@ jobs:
 
       - name: Build backend
         working-directory: LisekMovie-app/LisekMovie-Backend
+        # The release profile lives in the workspace Cargo.toml (Faza 41).
+        # Faza 43: the build says where it comes from (the admin panel's
+        # install type and update instructions).
         env:
           SQLX_OFFLINE: "true"
-          CARGO_PROFILE_RELEASE_LTO: thin
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "4"
-          CARGO_PROFILE_RELEASE_STRIP: symbols
+          LISEK_DISTRIBUTION: release
+          LISEK_BUILD_COMMIT: ${{ github.sha }}
         run: cargo build --release --locked -p lisek-server
 
       - name: Build web app

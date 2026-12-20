@@ -124,6 +124,8 @@ pub struct AppState {
     pub media_key: [u8; 32],
     /// The `_lisek._tcp` announcement while it runs.
     pub discovery: std::sync::Mutex<Option<crate::discovery::Announcer>>,
+    /// Faza 43: open notification sockets and remote commands (`remote.rs`).
+    pub remote: crate::remote::Remote,
 }
 
 impl AppState {
@@ -149,6 +151,7 @@ impl AppState {
                 key
             },
             discovery: std::sync::Mutex::new(None),
+            remote: crate::remote::Remote::default(),
         }
     }
 

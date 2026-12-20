@@ -753,7 +753,7 @@ build_from_source() {
     info "$(t build_backend)"
     (
         cd "$backend"
-        run env SQLX_OFFLINE=true cargo build --release --locked -p lisek-server
+        run env SQLX_OFFLINE=true LISEK_DISTRIBUTION=source cargo build --release --locked -p lisek-server
     )
     info "$(t build_frontend)"
     (

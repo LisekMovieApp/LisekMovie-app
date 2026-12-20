@@ -3281,6 +3281,472 @@
         ]
       }
     },
+    "/api/admin/dashboard/activity": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "activity",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityRow"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/dashboard/audit": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "audit_log",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEntry"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/dashboard/command": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "command",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommandRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "429": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/dashboard/errors": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "errors",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorsResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/dashboard/errors/badge": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "For the tab's badge: memory and one settings row.",
+        "operationId": "errors_badge",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBadge"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/dashboard/overview": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "overview",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/dashboard/refresh-metadata": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Runs the background metadata refresh now (instead of at its next turn).",
+        "operationId": "refresh_metadata",
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/dashboard/resources": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "resources",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "path",
+            "description": "Only samples after this time (the panel asks for the new ones).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resources"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/dashboard/restart": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Ends the process so its supervisor starts it again (systemd\n`Restart=on-failure`, Docker Compose `restart: unless-stopped`). Refused\nwhen nothing would bring the server back.",
+        "operationId": "restart",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Confirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": ""
+          },
+          "400": {
+            "description": ""
+          },
+          "409": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/dashboard/server": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "server",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerInfo"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/dashboard/sessions": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "sessions",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionsResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/dashboard/settings": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_settings",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "put_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/dashboard/storage": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "storage",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/dashboard/updates/check": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "check_updates",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/dashboard/updates/settings": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "update_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/devices/{device_id}/blocked": {
       "put": {
         "tags": [
@@ -6482,6 +6948,291 @@
             "description": ""
           },
           "503": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/reports": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "`new`, `seen`, `resolved`; missing or `all`: every report.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–200, default 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "`created_at` of the last report already shown (the next page).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReportSummary"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/reports/count": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "count",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "`new`, `seen`, `resolved`; missing or `all`: every report.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/reports/{report_id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "invalid_status / note_too_long"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/reports/{report_id}/screenshot": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The report's picture, with its stored type.",
+        "operationId": "screenshot",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "image/*": {}
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
             "description": ""
           }
         },
@@ -16862,6 +17613,57 @@
         ]
       }
     },
+    "/api/reports": {
+      "post": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Sends a problem report from an app (description, app details, the end\nof its log, optionally a picture). Read by administrators only.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "description_required / description_too_long / bad_report"
+          },
+          "401": {
+            "description": ""
+          },
+          "413": {
+            "description": "payload_too_large"
+          },
+          "415": {
+            "description": "unsupported_image"
+          },
+          "429": {
+            "description": "rate_limited (with Retry-After)"
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/search": {
       "get": {
         "tags": [
@@ -18120,6 +18922,55 @@
           "wau": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "ActivityRow": {
+        "type": "object",
+        "required": [
+          "kind",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "avatar_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "extra": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "description": "login, login_failed, device, scan, admin, added."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -19520,6 +20371,54 @@
           }
         }
       },
+      "AuditEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "at",
+          "admin_name",
+          "action",
+          "detail"
+        ],
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "admin_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "admin_name": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "detail": {
+            "type": "object"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "AutoChoice": {
         "type": "object",
         "description": "Faza 41: the hardware LisekMovie switches on by itself (a fresh\ninstall) or offers with one click, from the test encodes of a survey.",
@@ -20158,6 +21057,35 @@
           }
         }
       },
+      "Certainty": {
+        "type": "string",
+        "enum": [
+          "high",
+          "medium",
+          "low"
+        ]
+      },
+      "CgroupLimits": {
+        "type": "object",
+        "properties": {
+          "cpus": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "CPU quota in cores (`cpu.max`: 150000/100000 = 1.5)."
+          },
+          "memory_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "ChangePassword": {
         "type": "object",
         "required": [
@@ -20374,6 +21302,37 @@
               "null"
             ],
             "description": "Replaces the provider's number in the lists and the IPTV export; empty clears it."
+          }
+        }
+      },
+      "ChannelViewers": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "name",
+          "viewers"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "now_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "type": "string"
+          },
+          "viewers": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -20753,6 +21712,100 @@
           }
         }
       },
+      "CommandRequest": {
+        "type": "object",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "command": {
+            "type": "string",
+            "description": "pause, resume, stop, seek, goto_home, message, reload."
+          },
+          "duration_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "level": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`goto_home` / `stop`: a short note shown to the user."
+          },
+          "pause_video": {
+            "type": "boolean"
+          },
+          "seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "`seek`: seconds forward (negative: back), up to an hour."
+          },
+          "session_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "One target: a session, every session of an account, or everybody online."
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`message`: title (80), text (500), `info` or `warning`, seconds on\nscreen (0: until closed), and whether to pause a video meanwhile."
+          },
+          "user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "CommandResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "deliveries"
+        ],
+        "properties": {
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Delivery"
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "Completion": {
         "type": "object",
         "description": "Completion per kind: sessions and how many reached the end.",
@@ -20914,6 +21967,18 @@
             "items": {
               "$ref": "#/components/schemas/ConcertCard"
             }
+          }
+        }
+      },
+      "Confirm": {
+        "type": "object",
+        "required": [
+          "confirm"
+        ],
+        "properties": {
+          "confirm": {
+            "type": "string",
+            "description": "Must be `restart`."
           }
         }
       },
@@ -21481,6 +22546,189 @@
           }
         }
       },
+      "DashboardSession": {
+        "type": "object",
+        "description": "A login session seen in the last 24 hours, with what it plays now.",
+        "required": [
+          "session_id",
+          "user_id",
+          "username",
+          "app",
+          "platform",
+          "client",
+          "created_at",
+          "last_seen_at"
+        ],
+        "properties": {
+          "activity_started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "app": {
+            "type": "string"
+          },
+          "app_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "avatar_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "bitrate_kbps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "client": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "device_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "device_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duration_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "game_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "heartbeat_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "image": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ip_local": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What plays (heartbeat in the last 2 minutes): movie, episode, concert,\nmusic, audiobook, ebook, tv, iptv; or a game (`game_key`)."
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paused": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "platform": {
+            "type": "string"
+          },
+          "play_method": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source_height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "subject_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "subtitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transcode_reasons": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
       "DatabaseConfig": {
         "type": "object",
         "description": "Discrete connection fields, as collected by the First-Run Wizard form.\nKept separate from a raw connection-string type so the wizard never has\nto build (or the frontend parse) a `postgres://` URL by hand.",
@@ -21545,6 +22793,23 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          }
+        }
+      },
+      "DayHours": {
+        "type": "object",
+        "required": [
+          "day",
+          "seconds"
+        ],
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -21636,6 +22901,43 @@
           }
         }
       },
+      "DbAlerts": {
+        "type": "object",
+        "required": [
+          "failed_logins_24h",
+          "locked_keys",
+          "failed_scans_24h",
+          "empty_channels"
+        ],
+        "properties": {
+          "empty_channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedId"
+            },
+            "description": "Enabled channels with nothing on the timeline (Faza 42)."
+          },
+          "failed_logins_24h": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "failed_scans_24h": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_failed_login_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "locked_keys": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "DefaultFileRequest": {
         "type": "object",
         "properties": {
@@ -21717,6 +23019,35 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          }
+        }
+      },
+      "Delivery": {
+        "type": "object",
+        "required": [
+          "session_id",
+          "outcome"
+        ],
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the app reported after it (`paused`, `playing`, `home`...)."
           }
         }
       },
@@ -22166,6 +23497,74 @@
             "items": {
               "$ref": "#/components/schemas/Breakdown"
             }
+          }
+        }
+      },
+      "DiskInfo": {
+        "type": "object",
+        "required": [
+          "mount_point",
+          "file_system",
+          "kind",
+          "removable",
+          "total",
+          "available",
+          "uses"
+        ],
+        "properties": {
+          "available": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "file_system": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "mount_point": {
+            "type": "string"
+          },
+          "removable": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "uses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiskUse"
+            },
+            "description": "What of Lisek lives there: libraries and the server's own folders."
+          }
+        }
+      },
+      "DiskUse": {
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "path",
+          "reachable"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "library, config, images, trickplay, transcodes, metadata, logs."
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "reachable": {
+            "type": "boolean",
+            "description": "The folder answers (a library on an unmounted disk does not)."
           }
         }
       },
@@ -23017,6 +24416,59 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "ErrorBadge": {
+        "type": "object",
+        "required": [
+          "new_errors",
+          "errors_24h"
+        ],
+        "properties": {
+          "errors_24h": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "new_errors": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ErrorsResponse": {
+        "type": "object",
+        "required": [
+          "groups",
+          "summary",
+          "alerts",
+          "unreachable_folders",
+          "new_errors"
+        ],
+        "properties": {
+          "alerts": {
+            "$ref": "#/components/schemas/DbAlerts"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            }
+          },
+          "new_errors": {
+            "type": "integer",
+            "description": "Errors after the administrator last marked them read.",
+            "minimum": 0
+          },
+          "summary": {
+            "$ref": "#/components/schemas/Summary"
+          },
+          "unreachable_folders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Library folders that do not answer."
           }
         }
       },
@@ -24098,6 +25550,29 @@
           }
         }
       },
+      "GamesNow": {
+        "type": "object",
+        "required": [
+          "playing",
+          "daily_ready",
+          "runs_today"
+        ],
+        "properties": {
+          "daily_ready": {
+            "type": "boolean"
+          },
+          "playing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlayerNow"
+            }
+          },
+          "runs_today": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "GamesStatsResponse": {
         "type": "object",
         "required": [
@@ -24286,6 +25761,78 @@
           }
         }
       },
+      "GpuSample": {
+        "type": "object",
+        "required": [
+          "index",
+          "vendor",
+          "name"
+        ],
+        "properties": {
+          "decoder": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "encoder": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "index": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "memory_total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "memory_used": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          },
+          "power_watts": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "temperature": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "utilization": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "vendor": {
+            "type": "string"
+          }
+        }
+      },
       "Granularity": {
         "type": "string",
         "description": "Grouping of charts over time.",
@@ -24295,6 +25842,70 @@
           "week",
           "month"
         ]
+      },
+      "Group": {
+        "type": "object",
+        "required": [
+          "key",
+          "level",
+          "source",
+          "target",
+          "noise",
+          "message",
+          "count",
+          "first_at",
+          "last_at",
+          "fields"
+        ],
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A known message (`image_download_failed`, `http_5xx`...), explained by the panel."
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "fields": {
+            "type": "object",
+            "description": "The latest occurrence's fields (request id, path, item...), masked."
+          },
+          "first_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "key": {
+            "type": "string",
+            "description": "Stable for the same message: what \"hide\" remembers."
+          },
+          "last_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "level": {
+            "type": "string",
+            "description": "`warn` or `error`."
+          },
+          "message": {
+            "type": "string",
+            "description": "The latest message, masked and cut."
+          },
+          "noise": {
+            "type": "boolean",
+            "description": "Harmless and frequent: hidden unless asked for."
+          },
+          "source": {
+            "type": "string",
+            "description": "server, http, client, transcode, metadata, scan, auth, tv, games, database."
+          },
+          "target": {
+            "type": "string"
+          }
+        }
       },
       "GuessRequest": {
         "type": "object",
@@ -24801,6 +26412,30 @@
           }
         }
       },
+      "HelloBugReports": {
+        "type": "object",
+        "required": [
+          "max_description",
+          "max_log_bytes",
+          "max_screenshot_bytes"
+        ],
+        "properties": {
+          "max_description": {
+            "type": "integer",
+            "description": "Characters.",
+            "minimum": 0
+          },
+          "max_log_bytes": {
+            "type": "integer",
+            "description": "Bytes; a longer log keeps its end.",
+            "minimum": 0
+          },
+          "max_screenshot_bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
       "HelloClient": {
         "allOf": [
           {
@@ -24846,7 +26481,8 @@
           "auth",
           "client",
           "clients",
-          "discovery"
+          "discovery",
+          "bug_reports"
         ],
         "properties": {
           "api_version": {
@@ -24856,6 +26492,10 @@
           },
           "auth": {
             "$ref": "#/components/schemas/HelloAuth"
+          },
+          "bug_reports": {
+            "$ref": "#/components/schemas/HelloBugReports",
+            "description": "Faza 42: the limits of `POST /api/reports`."
           },
           "client": {
             "$ref": "#/components/schemas/HelloClient",
@@ -25239,6 +26879,71 @@
           }
         }
       },
+      "Installation": {
+        "type": "object",
+        "required": [
+          "kind",
+          "certainty",
+          "evidence",
+          "in_container",
+          "systemd",
+          "dev_dri",
+          "dev_nvidia",
+          "can_restart"
+        ],
+        "properties": {
+          "can_restart": {
+            "type": "boolean",
+            "description": "Whether the server can restart itself (a supervisor brings it back)."
+          },
+          "certainty": {
+            "$ref": "#/components/schemas/Certainty"
+          },
+          "dev_dri": {
+            "type": "boolean",
+            "description": "Devices a container needs for hardware transcoding."
+          },
+          "dev_nvidia": {
+            "type": "boolean"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What decided it (`build_mark`, `install_conf`, `dpkg`, `dockerenv`,\n`cgroup`, `binary_path`, `cargo_target`)."
+          },
+          "executable": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The running binary."
+          },
+          "in_container": {
+            "type": "boolean"
+          },
+          "installed_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "prefix": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "install-linux.sh's folder and the version it installed."
+          },
+          "systemd": {
+            "type": "boolean"
+          }
+        }
+      },
       "ItemDay": {
         "type": "object",
         "required": [
@@ -25605,6 +27310,16 @@
           }
         }
       },
+      "Kind": {
+        "type": "string",
+        "enum": [
+          "docker",
+          "deb",
+          "release",
+          "source",
+          "unknown"
+        ]
+      },
       "Kpis": {
         "type": "object",
         "required": [
@@ -25930,6 +27645,73 @@
             ]
           },
           "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seconds": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "LibrarySize": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "library_type",
+          "root_paths",
+          "items",
+          "bytes",
+          "seconds"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "library_type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "root_paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scan_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scan_finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "scan_phase": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scan_status": {
             "type": [
               "string",
               "null"
@@ -26688,6 +28470,109 @@
           }
         }
       },
+      "Machine": {
+        "type": "object",
+        "required": [
+          "cpu_brand",
+          "logical_cores",
+          "memory_total",
+          "swap_total",
+          "os",
+          "arch",
+          "temperatures"
+        ],
+        "properties": {
+          "arch": {
+            "type": "string"
+          },
+          "cgroup": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CgroupLimits"
+              }
+            ]
+          },
+          "cpu_brand": {
+            "type": "string"
+          },
+          "frequency_mhz": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "gpu_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why there are no GPU numbers (`no_gpu`, `nvidia_smi_missing`, ...)."
+          },
+          "host_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kernel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "logical_cores": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "memory_total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "os": {
+            "type": "string"
+          },
+          "physical_cores": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "sockets": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "CPU sockets (Linux `/proc/cpuinfo`), when known.",
+            "minimum": 0
+          },
+          "swap_total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "temperatures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Temperature"
+            }
+          },
+          "uptime_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "Me": {
         "allOf": [
           {
@@ -27337,6 +29222,22 @@
           }
         }
       },
+      "NamedId": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "NamedLink": {
         "type": "object",
         "required": [
@@ -27549,6 +29450,48 @@
             "items": {
               "type": "string",
               "format": "uuid"
+            }
+          }
+        }
+      },
+      "Outcome": {
+        "type": "string",
+        "description": "What became of a command for one session.",
+        "enum": [
+          "ok",
+          "failed",
+          "unsupported",
+          "timeout",
+          "queued",
+          "offline"
+        ]
+      },
+      "Overview": {
+        "type": "object",
+        "required": [
+          "recently_added",
+          "stats",
+          "tv",
+          "games",
+          "tasks"
+        ],
+        "properties": {
+          "games": {
+            "$ref": "#/components/schemas/GamesNow"
+          },
+          "recently_added": {
+            "$ref": "#/components/schemas/RecentlyAdded"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/QuickStats"
+          },
+          "tasks": {
+            "$ref": "#/components/schemas/Tasks"
+          },
+          "tv": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelViewers"
             }
           }
         }
@@ -28229,6 +30172,38 @@
             }
           }
         ]
+      },
+      "PlayerNow": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "username",
+          "game_key",
+          "started_at"
+        ],
+        "properties": {
+          "avatar_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "game_key": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
       },
       "PlayerRow": {
         "type": "object",
@@ -29076,6 +31051,51 @@
           }
         }
       },
+      "QuickStats": {
+        "type": "object",
+        "required": [
+          "today_seconds",
+          "today_users",
+          "today_sessions",
+          "week_seconds",
+          "week_users",
+          "week_sessions",
+          "week_days"
+        ],
+        "properties": {
+          "today_seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "today_sessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "today_users": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "week_days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayHours"
+            },
+            "description": "Hours watched per day, the last 7 days (oldest first)."
+          },
+          "week_seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "week_sessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "week_users": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "RandomPick": {
         "type": "object",
         "description": "Faza 36: what the library's \"Shuffle\" button plays.",
@@ -29351,6 +31371,41 @@
           }
         ]
       },
+      "RecentItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "item_type",
+          "created_at",
+          "image"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "image": {
+            "type": "string"
+          },
+          "item_type": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "RecentUnlock": {
         "type": "object",
         "required": [
@@ -29380,6 +31435,30 @@
           },
           "username": {
             "type": "string"
+          }
+        }
+      },
+      "RecentlyAdded": {
+        "type": "object",
+        "required": [
+          "items",
+          "last_day",
+          "last_week"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecentItem"
+            }
+          },
+          "last_day": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_week": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -29443,6 +31522,40 @@
           }
         }
       },
+      "Release": {
+        "type": "object",
+        "required": [
+          "tag",
+          "name",
+          "notes",
+          "url",
+          "prerelease"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "prerelease": {
+            "type": "boolean"
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
       "RenameRequest": {
         "type": "object",
         "required": [
@@ -29452,6 +31565,332 @@
           "name": {
             "type": "string",
             "description": "Up to 64 characters; empty: back to the name the app reported."
+          }
+        }
+      },
+      "Report": {
+        "type": "object",
+        "description": "A whole report.",
+        "required": [
+          "id",
+          "created_at",
+          "status",
+          "category",
+          "description",
+          "server_version",
+          "has_screenshot"
+        ],
+        "properties": {
+          "admin_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "app": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "app_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string"
+          },
+          "device": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has_screenshot": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "log": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "media_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "media_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title of `media_id`, when the item still exists."
+          },
+          "os_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "platform": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "screen": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "screenshot_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`image/png`, `image/jpeg`, `image/webp`; null without a picture."
+          },
+          "server_version": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ReportCount": {
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ReportCreated": {
+        "type": "object",
+        "required": [
+          "id",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ReportPart": {
+        "type": "object",
+        "description": "The `report` part.",
+        "required": [
+          "description"
+        ],
+        "properties": {
+          "app_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`playback`, `ui`, `account`, `downloads` or `other` (anything else: `other`)."
+          },
+          "description": {
+            "type": "string",
+            "description": "1–5000 characters after trimming."
+          },
+          "device": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "log": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The end of the app's log; the server keeps its last 256 KB."
+          },
+          "media_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The film or episode the problem is about."
+          },
+          "os_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "platform": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "screen": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ReportSummary": {
+        "type": "object",
+        "description": "One row of the administrator's list (no log, the description cut).",
+        "required": [
+          "id",
+          "created_at",
+          "status",
+          "category",
+          "description",
+          "has_screenshot"
+        ],
+        "properties": {
+          "app": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "app_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string",
+            "description": "The first 200 characters."
+          },
+          "has_screenshot": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "platform": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "`new`, `seen` or `resolved`."
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null when the account was deleted."
+          }
+        }
+      },
+      "ReportUpdate": {
+        "type": "object",
+        "properties": {
+          "admin_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The administrator's note; `\"\"` clears it. At most 2000 characters."
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`new`, `seen` or `resolved`."
+          }
+        }
+      },
+      "ReportUpload": {
+        "type": "object",
+        "description": "What `POST /api/reports` documents (the parts of the multipart body).",
+        "required": [
+          "report"
+        ],
+        "properties": {
+          "report": {
+            "$ref": "#/components/schemas/ReportPart",
+            "description": "JSON, `application/json`."
+          },
+          "screenshot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "binary",
+            "description": "PNG, JPEG or WebP, at most 5 MB."
           }
         }
       },
@@ -29482,6 +31921,139 @@
               "null"
             ],
             "description": "One game, or every game when absent."
+          }
+        }
+      },
+      "ResourceSample": {
+        "type": "object",
+        "required": [
+          "at",
+          "cpu",
+          "cores",
+          "process_cpu",
+          "process_memory",
+          "memory_used",
+          "memory_available",
+          "swap_used",
+          "net_rx",
+          "net_tx",
+          "gpus",
+          "transcodes_hardware",
+          "transcodes_software"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cgroup_memory": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The container's memory in use (cgroup), when limited.",
+            "minimum": 0
+          },
+          "cores": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "description": "Per logical core, percent."
+          },
+          "cpu": {
+            "type": "number",
+            "format": "float",
+            "description": "Whole machine, percent."
+          },
+          "gpus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GpuSample"
+            }
+          },
+          "load": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "memory_available": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "memory_used": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "net_rx": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes per second over every interface.",
+            "minimum": 0
+          },
+          "net_tx": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "process_cpu": {
+            "type": "number",
+            "format": "float",
+            "description": "Lisek's own process: percent of one core (may exceed 100), bytes."
+          },
+          "process_memory": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "swap_used": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "transcodes_hardware": {
+            "type": "integer",
+            "format": "int64",
+            "description": "FFmpeg transcodes now (hardware / software)."
+          },
+          "transcodes_software": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Resources": {
+        "type": "object",
+        "required": [
+          "machine",
+          "samples",
+          "interval_seconds"
+        ],
+        "properties": {
+          "interval_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds between samples now.",
+            "minimum": 0
+          },
+          "machine": {
+            "$ref": "#/components/schemas/Machine"
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceSample"
+            },
+            "description": "Oldest first; only those after `since` when asked."
           }
         }
       },
@@ -30846,6 +33418,97 @@
           }
         }
       },
+      "ServerInfo": {
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "api_version",
+          "uptime_seconds",
+          "started_at",
+          "os",
+          "arch",
+          "timezone",
+          "bind_address",
+          "installation",
+          "update_settings"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "arch": {
+            "type": "string"
+          },
+          "bind_address": {
+            "type": "string"
+          },
+          "build_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ffmpeg": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "installation": {
+            "$ref": "#/components/schemas/Installation"
+          },
+          "name": {
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          },
+          "postgres": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "update": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/UpdateStatus",
+                "description": "The last update check (never asks GitHub by itself)."
+              }
+            ]
+          },
+          "update_settings": {
+            "$ref": "#/components/schemas/UpdateSettings"
+          },
+          "uptime_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
       "ServerResponse": {
         "type": "object",
         "required": [
@@ -30879,6 +33542,46 @@
             "description": "Transcoding sessions running now."
           }
         }
+      },
+      "SessionCard": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DashboardSession"
+          },
+          {
+            "type": "object",
+            "required": [
+              "online",
+              "connected",
+              "commands"
+            ],
+            "properties": {
+              "commands": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Commands this app carries out (empty: older app, or not connected)."
+              },
+              "connected": {
+                "type": "boolean",
+                "description": "The app keeps a socket open now (commands can reach it)."
+              },
+              "ip_short": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "`203.0.113.x`, or nothing for a local address (`ip_local`)."
+              },
+              "online": {
+                "type": "boolean",
+                "description": "A heartbeat, an open socket or a request in the last 2 minutes."
+              }
+            }
+          }
+        ],
+        "description": "A session for the panel: the database row, the socket and what it can do."
       },
       "SessionEntry": {
         "type": "object",
@@ -31168,6 +33871,45 @@
               "integer",
               "null"
             ],
+            "minimum": 0
+          }
+        }
+      },
+      "SessionsResponse": {
+        "type": "object",
+        "required": [
+          "sessions",
+          "online",
+          "watching",
+          "transcoding",
+          "anonymized",
+          "protocol"
+        ],
+        "properties": {
+          "anonymized": {
+            "type": "boolean"
+          },
+          "online": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "protocol": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionCard"
+            }
+          },
+          "transcoding": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "watching": {
+            "type": "integer",
             "minimum": 0
           }
         }
@@ -31935,6 +34677,40 @@
           }
         }
       },
+      "StorageResponse": {
+        "type": "object",
+        "required": [
+          "disks",
+          "elsewhere",
+          "libraries",
+          "in_container"
+        ],
+        "properties": {
+          "disks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiskInfo"
+            }
+          },
+          "elsewhere": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiskUse"
+            },
+            "description": "Folders on no listed disk."
+          },
+          "in_container": {
+            "type": "boolean",
+            "description": "Seen from inside a container: mounts are the container's."
+          },
+          "libraries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibrarySize"
+            }
+          }
+        }
+      },
       "SubtitleDelivery": {
         "type": "string",
         "enum": [
@@ -32109,6 +34885,30 @@
           }
         ]
       },
+      "Summary": {
+        "type": "object",
+        "required": [
+          "errors_24h",
+          "warnings_24h"
+        ],
+        "properties": {
+          "errors_24h": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_error_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "warnings_24h": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
       "SummaryContent": {
         "type": "object",
         "required": [
@@ -32262,6 +35062,62 @@
               "null"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "Tasks": {
+        "type": "object",
+        "required": [
+          "scans",
+          "trickplay_running",
+          "trickplay_done",
+          "trickplay_total",
+          "metadata_refresh_running"
+        ],
+        "properties": {
+          "metadata_refresh_next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "metadata_refresh_running": {
+            "type": "boolean"
+          },
+          "scans": {
+            "type": "object",
+            "description": "Scans queued or running."
+          },
+          "trickplay_done": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "trickplay_running": {
+            "type": "boolean",
+            "description": "Thumbnail generation (Faza 5)."
+          },
+          "trickplay_total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "Temperature": {
+        "type": "object",
+        "required": [
+          "label",
+          "celsius"
+        ],
+        "properties": {
+          "celsius": {
+            "type": "number",
+            "format": "float"
+          },
+          "label": {
+            "type": "string"
           }
         }
       },
@@ -33457,6 +36313,67 @@
           }
         }
       },
+      "UpdateSettings": {
+        "type": "object",
+        "required": [
+          "check",
+          "channel"
+        ],
+        "properties": {
+          "channel": {
+            "type": "string",
+            "description": "`stable` or `beta` (pre-releases too)."
+          },
+          "check": {
+            "type": "boolean",
+            "description": "Check GitHub Releases once a day."
+          }
+        }
+      },
+      "UpdateStatus": {
+        "type": "object",
+        "required": [
+          "current",
+          "channel",
+          "update_available"
+        ],
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "checked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "current": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`network`, `rate_limited`, `bad_answer` when the last check failed."
+          },
+          "latest": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Release"
+              }
+            ]
+          },
+          "update_available": {
+            "type": "boolean",
+            "description": "A newer release than this server, on the chosen channel."
+          }
+        }
+      },
       "User": {
         "type": "object",
         "description": "A local account. Never carries the password hash — that stays inside the\ndb/auth layers and must never be serialized back to a client.\n\nDeliberately has no sqlx dependency or derive: lisek-db maps database rows\nonto this struct field by field, so this crate stays free of any notion\nof Postgres or SQL (see the architecture plan's crate boundaries).",
@@ -34008,6 +36925,10 @@
     {
       "name": "media",
       "description": "Browsing the catalog"
+    },
+    {
+      "name": "reports",
+      "description": "Problem reports from the apps"
     },
     {
       "name": "admin",

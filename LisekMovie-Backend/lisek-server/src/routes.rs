@@ -28,7 +28,7 @@ use crate::openapi::ApiDoc;
 use crate::state::SharedState;
 use crate::{
     book_edit,
-    achievements, admin, bug_reports, analytics, api_keys, auth, clients, device_code, iptv, browser_notifications, collections, details, download, editor, eye, games, hardware, identify, livetv, logging, media,
+    achievements, admin, bug_reports, dashboard, analytics, api_keys, auth, clients, device_code, iptv, browser_notifications, collections, details, download, editor, eye, games, hardware, identify, livetv, logging, media,
     images, metrics, notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks, tv_studio,
 };
 
@@ -289,6 +289,22 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(images::admin_usage, images::admin_clear))
         // Faza 41: requests, picture cache, transcodes, database pool.
         .routes(routes!(metrics::metrics))
+        // Faza 43: the main panel ("Panel główny").
+        .routes(routes!(dashboard::sessions))
+        .routes(routes!(dashboard::command))
+        .routes(routes!(dashboard::server))
+        .routes(routes!(dashboard::check_updates))
+        .routes(routes!(dashboard::update_settings))
+        .routes(routes!(dashboard::restart))
+        .routes(routes!(dashboard::refresh_metadata))
+        .routes(routes!(dashboard::resources))
+        .routes(routes!(dashboard::storage))
+        .routes(routes!(dashboard::errors))
+        .routes(routes!(dashboard::errors_badge))
+        .routes(routes!(dashboard::activity))
+        .routes(routes!(dashboard::overview))
+        .routes(routes!(dashboard::get_settings, dashboard::put_settings))
+        .routes(routes!(dashboard::audit_log))
         .routes(routes!(achievements::admin_list, achievements::admin_switch))
         .routes(routes!(achievements::admin_player))
         .routes(routes!(achievements::admin_reset_player))

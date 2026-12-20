@@ -59,6 +59,9 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 # Faza 41: smaller picture copies in lossy WebP (libwebp, bundled C source;
 # `image` only writes lossless WebP), streamed bodies.
 webp = { version = "0.3", default-features = false }
+# Faza 43: CPU, memory, network, disks and temperatures for the admin panel.
+sysinfo = { version = "0.40.5", default-features = false, features = ["system", "disk", "network", "component"] }
+semver = "1"
 bytes = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 # Live TV (Faza 20): XMLTV guides, gzip-compressed guides.

@@ -3343,5 +3343,393 @@
 			"downloads": "Pobieranie",
 			"other": "Inne"
 		}
+	},
+	"dashboard": {
+		"tab": "Panel główny",
+		"title": "Panel główny",
+		"subtitle": "Co się dzieje na serwerze, na żywo.",
+		"kiosk": "Tryb wyświetlacza",
+		"retry": "Spróbuj ponownie",
+		"loading": "Wczytywanie…",
+		"cancel": "Anuluj",
+		"confirm": "Potwierdź",
+		"close": "Zamknij",
+		"copy": "Kopiuj",
+		"copied": "Skopiowano",
+		"yes": "tak",
+		"no": "nie",
+		"collapse": "Zwiń: {title}",
+		"expand": "Rozwiń: {title}",
+		"error": {
+			"load_failed": "Nie udało się wczytać.",
+			"rate_limited": "Za dużo poleceń. Odczekaj chwilę.",
+			"forbidden": "Tylko dla administratora.",
+			"gone": "Ta sesja już się zakończyła."
+		},
+		"shortcuts": {
+			"title": "Szybkie akcje",
+			"scan_all": "Skanuj biblioteki",
+			"refresh_metadata": "Odśwież metadane",
+			"clear_images": "Wyczyść cache obrazów",
+			"message_all": "Wiadomość do wszystkich",
+			"restart": "Restartuj serwer",
+			"restart_unavailable": "Ta instalacja nie uruchomi serwera ponownie sama (brak systemd ani Dockera).",
+			"restarting": "Serwer uruchamia się ponownie. Strona wróci za chwilę.",
+			"scans_started": "Zlecono skan bibliotek: {n}.",
+			"images_cleared": "Wyczyszczono cache obrazów.",
+			"confirm_restart": {
+				"title": "Restartować serwer?",
+				"text": "Wszystkie odtwarzania zostaną przerwane na kilka sekund. Serwer wróci sam."
+			},
+			"confirm_scan_all": {
+				"title": "Skanować wszystkie biblioteki?",
+				"text": "Skan dużych bibliotek obciąża dysk i trwa dłużej."
+			},
+			"confirm_clear_images": {
+				"title": "Wyczyścić cache obrazów?",
+				"text": "Pomniejszone kopie plakatów powstaną ponownie przy następnym wyświetleniu."
+			}
+		},
+		"online": {
+			"title": "Teraz online",
+			"counts": "{online} online · {watching} ogląda · {transcoding} transkoduje",
+			"search": "Szukaj użytkownika lub urządzenia",
+			"nobody": "Nikt nie jest teraz online.",
+			"recent": "Ostatnio aktywni (24 h): {n}",
+			"last_seen": "Ostatnio aktywny: {time}",
+			"local_network": "sieć lokalna",
+			"anonymized": "Użytkownicy zanonimizowani (ustawienie statystyk)",
+			"state": {
+				"playing": "odtwarza",
+				"paused": "pauza",
+				"idle": "bezczynny"
+			},
+			"method": {
+				"direct_play": "Bezpośrednio",
+				"remux": "Remux",
+				"transcode": "Transkodowanie"
+			},
+			"doing": {
+				"movie": "Ogląda film {title}",
+				"episode": "Ogląda {series} · {title}",
+				"concert": "Ogląda koncert {title}",
+				"music": "Słucha: {title} · {artist}",
+				"audiobook": "Słucha audiobooka {title}",
+				"ebook": "Czyta {title}",
+				"tv": "Ogląda kanał {title}",
+				"game": "Gra w {game}",
+				"browsing": "Przegląda"
+			}
+		},
+		"remote": {
+			"pause": "Pauza",
+			"resume": "Wznów",
+			"stop": "Zatrzymaj",
+			"back30": "-30 s",
+			"forward30": "+30 s",
+			"goto_home": "Do menu głównego",
+			"goto_home_note": "Administrator zakończył odtwarzanie.",
+			"message": "Wiadomość",
+			"reload": "Odśwież aplikację",
+			"sign_out": "Wyloguj",
+			"sign_out_confirm": "Wylogować tę sesję użytkownika {user}? Aplikacja wróci do ekranu logowania.",
+			"block": "Zablokuj urządzenie",
+			"block_confirm": "Zablokować urządzenie {device}? Wszystkie jego sesje zostaną zakończone.",
+			"unsupported": "Ta wersja aplikacji tego nie obsługuje.",
+			"not_connected": "Aplikacja nie jest teraz połączona.",
+			"message_waits": "Aplikacja nie odbiera teraz wiadomości: poczeka do 10 minut.",
+			"outcome": {
+				"ok": "Wykonano",
+				"failed": "Aplikacja nie mogła tego zrobić",
+				"unsupported": "Ta wersja aplikacji tego nie obsługuje",
+				"timeout": "Brak odpowiedzi aplikacji",
+				"queued": "Wiadomość czeka na połączenie aplikacji",
+				"offline": "Aplikacja nie jest połączona"
+			},
+			"state": {
+				"paused": "wstrzymano",
+				"playing": "odtwarza",
+				"stopped": "zatrzymano",
+				"home": "na ekranie głównym",
+				"shown": "wyświetlono",
+				"reloading": "odświeża się",
+				"idle": "nic nie gra"
+			}
+		},
+		"message": {
+			"title": "Wiadomość: {target}",
+			"heading": "Tytuł",
+			"heading_placeholder": "np. Przerwa techniczna",
+			"text": "Treść",
+			"duration": "Czas wyświetlania",
+			"seconds": "{n} s",
+			"until_closed": "Do zamknięcia przez użytkownika",
+			"level": "Rodzaj",
+			"info": "Informacja",
+			"warning": "Ostrzeżenie",
+			"pause_video": "Wstrzymaj wideo na czas wiadomości",
+			"plain_text": "Zwykły tekst: bez formatowania i linków.",
+			"send": "Wyślij",
+			"everybody": "wszyscy online",
+			"to_all": "Do wszystkich",
+			"sent_to": "Dostarczono: {ok} z {total}."
+		},
+		"errors": {
+			"title": "Ostatnie błędy i ostrzeżenia",
+			"badge": "{n} w 24 h",
+			"mark_read": "Oznacz jako przeczytane",
+			"failed_logins": "Nieudane logowania w 24 h: {n}",
+			"locked": "Zablokowane logowania: {n}",
+			"failed_scans": "Nieudane skany w 24 h: {n}",
+			"empty_channel": "Kanał {name} nie ma co planować",
+			"folder": "Folder biblioteki niedostępny: {path}",
+			"see": "Zobacz",
+			"studio": "Studio kanału",
+			"level": "Poziom",
+			"source": "Źródło",
+			"all_levels": "Wszystkie poziomy",
+			"only_errors": "Tylko błędy",
+			"only_warnings": "Tylko ostrzeżenia",
+			"all_sources": "Wszystkie źródła",
+			"show_noise": "Pokaż informacje ({n})",
+			"all_logs": "Wszystkie logi",
+			"none": "Brak błędów. Dobra robota.",
+			"times": "{n} razy",
+			"details": "Szczegóły",
+			"copy": "Kopiuj",
+			"copied": "Skopiowano",
+			"hide": "Ukryj",
+			"count": "Liczba",
+			"first": "Pierwszy raz",
+			"last": "Ostatni raz",
+			"sources": {
+				"server": "Serwer",
+				"http": "Błąd 5xx",
+				"client": "Aplikacja",
+				"transcode": "Transkodowanie",
+				"metadata": "Metadane",
+				"scan": "Skan",
+				"auth": "Logowanie",
+				"tv": "Telewizja",
+				"games": "Gry",
+				"database": "Baza danych"
+			},
+			"code": {
+				"image_download_failed": "Nie udało się pobrać grafiki od dostawcy (zwykle chwilowy błąd sieci; ponowi przy odświeżaniu).",
+				"image_save_failed": "Nie udało się zapisać grafiki na dysku.",
+				"http_5xx": "Żądanie zakończyło się błędem serwera (szczegóły: id żądania).",
+				"games_db": "Błąd bazy danych w grach.",
+				"tv_nothing_to_plan": "Kanał TV nie ma co planować (puste źródła slotów).",
+				"tv_plan_failed": "Planowanie ramówki kanału TV nie powiodło się.",
+				"missing_image": "Brak grafiki dla pozycji (normalne dla części pozycji).",
+				"empty_output": "FFmpeg: pusty plik wyjściowy (np. napisy bez kwestii w tym fragmencie).",
+				"backfill_skipped": "Przeliczanie osiągnięć pominęło konto.",
+				"db_pool": "Wszystkie połączenia z bazą są zajęte.",
+				"slow_query": "Wolne zapytanie do bazy.",
+				"media_folder_read_only": "Folder mediów tylko do odczytu: grafiki trafiły do cache.",
+				"hardware": "Problem z akceleracją sprzętową.",
+				"login_limited": "Ograniczono próby logowania.",
+				"ffmpeg": "Komunikat FFmpeg podczas odtwarzania.",
+				"client_error": "Błąd zgłoszony przez aplikację.",
+				"scan_failed": "Skan biblioteki nie powiódł się."
+			}
+		},
+		"resources": {
+			"title": "Zasoby serwera",
+			"cpu": "Procesor",
+			"memory": "Pamięć",
+			"network": "Sieć",
+			"transcodes": "Transkodowania",
+			"gpu": "Karty graficzne",
+			"lisek": "Lisek: {n}%",
+			"load": "obciążenie {load}",
+			"cores": "{logical} wątków, {physical} rdzeni",
+			"sockets": "{n} procesory",
+			"available": "dostępne {size}",
+			"lisek_memory": "Lisek: {size}",
+			"swap": "swap {used} / {total}",
+			"container_memory": "Kontener: {used} z limitu {limit} ({pct}%)",
+			"container_cpu": "Kontener: limit {n} rdzenia",
+			"net_rates": "wysyłanie {tx} · odbiór {rx}",
+			"transcode_split": "sprzętowo {hw} · CPU {sw}",
+			"gpu_load": "obciążenie {n}%",
+			"gpu_encoder": "koder {n}%",
+			"gpu_decoder": "dekoder {n}%",
+			"vram": "VRAM {used} / {total}",
+			"warming_up": "Zbieram pierwsze próbki…",
+			"gpu_note": {
+				"no_gpu": "Brak karty graficznej albo jej danych (NVIDIA: nvidia-smi; AMD: sysfs). Transkodowanie działa na CPU.",
+				"gpu_not_visible_in_container": "GPU niewidoczne: sprawdź przekazanie urządzeń do kontenera (/dev/dri, runtime NVIDIA)."
+			}
+		},
+		"unit": {
+			"ghz": "{n} GHz",
+			"celsius": "{n} °C",
+			"watts": "{n} W"
+		},
+		"server": {
+			"title": "Serwer",
+			"api_version": "v{n}",
+			"ffmpeg": "FFmpeg",
+			"postgres": "PostgreSQL",
+			"name": "Nazwa",
+			"version": "Wersja",
+			"api": "API",
+			"uptime": "Czas pracy",
+			"system": "System",
+			"timezone": "Strefa czasowa",
+			"address": "Adres",
+			"update_badge": "aktualizacja",
+			"kind": {
+				"docker": "Docker",
+				"deb": "Pakiet DEB",
+				"release": "Binarka z GitHuba",
+				"source": "Kompilacja ze źródeł",
+				"unknown": "Nieznany sposób instalacji"
+			},
+			"kind_help": {
+				"docker": "Obraz budowany z Dockerfile (docker compose).",
+				"deb": "Zainstalowano z pakietu Debiana.",
+				"release": "Paczka z GitHub Releases (install-linux.sh, usługa systemd).",
+				"source": "Zbudowano ze źródeł (cargo build).",
+				"unknown": "Serwer nie rozpoznał sposobu instalacji."
+			},
+			"certainty": {
+				"high": "pewne",
+				"medium": "prawdopodobne",
+				"low": "zgadywane"
+			},
+			"evidence": "Na podstawie: {list}",
+			"container_devices": "W kontenerze. /dev/dri: {dri} · NVIDIA: {nvidia}",
+			"check": "Sprawdź aktualizacje",
+			"checking": "Sprawdzam…",
+			"daily": "Sprawdzaj raz na dobę",
+			"channel": "Kanał wydań",
+			"stable": "Stabilne",
+			"beta": "Beta (także wydania wstępne)",
+			"available": "Dostępna wersja {version}",
+			"release_page": "Strona wydania",
+			"how_to_update": "Jak zaktualizować tę instalację:",
+			"migrations_warning": "Przed aktualizacją zrób kopię bazy: migracje są jednokierunkowe.",
+			"up_to_date": "Masz najnowszą wersję.",
+			"checked_at": "Sprawdzono: {time}",
+			"update_error": {
+				"network": "Brak połączenia z GitHubem.",
+				"rate_limited": "GitHub chwilowo ogranicza zapytania. Spróbuj później.",
+				"bad_answer": "GitHub odpowiedział nieoczekiwanie."
+			}
+		},
+		"storage": {
+			"title": "Dyski i biblioteki",
+			"container_view": "Widok z wnętrza kontenera: montowania i wolne miejsce kontenera.",
+			"free": "wolne {free} z {total}",
+			"warn": "Mało wolnego miejsca",
+			"critical": "Dysk prawie pełny",
+			"unreachable": "niedostępny",
+			"elsewhere": "Poza wykrytymi dyskami",
+			"libraries": "Biblioteki",
+			"items": "{n} pozycji",
+			"scanned": "skan {time}: {status}",
+			"never_scanned": "jeszcze nie skanowano",
+			"scan": "Skanuj",
+			"scan_started": "Skan zlecony.",
+			"scan_status": {
+				"queued": "w kolejce",
+				"running": "trwa",
+				"completed": "ukończony",
+				"failed": "nieudany",
+				"unknown": "?"
+			},
+			"use": {
+				"config": "konfiguracja",
+				"metadata": "metadane",
+				"images": "cache obrazów",
+				"trickplay": "miniatury",
+				"transcodes": "transkodowanie",
+				"logs": "logi"
+			}
+		},
+		"activity": {
+			"title": "Ostatnia aktywność",
+			"none": "Jeszcze nic się nie wydarzyło.",
+			"login": "{name} zalogował się ({app})",
+			"login_failed": "Nieudane logowanie: {name}",
+			"device": "{name}: nowe urządzenie ({app})",
+			"scan": "Skan {name}: {status}, plików {files}",
+			"added": "Dodano nowe pozycje: {n}",
+			"admin": "{name}: {action} {extra}",
+			"action": {
+				"remote_pause": "pauza",
+				"remote_resume": "wznowienie",
+				"remote_stop": "zatrzymanie",
+				"remote_seek": "przewinięcie",
+				"remote_goto_home": "do menu głównego",
+				"remote_message": "wiadomość",
+				"remote_reload": "odświeżenie aplikacji",
+				"update_check": "sprawdzenie aktualizacji",
+				"update_settings": "ustawienia aktualizacji",
+				"restart": "restart serwera",
+				"refresh_metadata": "odświeżenie metadanych",
+				"sign_out_session": "wylogowanie sesji",
+				"block_device": "blokada urządzenia",
+				"unblock_device": "odblokowanie urządzenia",
+				"other": "działanie"
+			}
+		},
+		"recent": {
+			"title": "Ostatnio dodane",
+			"counts": "{day} w 24 h · {week} w 7 dni",
+			"none": "Nic nowego w ostatnich dniach."
+		},
+		"tasks": {
+			"title": "Zadania",
+			"scans": "Skany w toku: {n}",
+			"phase": {
+				"queued": "w kolejce",
+				"walking": "przeglądanie folderów",
+				"saving": "zapis do bazy",
+				"enriching": "pobieranie metadanych",
+				"probing": "analiza plików",
+				"done": "gotowe"
+			},
+			"trickplay": "Miniatury: {done} z {total}",
+			"running": "Trwa generowanie",
+			"refresh_running": "Odświeżanie metadanych trwa",
+			"refresh_next": "Następne odświeżanie metadanych: {time}",
+			"refresh_idle": "Odświeżanie metadanych w tle",
+			"refresh_started": "Odświeżanie metadanych ruszyło.",
+			"run_now": "Uruchom teraz"
+		},
+		"stats": {
+			"title": "Szybkie statystyki",
+			"today": "Dziś",
+			"week": "7 dni",
+			"people": "{users} osób · {sessions} sesji",
+			"more": "Statystyki"
+		},
+		"tv": {
+			"title": "Telewizja",
+			"none": "Brak włączonych kanałów."
+		},
+		"games": {
+			"title": "Gry",
+			"panel": "Panel gier",
+			"today": "Gier dziś: {n}",
+			"daily_ready": "dzienny zestaw Lisiego Oka gotowy",
+			"daily_missing": "dzienny zestaw jeszcze nie wylosowany",
+			"playing": "{name} gra w {game}",
+			"nobody": "Nikt teraz nie gra."
+		},
+		"integrations": {
+			"title": "Integracje",
+			"ready": "gotowy",
+			"no_key": "brak klucza",
+			"off": "wyłączony",
+			"note": "Klucze i kolejność dostawców: zakładka Wtyczki."
+		}
+	},
+	"remote": {
+		"from_admin": "Wiadomość od administratora",
+		"ok": "OK"
 	}
 }
