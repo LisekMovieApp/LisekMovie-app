@@ -174,6 +174,51 @@ Projekt nie publikuje dziś pakietu. Gdyby powstał (z `LISEK_DISTRIBUTION=deb`)
 sudo apt update && sudo apt install --only-upgrade lisekmovie
 ```
 
+## Otwarte karty przeglądarki po aktualizacji (Faza 47)
+
+Każdy build aplikacji webowej ma nowe nazwy plików (`/_app/immutable/…` z
+hashem). Karta otwarta przed aktualizacją prosi potem o pliki, których nowy
+build nie ma. Co się wtedy dzieje:
+
+- **Wersja**: każdy build ma nazwę `<commit>-<czas budowania>` (commit z
+  `LISEK_GIT_COMMIT`, jak w Fazie 45). Karta pyta o `/_app/version.json` co
+  90 s, po powrocie do karty i po ponownym połączeniu z serwerem. Gdy wersja
+  jest nowsza, pokazuje baner „Dostępna nowa wersja aplikacji. Odśwież”.
+  Sama nie odświeża.
+- **Następne przejście** na inną stronę po wykryciu nowej wersji to pełne
+  wczytanie strony (SvelteKit).
+- **Kliknięcie w trakcie restartu** (aktualizacja właśnie restartuje
+  aplikację): karta czeka na serwer z banerem „Serwer jest aktualizowany” i
+  sama otwiera wybraną stronę, gdy serwer wróci. Najwyżej raz na minutę dla
+  tego samego pliku. Gdy ktoś ogląda film, gra albo ma niezapisane zmiany,
+  czeka na kliknięcie „Odśwież”.
+- **Poprzednia wersja plików zostaje**:
+  - `update-linux.sh` (Release i kompilacja ze źródeł) zostawia poprzednią
+    wersję w `app.prev`; serwer webowy podaje z niej pliki z hashem, których
+    nowy build nie ma, aż do następnej aktualizacji;
+  - Docker Compose: wolumin `lisekmovie-web-archive` (`LISEK_WEB_ARCHIVE`)
+    trzyma pliki bieżącej i poprzedniej wersji;
+  - inne foldery: `LISEK_WEB_PREVIOUS` (lista folderów `build/client`).
+- **Odpowiedzi serwera webowego**:
+  - brakujący plik (`/_app/…`, `.js`, `.css`, obrazy, fonty): krótkie 404 z
+    `Cache-Control: no-store`, nigdy strona HTML aplikacji;
+  - strony i `version.json`: `Cache-Control: no-cache`;
+  - pliki z hashem: `public, max-age=31536000, immutable`;
+  - każda odpowiedź ma nagłówek `X-Lisek-Web-Version`.
+- **Panel główny**: takie zdarzenia są w „Informacjach” kafelka „Ostatnie
+  błędy i ostrzeżenia” jako „Nieaktualna karta przeglądarki po aktualizacji
+  serwera”, z liczbą razy i kont. To nie są błędy i nie liczą się do
+  odznaki.
+
+Ręczna weryfikacja:
+
+1. Otwórz `/admin/dashboard`.
+2. Zaktualizuj serwer.
+3. Wróć do karty: widać baner „Dostępna nowa wersja aplikacji”.
+4. Kliknij inną zakładkę: strona wczytuje się w całości.
+5. W Panelu głównym, w „Informacjach”, jest wpis o nieaktualnej karcie,
+   jeśli karta potrzebowała usuniętego pliku.
+
 ## Ponowne uruchomienie z panelu
 
 „Restartuj serwer” (pasek szybkich akcji, z potwierdzeniem):

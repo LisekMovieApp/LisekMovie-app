@@ -23,6 +23,7 @@ const group = (over: Partial<ErrorGroup>): ErrorGroup => ({
 	target: 'lisek_server',
 	code: null,
 	noise: false,
+	users: [],
 	message: 'm',
 	count: 1,
 	first_at: '2026-12-20T10:00:00Z',

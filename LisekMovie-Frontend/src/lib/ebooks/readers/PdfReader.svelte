@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { buildAuthHeader } from '$lib/auth';
+	import { isChunkLoadError, loadModule, recoverFromChunkError } from '$lib/app/staleClient';
 	import { BookLoadError, excerpt, fetchBook, type ReaderProps, type SearchHit, type TocEntry } from './types';
 	import { createCleanupStack, safeDispose } from '$lib/util/dispose';
 
@@ -110,8 +111,9 @@
 				// pdf.js the URL left the loading to its own range requests.
 				const data = await fetchBook(url, buildAuthHeader(token), 'buffer');
 				if (!alive) return;
-				const pdfjs = await import('pdfjs-dist');
-				const worker = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
+				// Faza 47: a tab older than the server reloads instead of failing.
+				const pdfjs = await loadModule(() => import('pdfjs-dist'));
+				const worker = (await loadModule(() => import('pdfjs-dist/build/pdf.worker.min.mjs?url'))).default;
 				// Left while pdf.js was loading: do not start the worker at all.
 				if (!alive) return;
 				pdfjs.GlobalWorkerOptions.workerSrc = worker;
@@ -143,6 +145,8 @@
 				await walk(outline, 0);
 				if (alive) ontoc(toc);
 			} catch (error) {
+				// pdf.js starting its worker file from an older build.
+				if (isChunkLoadError(error)) void recoverFromChunkError(error, location.href);
 				if (alive) onerror(error instanceof BookLoadError ? error.code : 'bad_book');
 			}
 		})();

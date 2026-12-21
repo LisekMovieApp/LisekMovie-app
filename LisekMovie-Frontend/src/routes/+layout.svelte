@@ -13,6 +13,8 @@
 	import { setLocale } from '$lib/i18n';
 	import { initSpatialNavigation } from '$lib/spatial/spatial';
 	import { watchInstall } from '$lib/pwa/install.svelte';
+	import { mount, onMount } from 'svelte';
+	import UpdateBanner from '$lib/app/UpdateBanner.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
@@ -51,6 +53,17 @@
 	// "Install app" in the account menu (PWA): keep the browser's install
 	// prompt for when the user asks.
 	$effect(() => watchInstall());
+
+	// Faza 47: "a new version is available" / "the server is restarting".
+	// Mounted once into <body>, outside this layout's tree: SvelteKit's bare
+	// error page (a navigation that got no answer) does not take it away.
+	onMount(() => {
+		try {
+			mount(UpdateBanner, { target: document.body });
+		} catch {
+			// A help, never a reason for the page not to work.
+		}
+	});
 
 	// The player covers the whole screen; the navbar behind it would only
 	// catch Tab focus.

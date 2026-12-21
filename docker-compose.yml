@@ -116,6 +116,11 @@ services:
       # TRUST_PROXY=1 so client addresses from it are passed on.
       TRUST_PROXY: ${LISEK_TRUST_PROXY:-0}
       TZ: ${TZ:-Europe/Warsaw}
+      # Faza 47: the previous version's files stay here across an update,
+      # so browser tabs opened before it keep working until they reload.
+      LISEK_WEB_ARCHIVE: /app/archive
+    volumes:
+      - lisekmovie-web-archive:/app/archive
     ports:
       - "${LISEK_HTTP_PORT:-8096}:3000"
     networks:
@@ -133,3 +138,4 @@ networks:
 volumes:
   lisekmovie-postgres-data:
   lisekmovie-data:
+  lisekmovie-web-archive:

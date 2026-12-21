@@ -10,7 +10,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+	import { page, updated } from '$app/state';
 	import { safeCall } from '$lib/util/dispose';
 	import { clearSessionCookie, getSessionCookieClientSide } from '$lib/auth';
 	import { player } from '$lib/player/player.svelte';
@@ -45,6 +45,7 @@
 		let socket: WebSocket | undefined;
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		let retry = 2000;
+		let connectedBefore = false;
 
 		function connect() {
 			const token = getSessionCookieClientSide();
@@ -65,6 +66,10 @@
 				}
 				if ((data as { type?: string })?.type === 'ready') {
 					retry = 2000;
+					// Faza 47: back after a restart: maybe a new version (the banner
+					// shows at once instead of after the next poll).
+					if (connectedBefore) void updated.check();
+					connectedBefore = true;
 					return;
 				}
 				if ((data as { type?: string })?.type === 'signed_out') {

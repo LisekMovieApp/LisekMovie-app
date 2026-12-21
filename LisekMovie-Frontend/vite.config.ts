@@ -3,6 +3,17 @@ import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 
+// Faza 47: the version of this build. Open tabs compare it with
+// `/_app/version.json` (every 90 s, and when the server comes back after a
+// restart) and offer "Odśwież" when the server runs a newer one. The
+// commit (Faza 45, exported by update-linux.sh) plus the build time: two
+// builds of the same commit with local changes still differ.
+const commit = (process.env.LISEK_GIT_COMMIT ?? process.env.LISEK_BUILD_COMMIT ?? '').trim().slice(0, 12);
+// The config is read more than once per build (client and server): the
+// name is made once and kept in the environment, or the server's HTML and
+// the client's files would disagree on it.
+const versionName = (process.env.LISEK_WEB_VERSION ||= `${commit || 'local'}-${Date.now().toString(36)}`);
+
 export default defineConfig({
 	plugins: [
 		tailwindcss(),
@@ -12,7 +23,8 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			adapter: adapter(),
+			version: { name: versionName, pollInterval: 90_000 }
 		})
 	],
 	server: {

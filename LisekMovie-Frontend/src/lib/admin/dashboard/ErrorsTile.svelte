@@ -9,6 +9,9 @@
   - "Szczegóły" shows the full entry (request id, path); "Kopiuj" puts it
     on the clipboard; "Ukryj" hides one group.
   - "Oznacz jako przeczytane" clears the tab's badge.
+  - Faza 47: browser tabs left on an older version after an update are
+    information ("Nieaktualna karta przeglądarki"), listed apart with how
+    many times and accounts; never an error, never in the badge.
 -->
 <script lang="ts">
 	import { t } from '$lib/i18n';
@@ -40,8 +43,11 @@
 	let copied = $state('');
 
 	const data = $derived(poll.data);
+	const infos = $derived(
+		(data?.groups ?? []).filter((g) => g.level === 'info' && !(settings.hidden_errors ?? []).includes(g.key))
+	);
 	const groups = $derived(
-		visibleErrors(data?.groups ?? [], {
+		visibleErrors((data?.groups ?? []).filter((g) => g.level !== 'info'), {
 			hidden: settings.hidden_errors ?? [],
 			showNoise: settings.show_noise ?? false,
 			level,
@@ -181,7 +187,7 @@
 							<p class="text-neutral-100">{explained ? t(explained) : g.message}</p>
 							<p class="truncate text-xs text-neutral-500">
 								{t(`dashboard.errors.sources.${g.source}`)} · {new Date(g.last_at).toLocaleString()}
-								{#if g.count > 1}· {t('dashboard.errors.times', { n: g.count })}{/if}
+								{#if g.count > 1}· {t('dashboard.errors.times', { count: g.count })}{/if}
 							</p>
 						</div>
 						<div class="flex shrink-0 gap-1">
@@ -216,6 +222,37 @@
 					</li>
 				{/each}
 			</ul>
+		{/if}
+		{#if infos.length > 0}
+			<section class="mt-3 border-t border-white/10 pt-3" data-testid="error-infos">
+				<h3 class="mb-1.5 text-xs font-semibold tracking-wide text-neutral-400 uppercase">
+					{t('dashboard.errors.infos')}
+				</h3>
+				<ul class="space-y-1.5">
+					{#each infos as g (g.key)}
+						{@const explained = errorExplanation(g)}
+						<li class="flex items-start gap-2 text-sm" data-code={g.code}>
+							<Icon name="info" class="mt-0.5 size-4 shrink-0 text-sky-300" />
+							<div class="min-w-0 flex-1">
+								<p class="text-neutral-200">{explained ? t(explained) : g.message}</p>
+								{#if g.code}<p class="text-xs text-neutral-400">{t(`dashboard.errors.code_help.${g.code}`)}</p>{/if}
+								<p class="truncate text-xs text-neutral-500">
+									{new Date(g.last_at).toLocaleString()} · {t('dashboard.errors.times', { count: g.count })}{#if g.users.length}<span>&nbsp;· </span>{t('dashboard.errors.accounts', { count: g.users.length })}{/if}
+								</p>
+							</div>
+							<button
+								type="button"
+								class="shrink-0 rounded p-1 text-neutral-400 hover:text-gold"
+								aria-label={t('dashboard.errors.details')}
+								title={t('dashboard.errors.details')}
+								onclick={() => (open = g)}
+							>
+								<Icon name="info" class="size-4" />
+							</button>
+						</li>
+					{/each}
+				</ul>
+			</section>
 		{/if}
 	{/if}
 </Tile>

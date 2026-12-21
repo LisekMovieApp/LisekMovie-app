@@ -67,6 +67,7 @@
 	import Leaderboard from './Leaderboard.svelte';
 	import { errorText, levelLabel, modeLabel, rememberAchievements } from './labels';
 	import { announceAchievements } from './announce';
+	import { holdBusy } from '$lib/app/staleClient';
 
 	let {
 		game,
@@ -212,6 +213,8 @@
 
 	/** Keys, wheel and touch belong to the game while it is on (Faza 39). */
 	const active = $derived(phase === 'playing' || phase === 'paused' || phase === 'starting');
+	// Faza 47: a new version of the app never reloads the page mid-game.
+	$effect(() => (active ? holdBusy('game') : undefined));
 
 	function back() {
 		if (phase === 'playing') pause();

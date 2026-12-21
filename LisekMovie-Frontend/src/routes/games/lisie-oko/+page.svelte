@@ -37,6 +37,7 @@
 		type EyeChoice
 	} from '$lib/games/engine/api';
 	import { device } from '$lib/games/engine/device.svelte';
+	import { holdBusy } from '$lib/app/staleClient';
 
 	const LEVELS = ['easy', 'medium', 'hard', 'very_hard'];
 	const ROUNDS = [5, 10, 20, 0];
@@ -71,6 +72,8 @@
 
 	const round = $derived(session?.round ?? null);
 	const playing = $derived(!!session && !session.finished);
+	// Faza 47: no automatic reload for a new version during a round.
+	$effect(() => (playing ? holdBusy('game') : undefined));
 	const needSeason = $derived(
 		!!picked && picked.kind === 'series' && round?.series_mode !== 'title'
 	);

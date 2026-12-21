@@ -3495,7 +3495,12 @@
 			"show_noise": "Pokaż informacje ({n})",
 			"all_logs": "Wszystkie logi",
 			"none": "Brak błędów. Dobra robota.",
-			"times": "{n} razy",
+			"times": {
+				"one": "{count} raz",
+				"few": "{count} razy",
+				"many": "{count} razy",
+				"other": "{count} razy"
+			},
 			"details": "Szczegóły",
 			"copy": "Kopiuj",
 			"copied": "Skopiowano",
@@ -3532,7 +3537,18 @@
 				"login_limited": "Ograniczono próby logowania.",
 				"ffmpeg": "Komunikat FFmpeg podczas odtwarzania.",
 				"client_error": "Błąd zgłoszony przez aplikację.",
-				"scan_failed": "Skan biblioteki nie powiódł się."
+				"scan_failed": "Skan biblioteki nie powiódł się.",
+				"stale_client": "Nieaktualna karta przeglądarki po aktualizacji serwera."
+			},
+			"infos": "Informacje",
+			"accounts": {
+				"one": "{count} konto",
+				"few": "{count} konta",
+				"many": "{count} kont",
+				"other": "{count} konta"
+			},
+			"code_help": {
+				"stale_client": "Ktoś miał otwartą starą wersję aplikacji; strona odświeżyła się sama. To nie jest błąd."
 			}
 		},
 		"resources": {
@@ -4163,5 +4179,13 @@
 			"forbidden": "Brak uprawnień.",
 			"failed": "Nie udało się. Spróbuj ponownie."
 		}
+	},
+	"app_update": {
+		"available": "Dostępna nowa wersja aplikacji.",
+		"waiting": "Serwer jest aktualizowany. Strona odświeży się sama, gdy wróci.",
+		"failed": "Nie udało się wczytać nowej wersji aplikacji.",
+		"refresh": "Odśwież",
+		"later": "Później",
+		"details": "Szczegóły"
 	}
 }

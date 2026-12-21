@@ -37,6 +37,7 @@
 		type ChannelPreset,
 		type StudioDraft
 	} from '$lib/tv/studio/studio.svelte';
+	import { holdBusy } from '$lib/app/staleClient';
 	import {
 		QUALITIES,
 		TEMPLATES,
@@ -218,6 +219,9 @@
 		window.addEventListener('beforeunload', leave);
 		return () => window.removeEventListener('beforeunload', leave);
 	});
+
+	// Faza 47: unsaved changes: a new version waits for a click.
+	$effect(() => (dirty ? holdBusy('unsaved') : undefined));
 
 	beforeNavigate((nav) => {
 		if (dirty && !confirm(t('tv_admin.studio.leave_unsaved'))) nav.cancel();

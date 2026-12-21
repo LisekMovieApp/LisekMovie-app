@@ -9,6 +9,7 @@
 	import { mapUnloadToPagehide } from './unloadShim';
 	import { onMount } from 'svelte';
 	import { buildAuthHeader } from '$lib/auth';
+	import { loadModule } from '$lib/app/staleClient';
 	import { THEMES } from '../api';
 	import { BookLoadError, excerpt, fetchBook, type ReaderProps, type SearchHit } from './types';
 
@@ -89,7 +90,7 @@
 		(async () => {
 			try {
 				const data = await fetchBook(url, buildAuthHeader(token), 'buffer');
-				const { default: ePub } = await import('epubjs');
+				const { default: ePub } = await loadModule(() => import('epubjs'));
 				if (!alive) return;
 				mapUnloadToPagehide();
 				book = (ePub as unknown as (data: ArrayBuffer) => Book)(data);

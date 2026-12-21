@@ -8311,7 +8311,7 @@ export interface components {
             key: string;
             /** Format: date-time */
             last_at: string;
-            /** @description `warn` or `error`. */
+            /** @description `warn`, `error`, or `info` (a stale browser tab, Faza 47). */
             level: string;
             /** @description The latest message, masked and cut. */
             message: string;
@@ -8320,6 +8320,8 @@ export interface components {
             /** @description server, http, client, transcode, metadata, scan, auth, tv, games, database. */
             source: string;
             target: string;
+            /** @description Accounts it happened to (at most 20), for "how many users". */
+            users: string[];
         };
         GuessRequest: {
             /** Format: int32 */

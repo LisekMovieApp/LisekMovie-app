@@ -3495,7 +3495,10 @@
 			"show_noise": "Show information ({n})",
 			"all_logs": "All logs",
 			"none": "No errors. Nice.",
-			"times": "{n} times",
+			"times": {
+				"one": "{count} time",
+				"other": "{count} times"
+			},
 			"details": "Details",
 			"copy": "Copy",
 			"copied": "Copied",
@@ -3532,7 +3535,16 @@
 				"login_limited": "Sign-in attempts were limited.",
 				"ffmpeg": "An FFmpeg message during playback.",
 				"client_error": "An error reported by an app.",
-				"scan_failed": "A library scan failed."
+				"scan_failed": "A library scan failed.",
+				"stale_client": "An outdated browser tab after a server update."
+			},
+			"infos": "Information",
+			"accounts": {
+				"one": "{count} account",
+				"other": "{count} accounts"
+			},
+			"code_help": {
+				"stale_client": "Someone had an old version of the app open; the page refreshed itself. This is not an error."
 			}
 		},
 		"resources": {
@@ -4117,5 +4129,13 @@
 			"forbidden": "Not allowed.",
 			"failed": "That did not work. Try again."
 		}
+	},
+	"app_update": {
+		"available": "A new version of the app is available.",
+		"waiting": "The server is being updated. The page will refresh itself when it is back.",
+		"failed": "The new version of the app did not load.",
+		"refresh": "Refresh",
+		"later": "Later",
+		"details": "Details"
 	}
 }

@@ -8,6 +8,7 @@
 	import { afterNavigate, beforeNavigate, onNavigate } from '$app/navigation';
 	import { t } from '$lib/i18n';
 	import { NavigationWatchdog } from './watchdog';
+	import { notePendingNavigation } from '$lib/app/staleClient';
 
 	const dog = new NavigationWatchdog();
 	let stuck = $state<string | null>(null);
@@ -30,10 +31,13 @@
 		// Another handler (unsaved changes) may still cancel it; then the
 		// address never changes and the watchdog stays quiet.
 		dog.begin(nav.to.url.href, Date.now());
+		// Faza 47: a failed load of this page reloads this address.
+		notePendingNavigation(nav.to.url.href);
 		watch();
 	});
 	onNavigate(() => dog.commit());
 	afterNavigate(() => {
+		notePendingNavigation(null);
 		dog.complete();
 		stuck = null;
 		clearInterval(timer);

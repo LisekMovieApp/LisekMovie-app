@@ -12,6 +12,11 @@
 //! - Known messages get a `code` the panel explains in plain Polish or
 //!   English; harmless ones (a missing picture, an empty subtitle output)
 //!   are marked `noise` and hidden by default.
+//! - Faza 47: a browser tab older than the server (its files are gone after
+//!   an update: "Failed to fetch dynamically imported module", or the app's
+//!   own `stale_client` INFO line) is information, not an error: level
+//!   `info`, code `stale_client`, outside the error counters. The rule reads
+//!   the message, so older lines of the same kind are sorted the same way.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::{LazyLock, Mutex};
@@ -34,7 +39,7 @@ const MAX_ERROR_TIMES: usize = 10_000;
 pub struct Group {
     /// Stable for the same message: what "hide" remembers.
     pub key: String,
-    /// `warn` or `error`.
+    /// `warn`, `error`, or `info` (a stale browser tab, Faza 47).
     pub level: String,
     /// server, http, client, transcode, metadata, scan, auth, tv, games, database.
     pub source: String,
@@ -51,6 +56,8 @@ pub struct Group {
     /// The latest occurrence's fields (request id, path, item...), masked.
     #[schema(value_type = Object)]
     pub fields: serde_json::Map<String, serde_json::Value>,
+    /// Accounts it happened to (at most 20), for "how many users".
+    pub users: Vec<String>,
 }
 
 #[derive(Default)]
@@ -138,11 +145,16 @@ where
 
     fn on_event(&self, event: &Event<'_>, ctx: Context<'_, S>) {
         let level = *event.metadata().level();
-        if level > Level::WARN {
+        // INFO only for the browser's "stale tab" lines (Faza 47).
+        let browser_info = level == Level::INFO && event.metadata().target() == "frontend";
+        if level > Level::WARN && !browser_info {
             return;
         }
         let mut collect = Collect::default();
         event.record(&mut collect);
+        if browser_info && collect.fields.get("kind").and_then(|k| k.as_str()) != Some("stale_client") {
+            return;
+        }
         if let Some(span) = ctx.event_span(event) {
             for s in span.scope() {
                 if let Some(fields) = s.extensions().get::<SpanFields>() {
@@ -158,22 +170,39 @@ where
 
 /// Adds one warning or error (the layer, and tests).
 pub fn record(level: Level, target: &str, message: &str, fields: serde_json::Map<String, serde_json::Value>, at: DateTime<Utc>) {
-    let level_name = if level == Level::ERROR { "error" } else { "warn" };
     let message = cut(&mask(message), MAX_MESSAGE);
-    let code = code_of(target, &message);
-    let key = format!("{level_name}|{target}|{}", normalize(&message));
+    let stale = is_stale_client(target, &message, &fields);
+    let level_name = if stale {
+        "info"
+    } else if level == Level::ERROR {
+        "error"
+    } else {
+        "warn"
+    };
+    let code = if stale { Some("stale_client".to_owned()) } else { code_of(target, &message) };
+    // One group for every stale tab, whatever file it missed.
+    let key = if stale { format!("info|{target}|stale_client") } else { format!("{level_name}|{target}|{}", normalize(&message)) };
     let key = format!("{:016x}", fxhash(&key));
+    let user = fields.get("user").and_then(|u| u.as_str()).filter(|u| !u.is_empty()).map(str::to_owned);
     let Ok(mut feed) = FEED.lock() else { return };
-    let times = if level == Level::ERROR { &mut feed.error_times } else { &mut feed.warn_times };
-    times.push_back(at);
-    if times.len() > MAX_ERROR_TIMES {
-        times.pop_front();
+    if !stale {
+        let times = if level == Level::ERROR { &mut feed.error_times } else { &mut feed.warn_times };
+        times.push_back(at);
+        if times.len() > MAX_ERROR_TIMES {
+            times.pop_front();
+        }
     }
     if let Some(group) = feed.groups.get_mut(&key) {
         group.count += 1;
         group.last_at = at;
         group.message = message;
         group.fields = fields;
+        if let Some(user) = user
+            && !group.users.contains(&user)
+            && group.users.len() < 20
+        {
+            group.users.push(user);
+        }
         return;
     }
     if feed.groups.len() >= MAX_GROUPS
@@ -196,8 +225,34 @@ pub fn record(level: Level, target: &str, message: &str, fields: serde_json::Map
             first_at: at,
             last_at: at,
             fields,
+            users: user.into_iter().collect(),
         },
     );
+}
+
+/// The browser messages of a module file that did not load (Chrome,
+/// Firefox, Safari): after an update, the tab's files are gone.
+const STALE_MESSAGES: &[&str] = &[
+    "failed to fetch dynamically imported module",
+    "error loading dynamically imported module",
+    "importing a module script failed",
+    "unable to preload css",
+];
+
+/// A browser tab older than the server (Faza 47), not an error of the app.
+pub fn is_stale_client(target: &str, message: &str, fields: &serde_json::Map<String, serde_json::Value>) -> bool {
+    if target != "frontend" {
+        return false;
+    }
+    if fields.get("kind").and_then(|k| k.as_str()) == Some("stale_client") {
+        return true;
+    }
+    // "chunk_load" is the app's own report of a file that should be there.
+    if fields.get("kind").and_then(|k| k.as_str()) == Some("chunk_load") {
+        return false;
+    }
+    let lower = message.to_lowercase();
+    STALE_MESSAGES.iter().any(|m| lower.contains(m))
 }
 
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
@@ -414,6 +469,28 @@ pub(crate) mod tests {
             normalize("no image /var/lib/lisekmovie/config/b.jpg id 9a2b3c4d-1111-4222-8333-444455556666")
         );
         assert_ne!(normalize("scan failed"), normalize("scan finished"));
+    }
+
+    /// Faza 47: the report of 21.12.2026 (an old tab after the update) and
+    /// the app's own `stale_client` line are one INFO group, outside the
+    /// error counters; a `chunk_load` (the file should be there) stays an error.
+    #[test]
+    fn a_stale_tab_is_information_not_an_error() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        clear();
+        let now = Utc::now();
+        let with = |pairs: &[(&str, &str)]| pairs.iter().map(|(k, v)| ((*k).to_owned(), serde_json::Value::String((*v).to_owned()))).collect::<serde_json::Map<_, _>>();
+        record(Level::ERROR, "frontend", "[FRONTEND] TypeError: Failed to fetch dynamically imported module: http://10.0.0.250:8096/_app/immutable/nodes/16.DpE7q3t6.js (500 on /admin/notifications)", with(&[("kind", "handle_error"), ("user", "lemon")]), now);
+        record(Level::INFO, "frontend", "[FRONTEND] Stale tab after a server update: /_app/immutable/nodes/3.x.js (client a, server b)", with(&[("kind", "stale_client"), ("user", "ala")]), now);
+        record(Level::ERROR, "frontend", "[FRONTEND] TypeError: error loading dynamically imported module: /_app/immutable/nodes/4.y.js", with(&[("kind", "handle_error"), ("user", "lemon")]), now);
+        record(Level::ERROR, "frontend", "[FRONTEND] TypeError: Failed to fetch dynamically imported module: /x.js (version a)", with(&[("kind", "chunk_load")]), now);
+        let groups = groups();
+        let stale: Vec<_> = groups.iter().filter(|g| g.code.as_deref() == Some("stale_client")).collect();
+        assert_eq!(stale.len(), 1, "one group for every stale tab");
+        assert_eq!((stale[0].level.as_str(), stale[0].count, stale[0].users.len()), ("info", 3, 2));
+        assert_eq!(groups.iter().filter(|g| g.level == "error").count(), 1, "chunk_load stays an error");
+        assert_eq!(summary(now).errors_24h, 1, "stale tabs are not counted");
+        clear();
     }
 
     #[test]
