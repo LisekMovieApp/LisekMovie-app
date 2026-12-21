@@ -49,6 +49,8 @@
 	} from '$lib/admin/libraries';
 	import AddLibraryModal from '$lib/components/AddLibraryModal.svelte';
 	import EditLibraryModal from '$lib/components/EditLibraryModal.svelte';
+	import { browser } from '$app/environment';
+	import FileSettingsPanel from '$lib/files/FileSettingsPanel.svelte';
 	import { showToast } from '$lib/toast/toast.svelte';
 	import type { LibraryUpdateResult } from '$lib/admin/libraries';
 	import LiveTvSourcePanel from '$lib/components/LiveTvSourcePanel.svelte';
@@ -406,6 +408,10 @@
 					</li>
 				{/each}
 			</ul>
+		{/if}
+		<!-- Faza 46: file management settings and scan exclusions. -->
+		{#if browser}
+			<div class="mt-10"><FileSettingsPanel token={getSessionCookieClientSide() ?? ''} /></div>
 		{/if}
 	</div>
 </main>

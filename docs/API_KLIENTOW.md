@@ -463,3 +463,87 @@ Wylogowanie i blokada urządzenia z panelu to istniejące
   `offline`.
 - Limity: 30 poleceń na minutę na administratora (429).
 - Każde polecenie trafia do dziennika audytu (`GET /api/admin/dashboard/audit`).
+
+## 10. Usuwanie, re-upload i brakujące pliki (Faza 46)
+
+Gdy `features` zawiera `file_status`, serwer zna stan plików. Gdy zawiera
+`item_removal`, administrator może usuwać pozycje i czekać na ich nową
+wersję (re-upload).
+
+### Stan pliku pozycji
+
+`GET /api/media/{id}/file-status` (każdy zalogowany, który widzi pozycję):
+
+```json
+{"state": "missing", "missing_since": "2026-12-21T09:00:00Z", "reuploaded_at": null, "reupload_change": null}
+```
+
+- `state`: `missing` albo `null`. Stan pośredni (pierwsze sprawdzenie bez
+  pliku) nie wychodzi poza serwer.
+- Przy `missing` pokaż pozycję z oznaczeniem „Niedostępne”, bez przycisku
+  odtwarzania. Strona szczegółów działa dalej.
+- `reuploaded_at` jest ustawione przez `badge_days` dni (domyślnie 7) po
+  podmianie pliku. Pokaż wtedy „Zreuploadowano”.
+- `reupload_change`: `{"before": {...}, "after": {...}}` z polami `height`,
+  `size`, `video_codec`, `duration`. Pokaż tylko te, które się różnią.
+
+`GET /api/media/file-flags` (każdy zalogowany) zwraca znaczniki kart całej
+biblioteki naraz:
+
+```json
+{"reuploaded": [{"id": "…", "series_item_id": "…", "reuploaded_at": "…", "missing": false}], "missing": ["…"]}
+```
+
+- Pobieraj najwyżej co 5 minut.
+- `series_item_id` to karta serialu, którego odcinek podmieniono.
+- „Niedostępne” wygrywa z „Zreuploadowano”.
+
+### Odtwarzanie pliku, którego nie ma
+
+`POST /api/media/{id}/playback` odpowiada `404` z
+`error_code: "media_file_unavailable"`. Pokaż komunikat „Plik niedostępny”
+i nie próbuj ponownie w pętli. Serwer przy tej okazji sprawdza plik:
+pozycja może po chwili dostać stan `missing`.
+
+Pozycji z brakującym plikiem nie ma w telewizji, grach (Lisie Oko,
+zestawy dnia), „Losuj” ani w „Oglądaj dalej”.
+
+### Pozycja usunięta w trakcie oglądania
+
+Gdy administrator usunie oglądaną pozycję i zaznaczy „Zakończ trwające
+odtwarzanie”, aplikacja dostaje polecenie `goto_home` z `note`
+(rozdział 9). Bez obsługi poleceń zdalnych kolejne zapytania o sesję
+zwrócą `404`: wyjdź wtedy z odtwarzacza.
+
+Pozycja usunięta z Liska ma nowy identyfikator, jeśli wróci (skan).
+Zapamiętane w aplikacji identyfikatory mogą zwracać `404 media_not_found`:
+usuń je po cichu z lokalnych list.
+
+### Dla administratora
+
+Wszystkie pod `/api/admin/files/…`, tylko dla kont administratora (zwykłe
+konto i klucz API: `403`). Limit: 30 zapytań na minutę na administratora
+dla operacji zmieniających (`429 rate_limited`).
+
+| Zapytanie | Co robi |
+|---|---|
+| `POST /plan` | Podgląd (tylko odczyt): `{item_id, scope: item\|season\|series, season?, mode: library\|disk\|reupload_keep\|reupload_delete, exclude_from_scan, keep_companions, skip_items}` |
+| `POST /remove` | `{plan, plan_id, confirm?, end_sessions}`; wynik dla każdego pliku osobno |
+| `GET /reuploads` | Grupy oczekujących re-uploadów i historia |
+| `POST /reuploads/{group}/extend` | `{days}` (1–30), najwyżej 30 dni od teraz |
+| `DELETE /reuploads/{group}` | Anuluje; zachowane dane widzów przepadają |
+| `GET /missing` | Brakujące pliki, sugestie „przeniesiony plik”, alarmy magazynu, pliki w trakcie wgrywania, postęp sprawdzania |
+| `POST /missing/actions` | `{action: recheck\|snooze\|remove\|remove_reupload, ids}` |
+| `POST /relink` | `{missing_id, candidate_id}`: pozycja dostaje ścieżkę przeniesionego pliku, zachowuje dane |
+| `POST`, `GET`, `DELETE /check` | Sprawdzanie plików: start (`{scope: all\|library\|items, id?, ids?}`), postęp, przerwanie |
+| `GET`, `PUT /settings` | Ustawienia „Zarządzanie plikami” |
+| `GET`, `DELETE /exclusions` | Pliki wykluczone ze skanu; `DELETE` z `{library_id, file_path}` przywraca |
+| `GET /badge` | `{missing, alerts, waiting}` dla liczników |
+
+- Usuwanie z dysku i usuwanie sezonu lub serialu wymaga `confirm`:
+  `USUŃ`, `USUN`, `DELETE` albo dokładny tytuł.
+- Kody błędów (pole `error_code`): `plan_stale` (409, pobierz plan
+  ponownie), `operation_running` (409), `scan_running` (409),
+  `confirmation_required` (400), `read_only_storage` (409),
+  `nothing_to_remove` (400), `already_waiting` (409), `items_gone` (404),
+  `check_running` (409), `rate_limited` (429), `invalid_request` (400).

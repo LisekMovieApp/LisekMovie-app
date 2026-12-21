@@ -315,6 +315,81 @@ async fn every_get_endpoint_survives_an_upgrade_from_older_data() {
     assert_eq!(audit[2]["token"], "removed");
     assert!(!serde_json::to_string(&audit).unwrap().contains(secret), "never in the audit");
 
+    // 8. Faza 46: after removal. Items used by TV, a collection, "Moja lista",
+    // a Lisie Oko daily set and the statistics are removed (a film only from
+    // Lisek, the series waiting for a re-upload), another is missing; then
+    // every GET endpoint again as every account: no 5xx.
+    let film = "00000000-0000-4000-8000-0000000000b1";
+    sqlx::raw_sql(AssertSqlSafe(format!(
+        "INSERT INTO collections (id, provider, provider_id, name) VALUES ('00000000-0000-4000-8000-00000000c011', 'tmdb', '1', 'Kolekcja'); \
+         INSERT INTO collection_items (collection_id, media_item_id) VALUES ('00000000-0000-4000-8000-00000000c011', '{film}'); \
+         INSERT INTO game_daily (day, idx, item_id, thumb, difficulty) VALUES (current_date, 0, '{film}', 1, 'normal'), (current_date, 1, '00000000-0000-4000-8000-0000000000b4', 1, 'normal'); \
+         INSERT INTO tv_playout_items (channel_id, starts_at, ends_at, kind, media_item_id, out_ms, title) VALUES \
+           ('00000000-0000-4000-8000-0000000000f1', now() - interval '10 minutes', now() + interval '50 minutes', 'content', '{film}', 3600000, 'Test Movie'), \
+           ('00000000-0000-4000-8000-0000000000f1', now() + interval '50 minutes', now() + interval '2 hours', 'content', '{film}', 3600000, 'Test Movie'); \
+         INSERT INTO user_media_state (user_id, item_id, position_seconds, duration_seconds, watched, favorite) VALUES ('{PLAIN}', '{film}', 600, 6000, false, true) \
+           ON CONFLICT (user_id, item_id) DO UPDATE SET favorite = true; \
+         UPDATE media_items SET file_state = 'missing', missing_since = now() - interval '1 day', missing_checked_at = now(), missing_reason = 'not_found' \
+           WHERE id = '00000000-0000-4000-8000-0000000000b2';"
+    )))
+    .execute(&pool)
+    .await
+    .unwrap();
+    let post = |path: &'static str, body: serde_json::Value| send(&app, Method::POST, path, admin_token, Some(body));
+    let request = serde_json::json!({"item_id": film, "scope": "item", "mode": "library"});
+    let (status, body) = post("/api/admin/files/plan", request.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    let plan: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert!(plan["impact"]["collections"].as_i64() == Some(1) && plan["impact"]["my_list"].as_i64() >= Some(1), "{plan}");
+    assert!(plan["impact"]["tv_channels"].as_i64() == Some(1) && plan["impact"]["game_daily"].as_i64() == Some(1), "{plan}");
+    let stale = post("/api/admin/files/remove", serde_json::json!({"plan": request, "plan_id": "0000"})).await;
+    assert_eq!(stale.0, StatusCode::CONFLICT, "an old plan is refused");
+    let (status, body) = post("/api/admin/files/remove", serde_json::json!({"plan": request, "plan_id": plan["plan_id"]})).await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    let again = post("/api/admin/files/remove", serde_json::json!({"plan": request, "plan_id": plan["plan_id"]})).await;
+    assert_eq!(again.0, StatusCode::BAD_REQUEST, "a second click finds nothing to remove");
+    let series_request = serde_json::json!({"item_id": "00000000-0000-4000-8000-0000000000b4", "scope": "series", "mode": "reupload_keep"});
+    let (_, body) = post("/api/admin/files/plan", series_request.clone()).await;
+    let series_plan: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(series_plan["typed_confirmation"], true, "a series needs a typed confirmation");
+    let unconfirmed = post("/api/admin/files/remove", serde_json::json!({"plan": series_request, "plan_id": series_plan["plan_id"]})).await;
+    assert_eq!(unconfirmed.0, StatusCode::BAD_REQUEST);
+    let (status, body) = post("/api/admin/files/remove", serde_json::json!({"plan": series_request, "plan_id": series_plan["plan_id"], "confirm": "USUŃ"})).await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM reupload_expectations WHERE status = 'waiting'").fetch_one(&pool).await.unwrap();
+    assert_eq!(waiting, 1);
+    let kept: String = sqlx::query_scalar("SELECT title FROM media_removed WHERE id = $1").bind(film.parse::<Uuid>().unwrap()).fetch_one(&pool).await.unwrap();
+    assert_eq!(kept, "Test Movie", "statistics keep the name");
+    let mut failures = Vec::new();
+    for (who, token) in &tokens {
+        for path in &paths {
+            match get(&app, path, token).await {
+                Ok((status, body)) if status.is_server_error() => {
+                    failures.push(format!("after removal, {who} GET {path}: {status} {}", String::from_utf8_lossy(&body[..body.len().min(300)])));
+                }
+                Ok(_) => {}
+                Err(timeout) => failures.push(format!("after removal, {who} {timeout}")),
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{} failures:\n{}", failures.len(), failures.join("\n"));
+    // Every file-management endpoint (any method) is for administrators only.
+    let mut files_endpoints = 0;
+    for (path, item) in &api.paths.paths {
+        if !path.starts_with("/api/admin/files") {
+            continue;
+        }
+        for (method, op) in [(Method::GET, &item.get), (Method::POST, &item.post), (Method::PUT, &item.put), (Method::DELETE, &item.delete)] {
+            if op.is_some() {
+                files_endpoints += 1;
+                let path = path.replace("{group}", &Uuid::new_v4().to_string());
+                let (status, _) = send(&app, method.clone(), &path, plain, Some(serde_json::json!({}))).await;
+                assert_eq!(status, StatusCode::FORBIDDEN, "{method} {path} as an ordinary account");
+            }
+        }
+    }
+    assert!(files_endpoints >= 14, "{files_endpoints} file endpoints");
+
     pool.close().await;
     sqlx::query(AssertSqlSafe(format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"))).execute(&admin).await.unwrap();
 }

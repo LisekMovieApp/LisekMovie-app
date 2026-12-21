@@ -14,6 +14,7 @@
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import { countReports } from '$lib/admin/reports';
 	import { fetchErrorBadge } from '$lib/admin/dashboard/api';
+	import { fetchFilesBadge } from '$lib/files/api';
 	import TabLabel from '$lib/components/TabLabel.svelte';
 	import { ADMIN_TABS, badgesOf } from '$lib/admin/tabs';
 
@@ -39,8 +40,13 @@
 		fetchErrorBadge(token)
 			.then((b) => (newErrors = b.new_errors))
 			.catch(() => {});
+		// Faza 46: missing files and unavailable folders (Ostrzeżenia).
+		fetchFilesBadge(token)
+			.then((b) => (fileIssues = b.missing + b.alerts))
+			.catch(() => {});
 	});
 	let newErrors = $state(0);
+	let fileIssues = $state(0);
 </script>
 
 <!--
@@ -71,6 +77,9 @@
 						<TabLabel icon={tab.icon} label={t(tab.labelKey)} compact={!active}>
 							{#if badges.includes('errors') && newErrors > 0}
 								<span class="rounded-full bg-red-500 px-1.5 text-xs font-semibold text-white" data-testid="errors-badge">{newErrors}</span>
+							{/if}
+							{#if badges.includes('files') && fileIssues > 0}
+								<span class="rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-black" data-testid="files-badge">{fileIssues}</span>
 							{/if}
 							{#if badges.includes('reports') && newReports > 0}
 								<span class="rounded-full bg-gold px-1.5 text-xs font-semibold text-black">{newReports}</span>

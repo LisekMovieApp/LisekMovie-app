@@ -4037,6 +4037,503 @@
         ]
       }
     },
+    "/api/admin/files/badge": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Counters for the \"Ostrzeżenia\" tab and the main panel.",
+        "operationId": "badge",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Badge"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/files/check": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "check_progress",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckProgress"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "start_check",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckProgress"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "cancel_check",
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/files/exclusions": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "exclusions",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Exclusion"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "delete_exclusion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExclusionKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/files/missing": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "missing",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissingResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/files/missing/actions": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "missing_action",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MissingAction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/files/plan": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The plan of a removal (reads only; nothing changes on disk).",
+        "operationId": "plan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/files/relink": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "\"To wygląda na przeniesiony plik: powiąż\" (always the administrator's choice).",
+        "operationId": "relink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/files/remove": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Carries out a removal previewed with `/plan` (`plan_id` must still match).",
+        "operationId": "remove_items",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExecuteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoveOutcome"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": ""
+          },
+          "409": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/files/reuploads": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "reuploads",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReuploadGroup"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/files/reuploads/{group}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Cancels a waiting re-upload: the users' kept data is deleted with it.",
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/files/reuploads/{group}/extend": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "extend",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/files/settings": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_settings",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileSettings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "put_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileSettings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/games": {
       "get": {
         "tags": [
@@ -15082,6 +15579,71 @@
         ]
       }
     },
+    "/api/media/file-flags": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "Card chips: \"Zreuploadowano\" (recent) and \"Niedostępne\" (item ids only).",
+        "operationId": "file_flags",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Flags"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/media/{id}/file-status": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "operationId": "file_status",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemFileStatus"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/media/{item_id}": {
       "get": {
         "tags": [
@@ -18903,6 +19465,18 @@
         ],
         "description": "An achievement as the players' pages get it."
       },
+      "ActionResult": {
+        "type": "object",
+        "required": [
+          "changed"
+        ],
+        "properties": {
+          "changed": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
       "ActiveUsers": {
         "type": "object",
         "description": "Active accounts: in the last day, 7 and 30 days before `f.to`.",
@@ -20530,6 +21104,28 @@
           }
         }
       },
+      "Badge": {
+        "type": "object",
+        "required": [
+          "missing",
+          "alerts",
+          "waiting"
+        ],
+        "properties": {
+          "alerts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missing": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "waiting": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
       "BadgeEntry": {
         "allOf": [
           {
@@ -21580,6 +22176,83 @@
           },
           "token": {
             "type": "boolean"
+          }
+        }
+      },
+      "CheckProgress": {
+        "type": "object",
+        "required": [
+          "running",
+          "total",
+          "done",
+          "missing",
+          "unavailable",
+          "cancelled"
+        ],
+        "properties": {
+          "cancelled": {
+            "type": "boolean"
+          },
+          "done": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "missing": {
+            "type": "integer",
+            "description": "Items that are missing after this check.",
+            "minimum": 0
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unavailable": {
+            "type": "integer",
+            "description": "Folders found unavailable.",
+            "minimum": 0
+          }
+        }
+      },
+      "CheckRequest": {
+        "type": "object",
+        "required": [
+          "scope"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "scope": {
+            "type": "string",
+            "description": "`all`, `library` (id), `items` (ids), `series` (an episode's id)."
           }
         }
       },
@@ -24704,6 +25377,184 @@
           }
         }
       },
+      "Exclusion": {
+        "type": "object",
+        "required": [
+          "library_id",
+          "library_name",
+          "file_path",
+          "title",
+          "created_at",
+          "created_by_name"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by_name": {
+            "type": "string"
+          },
+          "file_path": {
+            "type": "string"
+          },
+          "library_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "library_name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ExclusionKey": {
+        "type": "object",
+        "required": [
+          "library_id",
+          "file_path"
+        ],
+        "properties": {
+          "file_path": {
+            "type": "string"
+          },
+          "library_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ExecuteRequest": {
+        "type": "object",
+        "required": [
+          "plan",
+          "plan_id"
+        ],
+        "properties": {
+          "confirm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Typed confirmation (`USUŃ` or the title) when the plan asks for it."
+          },
+          "end_sessions": {
+            "type": "boolean",
+            "description": "Send the people watching to the home screen with a note."
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanRequest"
+          },
+          "plan_id": {
+            "type": "string"
+          }
+        }
+      },
+      "Expectation": {
+        "type": "object",
+        "required": [
+          "id",
+          "group_id",
+          "library_id",
+          "scope",
+          "item_type",
+          "title",
+          "external_ids",
+          "old_path",
+          "snapshot",
+          "mode",
+          "created_by_name",
+          "created_at",
+          "expires_at",
+          "status"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by_name": {
+            "type": "string"
+          },
+          "episode_number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "external_ids": {
+            "type": "object"
+          },
+          "fulfilled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "group_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_type": {
+            "type": "string"
+          },
+          "library_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "new_item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "old_path": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "season_number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "snapshot": {
+            "type": "object"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "ExportedChannel": {
         "type": "object",
         "required": [
@@ -24894,6 +25745,18 @@
           }
         ]
       },
+      "ExtendRequest": {
+        "type": "object",
+        "required": [
+          "days"
+        ],
+        "properties": {
+          "days": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "EyeChoice": {
         "type": "object",
         "description": "Faza 39: one title of the list a TV remote picks from (no typing).",
@@ -25008,6 +25871,107 @@
             "type": [
               "string",
               "null"
+            ]
+          }
+        }
+      },
+      "FileResult": {
+        "type": "object",
+        "required": [
+          "path",
+          "ok"
+        ],
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why not (`permission_denied`, `file_busy`, `path_escapes_library`, ...)."
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "FileSettings": {
+        "type": "object",
+        "properties": {
+          "auto_remove_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Remove items missing longer than this many days (None: never).",
+            "default": null,
+            "minimum": 0
+          },
+          "badge_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How long \"Zreuploadowano\" is shown (days, 1-30).",
+            "default": 7,
+            "minimum": 0
+          },
+          "check_schedule": {
+            "type": "string",
+            "description": "`off`, `hourly` or `daily`: the light check of every file.",
+            "default": "daily"
+          },
+          "mass_min": {
+            "type": "integer",
+            "format": "int32",
+            "description": "...and more than this many.",
+            "default": 10,
+            "minimum": 0
+          },
+          "mass_percent": {
+            "type": "integer",
+            "format": "int32",
+            "description": "\"Storage unavailable\" when more than this share of a folder's files is gone...",
+            "default": 20,
+            "minimum": 0
+          },
+          "missing_gap_minutes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Minutes between the two checks that make a file \"missing\".",
+            "default": 10,
+            "minimum": 0
+          },
+          "reupload_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How long a re-upload is waited for (days, 1-30).",
+            "default": 7,
+            "minimum": 0
+          },
+          "stable_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "A file must be unchanged this long before it is scanned (seconds).",
+            "default": 60,
+            "minimum": 0
+          },
+          "temp_suffixes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Name endings of files still being copied (never scanned).",
+            "default": [
+              ".part",
+              ".tmp",
+              ".filepart",
+              ".crdownload",
+              ".!qb",
+              ".partial",
+              ".download",
+              "~"
             ]
           }
         }
@@ -25440,6 +26404,28 @@
         "properties": {
           "ok": {
             "type": "boolean"
+          }
+        }
+      },
+      "Flags": {
+        "type": "object",
+        "required": [
+          "reuploaded",
+          "missing"
+        ],
+        "properties": {
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "reuploaded": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemFlag"
+            }
           }
         }
       },
@@ -27107,6 +28093,53 @@
           }
         }
       },
+      "Impact": {
+        "type": "object",
+        "required": [
+          "watching_now",
+          "tv_channels",
+          "tv_entries",
+          "collections",
+          "my_list",
+          "user_data",
+          "game_daily"
+        ],
+        "properties": {
+          "collections": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "game_daily": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Lisie Oko daily sets using one of the items."
+          },
+          "my_list": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Users with one of the items on \"Moja lista\"."
+          },
+          "tv_channels": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Own TV channels with the items in their planned programme."
+          },
+          "tv_entries": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_data": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Rows of watched / position / favourite."
+          },
+          "watching_now": {
+            "type": "integer",
+            "format": "int64",
+            "description": "People watching one of the items right now."
+          }
+        }
+      },
       "ImportResult": {
         "type": "object",
         "required": [
@@ -27391,6 +28424,70 @@
             "items": {
               "$ref": "#/components/schemas/CrewMember"
             }
+          }
+        }
+      },
+      "ItemFileStatus": {
+        "type": "object",
+        "properties": {
+          "missing_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "reupload_change": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "reuploaded_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "\"Zreuploadowano\" while within the badge window."
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`missing` (shown as \"Niedostępne\") or None."
+          }
+        }
+      },
+      "ItemFlag": {
+        "type": "object",
+        "required": [
+          "id",
+          "missing"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "missing": {
+            "type": "boolean"
+          },
+          "reuploaded_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "series_item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The series card the item shows under (episodes), if any."
           }
         }
       },
@@ -29390,6 +30487,153 @@
           }
         }
       },
+      "MissingAction": {
+        "type": "object",
+        "required": [
+          "action",
+          "ids"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`recheck`, `snooze` (7 days), `remove` (only from Lisek) or\n`remove_reupload` (from Lisek, waiting for the file)."
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "MissingResponse": {
+        "type": "object",
+        "required": [
+          "items",
+          "relink",
+          "alerts",
+          "uploading",
+          "check"
+        ],
+        "properties": {
+          "alerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorageAlert"
+            }
+          },
+          "check": {
+            "$ref": "#/components/schemas/CheckProgress"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissingRow"
+            }
+          },
+          "relink": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelinkCandidate"
+            }
+          },
+          "uploading": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UploadingFile"
+            }
+          }
+        }
+      },
+      "MissingRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "library_id",
+          "library_name",
+          "item_type",
+          "title",
+          "file_path"
+        ],
+        "properties": {
+          "episode_number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "file_path": {
+            "type": "string"
+          },
+          "file_size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_type": {
+            "type": "string"
+          },
+          "library_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "library_name": {
+            "type": "string"
+          },
+          "missing_checked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "missing_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "missing_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "missing_snoozed_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "season_number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "Mistake": {
         "type": "object",
         "required": [
@@ -29942,6 +31186,119 @@
           }
         }
       },
+      "Plan": {
+        "type": "object",
+        "required": [
+          "plan_id",
+          "scope",
+          "mode",
+          "title",
+          "library_id",
+          "items",
+          "seasons",
+          "files",
+          "companions",
+          "folders",
+          "delete_count",
+          "delete_bytes",
+          "impact",
+          "problems",
+          "disk_writable",
+          "typed_confirmation",
+          "reupload_days",
+          "exclude_from_scan"
+        ],
+        "properties": {
+          "companions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanFile"
+            }
+          },
+          "delete_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "delete_count": {
+            "type": "integer",
+            "description": "Files that will really be removed, and their total size.",
+            "minimum": 0
+          },
+          "disk_writable": {
+            "type": "boolean",
+            "description": "Files can be removed here (writable folders, every path safe)."
+          },
+          "exclude_from_scan": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanFile"
+            }
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Folders that will be empty and removed."
+          },
+          "impact": {
+            "$ref": "#/components/schemas/Impact"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanItem"
+            }
+          },
+          "library_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/RemoveMode"
+          },
+          "plan_id": {
+            "type": "string"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          },
+          "reupload_days": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "seasons": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "typed_confirmation": {
+            "type": "boolean",
+            "description": "Typing a confirmation is needed (disk, season, series)."
+          },
+          "waiting_group": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Already waiting for a re-upload (its group)."
+          }
+        }
+      },
       "PlanDay": {
         "type": "object",
         "required": [
@@ -29958,6 +31315,152 @@
               "null"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "PlanFile": {
+        "type": "object",
+        "required": [
+          "path",
+          "size",
+          "kind",
+          "selected"
+        ],
+        "properties": {
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The item whose file it is (None: a companion file)."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`main` or `companion`."
+          },
+          "path": {
+            "type": "string"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it cannot be removed (None: it can)."
+          },
+          "selected": {
+            "type": "boolean",
+            "description": "Ticked (companions can be unticked)."
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "PlanItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "item_type",
+          "title",
+          "file_path",
+          "missing"
+        ],
+        "properties": {
+          "episode": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "file_path": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_type": {
+            "type": "string"
+          },
+          "missing": {
+            "type": "boolean"
+          },
+          "season": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PlanRequest": {
+        "type": "object",
+        "required": [
+          "item_id",
+          "scope",
+          "mode"
+        ],
+        "properties": {
+          "exclude_from_scan": {
+            "type": "boolean",
+            "description": "\"Nie dodawaj ponownie przy skanie\" (only-from-Lisek removal)."
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A film, concert or episode; for a season or series: any of its episodes\n(the series card's id works)."
+          },
+          "keep_companions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Companion files to keep (unticked in the dialog)."
+          },
+          "mode": {
+            "$ref": "#/components/schemas/RemoveMode"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "season": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The season (scope `season`)."
+          },
+          "skip_items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Items to leave out (unticked versions or episodes)."
           }
         }
       },
@@ -30939,6 +32442,23 @@
           }
         }
       },
+      "Problem": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "Programme": {
         "type": "object",
         "description": "One programme of the guide: a film or episode with its ads.",
@@ -31810,6 +33330,129 @@
           }
         }
       },
+      "RelinkCandidate": {
+        "type": "object",
+        "description": "A missing item and a newer item of the same library with the same size\n(and length within a second): \"this looks like the moved file\".",
+        "required": [
+          "missing_id",
+          "candidate_id",
+          "candidate_path",
+          "candidate_title"
+        ],
+        "properties": {
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "candidate_path": {
+            "type": "string"
+          },
+          "candidate_title": {
+            "type": "string"
+          },
+          "missing_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "RelinkRequest": {
+        "type": "object",
+        "required": [
+          "missing_id",
+          "candidate_id"
+        ],
+        "properties": {
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "missing_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "RemoveMode": {
+        "type": "string",
+        "enum": [
+          "library",
+          "disk",
+          "reupload_keep",
+          "reupload_delete"
+        ]
+      },
+      "RemoveOutcome": {
+        "type": "object",
+        "required": [
+          "removed_items",
+          "kept_items",
+          "files",
+          "files_removed",
+          "bytes_removed",
+          "folders_removed",
+          "redirect_kind",
+          "sessions_ended"
+        ],
+        "properties": {
+          "bytes_removed": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileResult"
+            }
+          },
+          "files_removed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "folders_removed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kept_items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Items kept because their file could not be removed."
+          },
+          "redirect_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "redirect_kind": {
+            "type": "string",
+            "description": "Where the page should go: `library` (its id) or `series` (the series card's item id)."
+          },
+          "removed_items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reupload_group": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The re-upload group (re-upload modes)."
+          },
+          "sessions_ended": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
       "RenameRequest": {
         "type": "object",
         "required": [
@@ -32378,6 +34021,77 @@
             ],
             "format": "int32",
             "description": "Items rated above this minimum age are hidden. `None`: no limit."
+          }
+        }
+      },
+      "ReuploadGroup": {
+        "type": "object",
+        "required": [
+          "group_id",
+          "title",
+          "scope",
+          "mode",
+          "library_id",
+          "created_by_name",
+          "created_at",
+          "expires_at",
+          "status",
+          "total",
+          "fulfilled",
+          "old_file_present",
+          "rows"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by_name": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fulfilled": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "group_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "library_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "old_file_present": {
+            "type": "integer",
+            "description": "The old file is back in Lisek unchanged (\"czekam na nowy\").",
+            "minimum": 0
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Expectation"
+            }
+          },
+          "scope": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "`waiting` while any row waits, else `fulfilled`."
+          },
+          "title": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       },
@@ -33313,6 +35027,14 @@
           }
         ],
         "description": "A problem with the set of schedules, for the admin panel."
+      },
+      "Scope": {
+        "type": "string",
+        "enum": [
+          "item",
+          "season",
+          "series"
+        ]
       },
       "Score": {
         "type": "object",
@@ -34933,6 +36655,53 @@
           },
           "setup_required": {
             "type": "boolean"
+          }
+        }
+      },
+      "StorageAlert": {
+        "type": "object",
+        "description": "A library folder that cannot be trusted right now (P4).",
+        "required": [
+          "library_id",
+          "library_name",
+          "root",
+          "kind",
+          "absent",
+          "total",
+          "since",
+          "checked_at"
+        ],
+        "properties": {
+          "absent": {
+            "type": "integer",
+            "description": "Files not found at the last check (mass_missing).",
+            "minimum": 0
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`folder_unavailable` or `mass_missing`."
+          },
+          "library_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "library_name": {
+            "type": "string"
+          },
+          "root": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       },
@@ -36755,6 +38524,22 @@
           "update_available": {
             "type": "boolean",
             "description": "`state == update_available` (kept for the clients of Faza 43)."
+          }
+        }
+      },
+      "UploadingFile": {
+        "type": "object",
+        "required": [
+          "path",
+          "seen_at"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "seen_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

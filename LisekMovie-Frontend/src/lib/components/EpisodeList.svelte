@@ -24,7 +24,10 @@
 	import Icon from './Icon.svelte';
 	import PlaystateButton from './PlaystateButton.svelte';
 	import { TOGGLE_SHAPE, toggleTone } from './toggleTone';
-	import MoreMenu from './MoreMenu.svelte';
+	import { onMount } from 'svelte';
+	import ItemMoreMenu from '$lib/files/ItemMoreMenu.svelte';
+	import { ensureFileFlags, flagOf } from '$lib/files/flags.svelte';
+	import { page } from '$app/state';
 
 	interface Props {
 		episodes: EpisodeRow[];
@@ -47,6 +50,8 @@
 		ondownload,
 		extra = () => []
 	}: Props = $props();
+	const isAdmin = $derived(!!page.data.user?.is_admin);
+	onMount(() => void ensureFileFlags());
 
 	let busy = $state<string | null>(null);
 	let failed = $state(false);
@@ -137,6 +142,11 @@
 							{heading}
 						</h3>
 						<div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-neutral-300">
+							{#if flagOf(episode.id)}
+								<span class="flex items-center gap-1 text-xs font-semibold {flagOf(episode.id) === 'missing' ? 'text-amber-200' : 'text-emerald-200'}" data-flag={flagOf(episode.id)}>
+									<Icon name={flagOf(episode.id) === 'missing' ? 'file_x' : 'upload'} class="size-3.5" />{flagOf(episode.id) === 'missing' ? t('files.chip.missing') : t('files.chip.reuploaded')}
+								</span>
+							{/if}
 							{#if runtime}<span>{runtime}</span>{/if}
 							{#if rating}
 								<span class="flex items-center gap-1">
@@ -177,7 +187,9 @@
 						>
 							<Icon name={episode.favorite ? 'heart_filled' : 'heart'} class="size-5" />
 						</button>
-						<MoreMenu
+						<ItemMoreMenu
+							itemId={episode.id}
+							kind="episode"
 							entries={[
 								{ labelKey: 'series.info', onselect: () => oninfo(episode) },
 								...(canDownload
@@ -220,8 +232,10 @@
 					>
 						<Icon name={episode.favorite ? 'heart_filled' : 'heart'} class="size-5" />
 					</button>
-					{#if canDownload || extra(episode).length > 0}
-						<MoreMenu
+					{#if canDownload || extra(episode).length > 0 || isAdmin}
+						<ItemMoreMenu
+							itemId={episode.id}
+							kind="episode"
 							entries={[
 								...(canDownload
 									? [{ labelKey: 'download.button', onselect: () => ondownload(episode) }]

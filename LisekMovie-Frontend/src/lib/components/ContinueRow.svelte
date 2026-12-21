@@ -3,14 +3,17 @@
   as `/api/me/list` returns it. Cards go straight to the player, which
   resumes where the telemetry last saved the position, and show how much
   is left. Renders nothing when there is nothing to continue.
+  Faza 46: an item whose file is missing is left out (it cannot play).
 -->
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
 	import { entryAsItem, inProgress, minutesLeft, progressOf } from '$lib/media/list';
 	import type { ListEntry } from '$lib/playback/api';
 	import Carousel from './Carousel.svelte';
 	import MediaCard from './MediaCard.svelte';
+	import { ensureFileFlags, flagOf } from '$lib/files/flags.svelte';
 
 	interface Props {
 		entries: ListEntry[];
@@ -19,7 +22,11 @@
 
 	let { entries, token }: Props = $props();
 
-	const items = $derived(entries.filter(inProgress));
+	const items = $derived(entries.filter((e) => inProgress(e) && flagOf(e.id) !== 'missing'));
+
+	onMount(() => {
+		void ensureFileFlags();
+	});
 
 	function caption(entry: ListEntry): string {
 		const left = t('home.minutes_left', { minutes: minutesLeft(entry) });

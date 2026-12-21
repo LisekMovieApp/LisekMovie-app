@@ -1060,13 +1060,13 @@ pub async fn random_pick(
         "WITH films AS ( \
              SELECT m.id, m.title, COALESCE(st.watched, false) AS watched \
              FROM media_items m LEFT JOIN user_media_state st ON st.item_id = m.id AND st.user_id = $5 \
-             WHERE m.library_id = $1 AND m.item_type = 'movie' AND lisek_visible(m.library_id, m.age_rating, $2, $3, $4)), \
+             WHERE m.library_id = $1 AND m.item_type = 'movie' AND m.file_state IS DISTINCT FROM 'missing' AND lisek_visible(m.library_id, m.age_rating, $2, $3, $4)), \
          episodes AS ( \
              SELECT m.id, x.id AS series_id, x.title, COALESCE(st.watched, false) AS watched \
              FROM media_items m JOIN episodes e ON e.media_item_id = m.id JOIN series x ON x.id = e.series_id \
              JOIN media_items r ON r.id = x.representative_item_id \
              LEFT JOIN user_media_state st ON st.item_id = m.id AND st.user_id = $5 \
-             WHERE m.library_id = $1 AND m.item_type = 'episode' AND lisek_visible(x.library_id, r.age_rating, $2, $3, $4)), \
+             WHERE m.library_id = $1 AND m.item_type = 'episode' AND m.file_state IS DISTINCT FROM 'missing' AND lisek_visible(x.library_id, r.age_rating, $2, $3, $4)), \
          one_series AS ( \
              SELECT series_id FROM episodes GROUP BY series_id \
              ORDER BY CASE WHEN $6 AND bool_and(watched) THEN 1 ELSE 0 END, random() LIMIT 1) \

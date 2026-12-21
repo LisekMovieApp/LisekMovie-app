@@ -39,6 +39,7 @@ describe('admin tab icons', () => {
 		const withBadges = ADMIN_TABS.filter((t) => badgesOf(t).length > 0).map((t) => [t.href, badgesOf(t)]);
 		expect(withBadges).toEqual([
 			['/admin/dashboard', ['errors']],
+			['/admin/media/fallback', ['files']],
 			['/admin/reports', ['reports']],
 			['/admin/logs', ['errors']]
 		]);

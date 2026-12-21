@@ -10,7 +10,7 @@ Some icons in `LisekMovie-Frontend/src/lib/components/Icon.svelte` come from
 a single SVG path by `tools/lucide_to_path.py`; the shapes are unchanged
 (the few tiny filled dots are drawn by the stroke alone).
 
-Icons used: `layout-dashboard`, `users`, `cpu`, `bell`, `bell-off`, `tv`, `server`, `puzzle`, `chart-column`, `key-round`, `monitor-smartphone`, `images`, `gamepad-2`, `library-big`, `triangle-alert`, `flag`, `scroll-text`, `clapperboard`, `list-filter`, `satellite-dish`, `calendar-range`, `calendar-clock`, `gauge`, `monitor-play`, `log-in`, `sliders-horizontal`, `palette`, `megaphone`, `list-video`, `audio-lines`, `shield-check`, `share-2`, `wrench`.
+Icons used: `layout-dashboard`, `users`, `cpu`, `bell`, `bell-off`, `tv`, `server`, `puzzle`, `chart-column`, `key-round`, `monitor-smartphone`, `images`, `gamepad-2`, `library-big`, `triangle-alert`, `flag`, `scroll-text`, `clapperboard`, `list-filter`, `satellite-dish`, `calendar-range`, `calendar-clock`, `gauge`, `monitor-play`, `log-in`, `sliders-horizontal`, `palette`, `megaphone`, `list-video`, `audio-lines`, `shield-check`, `share-2`, `wrench`, `list-plus`, `upload`, `file-x`, `hard-drive`, `link`, `clock`, `file-search`.
 
 ISC License
 

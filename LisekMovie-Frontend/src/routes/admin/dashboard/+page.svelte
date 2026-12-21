@@ -28,6 +28,7 @@
 	import ErrorsTile from '$lib/admin/dashboard/ErrorsTile.svelte';
 	import ActivityTile from '$lib/admin/dashboard/ActivityTile.svelte';
 	import OverviewTiles from '$lib/admin/dashboard/OverviewTiles.svelte';
+	import FilesTile from '$lib/files/FilesTile.svelte';
 	import {
 		clearImageCache,
 		errorKey,
@@ -205,6 +206,7 @@
 				collapsed={folded('activity')}
 				ontoggle={toggle}
 			/>
+			<FilesTile {token} collapsed={folded('files')} ontoggle={toggle} />
 			<OverviewTiles poll={polls.overview} {token} collapsed={folded} ontoggle={toggle} />
 		</div>
 	</div>

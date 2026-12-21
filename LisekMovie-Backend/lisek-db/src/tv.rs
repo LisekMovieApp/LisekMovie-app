@@ -1046,6 +1046,9 @@ pub async fn candidates(conn: &mut PgConnection, kind: &str, id: Uuid) -> Result
         "filter" => format!("{CANDIDATE_SELECT} {FILTER_CONDITIONS}"),
         _ => return Ok(Vec::new()),
     };
+    // Faza 46: a missing file is never planned (it comes back when the file does).
+    let (head, rest) = sql.split_at(CANDIDATE_SELECT.len());
+    let sql = format!("{head}{}", rest.replacen(" WHERE ", " WHERE m.file_state IS DISTINCT FROM 'missing' AND ", 1));
     let rows: Vec<CandidateRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql)).bind(id).fetch_all(conn).await?;
     Ok(rows.into_iter().filter_map(candidate_from_row).collect())
 }

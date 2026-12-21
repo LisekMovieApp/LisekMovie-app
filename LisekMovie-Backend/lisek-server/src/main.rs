@@ -27,6 +27,7 @@ mod editor;
 mod identify;
 mod env_file;
 mod error_feed;
+mod files;
 mod install;
 mod media;
 mod metrics;
@@ -164,6 +165,8 @@ async fn main() {
         (hardware as i64, all.saturating_sub(hardware) as i64)
     }));
     tokio::spawn(updates::daily(state.clone()));
+    // Faza 46: re-upload windows and the file check schedule.
+    tokio::spawn(files::run(state.clone()));
     tokio::spawn(notifications::run(state.clone()));
     tokio::spawn(scan_jobs::run_worker(state.clone()));
     tokio::spawn(trickplay::run_worker(state.clone()));

@@ -288,10 +288,11 @@ pub(crate) fn sql(text: String) -> AssertSqlSafe<String> {
 /// Display title of a session subject or group by kind, as a scalar SQL
 /// expression over `{kind}` and `{id}` columns.
 pub fn title_sql(kind: &str, id: &str, group: bool) -> String {
+    // Faza 46: a removed item keeps its name (`media_removed`).
     let video = if group {
-        format!("COALESCE((SELECT x.title FROM series x WHERE x.id = {id}), (SELECT m.title FROM media_items m WHERE m.id = {id}))")
+        format!("COALESCE((SELECT x.title FROM series x WHERE x.id = {id}), (SELECT m.title FROM media_items m WHERE m.id = {id}), (SELECT r.title FROM media_removed r WHERE r.id = {id}))")
     } else {
-        format!("(SELECT m.title FROM media_items m WHERE m.id = {id})")
+        format!("COALESCE((SELECT m.title FROM media_items m WHERE m.id = {id}), (SELECT r.title FROM media_removed r WHERE r.id = {id}))")
     };
     let music = if group {
         format!("(SELECT a.title FROM music_albums a WHERE a.id = {id})")

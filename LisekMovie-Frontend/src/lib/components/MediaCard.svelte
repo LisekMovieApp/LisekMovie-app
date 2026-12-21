@@ -34,6 +34,7 @@
 	import type { ResolvedPathname } from '$app/types';
 	import { t } from '$lib/i18n';
 	import { imageUrl, sized, type MediaItem } from '$lib/media/api';
+	import CardFlag from '$lib/files/CardFlag.svelte';
 	import Icon from './Icon.svelte';
 
 	interface Props {
@@ -97,6 +98,7 @@
 			class="size-full object-cover transition-transform duration-300 group-hover:scale-105 group-focus-visible:scale-105"
 		/>
 	{/if}
+	{#if item.item_type !== 'collection'}<CardFlag id={item.id} />{/if}
 	{#if isCollection}
 		<!-- Two "sheets" behind the cover: reads as a stack at a glance. -->
 		<span

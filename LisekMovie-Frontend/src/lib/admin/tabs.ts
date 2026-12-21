@@ -5,7 +5,7 @@
  */
 import type { IconName } from '$lib/components/Icon.svelte';
 
-export type AdminBadge = 'errors' | 'reports';
+export type AdminBadge = 'errors' | 'reports' | 'files';
 
 export interface AdminTab {
 	readonly href: string;
@@ -29,7 +29,7 @@ export const ADMIN_TABS = [
 	{ href: '/admin/tv', labelKey: 'tv_admin.tab', icon: 'tv' },
 	{ href: '/admin/games', labelKey: 'nav.games', icon: 'gamepad' },
 	{ href: '/admin/libraries', labelKey: 'admin.tab_libraries', icon: 'library' },
-	{ href: '/admin/media/fallback', labelKey: 'admin.tab_fallback', icon: 'triangle_alert' },
+	{ href: '/admin/media/fallback', labelKey: 'admin.tab_fallback', icon: 'triangle_alert', badges: ['files'] },
 	{ href: '/admin/reports', labelKey: 'reports_admin.tab', icon: 'flag', badges: ['reports'] },
 	{ href: '/admin/logs', labelKey: 'logs.tab', icon: 'scroll_text', badges: ['errors'] }
 ] as const satisfies readonly AdminTab[];

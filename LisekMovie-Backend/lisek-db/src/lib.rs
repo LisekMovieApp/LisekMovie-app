@@ -60,6 +60,7 @@ pub mod audiobooks;
 pub mod ebooks;
 pub mod book_edit;
 pub mod dashboard;
+pub mod files;
 pub use media::*;
 pub use providers::*;
 pub use scan::*;

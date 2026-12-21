@@ -26,7 +26,7 @@
 	import EpisodeList from '$lib/components/EpisodeList.svelte';
 	import MediaItemEditorModal from '$lib/components/MediaItemEditorModal.svelte';
 	import SeasonEditorModal from '$lib/components/SeasonEditorModal.svelte';
-	import MoreMenu from '$lib/components/MoreMenu.svelte';
+	import ItemMoreMenu from '$lib/files/ItemMoreMenu.svelte';
 	import WatchTogetherModal from '$lib/components/WatchTogetherModal.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import PlaystateButton from '$lib/components/PlaystateButton.svelte';
@@ -274,7 +274,10 @@
 							<Icon name={allFavorite ? 'heart_filled' : 'heart'} class="size-6" />
 						</button>
 						{#if isAdmin && season.episodes.length > 0}
-							<MoreMenu
+							<ItemMoreMenu
+								itemId={season.episodes[0].id}
+								kind="season"
+								season={seasonNumber}
 								entries={[
 									{
 										labelKey: 'admin.season_editor.menu_entry',

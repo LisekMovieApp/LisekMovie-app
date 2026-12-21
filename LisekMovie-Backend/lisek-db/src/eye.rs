@@ -113,7 +113,7 @@ pub struct Scope {
 }
 
 /// The visibility condition for `m` (the item) and `r` (its series' representative).
-const VISIBLE: &str = "NOT (m.library_id = ANY($1::uuid[])) \
+const VISIBLE: &str = "NOT (m.library_id = ANY($1::uuid[])) AND m.file_state IS DISTINCT FROM 'missing' \
     AND lisek_visible(m.library_id, CASE WHEN m.item_type = 'episode' THEN r.age_rating ELSE m.age_rating END, $2, $3, $4)";
 const JOIN_SERIES: &str = "LEFT JOIN episodes e ON e.media_item_id = m.id LEFT JOIN series x ON x.id = e.series_id \
     LEFT JOIN media_items r ON r.id = x.representative_item_id";
@@ -231,7 +231,7 @@ pub async fn global_pool(pool: &PgPool, excluded: &[Uuid]) -> Result<Vec<(Uuid, 
     Ok(sqlx::query_as(
         "SELECT f.item_id, f.thumb, e.series_id FROM game_frames f JOIN media_items m ON m.id = f.item_id \
          LEFT JOIN episodes e ON e.media_item_id = m.id \
-         WHERE NOT (m.library_id = ANY($1::uuid[])) ORDER BY f.item_id, f.thumb",
+         WHERE NOT (m.library_id = ANY($1::uuid[])) AND m.file_state IS DISTINCT FROM 'missing' ORDER BY f.item_id, f.thumb",
     )
     .bind(excluded)
     .fetch_all(pool)

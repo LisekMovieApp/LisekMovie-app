@@ -211,6 +211,10 @@ async fn run_job(state: SharedState, pool: PgPool, job: ScanJob) {
     };
     progress.flush().await;
 
+    // Faza 46: a removal in this library finishes first.
+    while crate::files::library_busy(progress.job.library_id) {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
     let outcome = execute(&mut progress).await;
     let job = &mut progress.job;
     match &outcome {
@@ -315,7 +319,94 @@ async fn execute(progress: &mut Progress<'_>) -> Result<(), String> {
             })
         })
     };
-    let results = Arc::new(drive(progress, &found, walk).await?);
+    let walked = drive(progress, &found, walk).await?;
+    // Faza 46: uploads still in progress, temporary names and excluded paths
+    // wait; files replaced in place are noted (their derived data goes).
+    let settings = crate::files::settings(&pool).await;
+    let excluded: std::collections::HashSet<String> = lisek_db::files::excluded_paths(&pool, library_id).await.unwrap_or_default().into_iter().collect();
+    let now = Utc::now();
+    let mut uploading = Vec::new();
+    // A file changed within `stable_seconds` may still be copying: it is
+    // looked at twice, a moment apart. Still growing (size or time moves)
+    // means it waits, and a scan comes back for it on its own.
+    let mut fresh = Vec::new();
+    let mut results: Vec<lisek_library::ScanResult> = Vec::with_capacity(walked.len());
+    for r in walked {
+        let (path, facts) = match &r {
+            lisek_library::ScanResult::Movie(m) => (&m.file_path, Some(&m.file)),
+            lisek_library::ScanResult::Episode(e) => (&e.file_path, Some(&e.file)),
+            lisek_library::ScanResult::Unrecognized(p) => (p, None),
+        };
+        let text = path.to_string_lossy();
+        if excluded.contains(text.as_ref()) {
+            continue;
+        }
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        if crate::files::missing::is_temporary(&name, &settings.temp_suffixes) {
+            continue;
+        }
+        let modified = facts.and_then(|f| f.modified).map(chrono::DateTime::<Utc>::from);
+        if crate::files::missing::settled(modified, now, i64::from(settings.stable_seconds)) {
+            results.push(r);
+        } else {
+            let seen = (facts.and_then(|f| f.size_bytes), facts.and_then(|f| f.modified));
+            fresh.push((r, seen.0, seen.1));
+        }
+    }
+    if !fresh.is_empty() {
+        tokio::time::sleep(crate::files::missing::growth_probe(settings.stable_seconds)).await;
+        for (r, size, modified) in fresh {
+            let path = match &r {
+                lisek_library::ScanResult::Movie(m) => m.file_path.clone(),
+                lisek_library::ScanResult::Episode(e) => e.file_path.clone(),
+                lisek_library::ScanResult::Unrecognized(p) => p.clone(),
+            };
+            let again = tokio::fs::metadata(&path).await.ok();
+            let still = again.as_ref().is_some_and(|m| Some(m.len()) == size && m.modified().ok() == modified);
+            if still {
+                results.push(r);
+            } else {
+                uploading.push(path.to_string_lossy().into_owned());
+            }
+        }
+    }
+    crate::files::set_uploading(&library.root_paths, uploading.clone(), now);
+    if !uploading.is_empty() {
+        tracing::info!(%job_id, files = uploading.len(), "scan: files still being uploaded wait for the next scan");
+        let state = progress.state.clone();
+        let wait = std::time::Duration::from_secs(u64::from(settings.stable_seconds.max(10)) + 5);
+        tokio::spawn(async move {
+            tokio::time::sleep(wait).await;
+            if let Some(pool) = state.pool()
+                && let Ok((_, true)) = db::enqueue(&pool, library_id, None).await
+            {
+                state.scan_wakeup.notify_one();
+            }
+        });
+    }
+    type Facts = (Uuid, Option<i64>, Option<chrono::DateTime<Utc>>);
+    let before: std::collections::HashMap<String, Facts> = lisek_db::files::file_facts(&pool, library_id)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(id, path, size, modified)| (path, (id, size, modified)))
+        .collect();
+    let changed: Vec<Uuid> = results
+        .iter()
+        .filter_map(|r| {
+            let (path, facts) = match r {
+                lisek_library::ScanResult::Movie(m) => (&m.file_path, &m.file),
+                lisek_library::ScanResult::Episode(e) => (&e.file_path, &e.file),
+                lisek_library::ScanResult::Unrecognized(_) => return None,
+            };
+            let (id, size, modified) = before.get(path.to_string_lossy().as_ref())?;
+            let new_size = facts.size_bytes.and_then(|s| i64::try_from(s).ok());
+            let new_modified = facts.modified.map(|t| chrono::DateTime::<Utc>::from(t).timestamp());
+            (size.is_some() && new_size.is_some() && (*size != new_size || modified.map(|m| m.timestamp()) != new_modified)).then_some(*id)
+        })
+        .collect();
+    drop(before);
+    let results = Arc::new(results);
     progress.job.files_found = clamp(results.len());
     tracing::info!(%job_id, files = results.len(), "scan: saving to the database");
 
@@ -362,6 +453,21 @@ async fn execute(progress: &mut Progress<'_>) -> Result<(), String> {
     // 4. ffprobe for new or changed files.
     tracing::info!(%job_id, to_probe = persisted.probe_targets.len(), "scan: analysing streams (ffprobe)");
     probe(progress, persisted.probe_targets).await;
+
+    // Faza 46: files replaced in place lose their old thumbnails; files gone
+    // are checked (two checks, never a whole unavailable folder); new files
+    // fulfil waiting re-uploads.
+    if !changed.is_empty() {
+        tracing::info!(%job_id, files = changed.len(), "scan: files replaced in place (users' data kept)");
+        let _ = lisek_db::files::forget_derived(&pool, &changed).await;
+        crate::files::remove::forget_artwork_derived(&changed).await;
+        let _ = lisek_db::dashboard::audit(&pool, None, "Lisek", "file_replaced", None, &serde_json::json!({"items": changed.len()}), Some("ok")).await;
+    }
+    crate::files::check::after_scan(&pool, library_id).await;
+    let fulfilled = crate::files::reupload::after_scan(&pool, library_id, &changed, Utc::now()).await;
+    if fulfilled > 0 {
+        tracing::info!(%job_id, fulfilled, "scan: re-uploads fulfilled");
+    }
     Ok(())
 }
 

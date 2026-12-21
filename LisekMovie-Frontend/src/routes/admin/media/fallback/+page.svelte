@@ -21,7 +21,12 @@
 		type MigrateFallbackResult
 	} from '$lib/admin/mediaItems';
 
+	import MissingFilesSection from '$lib/files/MissingFilesSection.svelte';
+	import ReuploadsSection from '$lib/files/ReuploadsSection.svelte';
+	import { browser } from '$app/environment';
+
 	let items: FallbackItem[] = $state([]);
+	const fileToken = browser ? (getSessionCookieClientSide() ?? '') : '';
 	let loading = $state(true);
 	let loadFailed = $state(false);
 
@@ -80,8 +85,16 @@
 </script>
 
 <main class="min-h-screen bg-base px-4 py-12 md:px-8">
-	<div class="mx-auto max-w-2xl">
+	<div class="mx-auto max-w-5xl">
 		<h1 class="flex items-center gap-2 text-2xl font-semibold text-neutral-100"><Icon name="triangle_alert" class="size-6 shrink-0 text-gold" />{t('admin.fallback_title')}</h1>
+		<!-- Faza 46: missing files and waiting re-uploads come first (each loads on its own). -->
+		{#if fileToken}
+			<div class="mt-6 space-y-6">
+				<MissingFilesSection token={fileToken} />
+				<ReuploadsSection token={fileToken} />
+			</div>
+		{/if}
+		<h2 class="mt-10 text-lg font-semibold text-neutral-100">{t('admin.fallback_section')}</h2>
 		<p class="mt-1 text-sm text-neutral-400">{t('admin.fallback_subtitle')}</p>
 
 		{#if loading}

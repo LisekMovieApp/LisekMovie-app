@@ -474,7 +474,8 @@
 			"music": "Music",
 			"games": "Games"
 		},
-		"plugins_attribution": "Metadata comes from third-party services; their names and logos belong to their owners."
+		"plugins_attribution": "Metadata comes from third-party services; their names and logos belong to their owners.",
+		"fallback_section": "Fallback images"
 	},
 	"errors": {
 		"database_connection_failed": "Couldn't connect to the database. Check the connection details and try again.",
@@ -3764,7 +3765,18 @@
 				"sign_out_session": "session sign-out",
 				"block_device": "device block",
 				"unblock_device": "device unblock",
-				"other": "action"
+				"other": "action",
+				"files_remove": "item removal",
+				"reupload_fulfilled": "re-upload done",
+				"file_replaced": "file replaced",
+				"files_missing_action": "missing files",
+				"files_relink": "file relink",
+				"files_check": "file check",
+				"files_settings": "file settings",
+				"reupload_extend": "re-upload extended",
+				"reupload_cancel": "re-upload cancelled",
+				"scan_exclusion_removed": "scan exclusion removed",
+				"files_auto_remove": "missing auto-removal"
 			}
 		},
 		"recent": {
@@ -3822,5 +3834,288 @@
 	"remote": {
 		"from_admin": "A message from the administrator",
 		"ok": "OK"
+	},
+	"files": {
+		"cancel": "Cancel",
+		"play_unavailable": "File unavailable — cannot play",
+		"missing_note": "Lisek cannot find the file on disk. Playback comes back on its own once the file returns.",
+		"menu": {
+			"remove": "Remove…",
+			"reupload": "Re-upload…",
+			"add_to_playlist": "Add to playlist"
+		},
+		"mode": {
+			"library": "Only from Lisek",
+			"library_help": "The item leaves the library, the files stay on disk.",
+			"disk": "From Lisek and from disk",
+			"disk_help": "The item is removed and its files are deleted from disk for good.",
+			"reupload": "Re-upload",
+			"reupload_help": "Remove now; the new version takes over viewers' data (progress, rating, my list).",
+			"reupload_keep": "Keep the old file",
+			"reupload_keep_help": "The file stays on disk until you replace it.",
+			"reupload_delete": "Delete the old file",
+			"reupload_delete_help": "The old file is deleted from disk right away."
+		},
+		"remove": {
+			"title": "Remove “{title}”",
+			"title_reupload": "Re-upload “{title}”",
+			"mode": "What to do?",
+			"plan": "What will be removed",
+			"exclude_from_scan": "Do not add again on scan",
+			"reupload_window": "Lisek waits {days} days for the new version.",
+			"summary_items": {
+				"one": "{count} item",
+				"other": "{count} items"
+			},
+			"summary_seasons": {
+				"one": "{count} season",
+				"other": "{count} seasons"
+			},
+			"files_on_disk": "Files on disk",
+			"files_stay": "The files stay on disk.",
+			"files_stay_reupload": "The file stays on disk — replace it with the new version.",
+			"folders": {
+				"one": "{count} empty folder to remove",
+				"other": "{count} empty folders to remove"
+			},
+			"total": {
+				"one": "Total: {count} file, {size}",
+				"other": "Total: {count} files, {size}"
+			},
+			"delete_files": {
+				"one": "Delete {count} file ({size})",
+				"other": "Delete {count} files ({size})"
+			},
+			"remove_library": {
+				"one": "Remove {count} item from Lisek",
+				"other": "Remove {count} items from Lisek"
+			},
+			"start_reupload": "Start re-upload",
+			"end_sessions": "End playback in progress (viewers go back to the menu)",
+			"type_to_confirm": "To confirm, type DELETE or the title “{title}”.",
+			"confirm": "Confirmation",
+			"working": "Removing…",
+			"retry": "Try again",
+			"partial": "Deleted {done} of {total} files. The rest stayed in place:",
+			"partial_kept": {
+				"one": "{count} item stayed in Lisek because its files could not be deleted.",
+				"other": "{count} items stayed in Lisek because their files could not be deleted."
+			}
+		},
+		"impact": {
+			"watching_now": {
+				"one": "{count} person is watching this now",
+				"other": "{count} people are watching this now"
+			},
+			"tv": {
+				"one": "TV: {count} channel ({entries} in the schedule)",
+				"other": "TV: {count} channels ({entries} in the schedule)"
+			},
+			"collections": {
+				"one": "{count} collection",
+				"other": "{count} collections"
+			},
+			"my_list": {
+				"one": "On {count} person's list",
+				"other": "On {count} people's lists"
+			},
+			"user_data": {
+				"one": "Data of {count} viewer (progress, ratings) will be lost",
+				"other": "Data of {count} viewers (progress, ratings) will be lost"
+			},
+			"user_data_kept": {
+				"one": "Data of {count} viewer moves to the new version",
+				"other": "Data of {count} viewers moves to the new version"
+			},
+			"game_daily": {
+				"one": "{count} daily game set",
+				"other": "{count} daily game sets"
+			}
+		},
+		"problem": {
+			"read_only_storage": "The folder is read-only — the file cannot be deleted.",
+			"read_only_hint": "Only removal from Lisek is possible. Change permissions or mount the volume read-write.",
+			"file_not_found": "The file is already gone",
+			"path_not_plain": "Invalid path",
+			"path_outside_library": "The file is outside the library folders",
+			"path_is_library_root": "This is the library folder",
+			"path_not_a_file": "This is not a file",
+			"path_escapes_library": "The path leaves the library",
+			"permission_denied": "Permission denied",
+			"file_busy": "The file is in use",
+			"io_error": "Disk error",
+			"already_waiting": "A re-upload is already waiting for this item",
+			"nothing_to_remove": "Nothing left to remove",
+			"watching_now": "Someone is watching this now"
+		},
+		"reason": {
+			"not_found": "File not found",
+			"no_access": "No access",
+			"unknown": "Unknown"
+		},
+		"toast": {
+			"removed": "Removed “{title}”",
+			"reupload_started": "“{title}” is waiting for the new version"
+		},
+		"chip": {
+			"missing": "File missing",
+			"reuploaded": "Re-uploaded"
+		},
+		"change": {
+			"pair": "{label}: {before} → {after}",
+			"resolution": "Resolution",
+			"size": "Size",
+			"codec": "Codec"
+		},
+		"alert": {
+			"folder_unavailable": "The {library} library folder is unavailable: {path}",
+			"mass_missing": "Storage unavailable? Many files are missing in {library}: {path}",
+			"folder_detail": "The files were not marked missing. Check the disk, NAS or mount.",
+			"mass_detail": "{absent} of {total} files went missing at once — more likely a storage failure than removal. Nothing was marked."
+		},
+		"missing": {
+			"title": "Missing files",
+			"hint": "Items whose files Lisek did not find on two checks. They come back on their own when the file returns.",
+			"none": "All files are in place.",
+			"check_all": "Check files",
+			"checking": "Checking: {done} of {total}",
+			"all_libraries": "All libraries",
+			"all_reasons": "All reasons",
+			"library": "Library",
+			"reason": "Reason",
+			"search": "Search title or path",
+			"recheck": "Check again",
+			"snooze": "Snooze for 7 days",
+			"remove": "Remove from Lisek",
+			"remove_reupload": "Remove and wait for re-upload",
+			"relink": "Relink",
+			"relinked": "Linked to the new file",
+			"moved": "The file seems to have moved: {path}",
+			"since": "since {time}",
+			"snoozed_until": "snoozed until {time}",
+			"copy": "Copy path",
+			"copied": "Copied",
+			"selected": {
+				"one": "{count} selected",
+				"other": "{count} selected"
+			},
+			"uploading": {
+				"one": "{count} file is still uploading — Lisek adds it once it stops growing",
+				"other": "{count} files are still uploading — Lisek adds them once they stop growing"
+			},
+			"confirm_remove": {
+				"one": "Remove {count} item from Lisek? Its file is already gone.",
+				"other": "Remove {count} items from Lisek? Their files are already gone."
+			},
+			"confirm_remove_reupload": {
+				"one": "Remove {count} item and wait for a re-upload?",
+				"other": "Remove {count} items and wait for a re-upload?"
+			},
+			"done": {
+				"recheck": "Checked: {count}",
+				"snooze": "Snoozed: {count}",
+				"remove": "Removed: {count}",
+				"remove_reupload": "Removed, waiting for re-upload: {count}"
+			}
+		},
+		"reupload": {
+			"title": "Waiting re-uploads",
+			"hint": "Put the new file in the library folder and run a scan. Lisek moves viewers' data to the new version.",
+			"none": "Nothing is waiting for a re-upload.",
+			"left": "{days} d {hours} h left",
+			"progress": "{done} of {total} done",
+			"by": "{name}, {time}",
+			"old_file_present": "The old file is still on disk — replace it for the re-upload to work.",
+			"scan_now": "Scan now",
+			"extend": "Extend by 7 days",
+			"cancel": "Cancel re-upload",
+			"cancel_warning": "Cancel the re-upload of “{title}”? The kept viewer data (progress, ratings) will be deleted for good.",
+			"history": "History",
+			"done": "Done",
+			"scope": {
+				"movie": "Movie",
+				"concert": "Concert",
+				"episode": "Episode",
+				"season": "Season",
+				"series": "Series"
+			},
+			"mode": {
+				"keep_file": "old file kept",
+				"delete_file": "old file deleted"
+			},
+			"status": {
+				"waiting": "waiting",
+				"fulfilled": "replaced",
+				"expired": "expired",
+				"cancelled": "cancelled"
+			},
+			"cancelled": "Re-upload cancelled.",
+			"extended": "Extended by 7 days.",
+			"scan_started": "Scan started."
+		},
+		"settings": {
+			"title": "File management",
+			"reupload_days": "How long to wait for a re-upload (days)",
+			"badge_days": "How long to show “Re-uploaded” (days)",
+			"check_schedule": "Missing files check",
+			"schedule": {
+				"off": "Off",
+				"hourly": "Hourly",
+				"daily": "Daily"
+			},
+			"stable_seconds": "A file counts as uploaded after (seconds without change)",
+			"missing_gap": "Gap between checks (minutes)",
+			"mass_percent": "“Storage unavailable” alarm from (% missing)",
+			"mass_min": "…and at least files",
+			"auto_remove": "Automatically remove missing items from Lisek",
+			"auto_remove_off": "Never (recommended)",
+			"temp_suffixes": "Temporary file suffixes (comma-separated)",
+			"hide_note": "Missing items stay visible with a mark, but are left out of TV, games, Random and Continue watching.",
+			"save": "Save",
+			"saved": "Saved",
+			"auto_remove_days": {
+				"one": "after {count} day",
+				"other": "after {count} days"
+			}
+		},
+		"exclusions": {
+			"title": "Excluded from scan",
+			"none": "No exclusions.",
+			"restore": "Restore"
+		},
+		"tile": {
+			"title": "Files",
+			"open": "Open Warnings",
+			"alerts": {
+				"one": "{count} unavailable folder",
+				"other": "{count} unavailable folders"
+			},
+			"missing": {
+				"one": "{count} missing file",
+				"other": "{count} missing files"
+			},
+			"waiting": {
+				"one": "{count} waiting re-upload",
+				"other": "{count} waiting re-uploads"
+			}
+		},
+		"error": {
+			"plan_stale": "Something changed since the window opened. Review the plan again.",
+			"operation_running": "Another operation on this library is running. Try again shortly.",
+			"scan_running": "A scan of this library is running. Try again when it ends.",
+			"confirmation_required": "Type the confirmation.",
+			"read_only_storage": "The folder is read-only.",
+			"nothing_to_remove": "Nothing left to remove.",
+			"already_waiting": "A re-upload is already waiting for this item.",
+			"items_gone": "The items were already removed.",
+			"rate_limited": "Too many attempts. Wait a moment.",
+			"check_running": "A file check is already running.",
+			"invalid_request": "Invalid request.",
+			"not_found": "Not found.",
+			"internal_error": "Server error. Details are in the logs.",
+			"server_not_ready": "The server is still starting.",
+			"forbidden": "Not allowed.",
+			"failed": "That did not work. Try again."
+		}
 	}
 }

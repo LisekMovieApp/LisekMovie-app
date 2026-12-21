@@ -22,7 +22,8 @@
 	import StreamPicker from '$lib/components/StreamPicker.svelte';
 	import SeasonGrid from '$lib/components/SeasonGrid.svelte';
 	import { fetchSeasonCards, type SeasonCard } from '$lib/media/series';
-	import MoreMenu from '$lib/components/MoreMenu.svelte';
+	import ItemMoreMenu from '$lib/files/ItemMoreMenu.svelte';
+	import FileStatusBar from '$lib/files/FileStatusBar.svelte';
 	import {
 		fetchItemDetails,
 		formatRating,
@@ -66,6 +67,8 @@
 	let subtitleChoice = $state('');
 	/** Watched / favourite / resume point (from MediaActions). */
 	let mediaState = $state<MediaState | null>(null);
+	// Faza 46: the file is missing ("Niedostępne").
+	let fileMissing = $state(false);
 	/** Wall clock for "Koniec o ..." (moves on while the page is open). */
 	let now = $state(Date.now());
 	/** Faza 7: "Napraw dopasowanie" (admin) and downloads. */
@@ -434,6 +437,19 @@
 
 						<div class="flex items-center justify-center gap-1 md:justify-start lg:justify-end">
 							<!-- eslint-disable svelte/no-navigation-without-resolve -- watchHref() builds on resolve() -->
+							{#if fileMissing}
+								<!-- Faza 46: the file is missing: nothing to play. -->
+								<button
+									type="button"
+									disabled
+									class="{actionButton} cursor-not-allowed bg-white/10 text-neutral-500"
+									aria-label={t('files.play_unavailable')}
+									title={t('files.play_unavailable')}
+									data-testid="play-unavailable"
+								>
+									<Icon name="play" class="size-6" />
+								</button>
+							{:else}
 							<a
 								href={watchHref()}
 								class="{actionButton} bg-gold text-black hover:bg-gold-dim hover:text-black focus-visible:bg-gold-dim focus-visible:text-black"
@@ -443,6 +459,7 @@
 							>
 								<Icon name="play" class="size-6" />
 							</a>
+							{/if}
 							{#if started}
 								<a
 									href={watchHref(0)}
@@ -455,10 +472,13 @@
 							{/if}
 							<!-- eslint-enable svelte/no-navigation-without-resolve -->
 							<MediaActions itemId={item.id} {token} onstate={(s) => (mediaState = s)} />
-							<MoreMenu entries={moreEntries} />
+							<ItemMoreMenu itemId={item.id} kind={item.item_type === 'series' ? 'series' : 'movie'} entries={moreEntries} />
 						</div>
 					</div>
 
+					{#if item.item_type !== 'series'}
+						<FileStatusBar itemId={item.id} {token} bind:missing={fileMissing} />
+					{/if}
 					{#if downloadErrorKey}
 						<p role="alert" class="mt-3 text-sm text-red-300">{t(downloadErrorKey)}</p>
 					{/if}

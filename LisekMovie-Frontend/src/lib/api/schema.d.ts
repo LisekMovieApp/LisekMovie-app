@@ -796,6 +796,203 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/files/badge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counters for the "Ostrzeżenia" tab and the main panel. */
+        get: operations["badge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/files/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["check_progress"];
+        put?: never;
+        post: operations["start_check"];
+        delete: operations["cancel_check"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/files/exclusions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exclusions"];
+        put?: never;
+        post?: never;
+        delete: operations["delete_exclusion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/files/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["missing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/files/missing/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["missing_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/files/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The plan of a removal (reads only; nothing changes on disk). */
+        post: operations["plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/files/relink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** "To wygląda na przeniesiony plik: powiąż" (always the administrator's choice). */
+        post: operations["relink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/files/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Carries out a removal previewed with `/plan` (`plan_id` must still match). */
+        post: operations["remove_items"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/files/reuploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reuploads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/files/reuploads/{group}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancels a waiting re-upload: the users' kept data is deleted with it. */
+        delete: operations["cancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/files/reuploads/{group}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["extend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/files/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_settings"];
+        put: operations["put_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/games": {
         parameters: {
             query?: never;
@@ -4390,6 +4587,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/media/file-flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Card chips: "Zreuploadowano" (recent) and "Niedostępne" (item ids only). */
+        get: operations["file_flags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/media/{id}/file-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["file_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/media/{item_id}": {
         parameters: {
             query?: never;
@@ -5690,6 +5920,9 @@ export interface components {
              */
             rarity?: number | null;
         };
+        ActionResult: {
+            changed: number;
+        };
         /** @description Active accounts: in the last day, 7 and 30 days before `f.to`. */
         ActiveUsers: {
             /** Format: int64 */
@@ -6165,6 +6398,12 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        Badge: {
+            alerts: number;
+            /** Format: int64 */
+            missing: number;
+            waiting: number;
+        };
         BadgeEntry: components["schemas"]["BadgeRow"] & {
             avatar_url?: string | null;
         };
@@ -6478,6 +6717,27 @@ export interface components {
             /** @description The button was pressed again within `MANUAL_GAP`: this is the previous answer. */
             throttled: boolean;
             token: boolean;
+        };
+        CheckProgress: {
+            cancelled: boolean;
+            done: number;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** @description Items that are missing after this check. */
+            missing: number;
+            running: boolean;
+            /** Format: date-time */
+            started_at?: string | null;
+            total: number;
+            /** @description Folders found unavailable. */
+            unavailable: number;
+        };
+        CheckRequest: {
+            /** Format: uuid */
+            id?: string | null;
+            ids?: string[];
+            /** @description `all`, `library` (id), `items` (ids), `series` (an episode's id). */
+            scope: string;
         };
         /** @enum {string} */
         CheckState: "up_to_date" | "update_available" | "unknown";
@@ -7443,6 +7703,60 @@ export interface components {
             /** @description Library folders that do not answer. */
             unreachable_folders: string[];
         };
+        Exclusion: {
+            /** Format: date-time */
+            created_at: string;
+            created_by_name: string;
+            file_path: string;
+            /** Format: uuid */
+            library_id: string;
+            library_name: string;
+            title: string;
+        };
+        ExclusionKey: {
+            file_path: string;
+            /** Format: uuid */
+            library_id: string;
+        };
+        ExecuteRequest: {
+            /** @description Typed confirmation (`USUŃ` or the title) when the plan asks for it. */
+            confirm?: string | null;
+            /** @description Send the people watching to the home screen with a note. */
+            end_sessions?: boolean;
+            plan: components["schemas"]["PlanRequest"];
+            plan_id: string;
+        };
+        Expectation: {
+            /** Format: date-time */
+            created_at: string;
+            created_by_name: string;
+            /** Format: int32 */
+            episode_number?: number | null;
+            /** Format: date-time */
+            expires_at: string;
+            external_ids: Record<string, never>;
+            /** Format: date-time */
+            fulfilled_at?: string | null;
+            /** Format: uuid */
+            group_id: string;
+            /** Format: uuid */
+            id: string;
+            item_type: string;
+            /** Format: uuid */
+            library_id: string;
+            mode: string;
+            /** Format: uuid */
+            new_item_id?: string | null;
+            old_path: string;
+            scope: string;
+            /** Format: int32 */
+            season_number?: number | null;
+            snapshot: Record<string, never>;
+            status: string;
+            title: string;
+            /** Format: int32 */
+            year?: number | null;
+        };
         ExportedChannel: {
             /** @description A preset name. */
             fallback_preset?: string | null;
@@ -7487,6 +7801,10 @@ export interface components {
             source_label?: string | null;
             tail_preset?: string | null;
         };
+        ExtendRequest: {
+            /** Format: int64 */
+            days: number;
+        };
         /** @description Faza 39: one title of the list a TV remote picks from (no typing). */
         EyeChoice: {
             /** Format: uuid */
@@ -7530,6 +7848,75 @@ export interface components {
             hwaccels: string[];
             path: string;
             version?: string | null;
+        };
+        FileResult: {
+            /** @description Why not (`permission_denied`, `file_busy`, `path_escapes_library`, ...). */
+            error?: string | null;
+            ok: boolean;
+            path: string;
+        };
+        FileSettings: {
+            /**
+             * Format: int32
+             * @description Remove items missing longer than this many days (None: never).
+             * @default null
+             */
+            auto_remove_days?: number | null;
+            /**
+             * Format: int32
+             * @description How long "Zreuploadowano" is shown (days, 1-30).
+             * @default 7
+             */
+            badge_days?: number;
+            /**
+             * @description `off`, `hourly` or `daily`: the light check of every file.
+             * @default daily
+             */
+            check_schedule?: string;
+            /**
+             * Format: int32
+             * @description ...and more than this many.
+             * @default 10
+             */
+            mass_min?: number;
+            /**
+             * Format: int32
+             * @description "Storage unavailable" when more than this share of a folder's files is gone...
+             * @default 20
+             */
+            mass_percent?: number;
+            /**
+             * Format: int32
+             * @description Minutes between the two checks that make a file "missing".
+             * @default 10
+             */
+            missing_gap_minutes?: number;
+            /**
+             * Format: int32
+             * @description How long a re-upload is waited for (days, 1-30).
+             * @default 7
+             */
+            reupload_days?: number;
+            /**
+             * Format: int32
+             * @description A file must be unchanged this long before it is scanned (seconds).
+             * @default 60
+             */
+            stable_seconds?: number;
+            /**
+             * @description Name endings of files still being copied (never scanned).
+             * @default [
+             *       ".part",
+             *       ".tmp",
+             *       ".filepart",
+             *       ".crdownload",
+             *       ".!qb",
+             *       ".partial",
+             *       ".download",
+             *       "~"
+             *     ]
+             */
+            temp_suffixes?: string[];
         };
         FilesCategory: {
             /** @description `ad`, `promo`, `ident`, `signoff`; `null`: back to the folder's. */
@@ -7687,6 +8074,10 @@ export interface components {
         };
         FinishResponse: {
             ok: boolean;
+        };
+        Flags: {
+            missing: string[];
+            reuploaded: components["schemas"]["ItemFlag"][];
         };
         FlagsRequest: {
             favorite?: boolean | null;
@@ -8278,6 +8669,37 @@ export interface components {
             /** Format: int64 */
             originals: number;
         };
+        Impact: {
+            /** Format: int64 */
+            collections: number;
+            /**
+             * Format: int64
+             * @description Lisie Oko daily sets using one of the items.
+             */
+            game_daily: number;
+            /**
+             * Format: int64
+             * @description Users with one of the items on "Moja lista".
+             */
+            my_list: number;
+            /**
+             * Format: int64
+             * @description Own TV channels with the items in their planned programme.
+             */
+            tv_channels: number;
+            /** Format: int64 */
+            tv_entries: number;
+            /**
+             * Format: int64
+             * @description Rows of watched / position / favourite.
+             */
+            user_data: number;
+            /**
+             * Format: int64
+             * @description People watching one of the items right now.
+             */
+            watching_now: number;
+        };
         ImportResult: {
             channel: components["schemas"]["TvChannel"];
             /** @description What was left out or changed, one line each. */
@@ -8358,6 +8780,30 @@ export interface components {
             tags: string[];
             video?: null | components["schemas"]["VideoSummary"];
             writers: components["schemas"]["CrewMember"][];
+        };
+        ItemFileStatus: {
+            /** Format: date-time */
+            missing_since?: string | null;
+            reupload_change?: Record<string, never> | null;
+            /**
+             * Format: date-time
+             * @description "Zreuploadowano" while within the badge window.
+             */
+            reuploaded_at?: string | null;
+            /** @description `missing` (shown as "Niedostępne") or None. */
+            state?: string | null;
+        };
+        ItemFlag: {
+            /** Format: uuid */
+            id: string;
+            missing: boolean;
+            /** Format: date-time */
+            reuploaded_at?: string | null;
+            /**
+             * Format: uuid
+             * @description The series card the item shows under (episodes), if any.
+             */
+            series_item_id?: string | null;
         };
         /** @enum {string} */
         ItemKind: "content" | "pre" | "mid" | "post" | "tail" | "pad" | "next" | "ident";
@@ -9034,6 +9480,46 @@ export interface components {
             backdrop_migrated: boolean;
             poster_migrated: boolean;
         };
+        MissingAction: {
+            /**
+             * @description `recheck`, `snooze` (7 days), `remove` (only from Lisek) or
+             *     `remove_reupload` (from Lisek, waiting for the file).
+             */
+            action: string;
+            ids: string[];
+        };
+        MissingResponse: {
+            alerts: components["schemas"]["StorageAlert"][];
+            check: components["schemas"]["CheckProgress"];
+            items: components["schemas"]["MissingRow"][];
+            relink: components["schemas"]["RelinkCandidate"][];
+            uploading: components["schemas"]["UploadingFile"][];
+        };
+        MissingRow: {
+            /** Format: int32 */
+            episode_number?: number | null;
+            file_path: string;
+            /** Format: int64 */
+            file_size?: number | null;
+            /** Format: uuid */
+            id: string;
+            item_type: string;
+            /** Format: uuid */
+            library_id: string;
+            library_name: string;
+            /** Format: date-time */
+            missing_checked_at?: string | null;
+            missing_reason?: string | null;
+            /** Format: date-time */
+            missing_since?: string | null;
+            /** Format: date-time */
+            missing_snoozed_until?: string | null;
+            /** Format: int32 */
+            season_number?: number | null;
+            title: string;
+            /** Format: int32 */
+            year?: number | null;
+        };
         Mistake: {
             answered: string;
             /** Format: int64 */
@@ -9201,11 +9687,96 @@ export interface components {
             /** @description A candidate's `key`. */
             key: string;
         };
+        Plan: {
+            companions: components["schemas"]["PlanFile"][];
+            /** Format: int64 */
+            delete_bytes: number;
+            /** @description Files that will really be removed, and their total size. */
+            delete_count: number;
+            /** @description Files can be removed here (writable folders, every path safe). */
+            disk_writable: boolean;
+            exclude_from_scan: boolean;
+            files: components["schemas"]["PlanFile"][];
+            /** @description Folders that will be empty and removed. */
+            folders: string[];
+            impact: components["schemas"]["Impact"];
+            items: components["schemas"]["PlanItem"][];
+            /** Format: uuid */
+            library_id: string;
+            mode: components["schemas"]["RemoveMode"];
+            plan_id: string;
+            problems: components["schemas"]["Problem"][];
+            /** Format: int32 */
+            reupload_days: number;
+            scope: components["schemas"]["Scope"];
+            seasons: number;
+            title: string;
+            /** @description Typing a confirmation is needed (disk, season, series). */
+            typed_confirmation: boolean;
+            /**
+             * Format: uuid
+             * @description Already waiting for a re-upload (its group).
+             */
+            waiting_group?: string | null;
+        };
         PlanDay: {
             /** Format: date */
             date: string;
             /** Format: uuid */
             schedule_id?: string | null;
+        };
+        PlanFile: {
+            /**
+             * Format: uuid
+             * @description The item whose file it is (None: a companion file).
+             */
+            item_id?: string | null;
+            /** @description `main` or `companion`. */
+            kind: string;
+            path: string;
+            /** @description Why it cannot be removed (None: it can). */
+            problem?: string | null;
+            /** @description Ticked (companions can be unticked). */
+            selected: boolean;
+            /** Format: int64 */
+            size: number;
+        };
+        PlanItem: {
+            /** Format: int32 */
+            episode?: number | null;
+            file_path: string;
+            /** Format: uuid */
+            id: string;
+            item_type: string;
+            missing: boolean;
+            /** Format: int32 */
+            season?: number | null;
+            /** Format: int64 */
+            size?: number | null;
+            title: string;
+            /** Format: int32 */
+            year?: number | null;
+        };
+        PlanRequest: {
+            /** @description "Nie dodawaj ponownie przy skanie" (only-from-Lisek removal). */
+            exclude_from_scan?: boolean;
+            /**
+             * Format: uuid
+             * @description A film, concert or episode; for a season or series: any of its episodes
+             *     (the series card's id works).
+             */
+            item_id: string;
+            /** @description Companion files to keep (unticked in the dialog). */
+            keep_companions?: string[];
+            mode: components["schemas"]["RemoveMode"];
+            scope: components["schemas"]["Scope"];
+            /**
+             * Format: int32
+             * @description The season (scope `season`).
+             */
+            season?: number | null;
+            /** @description Items to leave out (unticked versions or episodes). */
+            skip_items?: string[];
         };
         PlayRequest: {
             /** @description Re-encode the video to H.264 (for streams the browser cannot decode). */
@@ -9718,6 +10289,10 @@ export interface components {
             file_id: string;
             title: string;
         };
+        Problem: {
+            code: string;
+            path?: string | null;
+        };
         /** @description One programme of the guide: a film or episode with its ads. */
         Programme: {
             /** @description The colour of the schedule (ramówka) it comes from. */
@@ -10017,6 +10592,46 @@ export interface components {
             tag: string;
             url: string;
         };
+        /**
+         * @description A missing item and a newer item of the same library with the same size
+         *     (and length within a second): "this looks like the moved file".
+         */
+        RelinkCandidate: {
+            /** Format: uuid */
+            candidate_id: string;
+            candidate_path: string;
+            candidate_title: string;
+            /** Format: uuid */
+            missing_id: string;
+        };
+        RelinkRequest: {
+            /** Format: uuid */
+            candidate_id: string;
+            /** Format: uuid */
+            missing_id: string;
+        };
+        /** @enum {string} */
+        RemoveMode: "library" | "disk" | "reupload_keep" | "reupload_delete";
+        RemoveOutcome: {
+            /** Format: int64 */
+            bytes_removed: number;
+            files: components["schemas"]["FileResult"][];
+            files_removed: number;
+            folders_removed: string[];
+            /** @description Items kept because their file could not be removed. */
+            kept_items: string[];
+            /** Format: uuid */
+            redirect_id?: string | null;
+            /** @description Where the page should go: `library` (its id) or `series` (the series card's item id). */
+            redirect_kind: string;
+            removed_items: number;
+            /**
+             * Format: uuid
+             * @description The re-upload group (re-upload modes).
+             */
+            reupload_group?: string | null;
+            sessions_ended: number;
+        };
         RenameRequest: {
             /** @description Up to 64 characters; empty: back to the name the app reported. */
             name: string;
@@ -10201,6 +10816,27 @@ export interface components {
              * @description Items rated above this minimum age are hidden. `None`: no limit.
              */
             max_age_rating?: number | null;
+        };
+        ReuploadGroup: {
+            /** Format: date-time */
+            created_at: string;
+            created_by_name: string;
+            /** Format: date-time */
+            expires_at: string;
+            fulfilled: number;
+            /** Format: uuid */
+            group_id: string;
+            /** Format: uuid */
+            library_id: string;
+            mode: string;
+            /** @description The old file is back in Lisek unchanged ("czekam na nowy"). */
+            old_file_present: number;
+            rows: components["schemas"]["Expectation"][];
+            scope: string;
+            /** @description `waiting` while any row waits, else `fulfilled`. */
+            status: string;
+            title: string;
+            total: number;
         };
         RevealedAnswer: {
             /** Format: int32 */
@@ -10496,6 +11132,8 @@ export interface components {
             /** Format: uuid */
             schedule: string;
         };
+        /** @enum {string} */
+        Scope: "item" | "season" | "series";
         /** @description Faza 8's row (kept for old callers of the leaderboard). */
         Score: {
             /** Format: int32 */
@@ -11051,6 +11689,22 @@ export interface components {
         StatusResponse: {
             database_connected: boolean;
             setup_required: boolean;
+        };
+        /** @description A library folder that cannot be trusted right now (P4). */
+        StorageAlert: {
+            /** @description Files not found at the last check (mass_missing). */
+            absent: number;
+            /** Format: date-time */
+            checked_at: string;
+            /** @description `folder_unavailable` or `mass_missing`. */
+            kind: string;
+            /** Format: uuid */
+            library_id: string;
+            library_name: string;
+            root: string;
+            /** Format: date-time */
+            since: string;
+            total: number;
         };
         StorageResponse: {
             disks: components["schemas"]["DiskInfo"][];
@@ -11681,6 +12335,11 @@ export interface components {
             state: components["schemas"]["CheckState"];
             /** @description `state == update_available` (kept for the clients of Faza 43). */
             update_available: boolean;
+        };
+        UploadingFile: {
+            path: string;
+            /** Format: date-time */
+            seen_at: string;
         };
         /**
          * @description A local account. Never carries the password hash — that stays inside the
@@ -13977,6 +14636,390 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    badge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Badge"];
+                };
+            };
+        };
+    };
+    check_progress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckProgress"];
+                };
+            };
+        };
+    };
+    start_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckProgress"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancel_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exclusions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exclusion"][];
+                };
+            };
+        };
+    };
+    delete_exclusion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExclusionKey"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    missing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissingResponse"];
+                };
+            };
+        };
+    };
+    missing_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MissingAction"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    relink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RelinkRequest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_items: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExecuteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoveOutcome"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reuploads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReuploadGroup"][];
+                };
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    extend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtendRequest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileSettings"];
+                };
+            };
+        };
+    };
+    put_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileSettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileSettings"];
+                };
             };
         };
     };
@@ -23137,6 +24180,52 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    file_flags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Flags"];
+                };
+            };
+        };
+    };
+    file_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemFileStatus"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

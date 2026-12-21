@@ -29,13 +29,14 @@ pub struct AuditEntry {
 /// One administrator action. `target` and `outcome` are cut to the column limits.
 pub async fn audit(
     pool: &PgPool,
-    admin_id: Uuid,
+    admin_id: impl Into<Option<Uuid>>,
     admin_name: &str,
     action: &str,
     target: Option<&str>,
     detail: &serde_json::Value,
     outcome: Option<&str>,
 ) -> Result<(), DbError> {
+    let admin_id: Option<Uuid> = admin_id.into();
     let cut = |s: &str, n: usize| s.chars().take(n).collect::<String>();
     sqlx::query("INSERT INTO admin_audit (admin_id, admin_name, action, target, detail, outcome) VALUES ($1, $2, $3, $4, $5, $6)")
         .bind(admin_id)

@@ -408,7 +408,15 @@ pub async fn start(auth: AuthUser, State(state): State<SharedState>, Path(item_i
         return Err(PlaybackError(StatusCode::NOT_FOUND, "media_not_found"));
     }
     let source = db::source(&pool, item_id).await?.ok_or(PlaybackError(StatusCode::NOT_FOUND, "media_not_found"))?;
-    let path = checked_file(&source).await?;
+    let path = match checked_file(&source).await {
+        Ok(path) => path,
+        Err(error) => {
+            // Faza 46: no file: the item is checked (it becomes "missing"
+            // after a second check); the app says "chwilowo niedostępny".
+            crate::files::check::observe_item(&state, item_id);
+            return Err(error);
+        }
+    };
     let base_settings = db::settings(&pool).await?;
     // Faza 14: the device (NVIDIA / Intel / AMD, from the pool) is chosen
     // before planning, so the plan uses that device's API and codecs. A

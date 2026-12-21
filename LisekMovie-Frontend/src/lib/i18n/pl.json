@@ -474,7 +474,8 @@
 			"music": "Muzyka",
 			"games": "Gry"
 		},
-		"plugins_attribution": "Metadane pochodzą z serwisów zewnętrznych; ich nazwy i loga należą do właścicieli."
+		"plugins_attribution": "Metadane pochodzą z serwisów zewnętrznych; ich nazwy i loga należą do właścicieli.",
+		"fallback_section": "Obrazy zastępcze"
 	},
 	"errors": {
 		"database_connection_failed": "Nie udało się połączyć z bazą danych. Sprawdź dane połączenia i spróbuj ponownie.",
@@ -3766,7 +3767,18 @@
 				"sign_out_session": "wylogowanie sesji",
 				"block_device": "blokada urządzenia",
 				"unblock_device": "odblokowanie urządzenia",
-				"other": "działanie"
+				"other": "działanie",
+				"files_remove": "usunięcie pozycji",
+				"reupload_fulfilled": "re-upload zakończony",
+				"file_replaced": "podmiana pliku",
+				"files_missing_action": "brakujące pliki",
+				"files_relink": "połączenie pliku",
+				"files_check": "sprawdzenie plików",
+				"files_settings": "ustawienia plików",
+				"reupload_extend": "przedłużenie re-uploadu",
+				"reupload_cancel": "anulowanie re-uploadu",
+				"scan_exclusion_removed": "przywrócenie do skanu",
+				"files_auto_remove": "auto-usunięcie brakujących"
 			}
 		},
 		"recent": {
@@ -3824,5 +3836,332 @@
 	"remote": {
 		"from_admin": "Wiadomość od administratora",
 		"ok": "OK"
+	},
+	"files": {
+		"cancel": "Anuluj",
+		"play_unavailable": "Plik niedostępny — nie można odtworzyć",
+		"missing_note": "Lisek nie znajduje pliku na dysku. Odtwarzanie wróci samo, gdy plik się pojawi.",
+		"menu": {
+			"remove": "Usuń…",
+			"reupload": "Re-upload…",
+			"add_to_playlist": "Dodaj do playlisty"
+		},
+		"mode": {
+			"library": "Tylko z Liska",
+			"library_help": "Pozycja znika z biblioteki, pliki zostają na dysku.",
+			"disk": "Z Liska i z dysku",
+			"disk_help": "Pozycja znika, a pliki są trwale usuwane z dysku.",
+			"reupload": "Re-upload",
+			"reupload_help": "Usuń teraz, a nowa wersja przejmie dane widzów (postęp, ocenę, moją listę).",
+			"reupload_keep": "Zostaw stary plik",
+			"reupload_keep_help": "Plik zostaje na dysku, dopóki go nie podmienisz.",
+			"reupload_delete": "Usuń stary plik",
+			"reupload_delete_help": "Stary plik jest usuwany z dysku od razu."
+		},
+		"remove": {
+			"title": "Usuń „{title}”",
+			"title_reupload": "Re-upload „{title}”",
+			"mode": "Co zrobić?",
+			"plan": "Co zostanie usunięte",
+			"exclude_from_scan": "Nie dodawaj ponownie przy skanie",
+			"reupload_window": "Lisek czeka na nową wersję {days} dni.",
+			"summary_items": {
+				"one": "{count} pozycja",
+				"few": "{count} pozycje",
+				"many": "{count} pozycji",
+				"other": "{count} pozycji"
+			},
+			"summary_seasons": {
+				"one": "{count} sezon",
+				"few": "{count} sezony",
+				"many": "{count} sezonów",
+				"other": "{count} sezonów"
+			},
+			"files_on_disk": "Pliki na dysku",
+			"files_stay": "Pliki zostaną na dysku.",
+			"files_stay_reupload": "Plik zostaje na dysku — podmień go na nową wersję.",
+			"folders": {
+				"one": "Pusty folder do usunięcia: {count}",
+				"few": "Puste foldery do usunięcia: {count}",
+				"many": "Pustych folderów do usunięcia: {count}",
+				"other": "Pustych folderów do usunięcia: {count}"
+			},
+			"total": {
+				"one": "Razem: {count} plik, {size}",
+				"few": "Razem: {count} pliki, {size}",
+				"many": "Razem: {count} plików, {size}",
+				"other": "Razem: {count} plików, {size}"
+			},
+			"delete_files": {
+				"one": "Usuń {count} plik ({size})",
+				"few": "Usuń {count} pliki ({size})",
+				"many": "Usuń {count} plików ({size})",
+				"other": "Usuń {count} plików ({size})"
+			},
+			"remove_library": {
+				"one": "Usuń {count} pozycję z Liska",
+				"few": "Usuń {count} pozycje z Liska",
+				"many": "Usuń {count} pozycji z Liska",
+				"other": "Usuń {count} pozycji z Liska"
+			},
+			"start_reupload": "Rozpocznij re-upload",
+			"end_sessions": "Zakończ trwające odtwarzanie (widzowie wrócą do menu)",
+			"type_to_confirm": "Aby potwierdzić, wpisz USUŃ albo tytuł „{title}”.",
+			"confirm": "Potwierdzenie",
+			"working": "Usuwanie…",
+			"retry": "Spróbuj ponownie",
+			"partial": "Usunięto {done} z {total} plików. Reszta została na miejscu:",
+			"partial_kept": {
+				"one": "{count} pozycja została w Lisku, bo jej plików nie udało się usunąć.",
+				"few": "{count} pozycje zostały w Lisku, bo ich plików nie udało się usunąć.",
+				"many": "{count} pozycji zostało w Lisku, bo ich plików nie udało się usunąć.",
+				"other": "{count} pozycji zostało w Lisku, bo ich plików nie udało się usunąć."
+			}
+		},
+		"impact": {
+			"watching_now": {
+				"one": "{count} osoba ogląda to teraz",
+				"few": "{count} osoby oglądają to teraz",
+				"many": "{count} osób ogląda to teraz",
+				"other": "{count} osób ogląda to teraz"
+			},
+			"tv": {
+				"one": "Telewizja: {count} kanał ({entries} w ramówce)",
+				"few": "Telewizja: {count} kanały ({entries} w ramówce)",
+				"many": "Telewizja: {count} kanałów ({entries} w ramówce)",
+				"other": "Telewizja: {count} kanałów ({entries} w ramówce)"
+			},
+			"collections": {
+				"one": "{count} kolekcja",
+				"few": "{count} kolekcje",
+				"many": "{count} kolekcji",
+				"other": "{count} kolekcji"
+			},
+			"my_list": {
+				"one": "Na liście {count} osoby",
+				"few": "Na liście {count} osób",
+				"many": "Na liście {count} osób",
+				"other": "Na liście {count} osób"
+			},
+			"user_data": {
+				"one": "Dane {count} widza (postęp, oceny) przepadną",
+				"few": "Dane {count} widzów (postęp, oceny) przepadną",
+				"many": "Dane {count} widzów (postęp, oceny) przepadną",
+				"other": "Dane {count} widzów (postęp, oceny) przepadną"
+			},
+			"user_data_kept": {
+				"one": "Dane {count} widza zostaną przeniesione do nowej wersji",
+				"few": "Dane {count} widzów zostaną przeniesione do nowej wersji",
+				"many": "Dane {count} widzów zostaną przeniesione do nowej wersji",
+				"other": "Dane {count} widzów zostaną przeniesione do nowej wersji"
+			},
+			"game_daily": {
+				"one": "{count} dzienny zestaw w grach",
+				"few": "{count} dzienne zestawy w grach",
+				"many": "{count} dziennych zestawów w grach",
+				"other": "{count} dziennych zestawów w grach"
+			}
+		},
+		"problem": {
+			"read_only_storage": "Folder jest tylko do odczytu — pliku nie da się usunąć.",
+			"read_only_hint": "Zostaje tylko usunięcie z Liska. Zmień uprawnienia albo zamontuj wolumin do zapisu.",
+			"file_not_found": "Pliku już nie ma",
+			"path_not_plain": "Nieprawidłowa ścieżka",
+			"path_outside_library": "Plik leży poza folderami biblioteki",
+			"path_is_library_root": "To folder biblioteki",
+			"path_not_a_file": "To nie jest plik",
+			"path_escapes_library": "Ścieżka wychodzi poza bibliotekę",
+			"permission_denied": "Brak uprawnień",
+			"file_busy": "Plik jest w użyciu",
+			"io_error": "Błąd dysku",
+			"already_waiting": "Na tę pozycję już czeka re-upload",
+			"nothing_to_remove": "Nie ma już czego usuwać",
+			"watching_now": "Ktoś to teraz ogląda"
+		},
+		"reason": {
+			"not_found": "Brak pliku",
+			"no_access": "Brak dostępu",
+			"unknown": "Nieznany"
+		},
+		"toast": {
+			"removed": "Usunięto „{title}”",
+			"reupload_started": "„{title}” czeka na nową wersję"
+		},
+		"chip": {
+			"missing": "Brak pliku",
+			"reuploaded": "Zreuploadowano"
+		},
+		"change": {
+			"pair": "{label}: {before} → {after}",
+			"resolution": "Rozdzielczość",
+			"size": "Rozmiar",
+			"codec": "Kodek"
+		},
+		"alert": {
+			"folder_unavailable": "Folder biblioteki {library} jest niedostępny: {path}",
+			"mass_missing": "Magazyn niedostępny? W {library} brakuje wielu plików: {path}",
+			"folder_detail": "Pliki nie zostały oznaczone jako brakujące. Sprawdź dysk, NAS albo montowanie.",
+			"mass_detail": "Brakuje {absent} z {total} plików naraz — to raczej awaria dysku niż usunięcie. Nic nie oznaczono."
+		},
+		"missing": {
+			"title": "Brakujące pliki",
+			"hint": "Pozycje, których plików Lisek nie znalazł przy dwóch sprawdzeniach. Wrócą same, gdy plik się pojawi.",
+			"none": "Wszystkie pliki są na miejscu.",
+			"check_all": "Sprawdź pliki",
+			"checking": "Sprawdzanie: {done} z {total}",
+			"all_libraries": "Wszystkie biblioteki",
+			"all_reasons": "Wszystkie powody",
+			"library": "Biblioteka",
+			"reason": "Powód",
+			"search": "Szukaj tytułu lub ścieżki",
+			"recheck": "Sprawdź ponownie",
+			"snooze": "Wycisz na 7 dni",
+			"remove": "Usuń z Liska",
+			"remove_reupload": "Usuń i czekaj na re-upload",
+			"relink": "Połącz",
+			"relinked": "Połączono z nowym plikiem",
+			"moved": "Plik chyba przeniesiono: {path}",
+			"since": "od {time}",
+			"snoozed_until": "wyciszone do {time}",
+			"copy": "Kopiuj ścieżkę",
+			"copied": "Skopiowano",
+			"selected": {
+				"one": "Zaznaczono {count}",
+				"few": "Zaznaczono {count}",
+				"many": "Zaznaczono {count}",
+				"other": "Zaznaczono {count}"
+			},
+			"uploading": {
+				"one": "{count} plik jest jeszcze wgrywany — Lisek doda go, gdy przestanie rosnąć",
+				"few": "{count} pliki są jeszcze wgrywane — Lisek doda je, gdy przestaną rosnąć",
+				"many": "{count} plików jest jeszcze wgrywanych — Lisek doda je, gdy przestaną rosnąć",
+				"other": "{count} plików jest jeszcze wgrywanych — Lisek doda je, gdy przestaną rosnąć"
+			},
+			"confirm_remove": {
+				"one": "Usunąć {count} pozycję z Liska? Pliki i tak już nie istnieją.",
+				"few": "Usunąć {count} pozycje z Liska? Pliki i tak już nie istnieją.",
+				"many": "Usunąć {count} pozycji z Liska? Pliki i tak już nie istnieją.",
+				"other": "Usunąć {count} pozycji z Liska? Pliki i tak już nie istnieją."
+			},
+			"confirm_remove_reupload": {
+				"one": "Usunąć {count} pozycję i czekać na re-upload?",
+				"few": "Usunąć {count} pozycje i czekać na re-upload?",
+				"many": "Usunąć {count} pozycji i czekać na re-upload?",
+				"other": "Usunąć {count} pozycji i czekać na re-upload?"
+			},
+			"done": {
+				"recheck": "Sprawdzono: {count}",
+				"snooze": "Wyciszono: {count}",
+				"remove": "Usunięto: {count}",
+				"remove_reupload": "Usunięto, czeka na re-upload: {count}"
+			}
+		},
+		"reupload": {
+			"title": "Oczekujące re-uploady",
+			"hint": "Wgraj nowy plik do folderu biblioteki i uruchom skan. Lisek przeniesie dane widzów na nową wersję.",
+			"none": "Nic nie czeka na re-upload.",
+			"left": "zostało {days} d {hours} h",
+			"progress": "{done} z {total} gotowe",
+			"by": "{name}, {time}",
+			"old_file_present": "Stary plik wciąż leży na dysku — podmień go, aby re-upload się udał.",
+			"scan_now": "Skanuj teraz",
+			"extend": "Przedłuż o 7 dni",
+			"cancel": "Anuluj re-upload",
+			"cancel_warning": "Anulować re-upload „{title}”? Zachowane dane widzów (postęp, oceny) zostaną usunięte na zawsze.",
+			"history": "Historia",
+			"done": "Gotowe",
+			"scope": {
+				"movie": "Film",
+				"concert": "Koncert",
+				"episode": "Odcinek",
+				"season": "Sezon",
+				"series": "Serial"
+			},
+			"mode": {
+				"keep_file": "stary plik zostawiony",
+				"delete_file": "stary plik usunięty"
+			},
+			"status": {
+				"waiting": "czeka",
+				"fulfilled": "podmieniono",
+				"expired": "wygasło",
+				"cancelled": "anulowano"
+			},
+			"cancelled": "Anulowano re-upload.",
+			"extended": "Przedłużono o 7 dni.",
+			"scan_started": "Skan uruchomiony."
+		},
+		"settings": {
+			"title": "Zarządzanie plikami",
+			"reupload_days": "Jak długo czekać na re-upload (dni)",
+			"badge_days": "Jak długo pokazywać „Zreuploadowano” (dni)",
+			"check_schedule": "Sprawdzanie brakujących plików",
+			"schedule": {
+				"off": "Wyłączone",
+				"hourly": "Co godzinę",
+				"daily": "Raz dziennie"
+			},
+			"stable_seconds": "Plik uznany za wgrany po (sekundach bez zmian)",
+			"missing_gap": "Odstęp między sprawdzeniami (minuty)",
+			"mass_percent": "Alarm „magazyn niedostępny” od (% brakujących)",
+			"mass_min": "…i co najmniej plików",
+			"auto_remove": "Automatycznie usuwaj brakujące z Liska",
+			"auto_remove_off": "Nigdy (zalecane)",
+			"temp_suffixes": "Końcówki plików tymczasowych (po przecinku)",
+			"hide_note": "Brakujące pozycje są zawsze widoczne z oznaczeniem, ale nie trafiają do telewizji, gier, „Losuj” i „Oglądaj dalej”.",
+			"save": "Zapisz",
+			"saved": "Zapisano",
+			"auto_remove_days": {
+				"one": "po {count} dniu",
+				"few": "po {count} dniach",
+				"many": "po {count} dniach",
+				"other": "po {count} dniach"
+			}
+		},
+		"exclusions": {
+			"title": "Wykluczone ze skanu",
+			"none": "Brak wykluczeń.",
+			"restore": "Przywróć"
+		},
+		"tile": {
+			"title": "Pliki",
+			"open": "Otwórz Ostrzeżenia",
+			"alerts": {
+				"one": "{count} niedostępny folder",
+				"few": "{count} niedostępne foldery",
+				"many": "{count} niedostępnych folderów",
+				"other": "{count} niedostępnych folderów"
+			},
+			"missing": {
+				"one": "{count} brakujący plik",
+				"few": "{count} brakujące pliki",
+				"many": "{count} brakujących plików",
+				"other": "{count} brakujących plików"
+			},
+			"waiting": {
+				"one": "{count} oczekujący re-upload",
+				"few": "{count} oczekujące re-uploady",
+				"many": "{count} oczekujących re-uploadów",
+				"other": "{count} oczekujących re-uploadów"
+			}
+		},
+		"error": {
+			"plan_stale": "Coś się zmieniło od otwarcia okna. Sprawdź plan jeszcze raz.",
+			"operation_running": "Inna operacja na tej bibliotece właśnie trwa. Spróbuj za chwilę.",
+			"scan_running": "Trwa skan tej biblioteki. Spróbuj po jego zakończeniu.",
+			"confirmation_required": "Wpisz potwierdzenie.",
+			"read_only_storage": "Folder jest tylko do odczytu.",
+			"nothing_to_remove": "Nie ma już czego usuwać.",
+			"already_waiting": "Na tę pozycję już czeka re-upload.",
+			"items_gone": "Pozycje zostały już usunięte.",
+			"rate_limited": "Za dużo prób. Odczekaj chwilę.",
+			"check_running": "Sprawdzanie plików już trwa.",
+			"invalid_request": "Nieprawidłowe żądanie.",
+			"not_found": "Nie znaleziono.",
+			"internal_error": "Błąd serwera. Szczegóły są w logach.",
+			"server_not_ready": "Serwer jeszcze się uruchamia.",
+			"forbidden": "Brak uprawnień.",
+			"failed": "Nie udało się. Spróbuj ponownie."
+		}
 	}
 }

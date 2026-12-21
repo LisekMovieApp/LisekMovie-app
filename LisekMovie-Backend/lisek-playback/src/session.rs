@@ -238,6 +238,16 @@ pub async fn stop(id: &str) {
     let _ = tokio::fs::remove_dir_all(&session.spec.directory).await;
 }
 
+/// Faza 46: stops every session reading `input` (before that file is
+/// deleted: on Windows an open file cannot be removed). Returns how many.
+pub async fn stop_for_input(input: &std::path::Path) -> usize {
+    let ids: Vec<String> = registry().iter().filter(|(_, s)| s.spec.input == input).map(|(id, _)| id.clone()).collect();
+    for id in &ids {
+        stop(id).await;
+    }
+    ids.len()
+}
+
 /// Stops sessions nobody has touched for `max_idle`.
 pub async fn stop_idle(max_idle: Duration) {
     let idle: Vec<String> = registry()

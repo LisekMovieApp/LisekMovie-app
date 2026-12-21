@@ -10,6 +10,7 @@
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
 	import { imageUrl, sized, type MediaItem } from '$lib/media/api';
+	import CardFlag from '$lib/files/CardFlag.svelte';
 	import Icon from './Icon.svelte';
 
 	interface Props {
@@ -55,6 +56,7 @@
 				>{item.title}</span
 			>
 		{/if}
+		{#if item.item_type !== 'collection'}<CardFlag id={item.id} />{/if}
 		{#if isCollection}
 			<span
 				class="absolute top-1.5 left-1.5 flex items-center gap-1 rounded bg-black/75 px-1.5 py-0.5 text-[0.6rem] font-semibold text-gold ring-1 ring-gold/40 backdrop-blur sm:text-xs"
