@@ -658,6 +658,23 @@ ensure_rust() {
     ok "$(t rust_found "$(rustc --version)")"
 }
 
+# Faza 45: the commit, branch, date and "modified" flag for lisek-server's
+# build.rs, passed as variables: cargo may run as another user than the
+# checkout's owner (git then refuses to read it), and Docker builds see no .git.
+export_git_info() {
+    local repo=$1
+    LISEK_GIT_COMMIT=$(git -C "$repo" rev-parse HEAD 2>/dev/null || true)
+    LISEK_GIT_BRANCH=$(git -C "$repo" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
+    [[ "$LISEK_GIT_BRANCH" == HEAD ]] && LISEK_GIT_BRANCH=""
+    LISEK_GIT_COMMIT_DATE=$(git -C "$repo" show -s --format=%cI HEAD 2>/dev/null || true)
+    if [[ -n "$(git -C "$repo" status --porcelain --untracked-files=no 2>/dev/null || true)" ]]; then
+        LISEK_GIT_DIRTY=1
+    else
+        LISEK_GIT_DIRTY=0
+    fi
+    export LISEK_GIT_COMMIT LISEK_GIT_BRANCH LISEK_GIT_COMMIT_DATE LISEK_GIT_DIRTY
+}
+
 # Builds into a new folder (bin/, web/); prints its path.
 build_from_source() {
     step "$(t step_build)"
@@ -665,6 +682,7 @@ build_from_source() {
     local frontend="$SRC_DIR/LisekMovie-app/LisekMovie-Frontend"
     local staged="${APP_DIR}.new"
     rm -rf "$staged"
+    export_git_info "$SRC_DIR/LisekMovie-app"
     info "$(t build_backend)"
     (
         cd "$backend"
@@ -766,6 +784,7 @@ install_docker() {
         ok "$(t env_created "$env")"
     fi
     info "$(t docker_up)"
+    export_git_info "$app"
     (cd "$app" && run docker compose up -d --build)
     ok "$(t docker_running)"
     write_conf docker "$(sed -n 's/^version = "\(.*\)"/\1/p' "$app/LisekMovie-Backend/Cargo.toml" | head -n1)+$(git -C "$app" rev-parse --short HEAD)"

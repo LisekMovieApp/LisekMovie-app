@@ -188,9 +188,16 @@ def check_schedules_and_watermark(request, ok_json, sql, base, token, other_toke
         assert plus["timeshift_of"] == cid
         assert request(f"/api/admin/tv/channels/{cid}/timeshift", "PUT", {"source": copy_id, "minutes": 60}, token)[0] == 400, "no copy of a copy"
         assert request(f"/api/admin/tv/channels/{cid}/timeshift", "PUT", {"source": cid, "minutes": 60}, token)[0] == 400
-        later = ok_json(f"/api/admin/tv/channels/{copy_id}/day?date={today.isoformat()}", token=token)
-        original = ok_json(f"/api/admin/tv/channels/{cid}/day?date={today.isoformat()}", token=token)
+        # Faza 45: tomorrow, not today. The copy shows the original an hour later,
+        # and the original's programme starts now: in the last hour of the UTC day
+        # the copy had nothing left for "today" (the test failed by the clock).
+        day_after = today + datetime.timedelta(days=1)
+        later = ok_json(f"/api/admin/tv/channels/{copy_id}/day?date={day_after.isoformat()}", token=token)
+        original = ok_json(f"/api/admin/tv/channels/{cid}/day?date={day_after.isoformat()}", token=token)
         assert later and original, "both have a day"
+        starts = {datetime.datetime.fromisoformat(e["starts_at"].replace("Z", "+00:00")) for e in original}
+        shifted = {datetime.datetime.fromisoformat(e["starts_at"].replace("Z", "+00:00")) - datetime.timedelta(hours=1) for e in later}
+        assert starts & shifted, "the copy runs the same programme an hour later"
         tv_key = ok_json("/api/admin/api-keys", "POST", {"name": "EPG", "scopes": ["iptv"]}, token)
         status, epg, _ = request(f"/iptv/epg.xml?key={tv_key['key']}")
         text = epg.decode()

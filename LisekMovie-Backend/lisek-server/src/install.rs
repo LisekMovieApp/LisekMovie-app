@@ -7,7 +7,9 @@
 //! 3. A Debian package owning the binary (`/var/lib/dpkg/info/lisekmovie.list`): high.
 //! 4. Signs: a container (`/.dockerenv`, cgroup), a binary under
 //!    `/opt/lisekmovie/app` (release) or a cargo `target` folder (source): medium.
-//! 5. Nothing: "unknown", low.
+//! 5. Faza 45: a build that knows its git commit (a local `cargo build` in a
+//!    checkout, nothing else to go by): source, low.
+//! 6. Nothing: "unknown", low.
 //!
 //! Every check is a file read: no command, no network. `Probe` holds what
 //! was read, so the decision is tested with made-up machines.
@@ -21,6 +23,53 @@ pub const DISTRIBUTION: &str = env!("LISEK_DISTRIBUTION");
 pub const COMMIT: &str = env!("LISEK_BUILD_COMMIT");
 pub const BUILD_DATE: &str = env!("LISEK_BUILD_DATE");
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Faza 45: the git facts of the build (`build.rs`); empty when unknown.
+pub const BRANCH: &str = env!("LISEK_GIT_BRANCH");
+pub const COMMIT_DATE: &str = env!("LISEK_GIT_COMMIT_DATE");
+pub const DIRTY: &str = env!("LISEK_GIT_DIRTY");
+/// `owner/repo` on GitHub.
+pub const REPO: &str = env!("LISEK_REPO");
+
+/// What this binary was built from, for the panel and the update check.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+pub struct Build {
+    pub version: String,
+    /// The full commit; None: the build does not know it (no .git, no LISEK_GIT_COMMIT).
+    pub commit: Option<String>,
+    pub short_commit: Option<String>,
+    pub branch: Option<String>,
+    pub commit_date: Option<String>,
+    /// Built from a tree with uncommitted changes.
+    pub dirty: bool,
+    pub repo: String,
+    pub distribution: Option<String>,
+    pub date: Option<String>,
+    /// The commit on GitHub.
+    pub commit_url: Option<String>,
+}
+
+pub fn build() -> Build {
+    build_from(VERSION, COMMIT, BRANCH, COMMIT_DATE, DIRTY, REPO, DISTRIBUTION, BUILD_DATE)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn build_from(version: &str, commit: &str, branch: &str, commit_date: &str, dirty: &str, repo: &str, distribution: &str, date: &str) -> Build {
+    let some = |v: &str| Some(v.trim().to_owned()).filter(|v| !v.is_empty());
+    let commit = some(commit).filter(|c| c.len() >= 7 && c.chars().all(|ch| ch.is_ascii_hexdigit()));
+    let repo = some(repo).unwrap_or_else(|| "LisekMovieApp/LisekMovie-app".into());
+    Build {
+        version: version.to_owned(),
+        short_commit: commit.as_ref().map(|c| c.chars().take(7).collect()),
+        commit_url: commit.as_ref().map(|c| format!("https://github.com/{repo}/commit/{c}")),
+        commit,
+        branch: some(branch),
+        commit_date: some(commit_date),
+        dirty: dirty == "1",
+        repo,
+        distribution: some(distribution),
+        date: some(date),
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -74,6 +123,8 @@ pub struct Probe {
     pub systemd: bool,
     pub dev_dri: bool,
     pub dev_nvidia: bool,
+    /// Faza 45: the build knows its commit.
+    pub commit_known: bool,
 }
 
 impl Probe {
@@ -92,6 +143,7 @@ impl Probe {
             systemd: std::env::var_os("INVOCATION_ID").is_some(),
             dev_dri: Path::new("/dev/dri").exists(),
             dev_nvidia: Path::new("/dev/nvidia0").exists() || Path::new("/dev/nvidiactl").exists(),
+            commit_known: build().commit.is_some(),
         }
     }
 }
@@ -142,6 +194,10 @@ pub fn detect(p: &Probe) -> Installation {
     } else if exe.as_deref().is_some_and(|e| e.starts_with(&format!("{}/app/", p.prefix.display()))) {
         evidence.push("binary_path".into());
         (Kind::Release, Certainty::Medium)
+    } else if p.commit_known {
+        // Built in a git checkout (release builds and Docker carry a mark).
+        evidence.push("git_commit".into());
+        (Kind::Source, Certainty::Low)
     } else {
         (Kind::Unknown, Certainty::Low)
     };
@@ -206,6 +262,30 @@ mod tests {
 
         let nothing = detect(&Probe { executable: Some("/usr/local/bin/lisek-server".into()), ..probe() });
         assert_eq!((nothing.kind, nothing.certainty, nothing.can_restart), (Kind::Unknown, Certainty::Low, false));
+    }
+
+    /// Faza 45: "Kompilacja ze źródeł" with the mark (install-linux.sh), and
+    /// without it: a plain `cargo build` copied out of `target`.
+    #[test]
+    fn a_source_build_with_and_without_the_mark() {
+        let marked = detect(&Probe { build_mark: "source".into(), executable: Some("/opt/lisekmovie/app/bin/lisek-server".into()), commit_known: true, ..probe() });
+        assert_eq!((marked.kind, marked.certainty, marked.evidence.as_slice()), (Kind::Source, Certainty::High, ["build_mark".to_owned()].as_slice()));
+        let copied = detect(&Probe { executable: Some("/usr/local/bin/lisek-server".into()), commit_known: true, ..probe() });
+        assert_eq!((copied.kind, copied.certainty, copied.evidence.as_slice()), (Kind::Source, Certainty::Low, ["git_commit".to_owned()].as_slice()));
+        let in_target = detect(&Probe { executable: Some("/srv/LisekMovie-app/LisekMovie-Backend/target/release/lisek-server".into()), ..probe() });
+        assert_eq!((in_target.kind, in_target.certainty), (Kind::Source, Certainty::Medium));
+    }
+
+    #[test]
+    fn the_build_facts() {
+        let b = build_from("1.0.0-beta", "e4dc5f172ff4da2470a9f6bcfa7fe916773ae2c4", "main", "2026-12-20T10:00:00+01:00", "1", "", "source", "");
+        assert_eq!(b.short_commit.as_deref(), Some("e4dc5f1"));
+        assert_eq!(b.commit_url.as_deref(), Some("https://github.com/LisekMovieApp/LisekMovie-app/commit/e4dc5f172ff4da2470a9f6bcfa7fe916773ae2c4"));
+        assert!(b.dirty);
+        assert_eq!((b.branch.as_deref(), b.distribution.as_deref(), b.date), (Some("main"), Some("source"), None));
+        let unknown = build_from("1.0.0-beta", "", "", "", "", "me/fork", "", "");
+        assert_eq!((unknown.commit, unknown.short_commit, unknown.dirty, unknown.repo.as_str()), (None, None, false, "me/fork"));
+        assert_eq!(build_from("1", "zz", "", "", "", "", "", "").commit, None, "not a commit");
     }
 
     #[test]

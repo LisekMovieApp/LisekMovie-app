@@ -77,28 +77,60 @@ pub async fn save_settings(pool: &PgPool, user_id: Uuid, settings: &serde_json::
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, utoipa::ToSchema)]
 pub struct UpdateSettings {
-    /// Check GitHub Releases once a day.
+    /// Check once a day.
     pub check: bool,
-    /// `stable` or `beta` (pre-releases too).
+    /// `stable` or `beta` (pre-releases too), for the releases check.
     pub channel: String,
+    /// Faza 45: `auto`, `releases` or `commits`.
+    #[serde(default = "auto")]
+    pub source: String,
+    /// The branch to follow; None: the build's, else main.
+    #[serde(default)]
+    pub branch: Option<String>,
+    /// A GitHub token is saved (the token itself is never sent back).
+    #[serde(default)]
+    pub has_token: bool,
+}
+
+fn auto() -> String {
+    "auto".into()
 }
 
 pub async fn update_settings(pool: &PgPool) -> Result<UpdateSettings, DbError> {
-    let row: Option<(bool, String)> = sqlx::query_as("SELECT update_check, update_channel FROM server_settings WHERE id").fetch_optional(pool).await?;
-    let (check, channel) = row.unwrap_or((true, "stable".into()));
-    Ok(UpdateSettings { check, channel })
+    let row: Option<(bool, String, String, Option<String>, bool)> = sqlx::query_as(
+        "SELECT update_check, update_channel, update_source, update_branch, github_token_sealed IS NOT NULL FROM server_settings WHERE id",
+    )
+    .fetch_optional(pool)
+    .await?;
+    Ok(match row {
+        Some((check, channel, source, branch, has_token)) => UpdateSettings { check, channel, source, branch, has_token },
+        None => UpdateSettings { check: true, channel: "stable".into(), source: auto(), branch: None, has_token: false },
+    })
 }
 
-pub async fn save_update_settings(pool: &PgPool, s: &UpdateSettings) -> Result<(), DbError> {
+/// Saves the settings; `token`: None keeps the saved one, Some(None) removes
+/// it, Some(Some(sealed)) replaces it (sealed by the caller).
+pub async fn save_update_settings(pool: &PgPool, s: &UpdateSettings, token: Option<Option<&str>>) -> Result<(), DbError> {
     sqlx::query(
-        "INSERT INTO server_settings (id, update_check, update_channel) VALUES (true, $1, $2) \
-         ON CONFLICT (id) DO UPDATE SET update_check = $1, update_channel = $2",
+        "INSERT INTO server_settings (id, update_check, update_channel, update_source, update_branch) VALUES (true, $1, $2, $3, $4) \
+         ON CONFLICT (id) DO UPDATE SET update_check = $1, update_channel = $2, update_source = $3, update_branch = $4",
     )
     .bind(s.check)
     .bind(&s.channel)
+    .bind(&s.source)
+    .bind(&s.branch)
     .execute(pool)
     .await?;
+    if let Some(token) = token {
+        sqlx::query("UPDATE server_settings SET github_token_sealed = $1 WHERE id").bind(token).execute(pool).await?;
+    }
     Ok(())
+}
+
+/// The sealed GitHub token, if one is saved.
+pub async fn github_token_sealed(pool: &PgPool) -> Result<Option<String>, DbError> {
+    let row: Option<(Option<String>,)> = sqlx::query_as("SELECT github_token_sealed FROM server_settings WHERE id").fetch_optional(pool).await?;
+    Ok(row.and_then(|r| r.0))
 }
 
 // --- Who is online ------------------------------------------------------------------------------

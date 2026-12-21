@@ -46,10 +46,20 @@ WORKDIR /src/LisekMovie-app/LisekMovie-Backend
 ENV SQLX_OFFLINE=true \
     CARGO_TERM_COLOR=never
 # Faza 43: the server knows it runs from the official image (the admin
-# panel's update instructions); the commit can be passed as a build arg.
+# panel's update instructions). Faza 45: the context has no .git, so the
+# commit, branch, date and "modified" flag come as build args (docker-compose.yml,
+# install/update-linux.sh); without them the panel says the commit is unknown.
 ARG LISEK_BUILD_COMMIT=""
+ARG LISEK_GIT_COMMIT=""
+ARG LISEK_GIT_BRANCH=""
+ARG LISEK_GIT_COMMIT_DATE=""
+ARG LISEK_GIT_DIRTY=""
 ENV LISEK_DISTRIBUTION=docker \
-    LISEK_BUILD_COMMIT=${LISEK_BUILD_COMMIT}
+    LISEK_BUILD_COMMIT=${LISEK_BUILD_COMMIT} \
+    LISEK_GIT_COMMIT=${LISEK_GIT_COMMIT} \
+    LISEK_GIT_BRANCH=${LISEK_GIT_BRANCH} \
+    LISEK_GIT_COMMIT_DATE=${LISEK_GIT_COMMIT_DATE} \
+    LISEK_GIT_DIRTY=${LISEK_GIT_DIRTY}
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \

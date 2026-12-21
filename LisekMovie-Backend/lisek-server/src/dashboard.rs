@@ -41,6 +41,7 @@ fn messages(code: &str) -> (&'static str, &'static str) {
         "confirm_required" => ("Confirm the action.", "Potwierdź działanie."),
         "restart_unsupported" => ("This installation cannot restart the server by itself.", "Ta instalacja nie potrafi sama zrestartować serwera."),
         "invalid_settings" => ("Invalid settings.", "Nieprawidłowe ustawienia."),
+        "invalid_token" => ("That does not look like a GitHub token.", "To nie wygląda na token GitHub."),
         _ => ("The panel could not do that.", "Panel nie mógł tego zrobić."),
     }
 }
@@ -353,6 +354,8 @@ pub struct ServerInfo {
     pub timezone: String,
     pub bind_address: String,
     pub installation: crate::install::Installation,
+    /// Faza 45: commit, branch, date, "modified locally", repository.
+    pub build: crate::install::Build,
     pub update_settings: db::UpdateSettings,
     /// The last update check (never asks GitHub by itself).
     pub update: Option<crate::updates::UpdateStatus>,
@@ -401,33 +404,84 @@ pub async fn server(_admin: AdminUser, State(state): State<SharedState>) -> Resu
         timezone: crate::analytics::timezone(&pool).await,
         bind_address: std::env::var("LISEK_BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".into()),
         installation: crate::install::detect(&crate::install::Probe::here()),
+        build: crate::install::build(),
         update_settings: db::update_settings(&pool).await?,
         update: crate::updates::kept(),
     }))
 }
 
+/// Faza 45: always asks GitHub (the kept answer only within 10 s of the last
+/// press); three outcomes, never "up to date" without a verdict.
 #[utoipa::path(post, path = "/api/admin/dashboard/updates/check", tag = "admin", responses((status = 200, body = crate::updates::UpdateStatus)), security(("lisek_auth" = [])))]
 pub async fn check_updates(admin: AdminUser, State(state): State<SharedState>) -> Result<Json<crate::updates::UpdateStatus>, DashboardError> {
     let pool = pool(&state)?;
-    let settings = db::update_settings(&pool).await?;
-    let status = crate::updates::check(&settings.channel, true).await;
-    let outcome = match (&status.error, status.update_available) {
-        (Some(e), _) => e.clone(),
-        (None, true) => format!("available {}", status.latest.as_ref().map(|l| l.tag.as_str()).unwrap_or("?")),
-        (None, false) => "up_to_date".into(),
-    };
-    audit(&state, &admin, "update_check", None, json!({"channel": settings.channel}), Some(outcome));
+    let cfg = crate::updates::config(&state, &pool).await?;
+    let status = crate::updates::check(&cfg, crate::updates::Trigger::Manual).await;
+    if !status.details.throttled {
+        let outcome = match status.state {
+            crate::updates::CheckState::Unknown => format!("unknown {}", status.reason.as_deref().unwrap_or("?")),
+            crate::updates::CheckState::UpdateAvailable => match (status.behind_by, &status.latest) {
+                (Some(n), _) => format!("available behind_by={n}"),
+                (None, Some(l)) => format!("available {}", l.tag),
+                _ => "available".into(),
+            },
+            crate::updates::CheckState::UpToDate => "up_to_date".into(),
+        };
+        let mode = if cfg.mode == crate::updates::Mode::Commits { "commits" } else { "releases" };
+        audit(&state, &admin, "update_check", None, json!({"mode": mode, "branch": cfg.branch, "channel": cfg.channel}), Some(outcome));
+    }
     Ok(Json(status))
 }
 
-#[utoipa::path(put, path = "/api/admin/dashboard/updates/settings", tag = "admin", request_body = db::UpdateSettings, responses((status = 200, body = db::UpdateSettings), (status = 400)), security(("lisek_auth" = [])))]
-pub async fn update_settings(admin: AdminUser, State(state): State<SharedState>, Json(body): Json<db::UpdateSettings>) -> Result<Json<db::UpdateSettings>, DashboardError> {
-    if !matches!(body.channel.as_str(), "stable" | "beta") {
+/// The settings as the panel sends them: the token only when it changes.
+#[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
+pub struct UpdateSettingsBody {
+    pub check: bool,
+    pub channel: String,
+    #[serde(default = "auto_source")]
+    pub source: String,
+    #[serde(default)]
+    pub branch: Option<String>,
+    /// Absent: keep the saved token; "": remove it; text: the new token.
+    #[serde(default)]
+    pub token: Option<String>,
+}
+
+fn auto_source() -> String {
+    "auto".into()
+}
+
+/// A GitHub token's shape: letters, digits, `_` (classic `ghp_…`, fine-grained `github_pat_…`).
+fn valid_token(token: &str) -> bool {
+    (20..=255).contains(&token.len()) && token.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+#[utoipa::path(put, path = "/api/admin/dashboard/updates/settings", tag = "admin", request_body = UpdateSettingsBody, responses((status = 200, body = db::UpdateSettings), (status = 400)), security(("lisek_auth" = [])))]
+pub async fn update_settings(admin: AdminUser, State(state): State<SharedState>, Json(body): Json<UpdateSettingsBody>) -> Result<Json<db::UpdateSettings>, DashboardError> {
+    let branch = body.branch.as_deref().map(str::trim).filter(|b| !b.is_empty()).map(str::to_owned);
+    if !matches!(body.channel.as_str(), "stable" | "beta")
+        || !matches!(body.source.as_str(), "auto" | "releases" | "commits")
+        || branch.as_deref().is_some_and(|b| !crate::updates::valid_branch(b))
+    {
         return Err(DashboardError(StatusCode::BAD_REQUEST, "invalid_settings"));
     }
-    db::save_update_settings(&pool(&state)?, &body).await?;
-    audit(&state, &admin, "update_settings", None, json!({"check": body.check, "channel": body.channel}), None);
-    Ok(Json(body))
+    let token = body.token.as_deref().map(str::trim);
+    if token.is_some_and(|t| !t.is_empty() && !valid_token(t)) {
+        return Err(DashboardError(StatusCode::BAD_REQUEST, "invalid_token"));
+    }
+    let sealed = token.map(|t| (!t.is_empty()).then(|| state.secrets.seal(t, crate::updates::TOKEN_CONTEXT)));
+    let pool = pool(&state)?;
+    let settings = db::UpdateSettings { check: body.check, channel: body.channel, source: body.source, branch, has_token: false };
+    db::save_update_settings(&pool, &settings, sealed.as_ref().map(|s| s.as_deref())).await?;
+    let saved = db::update_settings(&pool).await?;
+    // Never the token: only whether it changed.
+    let token_change = match token {
+        None => "kept",
+        Some("") => "removed",
+        Some(_) => "set",
+    };
+    audit(&state, &admin, "update_settings", None, json!({"check": saved.check, "channel": saved.channel, "source": saved.source, "branch": saved.branch, "token": token_change}), None);
+    Ok(Json(saved))
 }
 
 #[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]

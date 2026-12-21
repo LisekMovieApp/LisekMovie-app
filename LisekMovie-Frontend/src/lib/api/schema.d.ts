@@ -671,6 +671,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Faza 45: always asks GitHub (the kept answer only within 10 s of the last
+         *     press); three outcomes, never "up to date" without a verdict.
+         */
         post: operations["check_updates"];
         delete?: never;
         options?: never;
@@ -6249,6 +6253,22 @@ export interface components {
             /** Format: int64 */
             users: number;
         };
+        /** @description What this binary was built from, for the panel and the update check. */
+        Build: {
+            branch?: string | null;
+            /** @description The full commit; None: the build does not know it (no .git, no LISEK_GIT_COMMIT). */
+            commit?: string | null;
+            commit_date?: string | null;
+            /** @description The commit on GitHub. */
+            commit_url?: string | null;
+            date?: string | null;
+            /** @description Built from a tree with uncommitted changes. */
+            dirty: boolean;
+            distribution?: string | null;
+            repo: string;
+            short_commit?: string | null;
+            version: string;
+        };
         /** @description A channel's generated "Coming up: <title>" card and its station ident. */
         Bumpers: {
             /**
@@ -6430,6 +6450,37 @@ export interface components {
             start_seconds: number;
             title: string;
         };
+        /** @description How the check went, for "Szczegóły sprawdzania" (never the token). */
+        CheckDetails: {
+            branch?: string | null;
+            /** @description GitHub's comparison (`identical`, `ahead`, `behind`, `diverged`, `not_found`) or `releases`. */
+            comparison?: string | null;
+            /** Format: int64 */
+            duration_ms: number;
+            /** @description The GitHub API addresses asked, in order (no token in them). */
+            endpoints: string[];
+            /** Format: int32 */
+            http_status?: number | null;
+            install_evidence: string[];
+            install_kind?: null | components["schemas"]["Kind"];
+            local_branch?: string | null;
+            local_commit?: string | null;
+            /** @description GitHub answered 304 (nothing new since the last time; no rate cost). */
+            not_modified: boolean;
+            /** Format: int32 */
+            rate_limit?: number | null;
+            /** Format: int32 */
+            rate_remaining?: number | null;
+            /** Format: date-time */
+            rate_reset?: string | null;
+            remote_commit?: string | null;
+            repo: string;
+            /** @description The button was pressed again within `MANUAL_GAP`: this is the previous answer. */
+            throttled: boolean;
+            token: boolean;
+        };
+        /** @enum {string} */
+        CheckState: "up_to_date" | "update_available" | "unknown";
         /**
          * @description Decoding abilities of one client. Codec names are FFmpeg codec names;
          *     a `_10bit` suffix adds 10-bit decoding of that codec.
@@ -6597,6 +6648,16 @@ export interface components {
             deliveries: components["schemas"]["Delivery"][];
             /** Format: uuid */
             id: string;
+        };
+        CommitInfo: {
+            author?: string | null;
+            /** Format: date-time */
+            date?: string | null;
+            sha: string;
+            short: string;
+            /** @description The first line of the message. */
+            title: string;
+            url?: string | null;
         };
         /** @description Completion per kind: sessions and how many reached the end. */
         Completion: {
@@ -8110,6 +8171,13 @@ export interface components {
             min_api_version: number;
             /** @description Always `lisek-server`: "this is a LisekMovie server". */
             product: string;
+            /** @description Faza 43: commands the admin panel can send (an app announces the ones it carries out). */
+            remote_commands: string[];
+            /**
+             * Format: int32
+             * @description Faza 43: version of the command frames (`remote_command.v`).
+             */
+            remote_protocol: number;
             /**
              * Format: uuid
              * @description Stable id of this installation (the same server under two addresses).
@@ -8972,6 +9040,8 @@ export interface components {
             times: number;
             title: string;
         };
+        /** @enum {string} */
+        Mode: "commits" | "releases";
         MoveLibraryRequest: {
             /**
              * @description `"up"` or `"down"` — anything else is [`AdminError::InvalidInput`],
@@ -10543,6 +10613,8 @@ export interface components {
             api_version: number;
             arch: string;
             bind_address: string;
+            /** @description Faza 45: commit, branch, date, "modified locally", repository. */
+            build: components["schemas"]["Build"];
             build_date?: string | null;
             commit?: string | null;
             ffmpeg?: string | null;
@@ -11551,20 +11623,63 @@ export interface components {
             overview?: string | null;
         };
         UpdateSettings: {
-            /** @description `stable` or `beta` (pre-releases too). */
+            /** @description The branch to follow; None: the build's, else main. */
+            branch?: string | null;
+            /** @description `stable` or `beta` (pre-releases too), for the releases check. */
             channel: string;
-            /** @description Check GitHub Releases once a day. */
+            /** @description Check once a day. */
             check: boolean;
+            /** @description A GitHub token is saved (the token itself is never sent back). */
+            has_token?: boolean;
+            /** @description Faza 45: `auto`, `releases` or `commits`. */
+            source?: string;
+        };
+        /** @description The settings as the panel sends them: the token only when it changes. */
+        UpdateSettingsBody: {
+            branch?: string | null;
+            channel: string;
+            check: boolean;
+            source?: string;
+            /** @description Absent: keep the saved token; "": remove it; text: the new token. */
+            token?: string | null;
         };
         UpdateStatus: {
+            /**
+             * Format: int32
+             * @description Commits in this build that the branch does not have.
+             */
+            ahead_by?: number | null;
+            /**
+             * Format: int32
+             * @description Commits on the branch this build does not have.
+             */
+            behind_by?: number | null;
+            /** @description The release channel (`stable` or `beta`). */
             channel: string;
             /** Format: date-time */
             checked_at?: string | null;
+            /** @description The newest missing commits (up to 10), newest first. */
+            commits: components["schemas"]["CommitInfo"][];
+            compare_url?: string | null;
+            /** @description This server's version. */
             current: string;
-            /** @description `network`, `rate_limited`, `bad_answer` when the last check failed. */
+            details: components["schemas"]["CheckDetails"];
+            /** @description Same as `reason` when the check failed (the field of Faza 43). */
             error?: string | null;
+            /**
+             * Format: date-time
+             * @description The last check that reached a verdict (`up_to_date` or `update_available`).
+             */
+            last_success_at?: string | null;
             latest?: null | components["schemas"]["Release"];
-            /** @description A newer release than this server, on the chosen channel. */
+            mode: components["schemas"]["Mode"];
+            /** @description This build's commit is not part of the tracked branch. */
+            not_on_branch: boolean;
+            /** @description Why the state is `unknown` (None otherwise). */
+            reason?: string | null;
+            remote?: null | components["schemas"]["CommitInfo"];
+            state: components["schemas"]["CheckState"];
+            /** @description `state == update_available` (kept for the clients of Faza 43). */
             update_available: boolean;
         };
         /**
@@ -13615,7 +13730,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateSettings"];
+                "application/json": components["schemas"]["UpdateSettingsBody"];
             };
         };
         responses: {
@@ -24719,7 +24834,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description WebSocket. First frame: JSON {token:string}. Server sends ready, then library_changed with items; administrators also receive scan_progress with the full scan job. Faza 37: new_device (a new device signed in to this account) and signed_out (this session was ended; the socket closes). Requires an active login. */
+            /** @description WebSocket. First frame: JSON {token:string}. Server sends ready, then library_changed with items; administrators also receive scan_progress with the full scan job. Faza 37: new_device (a new device signed in to this account) and signed_out (this session was ended; the socket closes). Faza 43: the first frame may list `remote` commands the app carries out (and `app`); the server then sends remote_command frames ({v, id, command, ...}) and the app answers with remote_ack ({id, ok, state, error}); see docs/API_KLIENTOW.md, section 9. Requires an active login. */
             101: {
                 headers: {
                     [name: string]: unknown;

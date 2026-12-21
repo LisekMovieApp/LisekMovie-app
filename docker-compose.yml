@@ -58,6 +58,12 @@ services:
       args:
         # jellyfin (tonemap_cuda, OpenCL, VAAPI/QSV) or debian (distribution ffmpeg)
         FFMPEG: ${LISEK_FFMPEG_FLAVOR:-jellyfin}
+        # Faza 45: the build has no .git; install/update-linux.sh pass the commit
+        # (or: LISEK_GIT_COMMIT=$(git rev-parse HEAD) docker compose build).
+        LISEK_GIT_COMMIT: ${LISEK_GIT_COMMIT:-}
+        LISEK_GIT_BRANCH: ${LISEK_GIT_BRANCH:-}
+        LISEK_GIT_COMMIT_DATE: ${LISEK_GIT_COMMIT_DATE:-}
+        LISEK_GIT_DIRTY: ${LISEK_GIT_DIRTY:-}
     image: lisekmovie/server:local
     container_name: lisekmovie-server
     restart: unless-stopped

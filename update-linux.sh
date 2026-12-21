@@ -738,6 +738,23 @@ self_update() {
 }
 
 # --- 1) source --------------------------------------------------------------------------
+# Faza 45: the commit, branch, date and "modified" flag for lisek-server's
+# build.rs, passed as variables: cargo may run as another user than the
+# checkout's owner (git then refuses to read it), and Docker builds see no .git.
+export_git_info() {
+    local repo=$1
+    LISEK_GIT_COMMIT=$(repo_git "$repo" rev-parse HEAD 2>/dev/null || true)
+    LISEK_GIT_BRANCH=$(repo_git "$repo" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
+    [[ "$LISEK_GIT_BRANCH" == HEAD ]] && LISEK_GIT_BRANCH=""
+    LISEK_GIT_COMMIT_DATE=$(repo_git "$repo" show -s --format=%cI HEAD 2>/dev/null || true)
+    if [[ -n "$(repo_git "$repo" status --porcelain --untracked-files=no 2>/dev/null || true)" ]]; then
+        LISEK_GIT_DIRTY=1
+    else
+        LISEK_GIT_DIRTY=0
+    fi
+    export LISEK_GIT_COMMIT LISEK_GIT_BRANCH LISEK_GIT_COMMIT_DATE LISEK_GIT_DIRTY
+}
+
 build_from_source() {
     step "$(t step_build)"
     export RUSTUP_HOME="$PREFIX/toolchain/rustup" CARGO_HOME="$PREFIX/toolchain/cargo"
@@ -750,6 +767,7 @@ build_from_source() {
     local frontend="$SRC_DIR/LisekMovie-app/LisekMovie-Frontend"
     local staged="${APP_DIR}.new"
     [[ -d "$staged" ]] && remove_program_dir "$staged"
+    export_git_info "$SRC_DIR/LisekMovie-app"
     info "$(t build_backend)"
     (
         cd "$backend"
@@ -827,6 +845,7 @@ update_docker() {
     fi
     info "$(t compose_up)"
     # Volumes (database, posters, thumbnails) are kept: no `down`, no `-v`.
+    export_git_info "$SRC_DIR/LisekMovie-app"
     run docker compose up -d --build
     local port _ healthy=0
     port=$(env_value "$COMPOSE_DIR/.env" LISEK_HTTP_PORT)

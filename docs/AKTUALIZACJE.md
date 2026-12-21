@@ -11,18 +11,100 @@ dziennika audytu.
 
 ## Sprawdzanie aktualizacji
 
-- **Źródło:** GitHub Releases repozytorium `LisekMovieApp/LisekMovie-app`.
-  Serwer pyta wspólnym klientem HTTP z timeoutem 15 s; wynik trzyma 10 minut.
-- **Kiedy:**
-  - przycisk „Sprawdź aktualizacje”;
-  - raz na dobę, jeśli włączone „Sprawdzaj raz na dobę” (domyślnie tak).
-  Po wyłączeniu serwer nie łączy się z GitHubem wcale.
-- **Kanał:**
-  - „Stabilne”: tylko wydania bez sufiksu;
-  - „Beta”: także wydania wstępne, np. `v1.2.0-beta.1`.
-  Wersje są porównywane semantycznie (semver).
-- **Błędy:** brak sieci albo limit zapytań GitHuba panel pokazuje jako
-  komunikat. Serwer nie ponawia ich w pętli.
+Faza 45: wynik ma trzy rozłączne stany. **Brak danych nigdy nie oznacza
+„aktualne”.**
+
+| Stan | Kiedy |
+|---|---|
+| Masz najnowszą wersję | GitHub potwierdził: ten sam commit co śledzona gałąź albo najnowsze wydanie |
+| Dostępna aktualizacja | Liczba brakujących commitów (z tytułami i linkiem do porównania) albo nowsze wydanie |
+| Nie udało się sprawdzić | Powód i podpowiedź: nieznany commit, limit zapytań (z godziną odnowienia), 404, sieć, timeout, brak wydań, wersja spoza gałęzi |
+
+**Co jest porównywane** (ustawienie „Źródło sprawdzania”, domyślnie automatycznie):
+
+- **Commity** (kompilacja ze źródeł, Docker budowany lokalnie, nieznany typ):
+  1. commit zaszyty w buildzie porównany z najnowszym commitem śledzonej
+     gałęzi: `GET /repos/{repo}/commits/{gałąź}`;
+  2. przy różnicy `GET /repos/{repo}/compare/{lokalny}...{zdalny}` podaje, o
+     ile commitów serwer jest do tyłu.
+  - Gałąź: z ustawień, inaczej gałąź z builda, inaczej `main`.
+  - Commit, którego GitHub nie zna (lokalne zmiany, niewypchnięta gałąź) albo
+    który ma własne commity spoza gałęzi: „Wersja lokalna nie pochodzi z …”.
+- **Wydania** (binarka z GitHuba, pakiet DEB): wersja serwera porównana z
+  GitHub Releases, semantycznie, bez metadanych builda (`1.0.0+abc` = `1.0.0`).
+  - Kanał „Stabilne”: tylko wydania bez sufiksu.
+  - Kanał „Beta”: także wydania wstępne.
+  - Brak wydań dla kanału: „nie udało się sprawdzić”.
+
+**Kiedy:**
+- Przycisk „Sprawdź aktualizacje” zawsze pyta GitHuba. Zabezpieczenie przed
+  spamem: drugie kliknięcie w ciągu 10 s zwraca ten sam wynik z dopiskiem.
+- Raz na dobę, jeśli włączone (domyślnie tak); może użyć wyniku sprzed
+  10 minut. Po wyłączeniu serwer nie łączy się z GitHubem wcale.
+- Zapytania są warunkowe (ETag): odpowiedź 304 nie zużywa limitu.
+
+**Token GitHub** (ustawienia sprawdzania albo zmienna `LISEK_GITHUB_TOKEN`):
+- do prywatnego repozytorium i wyższego limitu (5000 zamiast 60 zapytań na
+  godzinę); wystarczy token tylko do odczytu zawartości;
+- zapisany zaszyfrowany kluczem `LISEK_SECRET_KEY`;
+- nigdy nie wraca do panelu, nie trafia do logów ani do dziennika audytu
+  (tam tylko „ustawiony” / „usunięty”).
+
+**Szczegóły sprawdzania** (rozwijane, z „Kopiuj szczegóły”):
+- lokalny i zdalny commit, gałąź;
+- adresy API (bez tokenu), kod HTTP, pozostały limit i jego odnowienie;
+- wynik porównania, typ instalacji i skąd wiadomo.
+
+## Co serwer wie o swoim buildzie
+
+`lisek-server/build.rs` zaszywa w binarce poniższe wartości. Najpierw bierze
+zmienną środowiskową, potem `git` w katalogu źródeł, a gdy nie ma żadnej z
+nich: zostaje pusto i panel ostrzega „Serwer nie zna swojego commita”.
+
+| Wartość | Zmienna | Z gita |
+|---|---|---|
+| commit (pełny; panel pokazuje 7 znaków) | `LISEK_GIT_COMMIT` (też starsze `LISEK_BUILD_COMMIT`) | `git rev-parse HEAD` |
+| gałąź | `LISEK_GIT_BRANCH` | `git rev-parse --abbrev-ref HEAD` |
+| data commita | `LISEK_GIT_COMMIT_DATE` | `git show -s --format=%cI HEAD` |
+| zmodyfikowana lokalnie | `LISEK_GIT_DIRTY=1` | `git status --porcelain --untracked-files=no` |
+| repozytorium `owner/repo` | `LISEK_REPO` | `remote.origin.url` (inaczej `LisekMovieApp/LisekMovie-app`) |
+| typ dystrybucji | `LISEK_DISTRIBUTION` | — |
+| data builda | `LISEK_BUILD_DATE` albo `SOURCE_DATE_EPOCH` | czas budowania |
+
+Po `git pull` przyrostowy `cargo build` wstawia nowy commit bez
+`cargo clean`. Skrypt budowania uruchamia się ponownie po zmianie:
+- `.git/HEAD`;
+- refa bieżącej gałęzi i `packed-refs`;
+- źródeł Rusta;
+- tych zmiennych.
+
+### Budowanie bez katalogu .git
+
+- **Docker:** kontekst nie zawiera `.git`. `install-linux.sh` i `update-linux.sh`
+  przekazują commit same. Ręcznie:
+  ```bash
+  LISEK_GIT_COMMIT=$(git rev-parse HEAD) LISEK_GIT_BRANCH=$(git rev-parse --abbrev-ref HEAD) \
+    docker compose up -d --build
+  ```
+  Te zmienne trafiają do `docker-compose.yml` jako argumenty builda.
+- **Archiwum źródeł (bez .git):**
+  ```bash
+  LISEK_GIT_COMMIT=<pełny commit> LISEK_GIT_BRANCH=main \
+    cargo build --release --locked -p lisek-server
+  ```
+- **CI:** `release.yml` ustawia `LISEK_GIT_COMMIT: ${{ github.sha }}` i
+  `LISEK_REPO: ${{ github.repository }}`.
+- **Budowanie jako inny użytkownik niż właściciel katalogu** (np. root w
+  `update-linux.sh`): git odmawia wtedy odczytu („dubious ownership”). Skrypty
+  przekazują więc commit zmiennymi.
+
+Sprawdzenie: `bash tools/phase45_build_info_check.sh` buduje mały program z
+tym samym `build.rs` i sprawdza:
+- commit z gita;
+- nowy commit bez czyszczenia;
+- flagę „zmodyfikowana lokalnie”;
+- pierwszeństwo zmiennych;
+- „nieznany” bez `.git`.
 
 ## Jak serwer rozpoznaje sposób instalacji
 
@@ -33,7 +115,8 @@ dziennika audytu.
 | 3 | `install.conf` instalatora (`/opt/lisekmovie/install.conf`, `METHOD=`) | wysoka |
 | 4 | Kontener (`/.dockerenv`, cgroup) | średnia |
 | 5 | Binarka w `target/release` (cargo) albo w `/opt/lisekmovie/app` | średnia |
-| 6 | Nic z powyższych: „nieznany” | niska |
+| 6 | Build zna swój commit z gita (np. ręczny `cargo build` skopiowany gdzie indziej): kompilacja ze źródeł | niska |
+| 7 | Nic z powyższych: „nieznany” | niska |
 
 Panel pokazuje też dowody, na których oparł wynik. W kontenerze sprawdza
 jeszcze, czy widzi `/dev/dri` i urządzenia NVIDIA.
@@ -115,5 +198,11 @@ sudo apt update && sudo apt install --only-upgrade lisekmovie
   - `cargo run` daje „Kompilacja ze źródeł”, pewność „prawdopodobne”,
     dowód `cargo_target`;
   - „Restartuj serwer” jest wyłączony (brak opiekuna).
-- **Bez sieci:** „Sprawdź aktualizacje” pokazuje „Brak połączenia z
-  GitHubem” bez błędu 500.
+- **Bez sieci:** „Sprawdź aktualizacje” pokazuje „Nie udało się sprawdzić:
+  Brak połączenia z GitHubem” bez błędu 500 (nigdy „Masz najnowszą wersję”).
+- **Kompilacja ze źródeł kilka commitów za main:**
+  1. Karta pokazuje commit builda z linkiem i gałąź.
+  2. „Sprawdź aktualizacje” pokazuje „Jesteś N commitów za main” z listą zmian.
+  3. Po `git pull`, `cargo build --release` i restarcie: „Masz najnowszą wersję”.
+- **Test w przeglądarce z atrapą GitHuba:** `tools/phase45_ui_check.py`
+  (zmienna `LISEK_GITHUB_API` służy tylko do testów).

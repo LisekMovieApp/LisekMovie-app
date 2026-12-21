@@ -3689,6 +3689,7 @@
         "tags": [
           "admin"
         ],
+        "summary": "Faza 45: always asks GitHub (the kept answer only within 10 s of the last\npress); three outcomes, never \"up to date\" without a verdict.",
         "operationId": "check_updates",
         "responses": {
           "200": {
@@ -3719,7 +3720,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateSettings"
+                "$ref": "#/components/schemas/UpdateSettingsBody"
               }
             }
           },
@@ -17225,7 +17226,7 @@
         "operationId": "socket",
         "responses": {
           "101": {
-            "description": "WebSocket. First frame: JSON {token:string}. Server sends ready, then library_changed with items; administrators also receive scan_progress with the full scan job. Faza 37: new_device (a new device signed in to this account) and signed_out (this session was ended; the socket closes). Requires an active login."
+            "description": "WebSocket. First frame: JSON {token:string}. Server sends ready, then library_changed with items; administrators also receive scan_progress with the full scan job. Faza 37: new_device (a new device signed in to this account) and signed_out (this session was ended; the socket closes). Faza 43: the first frame may list `remote` commands the app carries out (and `app`); the server then sends remote_command frames ({v, id, command, ...}) and the app answers with remote_ack ({id, ok, state, error}); see docs/API_KLIENTOW.md, section 9. Requires an active login."
           },
           "503": {
             "description": ""
@@ -20833,6 +20834,71 @@
           }
         }
       },
+      "Build": {
+        "type": "object",
+        "description": "What this binary was built from, for the panel and the update check.",
+        "required": [
+          "version",
+          "dirty",
+          "repo"
+        ],
+        "properties": {
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The full commit; None: the build does not know it (no .git, no LISEK_GIT_COMMIT)."
+          },
+          "commit_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The commit on GitHub."
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dirty": {
+            "type": "boolean",
+            "description": "Built from a tree with uncommitted changes."
+          },
+          "distribution": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repo": {
+            "type": "string"
+          },
+          "short_commit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
       "Bumpers": {
         "type": "object",
         "description": "A channel's generated \"Coming up: <title>\" card and its station ident.",
@@ -21398,6 +21464,133 @@
           }
         }
       },
+      "CheckDetails": {
+        "type": "object",
+        "description": "How the check went, for \"Szczegóły sprawdzania\" (never the token).",
+        "required": [
+          "repo",
+          "endpoints",
+          "install_evidence",
+          "token",
+          "not_modified",
+          "throttled",
+          "duration_ms"
+        ],
+        "properties": {
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "comparison": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "GitHub's comparison (`identical`, `ahead`, `behind`, `diverged`, `not_found`) or `releases`."
+          },
+          "duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "endpoints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The GitHub API addresses asked, in order (no token in them)."
+          },
+          "http_status": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "install_evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "install_kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Kind"
+              }
+            ]
+          },
+          "local_branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "local_commit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "not_modified": {
+            "type": "boolean",
+            "description": "GitHub answered 304 (nothing new since the last time; no rate cost)."
+          },
+          "rate_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "rate_remaining": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "rate_reset": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "remote_commit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repo": {
+            "type": "string"
+          },
+          "throttled": {
+            "type": "boolean",
+            "description": "The button was pressed again within `MANUAL_GAP`: this is the previous answer."
+          },
+          "token": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CheckState": {
+        "type": "string",
+        "enum": [
+          "up_to_date",
+          "update_available",
+          "unknown"
+        ]
+      },
       "ClientCapabilities": {
         "type": "object",
         "description": "Decoding abilities of one client. Codec names are FFmpeg codec names;\na `_10bit` suffix adds 10-bit decoding of that codec.",
@@ -21803,6 +21996,45 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "CommitInfo": {
+        "type": "object",
+        "required": [
+          "sha",
+          "short",
+          "title"
+        ],
+        "properties": {
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "sha": {
+            "type": "string"
+          },
+          "short": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "The first line of the message."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -26475,6 +26707,8 @@
           "min_api_version",
           "features",
           "image_variants",
+          "remote_commands",
+          "remote_protocol",
           "library_types",
           "setup_required",
           "https",
@@ -26554,6 +26788,19 @@
           "product": {
             "type": "string",
             "description": "Always `lisek-server`: \"this is a LisekMovie server\"."
+          },
+          "remote_commands": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Faza 43: commands the admin panel can send (an app announces the ones it carries out)."
+          },
+          "remote_protocol": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Faza 43: version of the command frames (`remote_command.v`).",
+            "minimum": 0
           },
           "server_id": {
             "type": [
@@ -29162,6 +29409,13 @@
             "type": "string"
           }
         }
+      },
+      "Mode": {
+        "type": "string",
+        "enum": [
+          "commits",
+          "releases"
+        ]
       },
       "MoveLibraryRequest": {
         "type": "object",
@@ -33431,6 +33685,7 @@
           "timezone",
           "bind_address",
           "installation",
+          "build",
           "update_settings"
         ],
         "properties": {
@@ -33444,6 +33699,10 @@
           },
           "bind_address": {
             "type": "string"
+          },
+          "build": {
+            "$ref": "#/components/schemas/Build",
+            "description": "Faza 45: commit, branch, date, \"modified locally\", repository."
           },
           "build_date": {
             "type": [
@@ -36320,26 +36579,97 @@
           "channel"
         ],
         "properties": {
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The branch to follow; None: the build's, else main."
+          },
           "channel": {
             "type": "string",
-            "description": "`stable` or `beta` (pre-releases too)."
+            "description": "`stable` or `beta` (pre-releases too), for the releases check."
           },
           "check": {
             "type": "boolean",
-            "description": "Check GitHub Releases once a day."
+            "description": "Check once a day."
+          },
+          "has_token": {
+            "type": "boolean",
+            "description": "A GitHub token is saved (the token itself is never sent back)."
+          },
+          "source": {
+            "type": "string",
+            "description": "Faza 45: `auto`, `releases` or `commits`."
+          }
+        }
+      },
+      "UpdateSettingsBody": {
+        "type": "object",
+        "description": "The settings as the panel sends them: the token only when it changes.",
+        "required": [
+          "check",
+          "channel"
+        ],
+        "properties": {
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channel": {
+            "type": "string"
+          },
+          "check": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          },
+          "token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Absent: keep the saved token; \"\": remove it; text: the new token."
           }
         }
       },
       "UpdateStatus": {
         "type": "object",
         "required": [
+          "state",
+          "mode",
           "current",
           "channel",
-          "update_available"
+          "update_available",
+          "not_on_branch",
+          "commits",
+          "details"
         ],
         "properties": {
+          "ahead_by": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Commits in this build that the branch does not have.",
+            "minimum": 0
+          },
+          "behind_by": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Commits on the branch this build does not have.",
+            "minimum": 0
+          },
           "channel": {
-            "type": "string"
+            "type": "string",
+            "description": "The release channel (`stable` or `beta`)."
           },
           "checked_at": {
             "type": [
@@ -36348,15 +36678,40 @@
             ],
             "format": "date-time"
           },
+          "commits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommitInfo"
+            },
+            "description": "The newest missing commits (up to 10), newest first."
+          },
+          "compare_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "current": {
-            "type": "string"
+            "type": "string",
+            "description": "This server's version."
+          },
+          "details": {
+            "$ref": "#/components/schemas/CheckDetails"
           },
           "error": {
             "type": [
               "string",
               "null"
             ],
-            "description": "`network`, `rate_limited`, `bad_answer` when the last check failed."
+            "description": "Same as `reason` when the check failed (the field of Faza 43)."
+          },
+          "last_success_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The last check that reached a verdict (`up_to_date` or `update_available`)."
           },
           "latest": {
             "oneOf": [
@@ -36364,13 +36719,42 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/Release"
+                "$ref": "#/components/schemas/Release",
+                "description": "The newest release (releases mode)."
               }
             ]
           },
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          },
+          "not_on_branch": {
+            "type": "boolean",
+            "description": "This build's commit is not part of the tracked branch."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the state is `unknown` (None otherwise)."
+          },
+          "remote": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CommitInfo",
+                "description": "The newest commit of the tracked branch."
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/CheckState"
+          },
           "update_available": {
             "type": "boolean",
-            "description": "A newer release than this server, on the chosen channel."
+            "description": "`state == update_available` (kept for the clients of Faza 43)."
           }
         }
       },

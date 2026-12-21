@@ -118,7 +118,9 @@ describe('dashboard format', () => {
 				dev_nvidia: false,
 				can_restart: true
 			}) as unknown as ServerInfo['installation'];
-		expect(updateCommands(install('docker'), 'v1.1.0')).toContain('docker compose up -d --build');
+		expect(updateCommands(install('docker'), 'v1.1.0')).toContain(
+			'LISEK_GIT_COMMIT=$(git rev-parse HEAD) docker compose up -d --build'
+		);
 		expect(updateCommands(install('deb'), null)).toContain(
 			'sudo apt install --only-upgrade lisekmovie'
 		);
@@ -127,5 +129,11 @@ describe('dashboard format', () => {
 		]);
 		expect(updateCommands(install('source'), 'v1.1.0')).toContain('git checkout v1.1.0');
 		expect(updateCommands(install('unknown'), 'v1.1.0')[0]).toContain('/releases/tag/v1.1.0');
+		// Faza 45: a build from source follows its branch.
+		const branch = updateCommands(install('source'), { branch: 'main' });
+		expect(branch).toContain('git pull --ff-only origin main');
+		expect(branch).toContain('(cd LisekMovie-Frontend && npm ci && npm run build)');
+		expect(branch.some((l) => l.includes('<tag>'))).toBe(false);
+		expect(updateCommands(install('docker'), { branch: 'main' })).toContain('git checkout main');
 	});
 });

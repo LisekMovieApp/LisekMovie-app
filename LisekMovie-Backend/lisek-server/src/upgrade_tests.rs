@@ -184,7 +184,7 @@ async fn every_get_endpoint_survives_an_upgrade_from_older_data() {
         lisek_auth::secrets::SecretBox::from_encoded_key(&key).unwrap(),
     ));
     let (router, api) = crate::routes::build(&state);
-    let app: Router = router.with_state(state);
+    let app: Router = router.with_state(state.clone());
 
     // 4. The page that broke: every player gets 200 and the JSON the page reads.
     for (who, token) in &tokens {
@@ -273,6 +273,47 @@ async fn every_get_endpoint_survives_an_upgrade_from_older_data() {
         }
     }
     assert!(limited, "commands are rate-limited");
+
+    // 7. Faza 45: the update settings on old data (migration 0049): defaults,
+    // a GitHub token sealed and never sent back, bad input refused, the audit
+    // without the token. (The check itself asks GitHub: tested against a fake
+    // GitHub in updates.rs and tools/phase45_ui_check.py.)
+    let (status, body) = send(&app, Method::GET, "/api/admin/dashboard/server", admin_token, None).await;
+    assert_eq!(status, StatusCode::OK);
+    let server: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(server["update_settings"]["source"], "auto");
+    assert_eq!(server["update_settings"]["has_token"], false);
+    assert!(server["build"]["repo"].as_str().is_some_and(|r| r.contains('/')));
+    let settings = |body: serde_json::Value| send(&app, Method::PUT, "/api/admin/dashboard/updates/settings", admin_token, Some(body));
+    let secret = "ghp_UpgradeTestToken0123456789abcdef";
+    let (status, body) = settings(serde_json::json!({"check": false, "channel": "beta", "source": "commits", "branch": "turbo-repo", "token": secret})).await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    let saved: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!((saved["source"].as_str(), saved["branch"].as_str(), saved["has_token"].as_bool()), (Some("commits"), Some("turbo-repo"), Some(true)));
+    assert!(!String::from_utf8_lossy(&body).contains(secret));
+    let sealed: String = sqlx::query_scalar("SELECT github_token_sealed FROM server_settings WHERE id").fetch_one(&pool).await.unwrap();
+    assert!(sealed.starts_with("v1:") && !sealed.contains(secret), "sealed in the database");
+    assert_eq!(state.secrets.open(&sealed, crate::updates::TOKEN_CONTEXT).unwrap(), secret);
+    let (_, body) = send(&app, Method::GET, "/api/admin/dashboard/server", admin_token, None).await;
+    assert!(!String::from_utf8_lossy(&body).contains(secret), "never in the server info");
+    // Without "token" the saved one stays; "" removes it.
+    let (_, body) = settings(serde_json::json!({"check": true, "channel": "stable", "source": "auto", "branch": null})).await;
+    assert_eq!(serde_json::from_slice::<serde_json::Value>(&body).unwrap()["has_token"], true);
+    let (_, body) = settings(serde_json::json!({"check": true, "channel": "stable", "source": "auto", "branch": null, "token": ""})).await;
+    assert_eq!(serde_json::from_slice::<serde_json::Value>(&body).unwrap()["has_token"], false);
+    for bad in [
+        serde_json::json!({"check": true, "channel": "stable", "source": "nightly"}),
+        serde_json::json!({"check": true, "channel": "stable", "source": "auto", "branch": "a..b"}),
+        serde_json::json!({"check": true, "channel": "stable", "source": "auto", "token": "not a token"}),
+    ] {
+        assert_eq!(settings(bad.clone()).await.0, StatusCode::BAD_REQUEST, "{bad}");
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let audit: Vec<serde_json::Value> = sqlx::query_scalar("SELECT detail FROM admin_audit WHERE action = 'update_settings' ORDER BY id").fetch_all(&pool).await.unwrap();
+    assert_eq!(audit.len(), 3);
+    assert_eq!(audit[0]["token"], "set");
+    assert_eq!(audit[2]["token"], "removed");
+    assert!(!serde_json::to_string(&audit).unwrap().contains(secret), "never in the audit");
 
     pool.close().await;
     sqlx::query(AssertSqlSafe(format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"))).execute(&admin).await.unwrap();

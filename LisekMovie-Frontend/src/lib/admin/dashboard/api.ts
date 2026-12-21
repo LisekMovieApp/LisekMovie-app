@@ -14,6 +14,7 @@ export type Delivery = S['Delivery'];
 export type ServerInfo = S['ServerInfo'];
 export type UpdateStatus = S['UpdateStatus'];
 export type UpdateSettings = S['UpdateSettings'];
+export type UpdateSettingsBody = S['UpdateSettingsBody'];
 export type Resources = S['Resources'];
 export type Sample = S['ResourceSample'];
 export type StorageResponse = S['StorageResponse'];
@@ -73,7 +74,7 @@ export const sendCommand = (token: string, request: CommandRequest) =>
 	call<CommandResponse>(token, '/command', 'POST', request);
 export const fetchServer = (token: string) => call<ServerInfo>(token, '/server');
 export const checkUpdates = (token: string) => call<UpdateStatus>(token, '/updates/check', 'POST');
-export const saveUpdateSettings = (token: string, s: UpdateSettings) =>
+export const saveUpdateSettings = (token: string, s: UpdateSettingsBody) =>
 	call<UpdateSettings>(token, '/updates/settings', 'PUT', s);
 export const restartServer = (token: string) =>
 	call<void>(token, '/restart', 'POST', { confirm: 'restart' });
