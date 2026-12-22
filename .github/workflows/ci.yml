@@ -52,7 +52,7 @@ jobs:
           --health-timeout 5s --health-retries 20
     steps:
       - &checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           path: LisekMovie-app
           ref: ${{ inputs.ref }}
@@ -88,7 +88,7 @@ jobs:
       - name: Server for the gates
         working-directory: LisekMovie-app/LisekMovie-Backend
         run: cargo build --locked -p lisek-server
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: lisek-server
           path: LisekMovie-app/LisekMovie-Backend/target/debug/lisek-server
@@ -104,7 +104,7 @@ jobs:
     steps:
       - *checkout
       - &node
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -115,7 +115,7 @@ jobs:
       # Fails on unhandled errors too, not only on failed tests (BUG-002).
       - run: npx vitest run --coverage
       - run: npm run build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: web-build
           path: LisekMovie-app/LisekMovie-Frontend/build
@@ -137,11 +137,11 @@ jobs:
       - *checkout
       - *ffmpeg
       - *node
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: lisek-server
           path: bin
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: web-build
           path: LisekMovie-app/LisekMovie-Frontend/build
@@ -159,7 +159,7 @@ jobs:
         env:
           GATES_LOGS: ${{ github.workspace }}/gates
         run: bash tools/gates.sh "$SERVER" "$DATABASE" browser
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: gates
@@ -170,7 +170,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: LisekMovie-app
           ref: ${{ inputs.ref }}

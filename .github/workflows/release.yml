@@ -50,7 +50,7 @@ jobs:
             runner: ubuntu-22.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: LisekMovie-app
           ref: ${{ env.TAG }}
@@ -72,7 +72,7 @@ jobs:
           workspaces: LisekMovie-app/LisekMovie-Backend
           key: release-${{ matrix.arch }}
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -102,7 +102,7 @@ jobs:
       - name: Package
         run: bash LisekMovie-app/tools/package-release.sh --version "$TAG" --arch ${{ matrix.arch }} --out dist
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: lisekmovie-linux-${{ matrix.arch }}
           path: dist/*
@@ -114,7 +114,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
