@@ -28,6 +28,14 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Faza 49 (OPS-001): nothing is published before the tests of ci.yml pass
+  # for this very tag.
+  checks:
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ github.event.inputs.tag || github.ref_name }}
+    secrets: inherit
+
   build:
     name: linux-${{ matrix.arch }}
     strategy:
@@ -46,6 +54,7 @@ jobs:
         with:
           path: LisekMovie-app
           ref: ${{ env.TAG }}
+          persist-credentials: false
       - name: Check out the provider plugins
         env:
           GH_TOKEN: ${{ secrets.PLUGINS_TOKEN || github.token }}
@@ -77,11 +86,15 @@ jobs:
         env:
           SQLX_OFFLINE: "true"
           LISEK_DISTRIBUTION: release
-          LISEK_BUILD_COMMIT: ${{ github.sha }}
+          LISEK_GIT_COMMIT: ${{ github.sha }}
+          LISEK_GIT_BRANCH: ${{ github.ref_type == 'branch' && github.ref_name || '' }}
+          LISEK_REPO: ${{ github.repository }}
         run: cargo build --release --locked -p lisek-server
 
       - name: Build web app
         working-directory: LisekMovie-app/LisekMovie-Frontend
+        env:
+          LISEK_GIT_COMMIT: ${{ github.sha }}
         run: |
           npm ci --no-audit --no-fund
           npm run build
@@ -96,7 +109,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: build
+    needs: [checks, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
