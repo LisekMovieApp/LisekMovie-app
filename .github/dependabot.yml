@@ -13,12 +13,11 @@ updates:
     open-pull-requests-limit: 5
     groups:
       minor-and-patch: { update-types: [minor, patch] }
-  # The backend's provider plugins are path dependencies outside this
-  # repository. When Dependabot cannot resolve them, cargo audit in ci.yml
-  # still reports advisories every week.
-  - package-ecosystem: cargo
-    directory: /LisekMovie-Backend
-    schedule: { interval: weekly }
-    open-pull-requests-limit: 5
-    groups:
-      minor-and-patch: { update-types: [minor, patch] }
+    # New major versions (SvelteKit 3, adapter-node 6) are a job of their own.
+    # Security updates come regardless of this.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  # No cargo here: the backend's provider plugins are path dependencies
+  # outside this repository, which Dependabot cannot resolve, so every run
+  # failed. cargo audit in ci.yml reports advisories every week.

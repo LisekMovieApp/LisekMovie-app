@@ -1,0 +1,17 @@
+# gitleaks (CI, "Secrets in the whole history"): the default rules, minus
+# values made up for tests. Exact values only, so a real secret in the same
+# file is still found.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Made-up values in tests"
+regexTarget = "secret"
+regexes = [
+    # client_addr.rs: a wrong proxy secret.
+    '''^s3cret-valuX$''',
+    # error_feed.rs: words the masking of secrets has to hide.
+    '''^9f8e7d6c5b4a$''',
+    # tools/audit: the WebSocket handshake key from RFC 6455.
+    '''^dGhlIHNhbXBsZSBub25jZQ==$''',
+]
