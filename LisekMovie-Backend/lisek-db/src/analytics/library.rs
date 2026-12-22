@@ -65,33 +65,66 @@ pub async fn libraries(pool: &PgPool) -> Result<Vec<LibraryRow>, DbError> {
 
 /// Formats in the libraries: video resolution, video and audio codecs,
 /// containers, music codecs, e-book formats (`key` prefixed by the group).
+/// From the counts kept after a scan (Faza 49); a library that changed
+/// since is counted now.
 pub async fn formats(pool: &PgPool, libraries: &[Uuid]) -> Result<Vec<Breakdown>, DbError> {
+    let stale: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM libraries WHERE formats_at IS NULL AND (cardinality($1::uuid[]) = 0 OR id = ANY($1))")
+        .bind(libraries)
+        .fetch_all(pool)
+        .await?;
+    for library in stale {
+        count_formats(pool, library).await?;
+    }
     Ok(sqlx::query_as(
-        "WITH scope AS (SELECT id FROM libraries WHERE cardinality($1::uuid[]) = 0 OR id = ANY($1)) \
-         SELECT key, 0::float8 AS seconds, count(*) AS sessions, 0::int8 AS users FROM ( \
-           SELECT 'resolution:' || CASE WHEN s.height IS NULL THEN 'unknown' WHEN s.height >= 2000 THEN '4k' WHEN s.height >= 1000 THEN '1080p' \
-                  WHEN s.height >= 700 THEN '720p' WHEN s.height >= 560 THEN '576p' ELSE 'sd' END AS key \
-             FROM media_items m JOIN LATERAL (SELECT st.height FROM media_streams st WHERE st.media_item_id = m.id AND st.stream_type = 'video' \
-                  ORDER BY st.is_default DESC, st.stream_index LIMIT 1) s ON true \
-             WHERE m.library_id IN (SELECT id FROM scope) AND m.item_type IN ('movie', 'episode') \
-           UNION ALL SELECT 'video_codec:' || COALESCE(st.codec, 'unknown') FROM media_items m \
-             JOIN media_streams st ON st.media_item_id = m.id AND st.stream_type = 'video' \
-             WHERE m.library_id IN (SELECT id FROM scope) AND m.item_type IN ('movie', 'episode') \
-           UNION ALL SELECT 'audio_codec:' || COALESCE(st.codec, 'unknown') FROM media_items m \
-             JOIN LATERAL (SELECT x.codec FROM media_streams x WHERE x.media_item_id = m.id AND x.stream_type = 'audio' \
-                  ORDER BY x.is_default DESC, x.stream_index LIMIT 1) st ON true \
-             WHERE m.library_id IN (SELECT id FROM scope) AND m.item_type IN ('movie', 'episode') \
-           UNION ALL SELECT 'container:' || COALESCE(m.container, 'unknown') FROM media_items m \
-             WHERE m.library_id IN (SELECT id FROM scope) AND m.item_type IN ('movie', 'episode') \
-           UNION ALL SELECT 'music_codec:' || COALESCE(t.codec, 'unknown') FROM music_tracks t WHERE t.library_id IN (SELECT id FROM scope) \
-           UNION ALL SELECT 'ebook_format:' || f.format FROM ebook_files f JOIN ebooks b ON b.id = f.ebook_id WHERE b.library_id IN (SELECT id FROM scope) \
-           UNION ALL SELECT 'audiobook_codec:' || COALESCE(f.codec, 'unknown') FROM audiobook_files f JOIN audiobooks b ON b.id = f.book_id \
-             WHERE b.library_id IN (SELECT id FROM scope) \
-         ) k GROUP BY key ORDER BY key, 3 DESC",
+        "SELECT key, 0::float8 AS seconds, sum(items)::int8 AS sessions, 0::int8 AS users FROM library_format_counts \
+         WHERE cardinality($1::uuid[]) = 0 OR library_id = ANY($1) GROUP BY key ORDER BY key",
     )
     .bind(libraries)
     .fetch_all(pool)
     .await?)
+}
+
+/// Counts a library's formats and keeps them.
+pub async fn count_formats(pool: &PgPool, library: Uuid) -> Result<(), DbError> {
+    let mut tx = pool.begin().await?;
+    // One count at a time; a library deleted meanwhile has nothing to keep.
+    if sqlx::query("UPDATE libraries SET formats_at = now() WHERE id = $1").bind(library).execute(&mut *tx).await?.rows_affected() == 0 {
+        return Ok(());
+    }
+    sqlx::query("DELETE FROM library_format_counts WHERE library_id = $1").bind(library).execute(&mut *tx).await?;
+    sqlx::query(
+        "INSERT INTO library_format_counts (library_id, key, items) SELECT $1, key, count(*) FROM ( \
+           SELECT 'resolution:' || CASE WHEN s.height IS NULL THEN 'unknown' WHEN s.height >= 2000 THEN '4k' WHEN s.height >= 1000 THEN '1080p' \
+                  WHEN s.height >= 700 THEN '720p' WHEN s.height >= 560 THEN '576p' ELSE 'sd' END AS key \
+             FROM media_items m JOIN LATERAL (SELECT st.height FROM media_streams st WHERE st.media_item_id = m.id AND st.stream_type = 'video' \
+                  ORDER BY st.is_default DESC, st.stream_index LIMIT 1) s ON true \
+             WHERE m.library_id = $1 AND m.item_type IN ('movie', 'episode') \
+           UNION ALL SELECT 'video_codec:' || COALESCE(st.codec, 'unknown') FROM media_items m \
+             JOIN media_streams st ON st.media_item_id = m.id AND st.stream_type = 'video' \
+             WHERE m.library_id = $1 AND m.item_type IN ('movie', 'episode') \
+           UNION ALL SELECT 'audio_codec:' || COALESCE(st.codec, 'unknown') FROM media_items m \
+             JOIN LATERAL (SELECT x.codec FROM media_streams x WHERE x.media_item_id = m.id AND x.stream_type = 'audio' \
+                  ORDER BY x.is_default DESC, x.stream_index LIMIT 1) st ON true \
+             WHERE m.library_id = $1 AND m.item_type IN ('movie', 'episode') \
+           UNION ALL SELECT 'container:' || COALESCE(m.container, 'unknown') FROM media_items m \
+             WHERE m.library_id = $1 AND m.item_type IN ('movie', 'episode') \
+           UNION ALL SELECT 'music_codec:' || COALESCE(t.codec, 'unknown') FROM music_tracks t WHERE t.library_id = $1 \
+           UNION ALL SELECT 'ebook_format:' || f.format FROM ebook_files f JOIN ebooks b ON b.id = f.ebook_id WHERE b.library_id = $1 \
+           UNION ALL SELECT 'audiobook_codec:' || COALESCE(f.codec, 'unknown') FROM audiobook_files f JOIN audiobooks b ON b.id = f.book_id \
+             WHERE b.library_id = $1 \
+         ) k GROUP BY key",
+    )
+    .bind(library)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Files of these libraries came or went outside a scan.
+pub async fn forget_formats(pool: &PgPool, libraries: &[Uuid]) -> Result<(), DbError> {
+    sqlx::query("UPDATE libraries SET formats_at = NULL WHERE id = ANY($1)").bind(libraries).execute(pool).await?;
+    Ok(())
 }
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow, utoipa::ToSchema)]

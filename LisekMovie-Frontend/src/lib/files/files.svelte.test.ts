@@ -35,9 +35,10 @@ describe('menu registry', () => {
 		expect(entriesFor(ctx(false, 'movie', ['playlists'])).map((e) => e.id)).toEqual([
 			'add_to_playlist'
 		]);
+		// Faza 49: a season adds all its episodes.
 		expect(
 			entriesFor(ctx(true, 'season', ['playlists'])).some((e) => e.id === 'add_to_playlist')
-		).toBe(false);
+		).toBe(true);
 	});
 });
 

@@ -8,7 +8,7 @@
 //! artist filter and the concert's set list (a `.cue` next to the file, or
 //! the file's chapters).
 
-use axum::Json;
+use crate::json::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};

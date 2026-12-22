@@ -49,7 +49,7 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	hang = true;
 	seen.length = 0;
-	document.cookie = 'lisek_session=test-token; Path=/';
+	document.cookie = 'lisek_signed_in=1; Path=/';
 	(mockPage.params as { id: string }).id = 'lib-s';
 	vi.stubGlobal(
 		'fetch',

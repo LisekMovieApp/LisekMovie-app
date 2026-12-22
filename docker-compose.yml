@@ -29,6 +29,14 @@ services:
     image: postgres:18-alpine
     container_name: lisekmovie-postgres
     restart: unless-stopped
+    # Faza 49: only what the image needs to take over its data folder and to
+    # switch to the postgres user.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    # Limits from .env (0: none), so one service cannot take the whole machine.
+    mem_limit: ${LISEK_DB_MEMORY:-0}
+    cpus: ${LISEK_DB_CPUS:-0}
     environment:
       POSTGRES_USER: lisekmovie
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lisekmovie}
@@ -67,6 +75,12 @@ services:
     image: lisekmovie/server:local
     container_name: lisekmovie-server
     restart: unless-stopped
+    # Faza 49: no rights beyond an ordinary process, none gained later.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Limits from .env (0: none), so one service cannot take the whole machine.
+    mem_limit: ${LISEK_SERVER_MEMORY:-0}
+    cpus: ${LISEK_SERVER_CPUS:-0}
     depends_on:
       postgres:
         condition: service_healthy
@@ -79,6 +93,11 @@ services:
       DATABASE_URL: postgres://lisekmovie:${POSTGRES_PASSWORD:-lisekmovie}@postgres:5432/lisekmovie
       # Fixed inside the container, whatever a development .env says.
       LISEK_BIND_ADDR: 0.0.0.0:8080
+      # Faza 49: the web app's address range. Only from there (and from the
+      # proxies in Admin → Playback) is `X-Forwarded-For` believed. With
+      # LISEK_PROXY_SECRET in .env the web app must also send that secret.
+      LISEK_SUBNET: ${LISEK_SUBNET:-172.30.96.0/24}
+      LISEK_PROXY_SECRET: ${LISEK_PROXY_SECRET:-}
       LISEK_CONFIG_DIR: /var/lib/lisekmovie/config
       LISEK_FFMPEG: /usr/local/bin/ffmpeg
       LISEK_FFPROBE: /usr/local/bin/ffprobe
@@ -107,14 +126,26 @@ services:
     image: lisekmovie/web:local
     container_name: lisekmovie-web
     restart: unless-stopped
+    # Faza 49: no rights beyond an ordinary process, none gained later.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Nothing of its own to write except the archive volume below.
+    read_only: true
+    tmpfs: [/tmp]
+    # Limits from .env (0: none), so one service cannot take the whole machine.
+    mem_limit: ${LISEK_WEB_MEMORY:-0}
+    cpus: ${LISEK_WEB_CPUS:-0}
     depends_on:
       lisek-server:
         condition: service_healthy
     environment:
       LISEK_API_URL: http://lisek-server:8080
-      # Behind another reverse proxy (Caddy, Traefik, nginx with TLS): set
-      # TRUST_PROXY=1 so client addresses from it are passed on.
+      # Behind another reverse proxy (Caddy, Traefik, nginx with TLS): its
+      # address or network (or 1 when nothing else can reach this port), so
+      # client addresses from it are passed on.
       TRUST_PROXY: ${LISEK_TRUST_PROXY:-0}
+      LISEK_CSP: ${LISEK_CSP:-enforce}
+      LISEK_PROXY_SECRET: ${LISEK_PROXY_SECRET:-}
       TZ: ${TZ:-Europe/Warsaw}
       # Faza 47: the previous version's files stay here across an update,
       # so browser tabs opened before it keep working until they reload.
@@ -128,9 +159,9 @@ services:
 
 networks:
   lisekmovie:
-    # A fixed subnet so it can be entered in Admin → Playback → trusted
-    # proxies: then remote-viewer limits see real client addresses instead
-    # of the web container's.
+    # A fixed subnet: the server believes client addresses passed on from
+    # it (LISEK_SUBNET above), so limits see real clients instead of the
+    # web container.
     ipam:
       config:
         - subnet: ${LISEK_SUBNET:-172.30.96.0/24}

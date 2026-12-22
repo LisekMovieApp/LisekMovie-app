@@ -8,7 +8,11 @@
 //! without touching a database; the frontend generates its API types from
 //! that output (`npm run gen:api`).
 
+// Faza 49 (QUA-001): no `unwrap()` outside tests; `expect("why")` where it cannot fail.
+#![cfg_attr(not(test), warn(clippy::unwrap_used))]
+
 mod bug_reports;
+mod client_addr;
 mod clients;
 mod compression;
 mod dashboard;
@@ -19,6 +23,9 @@ mod analytics;
 mod api_keys;
 mod auth;
 mod users;
+mod video_playlists;
+mod web_session;
+mod ws_gate;
 mod background_refresh;
 mod collections;
 mod details;
@@ -37,6 +44,7 @@ mod achievements;
 mod eye;
 mod games;
 mod hardware;
+mod json;
 mod live_events;
 mod livetv;
 mod livetv_parse;
@@ -54,10 +62,13 @@ mod book_edit;
 mod concerts;
 mod tvwatch;
 mod logging;
+mod login_log;
 mod http_cache;
 mod http_client;
 mod images;
 mod notifications;
+mod outbound;
+mod password;
 mod people;
 mod browser_notifications;
 mod openapi;
@@ -74,13 +85,17 @@ mod scan_jobs;
 mod search;
 mod series;
 mod setup;
+mod setup_code;
 mod state;
 mod stats;
+mod supervise;
 mod syncplay;
 mod sysmon;
 mod telemetry;
 mod trickplay;
 mod updates;
+#[cfg(test)]
+mod hostile_input_tests;
 #[cfg(test)]
 mod upgrade_tests;
 
@@ -114,9 +129,11 @@ async fn main() {
     // <config>/logs (LISEK_LOG_LEVEL), see `logging`. The guard flushes
     // the file writer at exit.
     let _log_guard = logging::init();
-    tokio::spawn(logging::run_retention());
+    supervise::install_panic_hook();
+    supervise::run("log retention", logging::run_retention);
     // Faza 41: the picture copies' size limit and clean-up.
-    tokio::spawn(images::upkeep());
+    supervise::run("picture cache", images::upkeep);
+    supervise::run("poster copies", images::warm_up);
 
     // Resolved and logged here, up front, rather than lazily on whichever
     // request happens to touch it first — an admin comparing this line
@@ -148,39 +165,42 @@ async fn main() {
         seal_legacy_provider_keys(pool, &secrets).await;
     }
     let state = Arc::new(AppState::new(mode, secrets));
+    setup::announce_code(&state).await;
 
     // Faza 5 completion's "Zadanie w tle": one detached long-running task,
     // started here so it can't delay the server's own startup or block a
     // request — see background_refresh.rs's own doc comment for exactly
     // what it does and how it stays safe around locked items/fields.
-    tokio::spawn(background_refresh::run(state.clone()));
+    supervise::run("metadata refresh", { let state = state.clone(); move || background_refresh::run(state.clone()) });
     // Faza 41: a fresh installation tries its hardware encoders once.
     tokio::spawn(hardware::autodetect_on_start(state.clone()));
     // Faza 41: database notices for the notification sockets.
-    tokio::spawn(live_events::run(state.clone()));
+    supervise::run("live events", { let state = state.clone(); move || live_events::run(state.clone()) });
     // Faza 43: the admin panel's resources (fast only while it is open)
     // and the daily update check (when the administrator allows it).
-    tokio::spawn(sysmon::run(|| {
-        let (all, hardware) = lisek_playback::session::session_counts();
-        (hardware as i64, all.saturating_sub(hardware) as i64)
-    }));
-    tokio::spawn(updates::daily(state.clone()));
+    supervise::run("resource monitor", || {
+        sysmon::run(|| {
+            let (all, hardware) = lisek_playback::session::session_counts();
+            (hardware as i64, all.saturating_sub(hardware) as i64)
+        })
+    });
+    supervise::run("update check", { let state = state.clone(); move || updates::daily(state.clone()) });
     // Faza 46: re-upload windows and the file check schedule.
-    tokio::spawn(files::run(state.clone()));
-    tokio::spawn(notifications::run(state.clone()));
-    tokio::spawn(scan_jobs::run_worker(state.clone()));
-    tokio::spawn(trickplay::run_worker(state.clone()));
-    tokio::spawn(eye::run_worker(state.clone()));
+    supervise::run("file check", { let state = state.clone(); move || files::run(state.clone()) });
+    supervise::run("notifications", { let state = state.clone(); move || notifications::run(state.clone()) });
+    supervise::run("library scan", { let state = state.clone(); move || scan_jobs::run_worker(state.clone()) });
+    supervise::run("trickplay", { let state = state.clone(); move || trickplay::run_worker(state.clone()) });
+    supervise::run("Lisie Oko frames", { let state = state.clone(); move || eye::run_worker(state.clone()) });
     tokio::spawn(achievements::backfill_on_start(state.clone()));
-    tokio::spawn(livetv::run(state.clone()));
-    tokio::spawn(tv::run_builder(state.clone()));
-    tokio::spawn(tvlive::run_reaper(state.clone()));
+    supervise::run("live TV", { let state = state.clone(); move || livetv::run(state.clone()) });
+    supervise::run("TV planner", { let state = state.clone(); move || tv::run_builder(state.clone()) });
+    supervise::run("TV streams", { let state = state.clone(); move || tvlive::run_reaper(state.clone()) });
     // Faza 35: statistics aggregates, server samples, TV viewers.
-    tokio::spawn(analytics::run(state.clone()));
+    supervise::run("statistics", { let state = state.clone(); move || analytics::run(state.clone()) });
     // Faza 42: old problem reports and their pictures.
-    tokio::spawn(bug_reports::run_retention(state.clone()));
-    tokio::spawn(analytics::run_tv(state.clone()));
-    tokio::spawn(async {
+    supervise::run("problem reports", { let state = state.clone(); move || bug_reports::run_retention(state.clone()) });
+    supervise::run("TV statistics", { let state = state.clone(); move || analytics::run_tv(state.clone()) });
+    supervise::run("idle players", || async {
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(30)).await;
             // Players report progress every 10 s; 90 s of silence means the
@@ -190,8 +210,9 @@ async fn main() {
     });
 
     // Faza 37: old sign-ins, device codes and ended sessions.
-    tokio::spawn({
-        let state = state.clone();
+    let purge_state = state.clone();
+    supervise::run("sign-in retention", move || {
+        let state = purge_state.clone();
         async move {
             loop {
                 if let Some(pool) = state.pool() {
@@ -218,11 +239,8 @@ async fn main() {
         .await
         .unwrap_or_else(|err| panic!("failed to bind to {bind_addr}: {err}"));
 
-    tracing::info!(
-        "LisekMovie backend listening on http://{}",
-        listener.local_addr().unwrap()
-    );
     if let Ok(addr) = listener.local_addr() {
+        tracing::info!("LisekMovie backend listening on http://{addr}");
         tokio::spawn(discovery::start(discovery_state, addr.port()));
     }
 

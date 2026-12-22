@@ -4,10 +4,11 @@ export interface Account {
     /** Faza 19, admin user list only. */
     avatar_url?: string | null; online?: boolean; last_seen_at?: string | null; now_playing?: string | null;
 }
-import { buildAuthHeader } from '$lib/auth';
+import { COOKIE_SESSION_HEADER, buildAuthHeader } from '$lib/auth';
 export async function accountRequest<T>(token: string, path: string, method = 'GET', body?: unknown): Promise<T> {
     const response = await fetch(path, { method, cache: 'no-store',
-        headers: { ...buildAuthHeader(token), 'Content-Type': 'application/json' },
+        // A password change starts a new session: its token goes into the cookie.
+        headers: { ...buildAuthHeader(token), ...COOKIE_SESSION_HEADER, 'Content-Type': 'application/json' },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     const data = await response.json().catch(() => null);
     if (!response.ok) throw new Error(data?.error_code ?? 'internal_error');

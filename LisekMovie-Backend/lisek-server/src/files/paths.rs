@@ -10,6 +10,12 @@
 //!    itself must be a file or a symlink (a symlink is removed, never its
 //!    target); a folder is refused (there is no recursive delete anywhere).
 //!
+//! 3. **While deleting** (`Located::remove`, Faza 49): the name is removed
+//!    from the folder that was checked, not from whatever the path leads to
+//!    by then. On Unix every folder from the root down is opened without
+//!    following symlinks and the file is removed relative to the last one
+//!    (`unlinkat`), so a folder swapped for a symlink in between is refused.
+//!
 //! Empty folders left behind are removed with `remove_dir` (fails when not
 //! empty), only strictly inside the root (`cleanup_dirs`).
 
@@ -120,6 +126,69 @@ pub fn check_on_disk(path: &Path, roots: &[PathBuf]) -> Result<Deletable, PathEr
     Ok(Deletable { path: path.to_path_buf(), root: root.clone(), symlink: meta.file_type().is_symlink(), size: if meta.is_file() { meta.len() } else { 0 } })
 }
 
+/// A checked path, taken apart for the removal: the folders below the real
+/// root, with symlinks already resolved, and the name in the last of them.
+#[derive(Debug)]
+pub struct Located {
+    real_root: PathBuf,
+    folders: PathBuf,
+    name: std::ffi::OsString,
+}
+
+/// Finds where a path that passed the paper check really is.
+pub fn locate(path: &Path, roots: &[PathBuf]) -> Result<Located, PathError> {
+    let index = check_lexical(path, roots, CASE_INSENSITIVE)?;
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else { return Err(PathError::NotPlain) };
+    let real_root = std::fs::canonicalize(&roots[index]).map_err(|_| PathError::NotFound)?;
+    let real_parent = std::fs::canonicalize(parent).map_err(|_| PathError::NotFound)?;
+    let folders = real_parent.strip_prefix(&real_root).map_err(|_| PathError::Escapes)?.to_path_buf();
+    Ok(Located { real_root, folders, name: name.to_owned() })
+}
+
+/// What to remove from a folder.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// A file, or a symlink itself.
+    File,
+    /// A folder with nothing in it.
+    EmptyFolder,
+}
+
+impl Located {
+    pub fn remove_file(&self) -> std::io::Result<()> {
+        self.remove(Kind::File)
+    }
+
+    pub fn remove_empty_folder(&self) -> std::io::Result<()> {
+        self.remove(Kind::EmptyFolder)
+    }
+
+    #[cfg(unix)]
+    fn remove(&self, kind: Kind) -> std::io::Result<()> {
+        use rustix::fs::{AtFlags, CWD, Mode, OFlags, openat, unlinkat};
+        let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+        let mut folder = openat(CWD, &self.real_root, flags, Mode::empty())?;
+        for part in self.folders.components() {
+            let Component::Normal(part) = part else { return Err(std::io::ErrorKind::InvalidInput.into()) };
+            folder = openat(&folder, part, flags, Mode::empty())?;
+        }
+        let what = if kind == Kind::File { AtFlags::empty() } else { AtFlags::REMOVEDIR };
+        Ok(unlinkat(&folder, &self.name, what)?)
+    }
+
+    /// Without folder handles: looks again right before, and refuses a
+    /// folder that is somewhere else by now.
+    #[cfg(not(unix))]
+    fn remove(&self, kind: Kind) -> std::io::Result<()> {
+        let folder = self.real_root.join(&self.folders);
+        if std::fs::canonicalize(&folder)? != folder {
+            return Err(std::io::ErrorKind::NotADirectory.into());
+        }
+        let path = folder.join(&self.name);
+        if kind == Kind::File { std::fs::remove_file(path) } else { std::fs::remove_dir(path) }
+    }
+}
+
 /// Folders that would be empty once `removed` files are gone: the parents of
 /// those files, up to (not including) their library root, deepest first.
 /// `listing` gives a folder's entries (tests pass a fake).
@@ -168,14 +237,8 @@ pub fn read_entries(dir: &Path) -> Option<Vec<PathBuf>> {
 pub fn cleanup_dirs(dirs: &[PathBuf], roots: &[PathBuf]) -> Vec<PathBuf> {
     let mut removed = Vec::new();
     for dir in dirs {
-        if !roots.iter().any(|r| strictly_inside(r, dir, CASE_INSENSITIVE)) {
-            continue;
-        }
-        let Ok(meta) = std::fs::symlink_metadata(dir) else { continue };
-        if !meta.is_dir() {
-            continue;
-        }
-        if std::fs::remove_dir(dir).is_ok() {
+        let Ok(located) = locate(dir, roots) else { continue };
+        if located.remove_empty_folder().is_ok() {
             removed.push(dir.clone());
         }
     }
@@ -308,6 +371,52 @@ mod tests {
             std::fs::remove_file(&link.path).unwrap();
             assert!(outside.join("secret.mkv").exists(), "the target stays");
         }
+    }
+
+    /// SEC-016: between the check and the removal somebody replaces the
+    /// film's folder with a symlink to a folder outside the library.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_swapped_for_a_symlink_is_not_followed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (root, outside) = (tmp.path().join("lib"), tmp.path().join("outside"));
+        std::fs::create_dir_all(root.join("A/Film")).unwrap();
+        std::fs::create_dir_all(outside.join("Film/empty")).unwrap();
+        std::fs::write(root.join("A/Film/a.mkv"), b"x").unwrap();
+        std::fs::write(outside.join("Film/a.mkv"), b"precious").unwrap();
+        std::fs::create_dir(root.join("A/Film/empty")).unwrap();
+        let roots = vec![root.clone()];
+        let path = root.join("A/Film/a.mkv");
+        // The old order: check, then remove by name.
+        assert!(check_on_disk(&path, &roots).is_ok());
+        let file = locate(&path, &roots).unwrap();
+        let folder = locate(&root.join("A/Film/empty"), &roots).unwrap();
+        std::fs::rename(root.join("A"), root.join("A-before")).unwrap();
+        std::os::unix::fs::symlink(&outside, root.join("A")).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"precious", "by name the path now leads outside");
+        assert!(file.remove_file().is_err());
+        assert!(folder.remove_empty_folder().is_err());
+        assert!(outside.join("Film/a.mkv").exists() && outside.join("Film/empty").exists());
+        assert!(matches!(locate(&path, &roots), Err(PathError::Escapes)));
+    }
+
+    /// Symlinks that stay inside the library keep working, and so does a
+    /// library folder that is a symlink itself.
+    #[cfg(unix)]
+    #[test]
+    fn symlinks_inside_the_library_still_work() {
+        let tmp = tempfile::tempdir().unwrap();
+        let disk = tmp.path().join("disk");
+        std::fs::create_dir_all(disk.join("real/Film")).unwrap();
+        std::fs::write(disk.join("real/Film/a.mkv"), b"x").unwrap();
+        std::os::unix::fs::symlink(disk.join("real"), disk.join("alias")).unwrap();
+        let root = tmp.path().join("lib");
+        std::os::unix::fs::symlink(&disk, &root).unwrap();
+        let located = locate(&root.join("alias/Film/a.mkv"), std::slice::from_ref(&root)).unwrap();
+        located.remove_file().unwrap();
+        assert!(!disk.join("real/Film/a.mkv").exists());
+        // A folder is not a file, whatever was checked before.
+        assert!(locate(&root.join("real/Film"), std::slice::from_ref(&root)).unwrap().remove_file().is_err());
     }
 
     #[test]

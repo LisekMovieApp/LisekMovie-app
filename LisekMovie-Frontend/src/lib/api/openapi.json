@@ -7,7 +7,7 @@
       "name": "MIT",
       "identifier": "MIT"
     },
-    "version": "1.0.0-beta"
+    "version": "1.1.0-beta"
   },
   "paths": {
     "/api/activity/heartbeat": {
@@ -5886,6 +5886,76 @@
         ]
       }
     },
+    "/api/admin/livetv/access": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "admin_access",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveTvAccess"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "admin_set_access",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveTvAccess"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveTvAccess"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/livetv/channels/{channel_id}": {
       "put": {
         "tags": [
@@ -8526,6 +8596,64 @@
         "responses": {
           "204": {
             "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/tv/channels/{id}/access": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "set_access",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChannelAccess"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TvChannel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_access"
           },
           "401": {
             "description": ""
@@ -12116,7 +12244,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProgressRequest"
+                "$ref": "#/components/schemas/AudiobookProgressRequest"
               }
             }
           },
@@ -12609,7 +12737,7 @@
             "description": "client_update_required"
           },
           "429": {
-            "description": "too_many_attempts or account_locked; see Retry-After"
+            "description": "too_many_attempts; see Retry-After"
           },
           "500": {
             "description": ""
@@ -13368,7 +13496,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProgressRequest"
+                "$ref": "#/components/schemas/EbookProgressRequest"
               }
             }
           },
@@ -15503,7 +15631,7 @@
         "tags": [
           "system"
         ],
-        "summary": "A browser reports an error (\"[FRONTEND]\" in the server log). Signed-in\nor not (the login page can fail too); limited per address.",
+        "summary": "A browser reports an error (\"[FRONTEND]\" in the server log). Signed-in\nor not (the login page can fail too); limited per address and per account.",
         "operationId": "client",
         "requestBody": {
           "content": {
@@ -15541,6 +15669,38 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MyAccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/me/continue": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "Faza 49: \"Kontynuuj oglądanie\" for every client: started films and\nepisodes, and the next episode of a series whose last one was finished.\nBooks have their own (`/api/audiobooks/continue`, `/api/ebooks/continue`).",
+        "operationId": "continue_watching",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ContinueWatching"
+                  }
                 }
               }
             }
@@ -17790,6 +17950,9 @@
           "101": {
             "description": "WebSocket. First frame: JSON {token:string}. Server sends ready, then library_changed with items; administrators also receive scan_progress with the full scan job. Faza 37: new_device (a new device signed in to this account) and signed_out (this session was ended; the socket closes). Faza 43: the first frame may list `remote` commands the app carries out (and `app`); the server then sends remote_command frames ({v, id, command, ...}) and the app answers with remote_ack ({id, ok, state, error}); see docs/API_KLIENTOW.md, section 9. Requires an active login."
           },
+          "403": {
+            "description": "a page of another site"
+          },
           "503": {
             "description": ""
           }
@@ -17981,7 +18144,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProgressRequest"
+                "$ref": "#/components/schemas/PlaybackProgressRequest"
               }
             }
           },
@@ -18091,6 +18254,311 @@
             "description": ""
           }
         }
+      }
+    },
+    "/api/playlists": {
+      "get": {
+        "tags": [
+          "playlists"
+        ],
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "contains",
+            "in": "query",
+            "description": "Marks the playlists that have this item (`contains`).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VideoPlaylist"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "playlists"
+        ],
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPlaylist"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddedToPlaylist"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_playlist_name, invalid_playlist_description, too_many_playlists"
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": "media_not_found"
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}": {
+      "get": {
+        "tags": [
+          "playlists"
+        ],
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "playlist_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoPlaylistDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": "playlist_not_found"
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "playlists"
+        ],
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "playlist_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlaylist"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "invalid_playlist_name, invalid_playlist_description"
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": "playlist_not_found"
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "playlists"
+        ],
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "playlist_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": "playlist_not_found"
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/items": {
+      "post": {
+        "tags": [
+          "playlists"
+        ],
+        "operationId": "add",
+        "parameters": [
+          {
+            "name": "playlist_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddToPlaylist"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddedToPlaylist"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": "playlist_not_found, media_not_found"
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/playlists/{playlist_id}/items/{item_id}": {
+      "delete": {
+        "tags": [
+          "playlists"
+        ],
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "playlist_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": "playlist_not_found"
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
       }
     },
     "/api/providers/search": {
@@ -18319,7 +18787,7 @@
             "description": ""
           },
           "403": {
-            "description": ""
+            "description": "setup_code_required, setup_code_invalid"
           },
           "404": {
             "description": ""
@@ -18367,7 +18835,7 @@
             "description": ""
           },
           "403": {
-            "description": ""
+            "description": "setup_code_required, setup_code_invalid"
           },
           "404": {
             "description": ""
@@ -18670,6 +19138,9 @@
         "responses": {
           "101": {
             "description": "WebSocket. First frame: JSON {token, code}. Server sends joined (room, members, state), then members, command {action: play|pause|seek, position, by} and state {playing, position} every 10 s. Client sends {type: play|pause|seek, position} or {type: state}. Errors: {type: error, code: room_not_found|room_full|unauthorized}."
+          },
+          "403": {
+            "description": "a page of another site"
           },
           "503": {
             "description": ""
@@ -19416,7 +19887,7 @@
         ],
         "properties": {
           "category": {
-            "$ref": "#/components/schemas/Category"
+            "$ref": "#/components/schemas/AchievementCategory"
           },
           "game": {
             "type": "string",
@@ -19443,6 +19914,18 @@
             "$ref": "#/components/schemas/Tier"
           }
         }
+      },
+      "AchievementCategory": {
+        "type": "string",
+        "description": "Groups for the achievements page and for the administrator's switches.",
+        "enum": [
+          "flappy",
+          "snake",
+          "eye",
+          "streaks",
+          "time",
+          "meta"
+        ]
       },
       "AchievementInfo": {
         "allOf": [
@@ -19545,6 +20028,53 @@
               "string",
               "null"
             ],
+            "format": "uuid"
+          }
+        }
+      },
+      "AddToPlaylist": {
+        "type": "object",
+        "description": "What to add: a film or an episode; with `scope` the whole season or\nseries this episode belongs to.",
+        "required": [
+          "item_id"
+        ],
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scope": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`item` (default), `season` or `series`."
+          },
+          "season": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "For `season`: its number."
+          }
+        }
+      },
+      "AddedToPlaylist": {
+        "type": "object",
+        "required": [
+          "id",
+          "added"
+        ],
+        "properties": {
+          "added": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Items added now; the ones already in the playlist do not count.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string",
             "format": "uuid"
           }
         }
@@ -20802,6 +21332,31 @@
           }
         }
       },
+      "AudiobookProgressRequest": {
+        "type": "object",
+        "required": [
+          "position_seconds"
+        ],
+        "properties": {
+          "finished": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "position_seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "speed": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          }
+        }
+      },
       "AudiobookRow": {
         "type": "object",
         "required": [
@@ -21694,14 +22249,18 @@
       },
       "Category": {
         "type": "string",
-        "description": "Groups for the achievements page and for the administrator's switches.",
+        "description": "What a ranking ranks.",
         "enum": [
-          "flappy",
-          "snake",
-          "eye",
-          "streaks",
-          "time",
-          "meta"
+          "movies",
+          "series",
+          "episodes",
+          "concerts",
+          "tracks",
+          "albums",
+          "artists",
+          "audiobooks",
+          "ebooks",
+          "channels"
         ]
       },
       "CategorySwitch": {
@@ -21712,7 +22271,7 @@
         ],
         "properties": {
           "category": {
-            "$ref": "#/components/schemas/Category"
+            "$ref": "#/components/schemas/AchievementCategory"
           },
           "enabled": {
             "type": "boolean"
@@ -21775,6 +22334,31 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          }
+        }
+      },
+      "ChannelAccess": {
+        "type": "object",
+        "description": "Who may watch a channel (Faza 49). On top of this an account sees only\nchannels whose whole programme it may see.",
+        "properties": {
+          "allowed_users": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Null: every account; else only these (administrators always)."
+          },
+          "min_age": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The channel's own age rating; accounts with a lower limit do not see it."
           }
         }
       },
@@ -22960,6 +23544,75 @@
             "items": {
               "$ref": "#/components/schemas/Share"
             }
+          }
+        }
+      },
+      "ContinueWatching": {
+        "type": "object",
+        "description": "Faza 49: one thing to go on with (`/api/me/continue`).",
+        "required": [
+          "id",
+          "reason",
+          "item_type",
+          "title",
+          "position_seconds",
+          "available",
+          "updated_at"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "False: the file is missing (\"Niedostępne\")."
+          },
+          "duration_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "episode": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_type": {
+            "type": "string",
+            "description": "`movie`, `episode` or `concert`."
+          },
+          "position_seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "reason": {
+            "type": "string",
+            "description": "`resume`: started and not finished. `next_episode`: the episode after\nthe last one watched."
+          },
+          "season": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "series_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -24780,6 +25433,35 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "EbookProgressRequest": {
+        "type": "object",
+        "required": [
+          "locator",
+          "fraction"
+        ],
+        "properties": {
+          "file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "finished": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "fraction": {
+            "type": "number",
+            "format": "float"
+          },
+          "locator": {
+            "type": "string"
           }
         }
       },
@@ -27195,7 +27877,7 @@
           "channels": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/GuideChannel"
+              "$ref": "#/components/schemas/LiveTvGuideChannel"
             }
           },
           "end": {
@@ -28110,7 +28792,8 @@
           "collections",
           "my_list",
           "user_data",
-          "game_daily"
+          "game_daily",
+          "playlists"
         ],
         "properties": {
           "collections": {
@@ -28126,6 +28809,11 @@
             "type": "integer",
             "format": "int64",
             "description": "Users with one of the items on \"Moja lista\"."
+          },
+          "playlists": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Faza 49: people's playlists with one of the items."
           },
           "tv_channels": {
             "type": "integer",
@@ -29357,6 +30045,50 @@
           }
         }
       },
+      "LiveTvAccess": {
+        "type": "object",
+        "required": [
+          "hide_from_age_limited",
+          "allow_local_downloads"
+        ],
+        "properties": {
+          "allow_local_downloads": {
+            "type": "boolean",
+            "description": "Lists, guides, logos and pictures from a link may come from the local\nnetwork. Off: only from the internet."
+          },
+          "hide_from_age_limited": {
+            "type": "boolean",
+            "description": "Accounts with an age limit see no IPTV channels (they carry no ratings)."
+          }
+        }
+      },
+      "LiveTvGuideChannel": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LiveChannel"
+          },
+          {
+            "type": "object",
+            "required": [
+              "programs"
+            ],
+            "properties": {
+              "logo_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "programs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LiveProgram"
+                }
+              }
+            }
+          }
+        ]
+      },
       "LiveTvSource": {
         "type": "object",
         "required": [
@@ -29573,7 +30305,8 @@
           "method",
           "app",
           "client",
-          "platform"
+          "platform",
+          "attempts"
         ],
         "properties": {
           "app": {
@@ -29588,6 +30321,11 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Faza 49: how many refused sign-ins this row stands for (1: just one)."
           },
           "client": {
             "type": "string"
@@ -29623,6 +30361,14 @@
           },
           "known_user": {
             "type": "boolean"
+          },
+          "last_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The latest of them."
           },
           "method": {
             "type": "string"
@@ -30778,6 +31524,36 @@
           }
         ]
       },
+      "NewPlaylist": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "add": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AddToPlaylist",
+                "description": "The first thing to put in it."
+              }
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Up to 1000 characters."
+          },
+          "name": {
+            "type": "string",
+            "description": "1 to 100 characters."
+          }
+        }
+      },
       "NextEpisodeResponse": {
         "type": "object",
         "description": "The episode a player offers when one ends (\"Następny odcinek\").",
@@ -31576,6 +32352,32 @@
           }
         },
         "additionalProperties": false
+      },
+      "PlaybackProgressRequest": {
+        "type": "object",
+        "description": "The older per-session endpoint, kept for clients built against it.",
+        "required": [
+          "position_seconds",
+          "duration_seconds",
+          "paused"
+        ],
+        "properties": {
+          "duration_seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "ended": {
+            "type": "boolean",
+            "description": "The viewer left (not: played to the end)."
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "position_seconds": {
+            "type": "number",
+            "format": "double"
+          }
+        }
       },
       "PlaybackSettings": {
         "type": "object",
@@ -32611,35 +33413,6 @@
           "ended",
           "stop"
         ]
-      },
-      "ProgressRequest": {
-        "type": "object",
-        "required": [
-          "locator",
-          "fraction"
-        ],
-        "properties": {
-          "file_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "finished": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "fraction": {
-            "type": "number",
-            "format": "float"
-          },
-          "locator": {
-            "type": "string"
-          }
-        }
       },
       "ProviderCandidateResponse": {
         "type": "object",
@@ -36655,11 +37428,16 @@
         "type": "object",
         "required": [
           "setup_required",
-          "database_connected"
+          "database_connected",
+          "setup_code_required"
         ],
         "properties": {
           "database_connected": {
             "type": "boolean"
+          },
+          "setup_code_required": {
+            "type": "boolean",
+            "description": "Faza 49: the wizard needs the code from the server's console\n(`X-Lisek-Setup-Code`). Always false once setup is done."
           },
           "setup_required": {
             "type": "boolean"
@@ -37691,9 +38469,14 @@
           "created_at",
           "watermark",
           "bumpers",
-          "timeshift_minutes"
+          "timeshift_minutes",
+          "access"
         ],
         "properties": {
+          "access": {
+            "$ref": "#/components/schemas/ChannelAccess",
+            "description": "Faza 49: who may watch it."
+          },
           "bumpers": {
             "$ref": "#/components/schemas/Bumpers",
             "description": "Faza 27: the \"Coming up\" card and the station ident."
@@ -38298,6 +39081,34 @@
             "format": "int64",
             "description": "Items written (a series counts every episode).",
             "minimum": 0
+          }
+        }
+      },
+      "UpdatePlaylist": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "item_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The new order: every item that stays. One left out is removed."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -38927,6 +39738,153 @@
           }
         }
       },
+      "VideoPlaylist": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "item_count",
+          "duration_seconds",
+          "cover_items",
+          "contains",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "contains": {
+            "type": "boolean",
+            "description": "With `?contains=`: this item is in the playlist."
+          },
+          "cover_items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The first items, for a cover (`/api/media/{id}/poster`)."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string"
+          },
+          "duration_seconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Films and episodes the account can see."
+          },
+          "name": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "VideoPlaylistDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/VideoPlaylist"
+          },
+          {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/VideoPlaylistItem"
+                },
+                "description": "In playlist order."
+              }
+            }
+          }
+        ]
+      },
+      "VideoPlaylistItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "item_type",
+          "position_seconds",
+          "watched",
+          "available"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "False: the file is missing (\"Niedostępne\"); players skip it."
+          },
+          "duration_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "episode": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_type": {
+            "type": "string",
+            "description": "`movie`, `episode` or `concert`."
+          },
+          "position_seconds": {
+            "type": "number",
+            "format": "double",
+            "description": "Where this account stopped; 0 when not started or watched to the end."
+          },
+          "season": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "series_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "watched": {
+            "type": "boolean"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "VideoQuality": {
         "type": "object",
         "description": "Average source bitrate (kb/s) and stalls of the video sessions.",
@@ -39102,6 +40060,10 @@
     {
       "name": "media",
       "description": "Browsing the catalog"
+    },
+    {
+      "name": "playlists",
+      "description": "The account's playlists of films and episodes"
     },
     {
       "name": "reports",

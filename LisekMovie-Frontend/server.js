@@ -1,12 +1,18 @@
 // Production server for the web app: the SvelteKit build (adapter-node)
-// plus a reverse proxy for `/api/*` — HTTP and WebSocket — to lisek-server,
+// plus a reverse proxy for `/api/*` and `/iptv/*` — HTTP and WebSocket — to lisek-server,
 // so browsers see one origin (cookies, no CORS) exactly as with `npm run dev`.
 //
 //   LISEK_API_URL   backend base URL (default http://127.0.0.1:8080)
 //   PORT, HOST      where to listen (default 3000 on all interfaces)
-//   TRUST_PROXY=1   this server sits behind another reverse proxy (Caddy,
+//   TRUST_PROXY     this server sits behind another reverse proxy (Caddy,
 //                   Traefik, nginx): keep its X-Forwarded-* headers instead
 //                   of replacing them with this connection's address.
+//                   Its address or network ("172.18.0.0/16, 10.0.0.2"), or
+//                   1 for "every connection is that proxy's" (only when
+//                   nothing else can reach this port).
+//   LISEK_PROXY_SECRET   sent to lisek-server with every request; the same
+//                   value there makes it believe the addresses passed on
+//                   by this server only (Faza 49).
 //
 //   LISEK_WEB_PREVIOUS   folders (build/client of earlier versions, separated
 //                        by the system's path separator) whose hashed files
@@ -17,6 +23,10 @@
 //                        version copies its hashed files there at start; this
 //                        and the previous version are kept, older ones go.
 //
+//   LISEK_CSP       enforce (default), report-only or off: the content
+//                   security policy of the pages (Faza 49). Violations go to
+//                   the server's log as warnings in both of the first modes.
+//
 // `/healthz` answers 200 for container health checks.
 //
 // Faza 47: a missing file (`/_app/…`, `.js`, `.css`, images, fonts) is a
@@ -26,6 +36,7 @@
 // (`X-Lisek-Web-Version`).
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handler } from './build/handler.js';
@@ -33,7 +44,59 @@ import { handler } from './build/handler.js';
 const API = new URL(process.env.LISEK_API_URL ?? 'http://127.0.0.1:8080');
 const PORT = Number(process.env.PORT ?? 3000);
 const HOST = process.env.HOST ?? '0.0.0.0';
-const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+const PROXY_SECRET = process.env.LISEK_PROXY_SECRET ?? '';
+
+/** `TRUST_PROXY` as a test of a connection's address. */
+function trustedProxies(value) {
+	const text = (value ?? '').trim();
+	if (text === '' || text === '0') return () => false;
+	if (text === '1') return () => true;
+	const list = new net.BlockList();
+	for (const part of text.split(',').map((p) => p.trim()).filter(Boolean)) {
+		const [address, bits] = part.split('/');
+		const family = net.isIP(address) === 6 ? 'ipv6' : 'ipv4';
+		try {
+			if (bits === undefined) list.addAddress(address, family);
+			else list.addSubnet(address, Number(bits), family);
+		} catch {
+			console.warn(`LisekMovie web: ignoring "${part}" in TRUST_PROXY`);
+		}
+	}
+	return (address) => {
+		const plain = address.replace(/^::ffff:/, '');
+		return net.isIP(plain) !== 0 && list.check(plain, net.isIP(plain) === 6 ? 'ipv6' : 'ipv4');
+	};
+}
+const fromTrustedProxy = trustedProxies(process.env.TRUST_PROXY);
+
+const CSP_MODE = ['enforce', 'report-only', 'off'].includes(process.env.LISEK_CSP ?? '') ? process.env.LISEK_CSP : 'enforce';
+const CSP = 'content-security-policy';
+
+/** Sent with every answer, unless lisek-server already says something else. */
+const SECURITY_HEADERS = {
+	'x-content-type-options': 'nosniff',
+	'referrer-policy': 'same-origin',
+	'x-frame-options': 'SAMEORIGIN',
+	'permissions-policy':
+		'fullscreen=(self), autoplay=(self), picture-in-picture=(self), screen-wake-lock=(self), clipboard-write=(self), ' +
+		'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), midi=(), display-capture=()'
+};
+
+/**
+ * The pages' policy from the build, with this address's WebSockets (Safari
+ * before 15.4 does not count them as 'self') and in the mode of LISEK_CSP.
+ */
+function applyCsp(req, res) {
+	const set = res.setHeader.bind(res);
+	res.setHeader = (name, value) => {
+		if (String(name).toLowerCase() !== CSP) return set(name, value);
+		if (CSP_MODE === 'off') return res;
+		const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '').split(',')[0].trim();
+		const sockets = /^[\w.-]+(?::\d+)?$|^\[[\da-f:.]+\](?::\d+)?$/i.test(host) ? ` ws://${host} wss://${host}` : '';
+		const policy = String(value).replace(/connect-src [^;]*/, (d) => d + sockets);
+		return set(CSP_MODE === 'report-only' ? `${CSP}-report-only` : CSP, policy);
+	};
+}
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLIENT = path.join(HERE, 'build', 'client');
@@ -134,7 +197,10 @@ function servePrevious(req, res, file) {
 	headers['content-length'] = fs.statSync(body).size;
 	res.writeHead(200, headers);
 	if (req.method === 'HEAD') return res.end();
-	fs.createReadStream(body).on('error', () => res.destroy()).pipe(res);
+	const stream = fs.createReadStream(body).on('error', () => res.destroy());
+	res.on('error', () => stream.destroy());
+	res.on('close', () => stream.destroy());
+	stream.pipe(res);
 }
 
 /**
@@ -173,24 +239,27 @@ const HOP = new Set([
 	'upgrade'
 ]);
 
+/** lisek-server's own addresses: the API and the IPTV export (`/iptv/…`). */
 function isApi(url) {
-	return url === '/api' || url.startsWith('/api/') || url.startsWith('/api?');
+	return /^\/(?:api|iptv)(?:[/?]|$)/.test(url);
 }
 
+/**
+ * What lisek-server is told about the caller. Only this server and a proxy
+ * named in TRUST_PROXY write these headers; whatever a browser sends in
+ * them is dropped.
+ */
 function forwardHeaders(req) {
 	const headers = {};
 	for (const [name, value] of Object.entries(req.headers)) {
-		if (!HOP.has(name)) headers[name] = value;
+		if (!HOP.has(name) && name !== 'x-lisek-proxy-secret') headers[name] = value;
 	}
-	const client = req.socket.remoteAddress ?? '';
-	if (TRUST_PROXY && req.headers['x-forwarded-for']) {
-		headers['x-forwarded-for'] = `${req.headers['x-forwarded-for']}, ${client}`;
-	} else {
-		// Never pass on a client-supplied address: the backend trusts this hop.
-		headers['x-forwarded-for'] = client;
-		headers['x-forwarded-proto'] = req.socket.encrypted ? 'https' : 'http';
-		headers['x-forwarded-host'] = req.headers.host ?? '';
-	}
+	const client = (req.socket.remoteAddress ?? '').replace(/^::ffff:/, '');
+	const behindProxy = fromTrustedProxy(client);
+	if (!behindProxy || !headers['x-forwarded-for']) headers['x-forwarded-for'] = client;
+	if (!behindProxy || !headers['x-forwarded-proto']) headers['x-forwarded-proto'] = req.socket.encrypted ? 'https' : 'http';
+	if (!behindProxy || !headers['x-forwarded-host']) headers['x-forwarded-host'] = req.headers.host ?? '';
+	if (PROXY_SECRET) headers['x-lisek-proxy-secret'] = PROXY_SECRET;
 	headers.host = API.host;
 	return headers;
 }
@@ -214,12 +283,26 @@ function upstreamOptions(req, headers) {
 	};
 }
 
+/**
+ * Faza 49 (SEC-019): an `error` event without a listener ends the whole
+ * process, so every request, answer and socket here has one, and when one
+ * side is gone the other one is closed too.
+ */
 function proxy(req, res) {
 	const upstream = http.request(upstreamOptions(req, forwardHeaders(req)), (answer) => {
+		// The backend died in the middle of its answer: the client must not
+		// take the shortened body for a complete one.
+		answer.on('error', () => res.destroy());
+		answer.on('aborted', () => res.destroy());
+		if (res.destroyed) {
+			answer.destroy();
+			return;
+		}
 		res.writeHead(answer.statusCode ?? 502, answer.statusMessage, responseHeaders(answer.headers));
 		answer.pipe(res);
 	});
 	upstream.on('error', () => {
+		if (res.destroyed) return;
 		if (!res.headersSent) {
 			res.writeHead(502, { 'content-type': 'application/json' });
 			res.end(JSON.stringify({ error_code: 'backend_unavailable' }));
@@ -227,6 +310,8 @@ function proxy(req, res) {
 			res.destroy();
 		}
 	});
+	req.on('error', () => upstream.destroy());
+	res.on('error', () => upstream.destroy());
 	// A viewer who closes the player stops the transfer (and the backend's work).
 	res.on('close', () => {
 		if (!res.writableFinished) upstream.destroy();
@@ -235,11 +320,31 @@ function proxy(req, res) {
 }
 
 function proxyUpgrade(req, socket, head) {
+	let upstream = null;
+	let upstreamSocket = null;
+	// Node takes its own error handling off the socket when it emits
+	// `upgrade`: from here on every reset of the client lands here. Closing
+	// one side always closes the other.
+	const close = () => {
+		socket.destroy();
+		upstreamSocket?.destroy();
+		upstream?.destroy();
+	};
+	socket.on('error', close);
+	socket.on('close', close);
 	const headers = forwardHeaders(req);
 	headers.connection = 'Upgrade';
 	headers.upgrade = req.headers.upgrade ?? 'websocket';
-	const upstream = http.request(upstreamOptions(req, headers));
-	upstream.on('upgrade', (answer, upstreamSocket, upstreamHead) => {
+	upstream = http.request(upstreamOptions(req, headers));
+	upstream.on('error', close);
+	upstream.on('upgrade', (answer, opened, upstreamHead) => {
+		upstreamSocket = opened;
+		opened.on('error', close);
+		opened.on('close', close);
+		if (socket.destroyed) {
+			close();
+			return;
+		}
 		const lines = [
 			`HTTP/1.1 ${answer.statusCode ?? 101} ${answer.statusMessage ?? 'Switching Protocols'}`
 		];
@@ -248,18 +353,18 @@ function proxyUpgrade(req, socket, head) {
 		}
 		socket.write(lines.join('\r\n') + '\r\n\r\n');
 		if (upstreamHead?.length) socket.write(upstreamHead);
-		if (head?.length) upstreamSocket.write(head);
-		upstreamSocket.pipe(socket).pipe(upstreamSocket);
-		upstreamSocket.on('error', () => socket.destroy());
-		socket.on('error', () => upstreamSocket.destroy());
+		if (head?.length) opened.write(head);
+		opened.pipe(socket).pipe(opened);
 	});
 	upstream.on('response', (answer) => {
 		// The backend refused the upgrade (e.g. 401): pass the status on.
+		answer.on('error', close);
+		answer.resume();
+		if (socket.destroyed) return;
 		socket.end(
-			`HTTP/1.1 ${answer.statusCode} ${answer.statusMessage}\r\nconnection: close\r\n\r\n`
+			`HTTP/1.1 ${answer.statusCode} ${answer.statusMessage}\r\nconnection: close\r\ncontent-length: 0\r\n\r\n`
 		);
 	});
-	upstream.on('error', () => socket.destroy());
 	upstream.end();
 }
 
@@ -271,6 +376,7 @@ const server = http.createServer((req, res) => {
 		return;
 	}
 	if (VERSION) res.setHeader('x-lisek-web-version', VERSION);
+	for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
 	if (isApi(url)) {
 		proxy(req, res);
 		return;
@@ -286,12 +392,32 @@ const server = http.createServer((req, res) => {
 	// Pages and version.json are asked again every time; hashed files get
 	// SvelteKit's own `immutable` (it replaces this one).
 	if (!pathname.startsWith('/_app/immutable/')) res.setHeader('cache-control', 'no-cache');
+	// `hooks.server.ts` passes the caller's address on when it asks the API
+	// while rendering; never what the browser wrote there.
+	const forwarded = forwardHeaders(req);
+	req.headers['x-forwarded-for'] = forwarded['x-forwarded-for'];
+	req.headers['x-forwarded-host'] = forwarded['x-forwarded-host'];
+	req.headers['x-forwarded-proto'] = forwarded['x-forwarded-proto'];
+	applyCsp(req, res);
 	handler(req, res, () => notFound(res));
 });
 
 server.on('upgrade', (req, socket, head) => {
-	if (isApi(req.url ?? '')) proxyUpgrade(req, socket, head);
-	else socket.destroy();
+	if (isApi(req.url ?? '')) {
+		proxyUpgrade(req, socket, head);
+		return;
+	}
+	socket.on('error', () => socket.destroy());
+	socket.destroy();
+});
+
+// Broken or half-sent requests: a short 400 when the client still listens.
+server.on('clientError', (error, socket) => {
+	if (error.code === 'ECONNRESET' || !socket.writable) {
+		socket.destroy();
+		return;
+	}
+	socket.end('HTTP/1.1 400 Bad Request\r\nconnection: close\r\ncontent-length: 0\r\n\r\n');
 });
 
 // HLS segments may take a while on a cold transcode; the backend has its

@@ -1,0 +1,9 @@
+# `cargo audit` (Faza 49, DEP-002). An entry here needs a reason.
+[advisories]
+ignore = [
+    # quick-xml 0.38 comes only through LisekMovie-plugin-anidb (its own
+    # repository), which reads AniDB's own answers over HTTPS, without
+    # NsReader. This repository uses 0.41. Remove after updating the plugin.
+    "RUSTSEC-2026-0194",
+    "RUSTSEC-2026-0195",
+]

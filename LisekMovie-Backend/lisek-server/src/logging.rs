@@ -17,13 +17,13 @@
 //! the console keeps `RUST_LOG`.
 
 use std::collections::HashMap;
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use axum::Json;
-use axum::extract::{ConnectInfo, Path as UrlPath, Query};
+use crate::json::Json;
+use axum::extract::{ConnectInfo, Path as UrlPath, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
@@ -35,6 +35,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer};
 
 use crate::auth::{AdminUser, AuthError, SessionUser};
+use crate::state::SharedState;
 
 pub const RETENTION_DAYS: u64 = 30;
 const PREFIX: &str = "lisekmovie";
@@ -399,7 +400,8 @@ pub async fn raw(_admin: AdminUser, UrlPath(date): UrlPath<String>) -> Result<Re
 
 // --- browser errors ------------------------------------------------------------------------
 
-/// Reports per client address and minute.
+/// Reports a minute per client address, and per account (Faza 49: one
+/// account on many addresses is still one source).
 const CLIENT_REPORTS_PER_MINUTE: u32 = 30;
 const MAX_MESSAGE: usize = 2_000;
 const MAX_DETAIL: usize = 8_000;
@@ -418,17 +420,18 @@ pub struct ClientLogRequest {
     pub source: Option<String>,
 }
 
-static CLIENT_WINDOWS: Mutex<Option<HashMap<IpAddr, (Instant, u32)>>> = Mutex::new(None);
+static CLIENT_WINDOWS: Mutex<Option<HashMap<String, (Instant, u32)>>> = Mutex::new(None);
 
-/// `true` while `ip` is under its per-minute budget (and counts this one).
-fn allow_client_report(ip: IpAddr) -> bool {
+/// `true` while `who` (an address or an account) is under its per-minute
+/// budget (and counts this one).
+fn allow_client_report(who: String) -> bool {
     let mut guard = CLIENT_WINDOWS.lock().unwrap_or_else(|e| e.into_inner());
     let windows = guard.get_or_insert_with(HashMap::new);
     let now = Instant::now();
     if windows.len() > 10_000 {
         windows.retain(|_, (started, _)| now.duration_since(*started) < Duration::from_secs(60));
     }
-    let window = windows.entry(ip).or_insert((now, 0));
+    let window = windows.entry(who).or_insert((now, 0));
     if now.duration_since(window.0) >= Duration::from_secs(60) {
         *window = (now, 0);
     }
@@ -444,49 +447,37 @@ fn clip(value: &str, max: usize) -> String {
     }
 }
 
-/// The browser's address: the web app's proxy passes it on in
-/// `X-Forwarded-For`; only trusted when the request comes from this
-/// machine or a private network (the web app), never from outside.
-fn client_ip(peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
-    let peer_ip = peer.ip();
-    let internal = match peer_ip {
-        IpAddr::V4(v4) => v4.is_loopback() || v4.is_private(),
-        IpAddr::V6(v6) => v6.is_loopback(),
-    };
-    if internal
-        && let Some(forwarded) = headers
-            .get("x-forwarded-for")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.split(',').next())
-            .and_then(|v| v.trim().parse().ok())
-    {
-        return forwarded;
-    }
-    peer_ip
-}
-
 /// A browser reports an error ("[FRONTEND]" in the server log). Signed-in
-/// or not (the login page can fail too); limited per address.
+/// or not (the login page can fail too); limited per address and per account.
 #[utoipa::path(post,path="/api/logs/client",tag="system",request_body=ClientLogRequest,responses((status=204),(status=400),(status=429)))]
 pub async fn client(
+    State(state): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     session: Result<SessionUser, AuthError>,
     Json(report): Json<ClientLogRequest>,
 ) -> StatusCode {
-    let ip = client_ip(peer, &headers);
-    if !allow_client_report(ip) {
+    let ip = match state.pool() {
+        Some(pool) => crate::clients::client_ip(&pool, peer.ip(), &headers).await,
+        None => crate::client_addr::trust().resolve(peer.ip(), &headers, &[]),
+    };
+    let user = session.ok().map(|s| s.user);
+    if !allow_client_report(crate::client_addr::bucket(ip)) || user.as_ref().is_some_and(|u| !allow_client_report(format!("user:{}", u.id))) {
         return StatusCode::TOO_MANY_REQUESTS;
     }
-    let message = clip(&report.message, MAX_MESSAGE);
+    let user = user.map(|u| u.username);
+    // Faza 49 (SEC-008): without a session (the sign-in page, a stranger)
+    // only a short note of level "info": nobody can fill the
+    // administrator's error feed with made-up alarms.
+    let anonymous = user.is_none();
+    let message = clip(&report.message, if anonymous { 300 } else { MAX_MESSAGE });
     if message.is_empty() {
         return StatusCode::BAD_REQUEST;
     }
-    let user = session.ok().map(|s| s.user.username);
     let kind = report.kind.as_deref().map(|k| clip(k, 40)).unwrap_or_else(|| "error".into());
     let url = report.url.as_deref().map(|u| clip(u, 500));
     let script = report.source.as_deref().map(|s| clip(s, 500));
-    let stack = report.stack.as_deref().map(|s| clip(s, MAX_DETAIL));
+    let stack = report.stack.as_deref().filter(|_| !anonymous).map(|s| clip(s, MAX_DETAIL));
     let agent = headers
         .get(header::USER_AGENT)
         .and_then(|v| v.to_str().ok())
@@ -503,12 +494,14 @@ pub async fn client(
                 stack,
                 user,
                 client,
+                anonymous,
                 user_agent = agent,
                 "[FRONTEND] {message}"
             )
         };
     }
     match report.level.as_deref().unwrap_or("error") {
+        _ if anonymous => report!(tracing::Level::INFO),
         "warn" | "warning" => report!(tracing::Level::WARN),
         "info" => report!(tracing::Level::INFO),
         _ => report!(tracing::Level::ERROR),
@@ -628,17 +621,12 @@ mod tests {
 
     #[test]
     fn client_reports_are_limited_and_clipped() {
-        let ip: IpAddr = "203.0.113.9".parse().unwrap();
-        for _ in 0..CLIENT_REPORTS_PER_MINUTE {
-            assert!(allow_client_report(ip));
+        for who in ["203.0.113.9", "user:lis"] {
+            for _ in 0..CLIENT_REPORTS_PER_MINUTE {
+                assert!(allow_client_report(who.into()));
+            }
+            assert!(!allow_client_report(who.into()));
         }
-        assert!(!allow_client_report(ip));
         assert_eq!(clip("abcdef", 3), "abc…");
-        let peer: SocketAddr = "127.0.0.1:5000".parse().unwrap();
-        let mut headers = HeaderMap::new();
-        headers.insert("x-forwarded-for", "198.51.100.7, 10.0.0.1".parse().unwrap());
-        assert_eq!(client_ip(peer, &headers), "198.51.100.7".parse::<IpAddr>().unwrap());
-        let outside: SocketAddr = "203.0.113.1:5000".parse().unwrap();
-        assert_eq!(client_ip(outside, &headers), "203.0.113.1".parse::<IpAddr>().unwrap());
     }
 }

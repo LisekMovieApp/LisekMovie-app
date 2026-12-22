@@ -22,7 +22,7 @@ use std::io::Cursor;
 use std::path::{Path as FsPath, PathBuf};
 use std::time::Duration;
 
-use axum::Json;
+use crate::json::Json;
 use axum::body::Body;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -543,38 +543,16 @@ pub struct ArtworkResponse {
     pub items: usize,
 }
 
-/// Downloads a picture from an administrator-given link: http(s) only,
-/// 30 s, at most `MAX_ARTWORK_BYTES`.
+/// Downloads a picture from an administrator-given link (`outbound`: public
+/// addresses only, unless the local network is allowed).
 async fn download(url: &str) -> Result<Vec<u8>, EditorError> {
-    let parsed = reqwest::Url::parse(url).map_err(|_| bad("artwork_invalid_url"))?;
-    if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
-        return Err(bad("artwork_invalid_url"));
-    }
-    let client = reqwest::Client::builder()
-        .timeout(DOWNLOAD_TIMEOUT)
-        .redirect(reqwest::redirect::Policy::limited(5))
-        .build()
-        .map_err(|_| internal())?;
-    let failed = || EditorError(StatusCode::BAD_GATEWAY, "artwork_download_failed");
-    let mut response = client.get(parsed).send().await.map_err(|e| {
-        tracing::warn!(error = %e, "artwork download failed");
-        failed()
-    })?;
-    if !response.status().is_success() {
-        tracing::warn!(status = %response.status(), "artwork download refused");
-        return Err(failed());
-    }
-    if response.content_length().is_some_and(|len| len > MAX_ARTWORK_BYTES as u64) {
-        return Err(EditorError(StatusCode::PAYLOAD_TOO_LARGE, "artwork_too_large"));
-    }
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|_| failed())? {
-        if bytes.len() + chunk.len() > MAX_ARTWORK_BYTES {
-            return Err(EditorError(StatusCode::PAYLOAD_TOO_LARGE, "artwork_too_large"));
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    Ok(bytes)
+    use crate::outbound::FetchError as E;
+    crate::outbound::fetch(url, crate::outbound::local_always_allowed(), MAX_ARTWORK_BYTES, DOWNLOAD_TIMEOUT).await.map_err(|e| match e {
+        E::InvalidUrl => bad("artwork_invalid_url"),
+        E::BlockedAddress => bad("artwork_blocked_address"),
+        E::TooLarge => EditorError(StatusCode::PAYLOAD_TOO_LARGE, "artwork_too_large"),
+        E::Failed | E::Status(_) => EditorError(StatusCode::BAD_GATEWAY, "artwork_download_failed"),
+    })
 }
 
 fn cache_path(config: &FsPath, kind: ArtworkKind, id: Uuid) -> PathBuf {

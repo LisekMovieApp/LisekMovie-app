@@ -9,11 +9,10 @@
 //! address, redirects are followed by hand (and checked again), at most
 //! `MAX_COVER_BYTES` in `DOWNLOAD_TIMEOUT`.
 
-use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use axum::Json;
+use crate::json::Json;
 use axum::body::Body;
 use axum::extract::{Path as UrlPath, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -31,7 +30,6 @@ use crate::state::SharedState;
 /// Largest cover upload or download.
 pub const MAX_COVER_BYTES: usize = 10 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(20);
-const MAX_REDIRECTS: usize = 3;
 
 #[derive(Debug)]
 pub struct CoverError(pub StatusCode, pub &'static str);
@@ -61,105 +59,16 @@ fn pool(state: &SharedState) -> Result<lisek_db::PgPool, CoverError> {
     state.pool().ok_or(CoverError(StatusCode::SERVICE_UNAVAILABLE, "server_not_ready"))
 }
 
-// ---- SSRF-safe download -------------------------------------------------------
-
-/// An address a server may be sent to by a link from the panel.
-pub fn is_public(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => {
-            let [a, b, c, _] = v4.octets();
-            !(v4.is_private()
-                || v4.is_loopback()
-                || v4.is_link_local()
-                || v4.is_broadcast()
-                || v4.is_documentation()
-                || v4.is_unspecified()
-                || v4.is_multicast()
-                || a == 0
-                || (a == 100 && (64..128).contains(&b))
-                || (a == 192 && b == 0 && c == 0)
-                || (a == 198 && (b == 18 || b == 19))
-                || a >= 240)
-        }
-        IpAddr::V6(v6) => {
-            if let Some(v4) = v6.to_ipv4_mapped() {
-                return is_public(IpAddr::V4(v4));
-            }
-            let first = v6.segments()[0];
-            !(v6.is_loopback()
-                || v6.is_unspecified()
-                || v6.is_multicast()
-                || (first & 0xfe00) == 0xfc00
-                || (first & 0xffc0) == 0xfe80
-                || (first == 0x2001 && v6.segments()[1] == 0x0db8)
-                || (first == 0x0064 && v6.segments()[1] == 0xff9b))
+impl From<crate::outbound::FetchError> for CoverError {
+    fn from(e: crate::outbound::FetchError) -> Self {
+        use crate::outbound::FetchError as E;
+        match e {
+            E::InvalidUrl => bad("cover_invalid_url"),
+            E::BlockedAddress => bad("cover_blocked_address"),
+            E::TooLarge => CoverError(StatusCode::PAYLOAD_TOO_LARGE, "cover_too_large"),
+            E::Failed | E::Status(_) => CoverError(StatusCode::BAD_GATEWAY, "cover_download_failed"),
         }
     }
-}
-
-/// Tests (and only tests) may fetch from this machine.
-fn allow_local() -> bool {
-    std::env::var("LISEK_ALLOW_LOCAL_DOWNLOADS").is_ok_and(|v| v == "1")
-}
-
-async fn checked_address(url: &reqwest::Url, local: bool) -> Result<SocketAddr, CoverError> {
-    let host = url.host_str().ok_or_else(|| bad("cover_invalid_url"))?.trim_matches(['[', ']']).to_string();
-    let port = url.port_or_known_default().ok_or_else(|| bad("cover_invalid_url"))?;
-    let addresses: Vec<SocketAddr> = tokio::time::timeout(Duration::from_secs(5), tokio::net::lookup_host((host.as_str(), port)))
-        .await
-        .map_err(|_| CoverError(StatusCode::BAD_GATEWAY, "cover_download_failed"))?
-        .map_err(|_| CoverError(StatusCode::BAD_GATEWAY, "cover_download_failed"))?
-        .collect();
-    let first = *addresses.first().ok_or(CoverError(StatusCode::BAD_GATEWAY, "cover_download_failed"))?;
-    // Every address, not just the first: a name with a public and a private
-    // address could be pointed at the private one by the resolver.
-    if !local && addresses.iter().any(|a| !is_public(a.ip())) {
-        return Err(bad("cover_blocked_address"));
-    }
-    Ok(first)
-}
-
-/// Downloads a picture from a link, refusing addresses inside the network.
-pub async fn safe_download(link: &str, local: bool) -> Result<Vec<u8>, CoverError> {
-    let mut url = reqwest::Url::parse(link.trim()).map_err(|_| bad("cover_invalid_url"))?;
-    for _ in 0..=MAX_REDIRECTS {
-        if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() || !url.username().is_empty() {
-            return Err(bad("cover_invalid_url"));
-        }
-        let address = checked_address(&url, local).await?;
-        let host = url.host_str().unwrap_or_default().to_string();
-        let client = reqwest::Client::builder()
-            .timeout(DOWNLOAD_TIMEOUT)
-            .redirect(reqwest::redirect::Policy::none())
-            .resolve(&host, address)
-            .build()
-            .map_err(|_| CoverError(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"))?;
-        let failed = || CoverError(StatusCode::BAD_GATEWAY, "cover_download_failed");
-        let mut response = client.get(url.clone()).send().await.map_err(|e| {
-            tracing::warn!(error = %e, "cover download failed");
-            failed()
-        })?;
-        if response.status().is_redirection() {
-            let next = response.headers().get(header::LOCATION).and_then(|v| v.to_str().ok()).ok_or_else(failed)?;
-            url = url.join(next).map_err(|_| bad("cover_invalid_url"))?;
-            continue;
-        }
-        if !response.status().is_success() {
-            return Err(failed());
-        }
-        if response.content_length().is_some_and(|len| len > MAX_COVER_BYTES as u64) {
-            return Err(CoverError(StatusCode::PAYLOAD_TOO_LARGE, "cover_too_large"));
-        }
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|_| failed())? {
-            if bytes.len() + chunk.len() > MAX_COVER_BYTES {
-                return Err(CoverError(StatusCode::PAYLOAD_TOO_LARGE, "cover_too_large"));
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        return Ok(bytes);
-    }
-    Err(CoverError(StatusCode::BAD_GATEWAY, "cover_download_failed"))
 }
 
 // ---- Covers ---------------------------------------------------------------------
@@ -178,7 +87,7 @@ async fn read_cover(headers: &HeaderMap, body: Body) -> Result<Vec<u8>, CoverErr
     let json = headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|v| v.starts_with("application/json"));
     let bytes = if json {
         let request: CoverUrl = serde_json::from_slice(&raw).map_err(|_| bad("cover_invalid_url"))?;
-        safe_download(&request.url, allow_local()).await?
+        crate::outbound::fetch(&request.url, crate::outbound::local_always_allowed(), MAX_COVER_BYTES, DOWNLOAD_TIMEOUT).await?
     } else {
         if raw.len() > MAX_COVER_BYTES {
             return Err(CoverError(StatusCode::PAYLOAD_TOO_LARGE, "cover_too_large"));
@@ -523,27 +432,6 @@ pub async fn split_file(_admin: AdminUser, State(state): State<SharedState>, Url
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn only_public_addresses() {
-        for blocked in ["127.0.0.1", "10.1.2.3", "192.168.1.5", "172.16.0.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "224.0.0.1"] {
-            assert!(!is_public(blocked.parse().unwrap()), "{blocked}");
-        }
-        for open in ["93.184.216.34", "1.1.1.1", "2606:4700:4700::1111"] {
-            assert!(is_public(open.parse().unwrap()), "{open}");
-        }
-    }
-
-    #[tokio::test]
-    async fn links_inside_the_network_are_refused() {
-        for link in ["http://127.0.0.1:9/a.jpg", "http://localhost/a.jpg", "http://[::1]/a.jpg", "http://169.254.169.254/latest/meta-data"] {
-            let err = safe_download(link, false).await.unwrap_err();
-            assert_eq!(err.1, "cover_blocked_address", "{link}");
-        }
-        for link in ["file:///etc/passwd", "ftp://example.com/a.jpg", "http://user:pw@example.com/a.jpg", "not a link"] {
-            assert_eq!(safe_download(link, false).await.unwrap_err().1, "cover_invalid_url", "{link}");
-        }
-    }
 
     #[test]
     fn chapters_are_checked_and_sorted() {

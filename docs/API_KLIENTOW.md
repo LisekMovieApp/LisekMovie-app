@@ -3,7 +3,9 @@
 Kontrakt serwera LisekMovie dla aplikacji: Android i Android TV, Desktop
 (Windows, Linux, macOS), iOS, panel web i własne skrypty. Pełny, generowany
 opis wszystkich endpointów: `GET /api/openapi.json` (OpenAPI 3.1, ta sama
-treść co `LisekMovie-Frontend/src/lib/api/openapi.json`).
+treść co `LisekMovie-Frontend/src/lib/api/openapi.json`). Od Fazy 49 wymaga
+zalogowania, chyba że administrator ustawi `LISEK_PUBLIC_OPENAPI=1`.
+Zmiany Fazy 49 ważne dla aplikacji zbiera `ZMIANY_DLA_KLIENTOW_FAZA49.md`.
 
 ## 1. Zasady zgodności
 
@@ -64,7 +66,8 @@ dodawaniu serwera i przy starcie. Zwraca:
   `direct_play`, `transcode`, `subtitles`, `trickplay`, `music`,
   `audiobooks`, `ebooks`, `concerts`, `livetv`, `tv_channels`,
   `notifications_socket`, `image_variants` i `http_compression` (Faza 41,
-  rozdział 7), `bug_reports` (Faza 42, rozdział 8).
+  rozdział 7), `bug_reports` (Faza 42, rozdział 8), `video_playlists` i
+  `continue_watching` (Faza 49, `ZMIANY_DLA_KLIENTOW_FAZA49.md`).
 - `image_variants`: szerokości kopii obrazów, np. `[342, 500, 780, 1280]`
   (Faza 41; starsze serwery nie mają tego pola).
 - `library_types`, `setup_required`, `https`, `discovery`.
@@ -231,7 +234,10 @@ Najważniejsze kody:
 | 403 | `device_blocked` | administrator zablokował urządzenie |
 | 403 | `password_change_required` | najpierw zmiana hasła |
 | 426 | `client_update_required` | wersja aplikacji poniżej minimum; w ciele `update_url` i `message` |
-| 429 | `too_many_attempts`, `account_locked` | limit prób; patrz `retry_after` |
+| 400 | `bad_request` | treść żądania nie pasuje; `detail` mówi, co (Faza 49, wcześniej 422 bez JSON) |
+| 413 | `payload_too_large` | treść żądania za duża |
+| 415 | `unsupported_media_type` | brak `Content-Type: application/json` |
+| 429 | `too_many_attempts` | limit prób; patrz `retry_after` |
 | 503 | `server_not_ready` | serwer nieskonfigurowany albo baza niedostępna |
 | 0 / brak odpowiedzi | — | serwer niedostępny (po stronie klienta) |
 
@@ -381,7 +387,9 @@ głównego” sterować aplikacją. Powitanie podaje polecenia, które serwer zn
 ### Kanał
 
 To samo gniazdo, co powiadomienia: `GET /api/notifications/socket`
-(WebSocket).
+(WebSocket). Od Fazy 49 pierwsza ramka musi przyjść w 3 s od otwarcia,
+a nagłówek `Origin` (wysyłają go tylko przeglądarki) musi wskazywać ten sam
+serwer; inaczej `403`.
 
 - Pierwsza ramka niesie token i dodatkowo listę poleceń, które aplikacja
   naprawdę wykona:

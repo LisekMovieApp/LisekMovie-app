@@ -205,6 +205,8 @@ pub struct Impact {
     pub user_data: i64,
     /// Lisie Oko daily sets using one of the items.
     pub game_daily: i64,
+    /// Faza 49: people's playlists with one of the items.
+    pub playlists: i64,
 }
 
 pub async fn impact(pool: &PgPool, ids: &[Uuid]) -> Result<Impact, DbError> {
@@ -217,7 +219,8 @@ pub async fn impact(pool: &PgPool, ids: &[Uuid]) -> Result<Impact, DbError> {
            (SELECT count(DISTINCT c.collection_id) FROM collection_items c WHERE c.media_item_id = ANY($1)) AS collections, \
            (SELECT count(*) FROM user_media_state u WHERE u.item_id = ANY($1) AND u.favorite) AS my_list, \
            (SELECT count(*) FROM user_media_state u WHERE u.item_id = ANY($1)) AS user_data, \
-           (SELECT count(*) FROM game_daily g WHERE g.item_id = ANY($1)) AS game_daily",
+           (SELECT count(*) FROM game_daily g WHERE g.item_id = ANY($1)) AS game_daily, \
+           (SELECT count(DISTINCT v.playlist_id) FROM video_playlist_items v WHERE v.media_item_id = ANY($1)) AS playlists",
     )
     .bind(ids)
     .fetch_one(pool)
@@ -249,6 +252,9 @@ pub async fn tv_channels_with(pool: &PgPool, ids: &[Uuid]) -> Result<Vec<Uuid>, 
 pub struct UserData {
     pub states: Vec<UserState>,
     pub collections: Vec<Uuid>,
+    /// Faza 49: playlists and the place in each (absent in older rows).
+    #[serde(default)]
+    pub playlists: Vec<(Uuid, i32)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, sqlx::FromRow)]
@@ -266,7 +272,8 @@ pub async fn user_data(pool: &PgPool, item_id: Uuid) -> Result<UserData, DbError
         .fetch_all(pool)
         .await?;
     let collections: Vec<Uuid> = sqlx::query_scalar("SELECT collection_id FROM collection_items WHERE media_item_id = $1").bind(item_id).fetch_all(pool).await?;
-    Ok(UserData { states, collections })
+    let playlists: Vec<(Uuid, i32)> = sqlx::query_as("SELECT playlist_id, position FROM video_playlist_items WHERE media_item_id = $1").bind(item_id).fetch_all(pool).await?;
+    Ok(UserData { states, collections, playlists })
 }
 
 // ---- Removing -----------------------------------------------------------------------------------
@@ -446,6 +453,7 @@ pub struct Fulfil<'a> {
     /// New positions per user (already adjusted to the new length).
     pub states: &'a [UserState],
     pub collections: &'a [Uuid],
+    pub playlists: &'a [(Uuid, i32)],
     pub now: DateTime<Utc>,
 }
 
@@ -497,6 +505,16 @@ pub async fn fulfil(pool: &PgPool, f: &Fulfil<'_>) -> Result<bool, DbError> {
         )
         .bind(c)
         .bind(f.item_id)
+        .execute(&mut *tx)
+        .await?;
+    }
+    for (playlist, position) in f.playlists {
+        sqlx::query(
+            "INSERT INTO video_playlist_items (playlist_id, media_item_id, position) SELECT $1, $2, $3 WHERE EXISTS (SELECT 1 FROM video_playlists WHERE id = $1) ON CONFLICT DO NOTHING",
+        )
+        .bind(playlist)
+        .bind(f.item_id)
+        .bind(position)
         .execute(&mut *tx)
         .await?;
     }

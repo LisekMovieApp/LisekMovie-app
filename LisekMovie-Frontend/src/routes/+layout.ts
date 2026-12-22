@@ -7,12 +7,14 @@
 // runs (and can redirect) before any page component renders.
 import { redirect } from '@sveltejs/kit';
 import type { LayoutLoad } from './$types';
-import { buildAuthHeader } from '$lib/auth';
+import { COOKIE_TOKEN, buildAuthHeader } from '$lib/auth';
 import { DEFAULT_LOCALE, isSupportedLocale, type Locale } from '$lib/i18n';
 
 export interface ServerStatus {
 	setup_required: boolean;
 	database_connected: boolean;
+	/** Faza 49: the wizard needs the code from the server's console. */
+	setup_code_required?: boolean;
 }
 
 export interface AuthUser {
@@ -58,7 +60,7 @@ export const load: LayoutLoad = async ({ fetch, url, data }) => {
 	// redirect above has already sent this request to /setup regardless.
 	let user: AuthUser | null = null;
 	if (status && !status.setup_required) {
-		user = await fetchCurrentUser(fetch, data.token);
+		user = await fetchCurrentUser(fetch, data.signedIn);
 
 		if (!user && url.pathname !== '/login') {
 			// Faza 37: a device code link survives signing in.
@@ -91,12 +93,12 @@ export const load: LayoutLoad = async ({ fetch, url, data }) => {
 
 async function fetchCurrentUser(
 	fetchFn: typeof fetch,
-	token: string | null
+	signedIn: boolean
 ): Promise<AuthUser | null> {
-	if (!token) return null;
+	if (!signedIn) return null;
 
 	try {
-		const response = await fetchFn('/api/auth/me', { headers: buildAuthHeader(token) });
+		const response = await fetchFn('/api/auth/me', { headers: buildAuthHeader(COOKIE_TOKEN) });
 		if (!response.ok) return null;
 		return (await response.json()) as AuthUser;
 	} catch {

@@ -20,7 +20,7 @@ import argparse, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.e
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from perf_server import free_port  # noqa: E402
+from perf_server import free_port, wait_js  # noqa: E402
 
 RAW_KEY = re.compile(r"\b(?:files|admin|details|series)\.[a-z_]+\.[a-z_.]+")
 
@@ -72,7 +72,7 @@ def main():
             base = f"http://127.0.0.1:{port}"
             env = os.environ.copy()
             env.pop("DATABASE_URL", None)
-            env.update({"LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_DISCOVERY": "off",
+            env.update({"LISEK_SETUP_CODE": "off", "LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_DISCOVERY": "off",
                         "LISEK_HW_AUTODETECT": "0", "LISEK_FFMPEG": args.ffmpeg})
             procs.append(subprocess.Popen([args.server], cwd=root, env=env, stdout=open(root / "server.log", "w"), stderr=subprocess.STDOUT))
 
@@ -233,7 +233,7 @@ def main():
                 apage.get_by_test_id("plan-summary").wait_for(timeout=15_000)
                 check("remove: 'Tylko z Liska' is the default", apage.get_by_test_id("mode-library").is_checked())
                 confirm = apage.get_by_test_id("remove-confirm")
-                apage.wait_for_function("() => !document.querySelector('[data-testid=remove-confirm]')?.disabled", timeout=10_000)
+                wait_js(apage, "() => !document.querySelector('[data-testid=remove-confirm]')?.disabled", timeout=10_000)
                 confirm.click()
                 apage.wait_for_url(re.compile(r"/library/"), timeout=15_000)
                 check("remove: back to the library", f"/library/{libs['movies']}" in apage.url, apage.url)
@@ -249,7 +249,7 @@ def main():
                 apage.locator("[data-testid=more-menu-panel] [data-entry=reupload]").click()
                 apage.get_by_test_id("reupload-keep").wait_for(timeout=15_000)
                 check("re-upload: the mode is preselected, keep the file", apage.get_by_test_id("mode-reupload").is_checked() and apage.get_by_test_id("reupload-keep").is_checked())
-                apage.wait_for_function("() => !document.querySelector('[data-testid=remove-confirm]')?.disabled", timeout=10_000)
+                wait_js(apage, "() => !document.querySelector('[data-testid=remove-confirm]')?.disabled", timeout=10_000)
                 if shots:
                     apage.screenshot(path=str(shots / "reupload-episode.png"))
                 apage.get_by_test_id("remove-confirm").click()

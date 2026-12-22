@@ -1,0 +1,27 @@
+{
+	"GHSA-pfhg-q3qv-9q6r": {
+		"package": "@sveltejs/kit",
+		"reason": "Fixed only in SvelteKit 3. The flaw is in enhanced form actions (use:enhance), which this app does not use.",
+		"until": "2027-06-30"
+	},
+	"GHSA-27mw-82g8-phjj": {
+		"package": "@sveltejs/kit",
+		"reason": "Fixed only in SvelteKit 3. The flaw is in prerendered pages, and this app prerenders none.",
+		"until": "2027-06-30"
+	},
+	"GHSA-3r8g-jcqq-3p5j": {
+		"package": "@sveltejs/kit",
+		"reason": "Fixed only in SvelteKit 3. The flaw is in remote functions (form), an experimental feature this app does not turn on.",
+		"until": "2027-06-30"
+	},
+	"GHSA-6cf5-gc4q-fm3x": {
+		"package": "@sveltejs/kit",
+		"reason": "Fixed only in SvelteKit 3. The flaw is in remote functions (query.batch), an experimental feature this app does not turn on.",
+		"until": "2027-06-30"
+	},
+	"GHSA-pxg6-pf52-xh8x": {
+		"package": "cookie",
+		"reason": "SvelteKit 2 pins cookie 0.6. The flaw needs a cookie name, path or domain taken from the user; the names here are constants.",
+		"until": "2027-06-30"
+	}
+}

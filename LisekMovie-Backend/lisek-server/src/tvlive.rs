@@ -110,17 +110,17 @@ struct Viewer {
     channel_id: Uuid,
     ticket: String,
     last_access: Instant,
+    /// Faza 49: when the account's access to the channel was last checked.
+    checked: Instant,
 }
+
+const ACCESS_CHECK: Duration = Duration::from_secs(60);
 
 /// Running channels and the browser viewers watching them.
 #[derive(Default)]
 pub struct TvSessions {
     streams: Mutex<HashMap<Uuid, Arc<ChannelStream>>>,
     viewers: Mutex<HashMap<Uuid, Viewer>>,
-}
-
-fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
 impl TvSessions {
@@ -168,13 +168,25 @@ impl TvSessions {
         let channel_id = {
             let mut viewers = self.viewers();
             let viewer = viewers.get_mut(&session_id)?;
-            if !constant_time_eq(viewer.ticket.as_bytes(), ticket.as_bytes()) {
+            if !crate::client_addr::constant_time_eq(viewer.ticket.as_bytes(), ticket.as_bytes()) {
                 return None;
             }
             viewer.last_access = Instant::now();
             viewer.channel_id
         };
         self.touch_channel(channel_id)
+    }
+
+    /// The viewer's account and channel when it is time to check its access
+    /// again (once a minute per viewer).
+    pub fn access_check_due(&self, session_id: Uuid) -> Option<(Uuid, Uuid)> {
+        let mut viewers = self.viewers();
+        let viewer = viewers.get_mut(&session_id)?;
+        if viewer.checked.elapsed() < ACCESS_CHECK {
+            return None;
+        }
+        viewer.checked = Instant::now();
+        Some((viewer.user_id, viewer.channel_id))
     }
 
     /// A request for a channel's files (an IPTV client): keeps it alive.
@@ -190,7 +202,7 @@ impl TvSessions {
         // One channel per account: switching replaces the earlier viewer.
         let mut viewers = self.viewers();
         viewers.retain(|_, v| v.user_id != user_id);
-        viewers.insert(session_id, Viewer { user_id, channel_id, ticket: ticket.clone(), last_access: Instant::now() });
+        viewers.insert(session_id, Viewer { user_id, channel_id, ticket: ticket.clone(), last_access: Instant::now(), checked: Instant::now() });
         (session_id, ticket)
     }
 
@@ -502,7 +514,9 @@ pub fn encoder_args(plan: &Plan, quality: &str, offset: f64) -> Vec<String> {
     let mut args: Vec<String> = ["-hide_banner", "-nostdin", "-loglevel", "error"].map(String::from).to_vec();
     match &plan.path {
         Some(path) => {
-            args.extend(["-re".into(), "-ss".into(), format!("{:.3}", plan.seek.max(0.0)), "-i".into(), path.clone()]);
+            args.extend(["-re".into(), "-ss".into(), format!("{:.3}", plan.seek.max(0.0))]);
+            args.extend(lisek_playback::transcode::LIBRARY_INPUT.map(String::from));
+            args.extend(["-i".into(), path.clone()]);
             if !plan.has_audio {
                 args.extend(["-re", "-f", "lavfi", "-i", SILENCE].map(String::from));
             }
@@ -885,7 +899,7 @@ mod tests {
     #[test]
     fn a_file_is_seeked_read_in_real_time_and_cut_to_length() {
         let args = encoder_args(&plan(Some("/m/film.mkv"), true), "720p", 100.0).join(" ");
-        assert!(args.contains("-re -ss 12.500 -i /m/film.mkv"), "{args}");
+        assert!(args.contains("-re -ss 12.500 -protocol_whitelist file,pipe,crypto,data -i /m/film.mkv"), "{args}");
         assert!(args.contains("-map 0:2 -map 0:a:0"));
         assert!(args.contains("-t 30.000"));
         assert!(args.contains("-output_ts_offset 100.000"));

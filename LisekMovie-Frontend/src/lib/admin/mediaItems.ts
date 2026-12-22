@@ -340,6 +340,7 @@ export function editorErrorKey(error: unknown, fallback = 'admin.editor_save_fai
 		'not_an_episode',
 		'artwork_invalid_image',
 		'artwork_invalid_url',
+		'artwork_blocked_address',
 		'artwork_too_large',
 		'artwork_download_failed',
 		'artwork_empty'

@@ -12,9 +12,12 @@
 	import {
 		blankToNull,
 		fetchLiveChannels,
+		fetchLiveTvAccess,
 		iptvLinks,
 		saveLiveChannel,
-		type AdminLiveChannel
+		saveLiveTvAccess,
+		type AdminLiveChannel,
+		type LiveTvAccess
 	} from '$lib/tv/api';
 
 	type Draft = { enabled: boolean; number: string; group: string; logo: string };
@@ -45,6 +48,19 @@
 		};
 	}
 
+	let access = $state<LiveTvAccess>({ hide_from_age_limited: true, allow_local_downloads: false });
+	async function setAccess(change: Partial<LiveTvAccess>) {
+		const before = access;
+		access = { ...access, ...change };
+		errorKey = null;
+		try {
+			access = await saveLiveTvAccess(token, access);
+		} catch {
+			access = before;
+			errorKey = 'tv_admin.errors.save_failed';
+		}
+	}
+
 	async function open(libraryId: string) {
 		selected = libraryId;
 		errorKey = null;
@@ -58,6 +74,9 @@
 
 	onMount(async () => {
 		token = getSessionCookieClientSide() ?? '';
+		void fetchLiveTvAccess(token)
+			.then((a) => (access = a))
+			.catch(() => {});
 		try {
 			sources = await fetchLiveSources(token);
 			if (sources.length > 0) await open(sources[0].library_id);
@@ -144,6 +163,25 @@
 				</div>
 			</dl>
 			<p class="mt-3 text-xs text-amber-400">{t('tv_admin.export_warning')}</p>
+		</section>
+
+		<section class="mt-6 rounded-lg border border-white/10 bg-surface/60 p-4">
+			<label class="flex items-center gap-2 text-sm text-neutral-300"
+				><input
+					type="checkbox"
+					checked={access.hide_from_age_limited}
+					onchange={(e) => setAccess({ hide_from_age_limited: e.currentTarget.checked })}
+				/>{t('tv_admin.iptv_hide_age')}</label
+			>
+			<p class="mt-1 text-xs text-neutral-500">{t('tv_admin.iptv_hide_age_hint')}</p>
+			<label class="mt-3 flex items-center gap-2 text-sm text-neutral-300"
+				><input
+					type="checkbox"
+					checked={access.allow_local_downloads}
+					onchange={(e) => setAccess({ allow_local_downloads: e.currentTarget.checked })}
+				/>{t('tv_admin.allow_local')}</label
+			>
+			<p class="mt-1 text-xs text-neutral-500">{t('tv_admin.allow_local_hint')}</p>
 		</section>
 
 		{#if loading}

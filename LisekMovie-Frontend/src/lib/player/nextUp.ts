@@ -5,6 +5,17 @@
  * viewer may have fallen asleep).
  */
 
+/** What plays next: an episode, or (Faza 49) the next item of a playlist. */
+export interface UpNext {
+	id: string;
+	title: string;
+	backdrop_url: string;
+	season?: number | null;
+	episode?: number | null;
+	end_episode?: number | null;
+	playlist?: boolean;
+}
+
 /** The card appears this many seconds before the end (end credits). */
 export const NEXT_UP_LEAD_SECONDS = 40;
 /** Countdown before the next episode starts by itself. */

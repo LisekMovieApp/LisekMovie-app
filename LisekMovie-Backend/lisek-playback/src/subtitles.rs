@@ -205,6 +205,7 @@ pub fn external_to_vtt_args(
     if let Some(fps) = microdvd_fps {
         args.extend(["-subfps".into(), format!("{fps:.3}").into()]);
     }
+    args.extend(crate::transcode::LIBRARY_INPUT.map(OsString::from));
     args.push("-i".into());
     args.push(path.into());
     args.extend(

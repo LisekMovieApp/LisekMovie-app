@@ -122,10 +122,24 @@ export function installErrorReporting(target: Window = window): () => void {
 		if (stack?.includes(CLIENT_LOG_ENDPOINT) || message.includes(CLIENT_LOG_ENDPOINT)) return;
 		reportClientError({ level: 'error', kind: 'unhandledrejection', message, stack });
 	};
+	// Faza 49: something the content security policy stopped (or would stop,
+	// with LISEK_CSP=report-only). Addresses without their query: it may
+	// carry a token.
+	const onViolation = (event: SecurityPolicyViolationEvent) => {
+		const plain = (address: string) => address.split(/[?#]/)[0].slice(0, 200);
+		reportClientError({
+			level: 'warn',
+			kind: 'csp',
+			message: `CSP: ${event.effectiveDirective} ${plain(event.blockedURI)}${event.disposition === 'report' ? ' (report only)' : ''}`,
+			source: event.sourceFile ? `${plain(event.sourceFile)}:${event.lineNumber}` : undefined
+		});
+	};
 	target.addEventListener('error', onError);
 	target.addEventListener('unhandledrejection', onRejection);
+	target.document?.addEventListener('securitypolicyviolation', onViolation);
 	return () => {
 		target.removeEventListener('error', onError);
 		target.removeEventListener('unhandledrejection', onRejection);
+		target.document?.removeEventListener('securitypolicyviolation', onViolation);
 	};
 }

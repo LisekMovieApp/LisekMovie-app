@@ -5,6 +5,9 @@
   viewer came from inside the app, or to the details page.
 -->
 <script lang="ts">
+	import { fetchPlaylist } from '$lib/playlists/api';
+	import { inOrder, nextAfter, seedOf, watchQuery } from '$lib/playlists/queue';
+	import type { UpNext } from '$lib/player/nextUp';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -86,10 +89,32 @@
 				: null
 	);
 
+	/** Faza 49: playing a playlist (`?playlist=`, `&shuffle=`). */
+	const playlist = $derived(page.url.searchParams.get('playlist'));
+	const seed = $derived(seedOf(page.url.searchParams.get('shuffle')));
+
+	/** The next item of the playlist whose file is there; null at its end. */
+	async function upNext(): Promise<UpNext | null> {
+		if (!playlist || !token) return null;
+		const { items } = await fetchPlaylist(token, playlist);
+		const next = nextAfter(inOrder(items, seed), id);
+		return (
+			next && {
+				id: next.id,
+				title: next.series_title ?? next.title,
+				season: next.season,
+				episode: next.episode,
+				backdrop_url: `/api/media/${next.id}/backdrop`,
+				playlist: true
+			}
+		);
+	}
+
 	/** The next episode replaces this page in history: Back leaves the player.
-	 * It starts with its own defaults: no query is carried over. */
+	 * It starts with its own defaults: only the playlist is carried over. */
 	function playNext(nextId: string) {
-		void goto(resolve('/watch/[id]', { id: nextId }), { replaceState: true });
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, plus the queue in the query
+		void goto(resolve('/watch/[id]', { id: nextId }) + (playlist ? watchQuery(playlist, seed) : ''), { replaceState: true });
 	}
 
 	function exit() {
@@ -114,6 +139,7 @@
 			backdrop={item && token ? imageUrl(item.backdrop_url, token) : null}
 			onexit={exit}
 			onnext={room ? undefined : playNext}
+			upNext={playlist ? upNext : undefined}
 			room={room?.code ?? null}
 			roomStart={room ? { playing: room.playing, position: room.position } : null}
 		/>

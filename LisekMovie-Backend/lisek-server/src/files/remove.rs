@@ -165,18 +165,21 @@ fn io_code(e: &std::io::Error) -> &'static str {
         std::io::ErrorKind::PermissionDenied => "permission_denied",
         std::io::ErrorKind::ReadOnlyFilesystem => "read_only_storage",
         std::io::ErrorKind::ResourceBusy => "file_busy",
+        // A folder on the way became a symlink after the check.
+        std::io::ErrorKind::NotADirectory => "path_escapes_library",
         _ => "io_error",
     }
 }
 
-/// Removes one file after both path checks (blocking).
+/// Removes one file after both path checks, from the folder that was
+/// checked (blocking).
 fn remove_file(path: &Path, roots: &[PathBuf]) -> FileResult {
     let text = path.to_string_lossy().into_owned();
-    match paths::check_on_disk(path, roots) {
+    match paths::check_on_disk(path, roots).and_then(|_| paths::locate(path, roots)) {
         // Already gone: nothing to do, that is fine.
         Err(paths::PathError::NotFound) => FileResult { path: text, ok: true, error: None },
         Err(e) => FileResult { path: text, ok: false, error: Some(e.code().into()) },
-        Ok(target) => match std::fs::remove_file(&target.path) {
+        Ok(located) => match located.remove_file() {
             Ok(()) => FileResult { path: text, ok: true, error: None },
             Err(e) => FileResult { path: text, ok: false, error: Some(io_code(&e).into()) },
         },
@@ -324,6 +327,9 @@ pub async fn execute(state: &SharedState, pool: &lisek_db::PgPool, req: &Execute
 
     // The rest.
     forget_artwork(&removed_ids).await;
+    if let Err(error) = lisek_db::analytics::library::forget_formats(pool, &[fresh.library_id]).await {
+        tracing::warn!(%error, "the library's format counts stay as they were until the next scan");
+    }
     for channel in tv_channels {
         if let Err(error) = lisek_db::tv::rebuild(pool, channel, lisek_db::tv::RebuildMode::Refresh, Utc::now()).await {
             tracing::warn!(%error, %channel, "re-planning a channel after a removal failed");

@@ -381,7 +381,7 @@
 				{/if}
 
 				{@const impact = plan.impact}
-				{#if impact.watching_now || impact.tv_channels || impact.collections || impact.my_list || impact.user_data || impact.game_daily}
+				{#if impact.watching_now || impact.tv_channels || impact.collections || impact.my_list || impact.user_data || impact.game_daily || impact.playlists}
 					<ul
 						class="mt-3 space-y-1 rounded-lg border border-white/10 p-2 text-xs text-neutral-300"
 						data-testid="plan-impact"
@@ -397,6 +397,7 @@
 						{#if impact.collections}<li>
 								{t('files.impact.collections', { count: impact.collections })}
 							</li>{/if}
+						{#if impact.playlists}<li>{t('files.impact.playlists', { count: impact.playlists })}</li>{/if}
 						{#if impact.my_list}<li>{t('files.impact.my_list', { count: impact.my_list })}</li>{/if}
 						{#if impact.user_data}<li>
 								{choice === 'reupload'

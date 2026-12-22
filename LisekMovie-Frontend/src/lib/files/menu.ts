@@ -4,8 +4,8 @@
  * sees it (role), for which kind of item, behind which feature flag. A new
  * entry is one line here; pages only pass their own actions along.
  *
- * "Dodaj do playlisty" is reserved behind the `playlists` flag (off until
- * playlists exist): it is never shown as a dead entry.
+ * "Dodaj do playlisty" (Faza 49) is for everybody; a season or a series
+ * adds all its episodes.
  */
 import type { IconName } from '$lib/components/Icon.svelte';
 
@@ -35,7 +35,7 @@ export const REGISTRY: readonly RegistryEntry[] = [
 		icon: 'list_plus',
 		labelKey: 'files.menu.add_to_playlist',
 		order: 10,
-		visible: (ctx) => ctx.features.has('playlists') && ctx.kind !== 'season'
+		visible: (ctx) => ctx.features.has('playlists')
 	},
 	{
 		id: 'reupload',
@@ -60,4 +60,4 @@ export function entriesFor(ctx: MenuContext): RegistryEntry[] {
 }
 
 /** Switched-on features of the web app that the server does not announce. */
-export const LOCAL_FEATURES: ReadonlySet<string> = new Set<string>();
+export const LOCAL_FEATURES: ReadonlySet<string> = new Set<string>(['playlists']);

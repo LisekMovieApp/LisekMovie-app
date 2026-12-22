@@ -802,6 +802,55 @@ pub fn clear() -> std::io::Result<()> {
     Ok(())
 }
 
+/// Rung after a scan: there may be new posters.
+pub static POSTERS_CHANGED: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
+/// Faza 49 (PERF-002): makes the grids' smallest poster copies after a scan,
+/// one at a time, so that the first visit of a new library does not make
+/// hundreds at once. Only the newest posters, and only while the cache is
+/// less than half full: the rest is made on demand as before.
+pub async fn warm_up() {
+    let mut newest_done = SystemTime::now();
+    loop {
+        POSTERS_CHANGED.notified().await;
+        let since = newest_done;
+        newest_done = SystemTime::now();
+        let made = warm_up_since(&crate::state::config_dir().join("metadata").join("posters"), since).await;
+        if made > 0 {
+            tracing::info!(made, "small poster copies made after the scan");
+        }
+    }
+}
+
+async fn warm_up_since(posters: &Path, since: SystemTime) -> usize {
+    const MOST: usize = 5_000;
+    let dir = posters.to_path_buf();
+    let mut fresh: Vec<(SystemTime, PathBuf)> = tokio::task::spawn_blocking(move || {
+        let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+        let dated = entries.flatten().filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())));
+        dated.filter(|(at, path)| *at >= since && path.extension().is_some_and(|x| x == "jpg")).collect()
+    })
+    .await
+    .unwrap_or_default();
+    fresh.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    let used = tokio::task::spawn_blocking(usage).await.map_or(u64::MAX, |u| u.bytes);
+    if used > cache().limit_bytes / 2 {
+        return 0;
+    }
+    let want = if cache().webp { Want::Webp } else { Want::Source };
+    let mut made = 0;
+    for (_, path) in fresh.into_iter().take(MOST) {
+        let Ok(meta) = tokio::fs::metadata(&path).await else { continue };
+        let served = Served { version: file_version(&meta), source: Source::File(path), content_type: "image/jpeg" };
+        if let Variant::Copy { .. } = cache().variant(&served, STEPS[0], want).await {
+            made += 1;
+        }
+        // Visitors come first.
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    made
+}
+
 /// Background upkeep: a sweep at start and every half hour.
 pub async fn upkeep() {
     loop {
@@ -1037,6 +1086,21 @@ mod tests {
         let names: Vec<String> = std::fs::read_dir(&folder).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().to_string()).collect();
         let version = h[header::ETAG].to_str().unwrap().trim_matches('"').split("-w").next().unwrap().to_string();
         assert!(names.iter().all(|n| n == "source" || n.starts_with(&version)), "{names:?}");
+
+        // After a scan the new posters' smallest copies are made ahead.
+        let posters = media.join("posters");
+        std::fs::create_dir(&posters).unwrap();
+        std::fs::write(posters.join("a.jpg"), jpeg(&picture(1000, 1500, 4))).unwrap();
+        std::fs::write(posters.join("b.txt"), b"x").unwrap();
+        assert_eq!(warm_up_since(&posters, SystemTime::now() + Duration::from_secs(60)).await, 0, "nothing new");
+        assert_eq!(warm_up_since(&posters, SystemTime::UNIX_EPOCH).await, 1);
+        let ready = Served {
+            source: Source::File(posters.join("a.jpg")),
+            content_type: "image/jpeg",
+            version: file_version(&std::fs::metadata(posters.join("a.jpg")).unwrap()),
+        };
+        let stem = format!("{}-w342-{}", ready.version, if cache().webp { Want::Webp } else { Want::Source }.key());
+        assert!(matches!(find(&cache().folder(&ready), &stem).await, Some(Variant::Copy { .. })));
 
         // The size limit removes the least recently used; a gone original takes its copies.
         let (_, removed) = sweep(&cache().dir, 1);

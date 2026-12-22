@@ -22,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from perf_server import free_port  # noqa: E402
+from perf_server import free_port, wait_js  # noqa: E402
 
 LOCAL = "9797c4d1111111111111111111111111111111aa"
 REMOTE = "e4dc5f172ff4da2470a9f6bcfa7fe916773ae2c4"
@@ -105,7 +105,7 @@ def main():
         env = os.environ.copy()
         env.pop("DATABASE_URL", None)
         env.pop("LISEK_GITHUB_TOKEN", None)
-        env.update({"LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_DISCOVERY": "off",
+        env.update({"LISEK_SETUP_CODE": "off", "LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_DISCOVERY": "off",
                     "LISEK_HW_AUTODETECT": "0", "LISEK_GITHUB_API": fake_url})
         procs.append(subprocess.Popen([binary], cwd=root, env=env, stdout=open(root / "server.log", "w"), stderr=subprocess.STDOUT))
 
@@ -170,7 +170,7 @@ def main():
 
                 def press(page):
                     page.get_by_test_id("check-updates").click()
-                    page.wait_for_function("() => !document.querySelector('[data-testid=check-updates]').disabled", timeout=30_000)
+                    wait_js(page, "() => !document.querySelector('[data-testid=check-updates]').disabled", timeout=30_000)
                     box = page.get_by_test_id("update-state")
                     box.wait_for(timeout=10_000)
                     return box.get_attribute("data-state"), box.inner_text()

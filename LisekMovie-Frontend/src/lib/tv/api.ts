@@ -763,6 +763,23 @@ export const setTimeshift = (token: string, id: string, source: string | null, m
 		minutes
 	});
 
+/** Faza 49: who may watch a channel (null users: everybody). */
+export type ChannelAccess = Schemas['ChannelAccess'];
+export const setChannelAccess = (token: string, id: string, access: ChannelAccess) =>
+	request<AdminChannel>(
+		token,
+		`${ENDPOINTS.channels}/${encodeURIComponent(id)}/access`,
+		'PUT',
+		access
+	);
+
+/** Whether accounts with an age limit see no IPTV channels at all. */
+export type LiveTvAccess = Schemas['LiveTvAccess'];
+export const fetchLiveTvAccess = (token: string) =>
+	request<LiveTvAccess>(token, `${ENDPOINTS.liveSources}/access`);
+export const saveLiveTvAccess = (token: string, access: LiveTvAccess) =>
+	request<LiveTvAccess>(token, `${ENDPOINTS.liveSources}/access`, 'PUT', access);
+
 /** A file name for an exported channel: `kanal-5-lisek-kino.json`. */
 export function exportFileName(number: string, name: string): string {
 	const slug = name

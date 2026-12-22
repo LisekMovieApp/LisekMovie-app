@@ -29,6 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from phase31_browser_probe import free_port  # noqa: E402
+from perf_server import wait_js  # noqa: E402
 
 FIT_VIEWPORTS = [(1920, 1080), (1366, 768), (1280, 720), (2560, 1080), (1024, 768), (820, 1180), (1180, 820), (390, 844), (844, 390), (960, 540)]
 KEYS = {"ArrowDown": 40, "ArrowUp": 38, "ArrowLeft": 37, "ArrowRight": 39, "Space": 32, "PageDown": 34, "PageUp": 33, "End": 35, "Home": 36, "Enter": 13, "Escape": 27}
@@ -72,7 +73,7 @@ def main():
             base = f"http://127.0.0.1:{port}"
             env = os.environ.copy()
             env.pop("DATABASE_URL", None)
-            env.update({"LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_DISCOVERY": "off"})
+            env.update({"LISEK_SETUP_CODE": "off", "LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_DISCOVERY": "off"})
             procs.append(subprocess.Popen([args.server], cwd=root, env=env, stdout=open(root / "server.log", "w"), stderr=subprocess.STDOUT))
 
             def request(path, method="GET", data=None, token=None):
@@ -188,7 +189,7 @@ def main():
                         scrollable = page.evaluate("document.scrollingElement.scrollHeight > innerHeight + 2")
                         page.evaluate("window.scrollTo(0, 0)")
                         page.get_by_test_id("play").click()
-                        page.wait_for_function("document.querySelector('[data-testid=game-canvas]').dataset.phase === 'playing'", timeout=15000)
+                        wait_js(page, "document.querySelector('[data-testid=game-canvas]').dataset.phase === 'playing'", timeout=15000)
                         y0 = page.evaluate("window.scrollY")
                         page.evaluate("window.__keys = []")
                         for key in ("ArrowDown", "ArrowDown", "Space", "PageDown", "End", "ArrowRight", "ArrowUp", "PageUp", "Home"):
@@ -273,7 +274,7 @@ def main():
                         fits(page, f"{vp} menu")
                         shot(page, f"eye-menu-{vp}")
                         page.get_by_test_id("start-training").click()
-                        page.wait_for_function("() => { const i = document.querySelector('[data-testid=eye-frame]'); return i && i.complete && i.naturalWidth > 0; }", timeout=15000)
+                        wait_js(page, "() => { const i = document.querySelector('[data-testid=eye-frame]'); return i && i.complete && i.naturalWidth > 0; }", timeout=15000)
                         page.wait_for_timeout(500)
                         fits(page, f"{vp} round")
                         for tid in ("eye-frame", "eye-answer", "eye-guess", "eye-zoom", "eye-skip"):
@@ -334,7 +335,7 @@ def main():
                     page.get_by_test_id("title-screen").wait_for(timeout=20000)
                     page.wait_for_timeout(500)
                     trusted_key(cdp, "Enter")
-                    page.wait_for_function("document.querySelector('[data-testid=game-canvas]').dataset.phase === 'playing'", timeout=15000)
+                    wait_js(page, "document.querySelector('[data-testid=game-canvas]').dataset.phase === 'playing'", timeout=15000)
                     check("tv: Enter (OK) starts the game with the focus on Graj", True)
                     trusted_key(cdp, "ArrowRight")
                     trusted_key(cdp, "Escape")
@@ -345,7 +346,7 @@ def main():
                     ring = page.evaluate("getComputedStyle(document.activeElement).outlineWidth")
                     check("tv: the focus ring is visible", ring not in ("0px", ""), ring)
                     trusted_key(cdp, "Enter")
-                    page.wait_for_function("document.querySelector('[data-testid=game-canvas]').dataset.phase === 'playing'", timeout=5000)
+                    wait_js(page, "document.querySelector('[data-testid=game-canvas]').dataset.phase === 'playing'", timeout=5000)
                     check("tv: OK resumes", True)
                     page.evaluate("window.dispatchEvent(new KeyboardEvent('keydown', {key: 'MediaPlayPause', code: 'MediaPlayPause'}))")
                     page.wait_for_timeout(200)
@@ -363,10 +364,10 @@ def main():
                     page.get_by_test_id("start-training").focus()
                     trusted_key(cdp, "Enter")
                     page.get_by_test_id("eye-frame").wait_for(timeout=15000)
-                    page.wait_for_function("document.activeElement && document.activeElement.dataset.testid === 'eye-choices'", timeout=5000)
+                    wait_js(page, "document.activeElement && document.activeElement.dataset.testid === 'eye-choices'", timeout=5000)
                     check("tv: the remote's focus waits on 'Wybierz z listy'", True)
                     trusted_key(cdp, "Enter")
-                    page.wait_for_function("document.activeElement && document.activeElement.dataset.testid === 'eye-choice'", timeout=10000)
+                    wait_js(page, "document.activeElement && document.activeElement.dataset.testid === 'eye-choice'", timeout=10000)
                     check("tv: six titles to pick, the first focused", page.get_by_test_id("eye-choice").count() == 6, page.get_by_test_id("eye-choice").count())
                     shot(page, "tv-eye-choices")
                     trusted_key(cdp, "ArrowDown")

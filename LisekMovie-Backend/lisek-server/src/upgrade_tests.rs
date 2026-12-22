@@ -29,6 +29,8 @@ use crate::state::{AppState, ServerMode, SharedState};
 /// The last migration of the older server the seed was written for.
 const SEED_SCHEMA: i64 = 41;
 const SEED: &str = include_str!("../tests/fixtures/upgrade_seed_0041.sql");
+/// Faza 49: the modules the first seed leaves empty, on schema 0049.
+const SEED_0049: &str = include_str!("../tests/fixtures/upgrade_seed_0049.sql");
 
 const ADMIN: &str = "00000000-0000-4000-8000-000000000001";
 const PLAIN: &str = "00000000-0000-4000-8000-000000000002";
@@ -54,10 +56,44 @@ fn id_for(previous: &str, name: &str) -> String {
         ("ebooks", _) => "00000000-0000-4000-8000-0000000000e2",
         ("channels", _) => "00000000-0000-4000-8000-0000000000f1",
         ("users" | "players", _) => PLAIN,
+        // From the 0049 seed; without it, ids nobody has.
+        ("people" | "persons", _) => "49000000-0000-4000-8000-000000000002",
+        ("scan-jobs", _) => "49000000-0000-4000-8000-000000000003",
+        ("bookmarks", _) => "49000000-0000-4000-8000-000000000006",
+        ("files", _) => "49000000-0000-4000-8000-000000000007",
+        ("annotations", _) => "49000000-0000-4000-8000-000000000008",
+        ("playlists", _) => "49000000-0000-4000-8000-000000000009",
+        ("folders", _) => "49000000-0000-4000-8000-00000000000b",
+        ("presets", _) => "49000000-0000-4000-8000-00000000000d",
+        ("filters", _) => "49000000-0000-4000-8000-00000000000e",
+        ("history", _) => "49000000-0000-4000-8000-00000000000f",
+        ("schedules", _) => "00000000-0000-4000-8000-0000000000f2",
+        ("runs", _) => "49000000-0000-4000-8000-000000000011",
+        ("reports", _) => "49000000-0000-4000-8000-000000000014",
+        ("views", _) => "49000000-0000-4000-8000-000000000015",
+        ("webhooks", _) => "49000000-0000-4000-8000-000000000016",
+        ("collections", _) => "49000000-0000-4000-8000-000000000001",
         (_, "season") | (_, "season_number") | (_, "number") => "1",
         _ => return Uuid::new_v4().to_string(),
     };
     id.to_owned()
+}
+
+/// A path with its parameters filled in.
+fn concrete_path(path: &str) -> String {
+    let mut previous = "";
+    let concrete: Vec<String> = path
+        .split('/')
+        .map(|segment| {
+            let filled = match segment.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
+                Some(name) => id_for(previous, name),
+                None => segment.to_owned(),
+            };
+            previous = segment;
+            filled
+        })
+        .collect();
+    concrete.join("/")
 }
 
 /// Every GET path of the API with its parameters filled in.
@@ -67,19 +103,7 @@ fn get_paths(api: &utoipa::openapi::OpenApi) -> Vec<String> {
         if item.get.is_none() {
             continue;
         }
-        let mut previous = "";
-        let concrete: Vec<String> = path
-            .split('/')
-            .map(|segment| {
-                let filled = match segment.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
-                    Some(name) => id_for(previous, name),
-                    None => segment.to_owned(),
-                };
-                previous = segment;
-                filled
-            })
-            .collect();
-        out.push(concrete.join("/"));
+        out.push(concrete_path(path));
     }
     out.sort();
     out
@@ -389,6 +413,194 @@ async fn every_get_endpoint_survives_an_upgrade_from_older_data() {
         }
     }
     assert!(files_endpoints >= 14, "{files_endpoints} file endpoints");
+
+    pool.close().await;
+    sqlx::query(AssertSqlSafe(format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"))).execute(&admin).await.unwrap();
+}
+
+/// A body for an operation, made from its schema in OpenAPI. `style` 0: every
+/// field with a plausible value; 1: only required fields, empty or zero;
+/// 2: every field at an extreme (huge, negative, very long); 3: nullable
+/// and optional fields null.
+fn sample(root: &serde_json::Value, schema: &serde_json::Value, style: u8, name: &str, depth: u8) -> serde_json::Value {
+    use serde_json::{Value, json};
+    if depth > 8 {
+        return Value::Null;
+    }
+    if let Some(target) = schema["$ref"].as_str() {
+        let key = target.rsplit('/').next().unwrap_or_default();
+        return sample(root, &root["components"]["schemas"][key], style, name, depth + 1);
+    }
+    for of in ["oneOf", "anyOf"] {
+        if let Some(options) = schema[of].as_array() {
+            let options: Vec<&Value> = options.iter().filter(|o| o["type"] != "null").collect();
+            let pick = if style == 2 { options.last() } else { options.first() };
+            return pick.map_or(Value::Null, |o| sample(root, o, style, name, depth + 1));
+        }
+    }
+    if let Some(parts) = schema["allOf"].as_array() {
+        let mut all = serde_json::Map::new();
+        for part in parts {
+            if let Value::Object(fields) = sample(root, part, style, name, depth + 1) {
+                all.extend(fields);
+            }
+        }
+        return Value::Object(all);
+    }
+    if let Some(values) = schema["enum"].as_array() {
+        return if style == 2 { values.last() } else { values.first() }.cloned().unwrap_or(Value::Null);
+    }
+    let types: Vec<&str> = match &schema["type"] {
+        Value::String(t) => vec![t.as_str()],
+        Value::Array(t) => t.iter().filter_map(Value::as_str).collect(),
+        _ => Vec::new(),
+    };
+    if style == 3 && types.contains(&"null") {
+        return Value::Null;
+    }
+    match types.iter().find(|t| **t != "null").copied() {
+        Some("object") => {
+            let required: Vec<&str> = schema["required"].as_array().map(|r| r.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+            let mut out = serde_json::Map::new();
+            for (field, inner) in schema["properties"].as_object().into_iter().flatten() {
+                if style != 1 || required.contains(&field.as_str()) {
+                    out.insert(field.clone(), sample(root, inner, style, field, depth + 1));
+                }
+            }
+            Value::Object(out)
+        }
+        Some("array") if style == 1 || style == 3 => json!([]),
+        Some("array") => json!([sample(root, &schema["items"], style, name.trim_end_matches('s'), depth + 1)]),
+        Some("boolean") => json!(style != 1),
+        Some("integer") => match (style, schema["format"].as_str()) {
+            (2, Some("int64")) => json!(i64::MAX),
+            (2, _) => json!(i32::MAX),
+            (0, _) => json!(1),
+            (3, _) => json!(-1),
+            _ => json!(0),
+        },
+        Some("number") => [json!(1.5), json!(0.0), json!(1e308), json!(-1.0)][usize::from(style)].clone(),
+        Some("string") => match schema["format"].as_str() {
+            Some("uuid") if style == 2 => json!(Uuid::new_v4()),
+            Some("uuid") => json!(id_for(&format!("{}s", name.trim_end_matches("_ids").trim_end_matches("_id")), name)),
+            Some("date-time") if style == 2 => json!("9999-12-31T23:59:59Z"),
+            Some("date-time") => json!("2026-01-01T00:00:00Z"),
+            Some("date") if style == 2 => json!("9999-12-31"),
+            Some("date") => json!("2026-01-01"),
+            _ => match style {
+                0 => json!("tekst"),
+                2 => json!("ż'\"\\%_".repeat(2000)),
+                3 => json!("a\u{0}b"),
+                _ => json!(""),
+            },
+        },
+        _ => json!({}),
+    }
+}
+
+/// RES-003 and GAP-009 of the audit: the same walk over a server left at
+/// schema 0049 (Faza 45) with a row in every table, and not only reading:
+/// every operation that writes gets four bodies made from its own schema
+/// (plausible, empty, extreme, with nulls), as an administrator and as an
+/// ordinary account. Wrong input may be refused (4xx), never break (500).
+#[tokio::test]
+async fn every_endpoint_and_write_survives_data_of_schema_0049() {
+    let Ok(url) = std::env::var("LISEK_TEST_DATABASE_URL") else {
+        eprintln!("LISEK_TEST_DATABASE_URL not set; skipping the upgrade test");
+        return;
+    };
+    let admin_options: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
+    let admin = sqlx::postgres::PgPoolOptions::new().max_connections(1).connect_with(admin_options.clone()).await.unwrap();
+    let name = format!("lisek_upgrade_{}", Uuid::new_v4().simple());
+    sqlx::query(AssertSqlSafe(format!("CREATE DATABASE {name}"))).execute(&admin).await.unwrap();
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(8)
+        .connect_with(admin_options.database(&name).disable_statement_logging())
+        .await
+        .unwrap();
+    lisek_db::run_migrations_to(&pool, SEED_SCHEMA).await.unwrap();
+    sqlx::raw_sql(SEED).execute(&pool).await.unwrap();
+    lisek_db::run_migrations_to(&pool, 49).await.unwrap();
+    sqlx::raw_sql(SEED_0049).execute(&pool).await.expect("the seed fits schema 0049");
+    // The seed really touches everything: a new table without a row in the
+    // seeds belongs to a newer schema.
+    let tables: Vec<String> = sqlx::query_scalar("SELECT relname::text FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace AND relname NOT LIKE '\\_%'").fetch_all(&pool).await.unwrap();
+    assert!(tables.len() > 80, "{}", tables.len());
+    for table in tables {
+        let filled: bool = sqlx::query_scalar(AssertSqlSafe(format!("SELECT EXISTS (SELECT 1 FROM \"{table}\")"))).fetch_one(&pool).await.unwrap();
+        assert!(filled, "{table} has no row in the seeds");
+    }
+    lisek_db::run_migrations(&pool).await.expect("the newest migrations apply over old data");
+
+    let key = lisek_auth::secrets::SecretBox::generate_encoded_key();
+    let state: SharedState = Arc::new(AppState::new(ServerMode::Ready(pool.clone()), lisek_auth::secrets::SecretBox::from_encoded_key(&key).unwrap()));
+    let (router, api) = crate::routes::build(&state);
+    let app: Router = router.with_state(state.clone());
+    let spec = serde_json::to_value(&api).unwrap();
+
+    // A new session for every request: writes may end or rename the accounts.
+    let session = async |id: &str| -> String {
+        sqlx::query("UPDATE users SET disabled = false, must_change_password = false, is_admin = (id = $1)").bind(ADMIN.parse::<Uuid>().unwrap()).execute(&pool).await.unwrap();
+        let token = format!("upgrade-test-{}", Uuid::new_v4().simple());
+        let expires = chrono::Utc::now() + chrono::Duration::days(1);
+        lisek_db::create_session(&pool, id.parse().unwrap(), &lisek_auth::hash_session_token(&token), "web", "Test", "device-1", expires).await.unwrap();
+        token
+    };
+    // Left out: what ends this process, goes to the network on purpose or
+    // sets the server up; and streams with a body that is not JSON.
+    let skipped = ["/api/admin/dashboard/restart", "/api/admin/dashboard/updates/check", "/api/setup/finish", "/api/setup/database/test"];
+    let mut failures = Vec::new();
+    let mut answered = std::collections::BTreeMap::<u16, usize>::new();
+    let gets = get_paths(&api);
+    for round in ["before", "after"] {
+        for who in [ADMIN, PLAIN, FAZA8] {
+            let token = session(who).await;
+            for path in &gets {
+                match get(&app, path, &token).await {
+                    Ok((status, body)) if status.is_server_error() => {
+                        failures.push(format!("{round} writes, {who} GET {path}: {status} {}", String::from_utf8_lossy(&body[..body.len().min(300)])));
+                    }
+                    Ok(_) => {}
+                    Err(timeout) => failures.push(format!("{round} writes, {who} {timeout}")),
+                }
+            }
+        }
+        if round == "after" {
+            break;
+        }
+        // Deleting comes last, or there would be nothing left to write to.
+        for method in ["put", "patch", "post", "delete"] {
+            for (path, item) in spec["paths"].as_object().unwrap() {
+                let op = &item[method];
+                if op.is_null() || skipped.contains(&path.as_str()) {
+                    continue;
+                }
+                let concrete = concrete_path(path);
+                let schema = &op["requestBody"]["content"]["application/json"]["schema"];
+                for style in 0..if schema.is_null() { 1 } else { 4 } {
+                    for who in [PLAIN, ADMIN] {
+                        let token = session(who).await;
+                        let body = (!schema.is_null()).then(|| sample(&spec, schema, style, "", 0));
+                        let shown = body.as_ref().map(|b| b.to_string().chars().take(300).collect::<String>()).unwrap_or_default();
+                        let call = send(&app, method.to_uppercase().parse().unwrap(), &concrete, &token, body);
+                        let Ok((status, answer)) = tokio::time::timeout(Duration::from_secs(60), call).await else {
+                            failures.push(format!("{who} {method} {concrete} {shown}: no answer in 60 s"));
+                            continue;
+                        };
+                        *answered.entry(status.as_u16()).or_default() += 1;
+                        // 502 to 504 are answers about another server (a
+                        // provider, a channel list), not about this one.
+                        if status == StatusCode::INTERNAL_SERVER_ERROR {
+                            failures.push(format!("{who} {method} {concrete} {shown}: {}", String::from_utf8_lossy(&answer[..answer.len().min(300)])));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    eprintln!("writes over schema 0049: {answered:?}");
+    assert!(answered.iter().filter(|(s, _)| **s < 300).map(|(_, n)| n).sum::<usize>() > 100, "not only refusals: {answered:?}");
+    assert!(failures.is_empty(), "{} failures:\n{}", failures.len(), failures.join("\n"));
 
     pool.close().await;
     sqlx::query(AssertSqlSafe(format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"))).execute(&admin).await.unwrap();

@@ -113,17 +113,18 @@ def check_editor(request, ok_json, sql, base, token, other_token):
     status, sibling, _ = request(f"/api/media/{e2}/poster", token=token)
     assert status == 200 and sibling == poster
     assert sql(f"SELECT 'poster' = ANY(locked_fields) FROM media_items WHERE id = '{e2}'") == "t"
-    # From a link (logos stay PNG); refused links and files.
+    # A logo stays PNG; refused links and files. Faza 49: a link into this
+    # machine or the home network is refused, whatever is there.
+    status, body = raw(base, f"/api/admin/media/{e1}/artwork/logo", token, png(400, 120, (250, 250, 250)), "image/png")
+    assert status == 200, body
+    status, logo, headers = request(json.loads(body)["url"], token=token)
+    assert status == 200 and headers["Content-Type"] == "image/png" and logo[:4] == b"\x89PNG"
     server, files_base = start_files({"/logo.png": ("image/png", png(400, 120, (250, 250, 250)))})
     try:
-        status, body = raw(base, f"/api/admin/media/{e1}/artwork/logo", token,
-                           json.dumps({"url": f"{files_base}/logo.png"}).encode(), "application/json")
-        assert status == 200, body
-        status, logo, headers = request(json.loads(body)["url"], token=token)
-        assert status == 200 and headers["Content-Type"] == "image/png" and logo[:4] == b"\x89PNG"
-        status, body = raw(base, f"/api/admin/media/{e1}/artwork/backdrop", token,
-                           json.dumps({"url": f"{files_base}/missing.png"}).encode(), "application/json")
-        assert status == 502 and json.loads(body)["error_code"] == "artwork_download_failed", body
+        for name in ("logo.png", "missing.png"):
+            status, body = raw(base, f"/api/admin/media/{e1}/artwork/logo", token,
+                               json.dumps({"url": f"{files_base}/{name}"}).encode(), "application/json")
+            assert status == 400 and json.loads(body)["error_code"] == "artwork_blocked_address", body
     finally:
         server.shutdown()
     status, body = raw(base, f"/api/admin/media/{e1}/artwork/backdrop", token, b'{"url": "file:///etc/passwd"}', "application/json")
@@ -202,6 +203,10 @@ def check_live_tv(request, ok_json, sql, base, token, other_token, root, ffmpeg)
             "#EXTINF:-1,Plik\nfile:///etc/passwd\n").encode())
         assert request("/api/admin/libraries", "POST", {"name": "TV", "library_type": "live_tv", "root_paths": [],
                                                          "m3u_url": "ftp://x/list.m3u"}, token)[0] == 400
+        # Faza 49: a list on a local address needs the administrator's yes.
+        access = ok_json("/api/admin/livetv/access", token=token)
+        assert access["allow_local_downloads"] is False, access
+        ok_json("/api/admin/livetv/access", "PUT", {**access, "allow_local_downloads": True}, token)
         library = ok_json("/api/admin/libraries", "POST", {
             "name": "Telewizja smoke", "library_type": "live_tv", "root_paths": [],
             "m3u_url": f"{files_base}/list.m3u", "xmltv_url": f"{files_base}/guide.xml"}, token)

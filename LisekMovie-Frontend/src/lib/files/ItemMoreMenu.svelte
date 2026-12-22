@@ -3,7 +3,7 @@
   episode rows): the page's own actions first (watch together, download,
   edit, fix match...), then the entries of the registry (`menu.ts`) this
   user may see: "Re-upload…" and "Usuń…" for administrators, "Dodaj do
-  playlisty" once playlists exist. No entries: no button.
+  playlisty" for everybody. No entries: no button.
 
   After a removal: a toast, then the parent view (the library, or the
   series when an episode or a season went).
@@ -16,6 +16,7 @@
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import MoreMenu, { type MoreEntry } from '$lib/components/MoreMenu.svelte';
 	import { showToast } from '$lib/toast/toast.svelte';
+	import PlaylistPicker from '$lib/playlists/PlaylistPicker.svelte';
 	import DeleteItemModal from './DeleteItemModal.svelte';
 	import { entriesFor, LOCAL_FEATURES, type ItemKind } from './menu';
 	import type { Plan, RemoveOutcome } from './api';
@@ -38,7 +39,7 @@
 		onremoved?: (outcome: RemoveOutcome) => void;
 	} = $props();
 
-	let dialog = $state<null | 'remove' | 'reupload'>(null);
+	let dialog = $state<null | 'remove' | 'reupload' | 'add_to_playlist'>(null);
 	const isAdmin = $derived(!!page.data.user?.is_admin);
 	const scope = $derived(kind === 'series' ? 'series' : kind === 'season' ? 'season' : 'item');
 
@@ -49,9 +50,7 @@
 			labelKey: e.labelKey,
 			icon: e.icon,
 			danger: e.danger,
-			onselect: () => {
-				if (e.id === 'remove' || e.id === 'reupload') dialog = e.id;
-			}
+			onselect: () => (dialog = e.id)
 		}))
 	]);
 
@@ -76,7 +75,13 @@
 </script>
 
 <MoreMenu entries={all} {compact} />
-{#if dialog}
+{#if dialog === 'add_to_playlist'}
+	<PlaylistPicker
+		token={getSessionCookieClientSide() ?? ''}
+		add={{ item_id: itemId, scope, season: scope === 'season' ? season : null }}
+		onclose={() => (dialog = null)}
+	/>
+{:else if dialog}
 	<DeleteItemModal
 		token={getSessionCookieClientSide() ?? ''}
 		{itemId}

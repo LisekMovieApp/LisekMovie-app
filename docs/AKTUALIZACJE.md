@@ -251,3 +251,32 @@ Ręczna weryfikacja:
   3. Po `git pull`, `cargo build --release` i restarcie: „Masz najnowszą wersję”.
 - **Test w przeglądarce z atrapą GitHuba:** `tools/phase45_ui_check.py`
   (zmienna `LISEK_GITHUB_API` służy tylko do testów).
+
+## Numery wersji i wydania
+
+Serwer i aplikacja webowa mają jeden numer, zgodny z SemVer
+(`GŁÓWNA.PODRZĘDNA.POPRAWKA`, z dopiskiem `-beta` do pierwszego stabilnego
+wydania):
+
+- **poprawka** (`1.1.1`): same naprawy;
+- **podrzędna** (`1.2.0`): nowe funkcje, nowe pola i endpointy, migracje;
+- **główna** (`2.0.0`): coś przestaje działać tak jak wcześniej, np.
+  `min_api_version` rośnie.
+
+Wersja API (`api_version`) to osobna liczba. Zasady są w `API_KLIENTOW.md`,
+rozdział 1. Wtyczki mają własne numery.
+
+Wydanie krok po kroku:
+
+1. Zmień numer w `LisekMovie-Backend/Cargo.toml` (`[workspace.package]`), w
+   zależnościach `lisek-db/Cargo.toml`, w `LisekMovie-Frontend/package.json` i w
+   README. Potem `cargo update --workspace` i `npm install --package-lock-only`.
+2. `npm run gen:api` (numer jest w dokumencie OpenAPI).
+3. `tools/gates.sh SERWER BAZA audit migration browser smoke`: wszystkie kody 0.
+4. Commit na gałęzi głównej. CI musi być zielone.
+5. `git tag vX.Y.Z` i `git push origin vX.Y.Z`. `release.yml` uruchamia testy CI
+   dla tego taga i publikuje tylko, gdy przejdą.
+6. Sprawdź wydanie: pliki `.tar.gz` i `.sha256` dla obu architektur, a potem
+   aktualizację na maszynie testowej (`update-linux.sh`).
+
+Taga nie przesuwa się na inny commit. Błąd w wydaniu to nowa poprawka.

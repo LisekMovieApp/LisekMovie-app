@@ -25,7 +25,7 @@ use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-use axum::Json;
+use crate::json::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -179,6 +179,11 @@ pub async fn run(state: SharedState) {
             Ok(r) if r.hours > 0 => tracing::debug!(hours = r.hours, days = r.days, "statistics aggregates refreshed"),
             Ok(_) => {}
             Err(error) => tracing::warn!(%error, "refreshing the statistics aggregates failed"),
+        }
+        // Faza 49: libraries that changed outside a scan (removed files, an
+        // update from an older version) are counted here, not while somebody waits.
+        if let Err(error) = library::formats(&pool, &[]).await {
+            tracing::debug!(%error, "counting library formats failed");
         }
         if let Some(sample) = sampler.sample() {
             let _ = settings::add_sample(&pool, &sample).await;
@@ -508,7 +513,7 @@ pub fn hide_device_names(value: &mut Value) {
 
 /// Runs `build` unless the answer for this query and aggregate generation
 /// is cached; anonymises it when the setting says so.
-async fn cached<F, Fut>(pool: &lisek_db::PgPool, key: String, build: F) -> Result<Json<Value>, PlaybackError>
+pub async fn cached<F, Fut>(pool: &lisek_db::PgPool, key: String, build: F) -> Result<Json<Value>, PlaybackError>
 where
     F: FnOnce() -> Fut,
     Fut: std::future::Future<Output = Result<Value, PlaybackError>>,
@@ -531,7 +536,7 @@ where
     Ok(Json(value))
 }
 
-fn to_value<T: Serialize>(value: &T) -> Result<Value, PlaybackError> {
+pub fn to_value<T: Serialize>(value: &T) -> Result<Value, PlaybackError> {
     serde_json::to_value(value).map_err(|_| PlaybackError(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"))
 }
 

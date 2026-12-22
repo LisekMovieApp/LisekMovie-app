@@ -65,9 +65,11 @@ describe('UserMenu', () => {
 
 		const menu = screen.getByRole('menu');
 		const entries = entriesOf(menu);
-		expect(entries[0].textContent).toMatch(/Profile settings/);
-		expect(entries[0].getAttribute('href')).toBe('/settings/profile');
-		expect(entries[1].textContent).toMatch(/About/);
+		expect(entries[0].textContent).toMatch(/Playlists/);
+		expect(entries[0].getAttribute('href')).toBe('/playlists');
+		expect(entries[1].textContent).toMatch(/Profile settings/);
+		expect(entries[1].getAttribute('href')).toBe('/settings/profile');
+		expect(entries[2].textContent).toMatch(/About/);
 		expect(
 			within(menu).getByRole('menuitemcheckbox', { name: /Notifications: Turn on/ })
 		).toBeTruthy();

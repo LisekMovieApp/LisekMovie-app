@@ -19,7 +19,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use axum::Json;
+use crate::json::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -75,31 +75,13 @@ pub fn valid_source(value: &str) -> bool {
     std::path::Path::new(value).is_absolute()
 }
 
-async fn fetch(source: &str, limit: usize) -> Result<Vec<u8>, String> {
+/// A link (`outbound`) or a file in a folder the server may read lists from.
+async fn fetch(pool: &lisek_db::PgPool, source: &str, limit: usize) -> Result<Vec<u8>, String> {
     let source = source.trim();
     if source.starts_with("http://") || source.starts_with("https://") {
-        let client = reqwest::Client::builder()
-            .timeout(FETCH_TIMEOUT)
-            .build()
-            .map_err(|e| e.to_string())?;
-        let mut response = client.get(source).send().await.map_err(|e| format!("download failed: {e}"))?;
-        if !response.status().is_success() {
-            return Err(format!("the server answered {}", response.status()));
-        }
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|e| format!("download failed: {e}"))? {
-            if bytes.len() + chunk.len() > limit {
-                return Err("the file is too large".to_string());
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        Ok(bytes)
+        crate::outbound::fetch(source, crate::outbound::local_allowed(pool).await, limit, FETCH_TIMEOUT).await.map_err(|e| e.to_string())
     } else {
-        let metadata = tokio::fs::metadata(source).await.map_err(|e| format!("cannot read {source}: {e}"))?;
-        if metadata.len() > limit as u64 {
-            return Err("the file is too large".to_string());
-        }
-        tokio::fs::read(source).await.map_err(|e| format!("cannot read {source}: {e}"))
+        crate::outbound::read_file(source, limit).await
     }
 }
 
@@ -122,7 +104,7 @@ async fn refresh_inner(pool: &lisek_db::PgPool, library_id: Uuid) -> Result<(usi
         .await
         .map_err(|e| e.to_string())?
         .ok_or("this library has no channel list")?;
-    let playlist = fetch(&source.m3u_url, MAX_PLAYLIST_BYTES).await.map_err(|e| format!("channel list: {e}"))?;
+    let playlist = fetch(pool, &source.m3u_url, MAX_PLAYLIST_BYTES).await.map_err(|e| format!("channel list: {e}"))?;
     let playlist = String::from_utf8_lossy(&playlist);
     let channels = livetv_parse::parse_m3u(&playlist);
     if channels.is_empty() {
@@ -130,7 +112,7 @@ async fn refresh_inner(pool: &lisek_db::PgPool, library_id: Uuid) -> Result<(usi
     }
     let mut programs = Vec::new();
     if let Some(guide_url) = source.xmltv_url.as_deref().filter(|u| !u.trim().is_empty()) {
-        let guide = fetch(guide_url, MAX_GUIDE_BYTES).await.map_err(|e| format!("guide: {e}"))?;
+        let guide = fetch(pool, guide_url, MAX_GUIDE_BYTES).await.map_err(|e| format!("guide: {e}"))?;
         let guide = livetv_parse::maybe_gunzip(guide, MAX_GUIDE_BYTES).map_err(|e| format!("guide: {e}"))?;
         let now = Utc::now();
         let from = now - chrono::Duration::hours(GUIDE_PAST_HOURS);
@@ -277,18 +259,56 @@ pub async fn admin_refresh(
 // ---- Channels and guide --------------------------------------------------------
 
 /// The Live TV libraries `auth` may open: an age limit hides Live TV (it
-/// carries no ratings), a library restriction is honoured. `None`: all.
+/// carries no ratings; Faza 49: unless the administrator turned that off),
+/// a library restriction is honoured. `None`: all.
 async fn visible_libraries(pool: &lisek_db::PgPool, auth: &AuthUser) -> Result<Option<Vec<Uuid>>, LiveError> {
-    if auth.access.max_age_rating.is_some() {
+    libraries_for(pool, &auth.access).await
+}
+
+async fn libraries_for(pool: &lisek_db::PgPool, access: &lisek_db::access::Restrictions) -> Result<Option<Vec<Uuid>>, LiveError> {
+    if access.max_age_rating.is_some() && db::hide_from_age_limited(pool).await? {
         return Ok(Some(Vec::new()));
     }
-    Ok(match &auth.access.libraries {
+    Ok(match &access.libraries {
         None => None,
         Some(allowed) => {
             let live: Vec<Uuid> = db::list_sources(pool).await?.into_iter().map(|s| s.library_id).collect();
             Some(allowed.iter().copied().filter(|id| live.contains(id)).collect())
         }
     })
+}
+
+/// Whether an account with `access` may (still) watch an IPTV channel;
+/// asked again while a stream runs (`tvwatch::stream`). `None`: no such channel.
+pub async fn may_watch(pool: &lisek_db::PgPool, access: &lisek_db::access::Restrictions, channel_id: Uuid) -> Result<Option<bool>, LiveError> {
+    let Some(channel) = db::channel_source(pool, channel_id).await? else { return Ok(None) };
+    Ok(Some(libraries_for(pool, access).await?.is_none_or(|l| l.contains(&channel.library_id))))
+}
+
+#[derive(Serialize, Deserialize, utoipa::ToSchema)]
+pub struct LiveTvAccess {
+    /// Accounts with an age limit see no IPTV channels (they carry no ratings).
+    pub hide_from_age_limited: bool,
+    /// Lists, guides, logos and pictures from a link may come from the local
+    /// network. Off: only from the internet.
+    pub allow_local_downloads: bool,
+}
+
+async fn stored_access(pool: &lisek_db::PgPool) -> Result<LiveTvAccess, LiveError> {
+    Ok(LiveTvAccess { hide_from_age_limited: db::hide_from_age_limited(pool).await?, allow_local_downloads: db::allow_local_downloads(pool).await? })
+}
+
+#[utoipa::path(get,path="/api/admin/livetv/access",tag="admin",responses((status=200,body=LiveTvAccess),(status=401),(status=403)),security(("lisek_auth"=[])))]
+pub async fn admin_access(_admin: AdminUser, State(state): State<SharedState>) -> Result<Json<LiveTvAccess>, LiveError> {
+    Ok(Json(stored_access(&pool(&state)?).await?))
+}
+
+#[utoipa::path(put,path="/api/admin/livetv/access",tag="admin",request_body=LiveTvAccess,responses((status=200,body=LiveTvAccess),(status=401),(status=403)),security(("lisek_auth"=[])))]
+pub async fn admin_set_access(AdminUser(auth): AdminUser, State(state): State<SharedState>, Json(body): Json<LiveTvAccess>) -> Result<Json<LiveTvAccess>, LiveError> {
+    let pool = pool(&state)?;
+    db::set_access(&pool, body.hide_from_age_limited, body.allow_local_downloads).await?;
+    tracing::info!(admin = %auth.user.username, hide_from_age_limited = body.hide_from_age_limited, allow_local_downloads = body.allow_local_downloads, "live TV access settings changed");
+    Ok(Json(stored_access(&pool).await?))
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -330,6 +350,7 @@ pub struct GuideQuery {
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
+#[schema(as = LiveTvGuideChannel)]
 pub struct GuideChannel {
     #[serde(flatten)]
     pub channel: db::LiveChannel,
@@ -422,7 +443,8 @@ pub async fn logo(auth: AuthUser, State(state): State<SharedState>, Path(channel
         return Ok(response);
     }
     // Fetched once; later requests stream the file above.
-    let raw = fetch(&url, 5 * 1024 * 1024).await.map_err(|_| not_found())?;
+    // The address comes from the provider's list: never a file of this server.
+    let raw = crate::outbound::fetch(&url, crate::outbound::local_allowed(&pool).await, 5 * 1024 * 1024, FETCH_TIMEOUT).await.map_err(|_| not_found())?;
     let png = tokio::task::spawn_blocking(move || -> Option<Vec<u8>> {
         let picture = image::load_from_memory(&raw).ok()?;
         let picture = if picture.width() > 512 || picture.height() > 512 {

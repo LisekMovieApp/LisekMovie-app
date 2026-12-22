@@ -11,7 +11,7 @@
 //!   (`GET /api/stats/summary`); other endpoints can accept [`ApiClient`]
 //!   the same way.
 
-use axum::Json;
+use crate::json::Json;
 use axum::extract::{FromRequestParts, Path, State};
 use axum::http::StatusCode;
 use axum::http::request::Parts;

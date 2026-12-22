@@ -175,7 +175,7 @@ fn attr(element: &quick_xml::events::BytesStart<'_>, name: &[u8]) -> Option<Stri
         .attributes()
         .flatten()
         .find(|a| a.key.as_ref() == name)
-        .and_then(|a| a.unescape_value().ok().map(|v| v.into_owned()))
+        .and_then(|a| a.normalized_value(quick_xml::XmlVersion::Implicit1_0).ok().map(|v| v.into_owned()))
 }
 
 /// Programmes of an XMLTV guide for `channels`, those ending after `from`

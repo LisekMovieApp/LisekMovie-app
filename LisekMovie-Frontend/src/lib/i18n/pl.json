@@ -12,6 +12,8 @@
 		"navigation_stuck": "Nie udało się otworzyć tej strony. Spróbuj ponownie – strona zostanie wczytana od nowa."
 	},
 	"setup": {
+		"field_code": "Kod pierwszej konfiguracji",
+		"code_hint": "Serwer wypisał go przy starcie: w terminalu, w „docker logs” albo w „journalctl”. Zna go tylko osoba, która ma dostęp do serwera.",
 		"wizard_title": "Witaj w LisekMovie",
 		"wizard_subtitle": "Skonfigurujmy Twój serwer.",
 		"step_indicator": "Krok {current} z {total}",
@@ -53,6 +55,58 @@
 		"log_out": "Wyloguj",
 		"logging_out": "Wylogowywanie…",
 		"change_password": "Zmień hasło"
+	},
+	"playlists": {
+		"title": "Playlisty",
+		"new": "Nowa playlista",
+		"name": "Nazwa playlisty",
+		"description": "Opis (opcjonalnie)",
+		"create": "Utwórz",
+		"create_and_add": "Utwórz i dodaj",
+		"save": "Zapisz",
+		"cancel": "Anuluj",
+		"edit": "Edytuj",
+		"add_title": "Dodaj do playlisty",
+		"none_yet": "Nie masz jeszcze żadnej playlisty. Utwórz pierwszą poniżej.",
+		"items": {
+			"one": "{count} pozycja",
+			"few": "{count} pozycje",
+			"many": "{count} pozycji",
+			"other": "{count} pozycji"
+		},
+		"added": {
+			"one": "Dodano {count} pozycję do „{name}”",
+			"few": "Dodano {count} pozycje do „{name}”",
+			"many": "Dodano {count} pozycji do „{name}”",
+			"other": "Dodano {count} pozycji do „{name}”"
+		},
+		"already_there": "Wszystko już jest w „{name}”",
+		"empty": "Playlista to Twoja własna kolejka filmów i odcinków. Utwórz ją tutaj albo wybierz „Dodaj do playlisty” w menu „⋮” na stronie filmu lub serialu.",
+		"empty_list": "Ta playlista jest pusta. Dodaj coś z menu „⋮” na stronie filmu, sezonu albo serialu.",
+		"play": "Odtwórz",
+		"continue": "Kontynuuj",
+		"from_start": "Od początku",
+		"shuffle": "Losuj",
+		"play_item": "Odtwórz: {title}",
+		"delete": "Usuń playlistę",
+		"delete_confirm": "Tak, usuń playlistę",
+		"move_up": "Przesuń wyżej",
+		"move_down": "Przesuń niżej",
+		"remove_item": "Usuń z playlisty",
+		"watched": "Obejrzane",
+		"unavailable": "Niedostępne",
+		"up_next": "Następne w playliście",
+		"hours_minutes": "{hours} h {minutes} min",
+		"minutes": "{minutes} min",
+		"errors": {
+		"wrong_host": "Serwer widzi tę stronę pod innym adresem niż Ty, więc nie może zapisać logowania. Reverse proxy musi przekazywać nagłówek Host (docs/WDROZENIE.md).",
+			"failed": "Nie udało się. Spróbuj ponownie.",
+			"invalid_playlist_name": "Podaj nazwę (do 100 znaków).",
+			"invalid_playlist_description": "Opis może mieć do 1000 znaków.",
+			"too_many_playlists": "Masz już 500 playlist. Usuń którąś, żeby utworzyć nową.",
+			"playlist_not_found": "Nie ma takiej playlisty.",
+			"media_not_found": "Tej pozycji już nie ma w bibliotece."
+		}
 	},
 	"nav": {
 		"home": "Strona główna",
@@ -320,7 +374,8 @@
 			"artwork_failed": "Nie udało się zapisać obrazu. Spróbuj ponownie.",
 			"invalid_rating": "Ocena musi być liczbą od 0 do 10.",
 			"invalid_input": "Któraś wartość jest za długa lub nieprawidłowa.",
-			"invalid_provider_id": "Któreś ID wygląda niepoprawnie (IMDb: tt i cyfry; TMDB, TheTVDB, aniDB, AniList: liczba)."
+			"invalid_provider_id": "Któreś ID wygląda niepoprawnie (IMDb: tt i cyfry; TMDB, TheTVDB, aniDB, AniList: liczba).",
+			"artwork_blocked_address": "Ten adres prowadzi do sieci lokalnej. Zezwól na to w Admin → TV → IPTV albo wgraj plik."
 		},
 		"editor_art": {
 			"poster": "Plakat",
@@ -478,6 +533,8 @@
 		"fallback_section": "Obrazy zastępcze"
 	},
 	"errors": {
+		"setup_code_required": "Podaj kod pierwszej konfiguracji, który serwer wypisał przy starcie.",
+		"setup_code_invalid": "To nie jest kod wypisany przez serwer. Po ponownym uruchomieniu serwer wypisuje nowy.",
 		"database_connection_failed": "Nie udało się połączyć z bazą danych. Sprawdź dane połączenia i spróbuj ponownie.",
 		"database_connection_timeout": "Przekroczono czas oczekiwania na połączenie z bazą danych. Sprawdź host i port.",
 		"migration_failed": "Połączono z bazą danych, ale przygotowanie jej struktury nie powiodło się.",
@@ -829,7 +886,9 @@
 		"device_path": "Urządzenie",
 		"device_path_qsv_placeholder": "/dev/dri/renderD128 (Linux) lub auto (Windows)",
 		"device_path_hint": "Linux: węzeł renderowania, np. /dev/dri/renderD128 (w Dockerze przekaż /dev/dri). Windows (tylko Quick Sync): numer karty DirectX albo auto. Puste: /dev/dri/renderD128 lub auto.",
-		"hardware_encode_for": "Kodowanie sprzętowe do:"
+		"hardware_encode_for": "Kodowanie sprzętowe do:",
+		"invalid_ffmpeg_path": "Ta ścieżka nie prowadzi do FFmpeg. Podaj pełną ścieżkę pliku ffmpeg (obok musi być ffprobe).",
+		"ffmpeg_path_locked": "Ścieżka FFmpeg jest ustawiona na stałe w konfiguracji serwera (LISEK_FFMPEG)."
 	},
 	"browser_notifications": {
 		"new_in_your_library": "Nowość w bibliotece",
@@ -2027,7 +2086,10 @@
 				"timeshift_of": "przesunięcie czasu",
 				"timeshift_minutes": "przesunięcie czasu",
 				"epg_title": "szablon tytułu EPG",
-				"epg_description": "szablon opisu EPG"
+				"epg_description": "szablon opisu EPG",
+				"access_mode": "dostęp",
+				"access_users": "dostęp",
+				"access_min_age": "kategoria wiekowa"
 			},
 			"simple_title": "Szybka konfiguracja",
 			"what_plays": "Co ma lecieć",
@@ -2085,7 +2147,7 @@
 			"skipped": "Pominięto bieżącą pozycję, program zaplanowano od teraz.",
 			"skip_failed": "Nic teraz nie leci albo nie udało się pominąć.",
 			"quality_hint": "Jakość obrazu, w jakiej kanał jest kodowany dla widzów. Akceleracja sprzętowa działa według ustawień transkodowania serwera.",
-			"access_hint": "Wyłączony kanał znika z przewodnika i z eksportu IPTV. Ograniczenia dla wybranych użytkowników nie są jeszcze dostępne.",
+			"access_hint": "Wyłączony kanał znika z przewodnika i z eksportu IPTV.",
 			"epg_title": "Szablony EPG",
 			"epg_title_template": "Szablon tytułu",
 			"epg_description_template": "Szablon opisu",
@@ -2119,7 +2181,14 @@
 			"split_button": "Rozdziel jednym kliknięciem",
 			"split_done": "Identy rozdzielone.",
 			"split_missing": "Potrzebny jest zestaw identów „Dla: Film” i zestaw „Dla: Serial”. Utwórz je w „Reklamy i przerywniki”.",
-			"split_count": "Zmienione pozycje: {count}."
+			"split_count": "Zmienione pozycje: {count}.",
+			"access_who": "Kto może oglądać",
+			"access_all": "Wszyscy użytkownicy",
+			"access_some": "Tylko wybrani użytkownicy",
+			"access_admins_only": "Nikogo nie wybrano: kanał widzą tylko administratorzy.",
+			"access_min_age": "Kategoria wiekowa kanału",
+			"access_no_age": "Bez kategorii",
+			"access_content_hint": "Konto z ograniczeniem bibliotek lub wieku widzi kanał tylko wtedy, gdy może obejrzeć wszystko, co kanał ma w programie. Eksport IPTV z kluczem API nie zna kont i pokazuje wszystkie włączone kanały."
 		},
 		"health": {
 			"disabled": "Kanał jest wyłączony.",
@@ -2231,7 +2300,11 @@
 			"from": "Od",
 			"to": "Do",
 			"days": "Dni tygodnia"
-		}
+		},
+		"iptv_hide_age": "Ukryj kanały IPTV przed kontami z ograniczeniem wiekowym",
+		"iptv_hide_age_hint": "Kanały IPTV nie mają kategorii wiekowej, więc serwer nie wie, co w nich leci.",
+		"allow_local": "Zezwól na pobieranie z sieci lokalnej",
+		"allow_local_hint": "Dotyczy list kanałów, przewodników i logo kanałów. Włącz, gdy lista IPTV pochodzi z serwera w Twojej sieci (np. ErsatzTV). Wyłączone: serwer pobiera tylko z internetu."
 	},
 	"concerts": {
 		"sort": "Sortuj",
@@ -3123,7 +3196,8 @@
 			"account_disabled": "konto wyłączone",
 			"device_blocked": "urządzenie zablokowane",
 			"client_update_required": "przestarzała aplikacja",
-			"password_change_required": "wymagana zmiana hasła"
+			"password_change_required": "wymagana zmiana hasła",
+			"server_busy": "serwer zajęty"
 		},
 		"result_ok": "udane",
 		"result_failed": "nieudane",
@@ -3136,7 +3210,8 @@
 		"col_method": "Metoda",
 		"cancel": "Anuluj",
 		"confirm": "Potwierdź",
-		"sign_out_all": "Wyloguj ze wszystkich urządzeń"
+		"sign_out_all": "Wyloguj ze wszystkich urządzeń",
+		"attempts": "{n} prób"
 	},
 	"link": {
 		"title": "Połącz urządzenie",
@@ -3935,6 +4010,12 @@
 			}
 		},
 		"impact": {
+			"playlists": {
+				"one": "{count} playlista",
+				"few": "{count} playlisty",
+				"many": "{count} playlist",
+				"other": "{count} playlist"
+			},
 			"watching_now": {
 				"one": "{count} osoba ogląda to teraz",
 				"few": "{count} osoby oglądają to teraz",

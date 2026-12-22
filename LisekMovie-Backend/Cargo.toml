@@ -18,7 +18,7 @@ members = [
 # Shared metadata inherited by every crate via `field.workspace = true`.
 # Keeps version/edition/license in one place instead of repeated 11 times.
 [workspace.package]
-version = "1.0.0-beta"
+version = "1.1.0-beta"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/LisekMovieApp/LisekMovie-app"

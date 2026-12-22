@@ -391,6 +391,25 @@ pub struct ChannelSource {
     pub logo_url: Option<String>,
 }
 
+/// Faza 49: whether accounts with an age limit see no Live TV at all.
+pub async fn hide_from_age_limited(pool: &PgPool) -> Result<bool, DbError> {
+    Ok(sqlx::query_scalar("SELECT livetv_hide_age_limited FROM server_settings LIMIT 1").fetch_one(pool).await?)
+}
+
+/// Whether pictures, lists and guides from a link may come from the local network.
+pub async fn allow_local_downloads(pool: &PgPool) -> Result<bool, DbError> {
+    Ok(sqlx::query_scalar("SELECT allow_local_downloads FROM server_settings LIMIT 1").fetch_one(pool).await?)
+}
+
+pub async fn set_access(pool: &PgPool, hide_from_age_limited: bool, allow_local_downloads: bool) -> Result<(), DbError> {
+    sqlx::query("UPDATE server_settings SET livetv_hide_age_limited = $1, allow_local_downloads = $2")
+        .bind(hide_from_age_limited)
+        .bind(allow_local_downloads)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 pub async fn channel_source(pool: &PgPool, channel_id: Uuid) -> Result<Option<ChannelSource>, DbError> {
     type Row = (Uuid, Uuid, String, String, Option<String>);
     let row: Option<Row> = sqlx::query_as(

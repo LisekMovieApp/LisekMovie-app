@@ -13,7 +13,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { t, setLocale, getLocale, setLocaleCookie, SUPPORTED_LOCALES, type Locale, languageName } from '$lib/i18n';
-	import { setSessionCookie } from '$lib/auth';
+	import { COOKIE_SESSION_HEADER } from '$lib/auth';
 	import logoText from '$lib/assets/logo_text.svg';
 
 	interface DatabaseConfig {
@@ -54,6 +54,10 @@
 	const inputClass =
 		'rounded-md border border-neutral-700 bg-black px-3 py-2 text-neutral-100 focus:border-gold';
 
+	/** Faza 49: the server printed a one-time code at start and wants it here. */
+	const codeRequired = $derived(page.data.status?.setup_code_required === true);
+	let setupCode = $state('');
+
 	let step = $state(1);
 	let uiLanguage = $state<Locale>(getLocale());
 
@@ -69,9 +73,11 @@
 	let finishing = $state(false);
 	let finishErrorCode = $state<string | null>(null);
 
+	let codeGiven = $derived(!codeRequired || setupCode.trim().length >= 8);
+	let codeRefused = $derived(finishErrorCode?.startsWith('setup_code_') === true);
 	let passwordsMatch = $derived(adminPassword.length > 0 && adminPassword === confirmPassword);
 	let adminStepValid = $derived(
-		adminUsername.trim().length > 0 && adminPassword.length >= 8 && passwordsMatch
+		codeGiven && adminUsername.trim().length > 0 && adminPassword.length >= 8 && passwordsMatch
 	);
 
 	function selectLanguage(locale: Locale) {
@@ -110,7 +116,11 @@
 		try {
 			const response = await fetch(url, {
 				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
+				headers: {
+					'Content-Type': 'application/json',
+					...COOKIE_SESSION_HEADER,
+					...(url.startsWith('/api/setup/') && setupCode ? { 'X-Lisek-Setup-Code': setupCode.trim() } : {})
+				},
 				body: JSON.stringify(body)
 			});
 			if (!response.ok) {
@@ -160,7 +170,7 @@
 		// only then redirected to /login — a confusing console error plus an
 		// extra login screen for credentials the admin just typed. Logging in
 		// immediately with those same credentials avoids both.
-		const loginResult = await postJson<{ token: string }>('/api/auth/login', {
+		const loginResult = await postJson<unknown>('/api/auth/login', {
 			username: adminUsername,
 			password: adminPassword,
 			client: 'web',
@@ -178,16 +188,32 @@
 			return;
 		}
 
-		setSessionCookie(loginResult.data.token);
 		// `invalidateAll` matters here, not just style: without it this is a
 		// plain client-side navigation, and SvelteKit reuses the root
 		// layout's already-cached load result rather than re-running
 		// `+layout.server.ts` — so it would still be reading the request that
 		// rendered /setup, before both the language cookie `selectLanguage`
-		// set and the session cookie set just above existed.
+		// set and the session cookie from the sign-in just above existed.
 		await goto(resolve('/'), { invalidateAll: true });
 	}
 </script>
+
+{#snippet codeField()}
+	<label class="mb-6 flex flex-col gap-1 text-sm text-neutral-300">
+		{t('setup.field_code')}
+		<input
+			type="text"
+			class="{inputClass} font-mono tracking-widest uppercase"
+			bind:value={setupCode}
+			maxlength="64"
+			autocomplete="off"
+			autocapitalize="characters"
+			spellcheck="false"
+			data-testid="setup-code"
+		/>
+		<span class="text-xs text-neutral-500">{t('setup.code_hint')}</span>
+	</label>
+{/snippet}
 
 <main class="flex min-h-screen flex-col items-center justify-center bg-base px-6 py-12">
 	<div class="w-full max-w-md">
@@ -228,6 +254,7 @@
 					{t('setup.step_database_title')}
 				</h1>
 				<p class="mb-6 text-sm text-neutral-400">{t('setup.step_database_subtitle')}</p>
+				{#if codeRequired}{@render codeField()}{/if}
 
 				<div class="mb-6 flex flex-col gap-3">
 					<button
@@ -315,7 +342,7 @@
 				<button
 					type="button"
 					class="mt-4 w-full rounded-md border border-gold-dim px-4 py-2.5 font-medium text-gold transition-colors hover:bg-gold/10 disabled:cursor-not-allowed disabled:opacity-50"
-					disabled={testState === 'testing'}
+					disabled={testState === 'testing' || !codeGiven}
 					onclick={testConnection}
 				>
 					{testState === 'testing' ? t('setup.testing') : t('setup.test_connection')}
@@ -341,6 +368,7 @@
 			{:else}
 				<h1 class="mb-1 text-xl font-semibold text-neutral-50">{t('setup.step_admin_title')}</h1>
 				<p class="mb-6 text-sm text-neutral-400">{t('setup.step_admin_subtitle')}</p>
+				{#if codeRequired && (preconfigured || codeRefused)}{@render codeField()}{/if}
 
 				<div class="flex flex-col gap-3">
 					<label class="flex flex-col gap-1 text-sm text-neutral-300">

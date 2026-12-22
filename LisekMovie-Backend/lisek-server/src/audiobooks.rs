@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use axum::Json;
+use crate::json::Json;
 use axum::extract::{Path as UrlPath, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -328,6 +328,7 @@ pub async fn stream(auth: AuthUser, State(state): State<SharedState>, UrlPath(fi
 }
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
+#[schema(as = AudiobookProgressRequest)]
 pub struct ProgressRequest {
     pub position_seconds: f64,
     pub finished: Option<bool>,

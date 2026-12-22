@@ -167,17 +167,23 @@ async fn sign_in_log_and_lockouts() {
     sqlx::query("UPDATE login_events SET at = now() - interval '200 days' WHERE app = 'web'").execute(pool).await.unwrap();
     assert_eq!(devices::purge(pool).await.unwrap(), 1);
 
-    // Lockout after the threshold within the window.
-    let keys = [("user:ola".to_string(), 3, 900, 900)];
-    assert!(devices::locked_for(pool, &["user:ola".into()]).await.unwrap().is_none());
-    assert_eq!(devices::record_failure(pool, &keys).await.unwrap(), 1);
-    devices::record_failure(pool, &keys).await.unwrap();
-    assert!(devices::locked_for(pool, &["user:ola".into()]).await.unwrap().is_none());
-    devices::record_failure(pool, &keys).await.unwrap();
-    let locked = devices::locked_for(pool, &["user:ola".into(), "ip:1.2.3.4".into()]).await.unwrap().unwrap();
+    // Faza 49: refused sign-ins are one row with a counter.
+    let refused = LoginEvent { username: &"y".repeat(100), reason: Some("too_many_attempts"), method: "password", app: "web", platform: "web", ..LoginEvent::default() };
+    let id = devices::record_login(pool, &refused).await.unwrap();
+    devices::count_logins(pool, id, 500).await.unwrap();
+    devices::count_logins(pool, id, 3).await.unwrap();
+    let row = devices::list_logins(pool, &LoginFilter::default(), 1, None).await.unwrap().remove(0);
+    assert_eq!((row.id, row.attempts, row.username.len()), (id, 500, 64), "the counter never goes back");
+    assert!(row.last_at.is_some());
+    assert_eq!(devices::login_days(pool, &LoginFilter::default(), "Europe/Warsaw").await.unwrap().iter().map(|d| d.failed).sum::<i64>(), 502);
+
+    // Locks survive a restart; a shorter one never shortens a longer one.
+    assert!(devices::locked_for(pool, &["pair:1.2.3.4|ola".into()]).await.unwrap().is_none());
+    devices::save_lock(pool, "pair:1.2.3.4|ola", std::time::Duration::from_secs(900)).await.unwrap();
+    devices::save_lock(pool, "pair:1.2.3.4|ola", std::time::Duration::from_secs(60)).await.unwrap();
+    let locked = devices::locked_for(pool, &["pair:1.2.3.4|ola".into(), "ip:1.2.3.4".into()]).await.unwrap().unwrap();
     assert!(locked.as_secs() > 800 && locked.as_secs() <= 900);
-    devices::clear_failures(pool, "user:ola").await.unwrap();
-    assert!(devices::locked_for(pool, &["user:ola".into()]).await.unwrap().is_some(), "a running lockout is not cleared by a success elsewhere");
+    assert!(devices::locked_for(pool, &["pair:5.6.7.8|ola".into()]).await.unwrap().is_none(), "the same account from elsewhere");
     db.drop().await;
 }
 

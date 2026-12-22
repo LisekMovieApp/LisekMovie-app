@@ -2,10 +2,10 @@
 use crate::state::{ServerEvent, SharedState};
 use axum::{
     extract::{
-        State, WebSocketUpgrade,
+        ConnectInfo, State, WebSocketUpgrade,
         ws::{Message, WebSocket},
     },
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::Response,
 };
 use std::{sync::Arc, sync::LazyLock, time::Duration};
@@ -17,29 +17,27 @@ pub const FALLBACK_TICK: Duration = Duration::from_secs(60);
 // Faza 43: the web app keeps one socket per tab for remote control (was 128).
 static CONNECTIONS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(512)));
 
-#[utoipa::path(get,path="/api/notifications/socket",responses((status=101,description="WebSocket. First frame: JSON {token:string}. Server sends ready, then library_changed with items; administrators also receive scan_progress with the full scan job. Faza 37: new_device (a new device signed in to this account) and signed_out (this session was ended; the socket closes). Faza 43: the first frame may list `remote` commands the app carries out (and `app`); the server then sends remote_command frames ({v, id, command, ...}) and the app answers with remote_ack ({id, ok, state, error}); see docs/API_KLIENTOW.md, section 9. Requires an active login."),(status=503)))]
+#[utoipa::path(get,path="/api/notifications/socket",responses((status=101,description="WebSocket. First frame: JSON {token:string}. Server sends ready, then library_changed with items; administrators also receive scan_progress with the full scan job. Faza 37: new_device (a new device signed in to this account) and signed_out (this session was ended; the socket closes). Faza 43: the first frame may list `remote` commands the app carries out (and `app`); the server then sends remote_command frames ({v, id, command, ...}) and the app answers with remote_ack ({id, ok, state, error}); see docs/API_KLIENTOW.md, section 9. Requires an active login."),(status=403,description="a page of another site"),(status=503)))]
 pub async fn socket(
     State(state): State<SharedState>,
+    ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
+    headers: HeaderMap,
     ws: WebSocketUpgrade,
 ) -> Result<Response, StatusCode> {
-    let permit = CONNECTIONS
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    let pending = crate::ws_gate::admit(&state, peer, &headers).await?;
     Ok(ws
         .max_message_size(4096)
         .max_frame_size(4096)
         .on_upgrade(move |socket| async move {
-            let _permit = permit;
-            run(socket, state).await;
+            run(socket, state, pending, headers).await;
         }))
 }
-async fn run(mut socket: WebSocket, state: SharedState) {
+async fn run(mut socket: WebSocket, state: SharedState, pending: crate::ws_gate::Pending, headers: HeaderMap) {
     let Some(pool) = state.pool() else {
         return;
     };
     let Ok(Some(Ok(Message::Text(text)))) =
-        tokio::time::timeout(Duration::from_secs(5), socket.recv()).await
+        tokio::time::timeout(crate::ws_gate::FIRST_FRAME, socket.recv()).await
     else {
         return;
     };
@@ -58,11 +56,18 @@ async fn run(mut socket: WebSocket, state: SharedState) {
     if login.token.is_empty() || login.token.len() > 1024 {
         return;
     }
-    let hash = lisek_auth::hash_session_token(&login.token);
+    // Faza 49: the web app's token is in its cookie, sent with the handshake.
+    let Some(token) = crate::web_session::resolve(login.token.clone(), &headers) else {
+        return;
+    };
+    let hash = lisek_auth::hash_session_token(&token);
     let (mut is_admin, user_id) = match lisek_db::access::find_session(&pool, &hash).await {
         Ok(Some((user, _))) if !user.must_change_password => (user.is_admin, user.id),
         _ => return,
     };
+    // Faza 49: a real place only for a signed-in socket.
+    let Ok(_permit) = CONNECTIONS.clone().try_acquire_owned() else { return };
+    drop(pending);
     // Faza 43: registered for remote commands while the socket lives.
     let session_id = match lisek_db::devices::session_context(&pool, &hash).await {
         Ok(Some(context)) => context.session_id,

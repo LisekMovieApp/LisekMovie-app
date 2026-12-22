@@ -127,6 +127,11 @@ export interface StudioDraft {
 	};
 	timeshift_of: string | null;
 	timeshift_minutes: number;
+	/** Faza 49: everybody, or only `access_users` (administrators always). */
+	access_mode: 'all' | 'some';
+	access_users: string[];
+	/** The channel's age rating; null: none. */
+	access_min_age: number | null;
 	epg_title: string;
 	epg_description: string;
 }

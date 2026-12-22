@@ -125,7 +125,7 @@ fn command(name: &str, settings: &PlaybackSettings) -> tokio::process::Command {
 /// Runs ffprobe on one file (20 s at most).
 pub async fn probe(path: &Path, settings: &PlaybackSettings) -> Result<AudioMeta, String> {
     let mut cmd = command("ffprobe", settings);
-    cmd.args(["-v", "error", "-show_streams", "-show_format", "-show_chapters", "-of", "json"]).arg(path);
+    cmd.args(["-v", "error", "-show_streams", "-show_format", "-show_chapters", "-of", "json"]).args(lisek_playback::transcode::LIBRARY_INPUT).arg(path);
     let output = tokio::time::timeout(Duration::from_secs(20), cmd.output())
         .await
         .map_err(|_| "probe_timed_out".to_string())?
@@ -142,7 +142,7 @@ const MAX_PICTURE: usize = 8 * 1024 * 1024;
 /// The embedded picture of an audio file, through ffmpeg.
 pub async fn embedded_picture(path: &Path, settings: &PlaybackSettings) -> Option<Vec<u8>> {
     let mut cmd = command("ffmpeg", settings);
-    cmd.args(["-nostdin", "-v", "error", "-i"]).arg(path).args(["-map", "0:v:0", "-frames:v", "1", "-c:v", "copy", "-f", "image2pipe", "pipe:1"]);
+    cmd.args(["-nostdin", "-v", "error"]).args(lisek_playback::transcode::LIBRARY_INPUT).arg("-i").arg(path).args(["-map", "0:v:0", "-frames:v", "1", "-c:v", "copy", "-f", "image2pipe", "pipe:1"]);
     let output = tokio::time::timeout(Duration::from_secs(15), cmd.output()).await.ok()?.ok()?;
     (output.status.success() && !output.stdout.is_empty() && output.stdout.len() <= MAX_PICTURE).then_some(output.stdout)
 }
@@ -331,7 +331,8 @@ pub fn transcode(path: &Path, start: f64, settings: &PlaybackSettings) -> Respon
     if start > 0.0 {
         cmd.args(["-ss", &format!("{start:.3}")]);
     }
-    cmd.arg("-i")
+    cmd.args(lisek_playback::transcode::LIBRARY_INPUT)
+        .arg("-i")
         .arg(path)
         .args(["-vn", "-map", "0:a:0", "-c:a", "libmp3lame", "-b:a", "256k", "-f", "mp3", "pipe:1"])
         .stdout(std::process::Stdio::piped())

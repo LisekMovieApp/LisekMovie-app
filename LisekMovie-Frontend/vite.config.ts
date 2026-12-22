@@ -24,6 +24,31 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			adapter: adapter(),
+			// Faza 49 (SEC-002): what pages may load. SvelteKit adds a nonce
+			// for its own start script; `server.js` adds the WebSocket address
+			// and can turn this into a report or off (LISEK_CSP).
+			csp: {
+				mode: 'nonce',
+				directives: {
+					'default-src': ['self'],
+					'script-src': ['self'],
+					// Inline styles: progress bars, posters' colours, epub.js.
+					'style-src': ['self', 'unsafe-inline', 'blob:'],
+					// https: the pictures of search results in "Popraw dopasowanie"
+					// and the editors come straight from TMDB, TVDB and others.
+					'img-src': ['self', 'data:', 'blob:', 'https:'],
+					'font-src': ['self', 'data:', 'blob:'],
+					'media-src': ['self', 'blob:'],
+					'connect-src': ['self', 'blob:'],
+					'worker-src': ['self', 'blob:'],
+					'frame-src': ['self', 'blob:'],
+					'manifest-src': ['self'],
+					'object-src': ['none'],
+					'base-uri': ['self'],
+					'form-action': ['self'],
+					'frame-ancestors': ['self']
+				}
+			},
 			version: { name: versionName, pollInterval: 90_000 }
 		})
 	],
@@ -35,7 +60,8 @@ export default defineConfig({
 		// the two behind one origin instead — see the deployment notes
 		// planned for the packaging phase.
 		proxy: {
-			'/api': { target: 'http://localhost:8080', ws: true }
+			'/api': { target: 'http://localhost:8080', ws: true },
+			'/iptv': { target: 'http://localhost:8080' }
 		}
 	},
 	test: {

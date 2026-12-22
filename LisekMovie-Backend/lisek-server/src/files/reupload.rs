@@ -266,7 +266,7 @@ pub async fn after_scan(pool: &lisek_db::PgPool, library_id: uuid::Uuid, changed
         let after = snapshot_of(item, print.clone());
         let ok = lisek_db::files::fulfil(
             pool,
-            &lisek_db::files::Fulfil { expectation: w.id, item_id: item.id, change: change(&old, &after), states: &states, collections: &data.collections, now },
+            &lisek_db::files::Fulfil { expectation: w.id, item_id: item.id, change: change(&old, &after), states: &states, collections: &data.collections, playlists: &data.playlists, now },
         )
         .await
         .unwrap_or(false);

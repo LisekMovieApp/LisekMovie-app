@@ -17,7 +17,17 @@ export const handleFetch: HandleFetch = async ({ event, request, fetch }) => {
 		const target = new URL(url.pathname + url.search, api);
 		const forwarded = new Request(target, request);
 		// The backend decides LAN vs. remote limits by the client address.
-		forwarded.headers.set('x-forwarded-for', event.getClientAddress());
+		// `server.js` already worked out the caller (Faza 49); the raw
+		// connection address is only right without it (`vite preview`).
+		forwarded.headers.set(
+			'x-forwarded-for',
+			event.request.headers.get('x-forwarded-for') ?? event.getClientAddress()
+		);
+		// Faza 49: the session is in an HttpOnly cookie, which SvelteKit does
+		// not send to another address by itself.
+		const cookie = event.request.headers.get('cookie');
+		if (cookie) forwarded.headers.set('cookie', cookie);
+		if (env.LISEK_PROXY_SECRET) forwarded.headers.set('x-lisek-proxy-secret', env.LISEK_PROXY_SECRET);
 		return fetch(forwarded);
 	}
 	return fetch(request);

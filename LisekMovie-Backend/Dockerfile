@@ -20,6 +20,9 @@ ARG DEBIAN_RELEASE=trixie
 # ---------------------------------------------------------------------------
 FROM rust:${RUST_VERSION}-slim-${DEBIAN_RELEASE} AS build
 
+# Debian drops old package versions from its mirror: a pinned one would stop
+# the build with every security update. The release (DEBIAN_RELEASE) is the pin.
+# hadolint ignore=DL3008
 RUN apt-get update \
     && apt-get install -y --no-install-recommends pkg-config cmake perl \
     && rm -rf /var/lib/apt/lists/*
@@ -73,6 +76,9 @@ FROM debian:${DEBIAN_RELEASE}-slim AS runtime
 ARG FFMPEG=jellyfin
 ARG JELLYFIN_FFMPEG_PACKAGE=jellyfin-ffmpeg7
 
+# Faza 49: a failed download in `curl … | gpg …` stops the build.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+# hadolint ignore=DL3008,SC1091
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends ca-certificates curl tini tzdata; \
@@ -98,7 +104,7 @@ RUN set -eux; \
     echo "libnvidia-opencl.so.1" > /etc/OpenCL/vendors/nvidia.icd; \
     apt-get autoremove -y; \
     rm -rf /var/lib/apt/lists/*; \
-    ffmpeg -hide_banner -version | head -n 1
+    ffmpeg -hide_banner -version > /dev/null
 
 # Unprivileged user. `video`/`render` let it open /dev/dri for VAAPI/QSV
 # when the device is passed in (the render group id differs per host:

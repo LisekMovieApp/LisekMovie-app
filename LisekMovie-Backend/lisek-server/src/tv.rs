@@ -16,7 +16,7 @@ use std::io::Cursor;
 use std::path::{Path as FsPath, PathBuf};
 use std::time::Duration;
 
-use axum::Json;
+use crate::json::Json;
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
@@ -581,6 +581,33 @@ pub async fn set_timeshift(
     db::set_timeshift(&pool, id, body.source, body.minutes).await?;
     state.tv.restart_channel(id);
     state.tv_wakeup.notify_one();
+    Ok(Json(db::get_channel(&pool, id).await?.ok_or_else(not_found)?))
+}
+
+// ---- Who may watch, Faza 49 -----------------------------------------------------------
+
+#[utoipa::path(put,path="/api/admin/tv/channels/{id}/access",tag="admin",params(("id"=Uuid,Path)),request_body=db::ChannelAccess,responses((status=200,body=db::TvChannel),(status=400,description="invalid_access"),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn set_access(
+    _admin: AdminUser,
+    State(state): State<SharedState>,
+    Path(id): Path<Uuid>,
+    Json(mut body): Json<db::ChannelAccess>,
+) -> Result<Json<db::TvChannel>, TvError> {
+    let pool = pool(&state)?;
+    if body.min_age.is_some_and(|age| !(0..=lisek_db::access::MAX_AGE_RATING).contains(&age)) {
+        return Err(TvError::invalid("invalid_access", "min_age"));
+    }
+    if let Some(users) = body.allowed_users.as_mut() {
+        users.sort();
+        users.dedup();
+        if users.len() > 1000 {
+            return Err(TvError::invalid("invalid_access", "allowed_users"));
+        }
+    }
+    if !db::set_access(&pool, id, &body).await? {
+        return Err(not_found());
+    }
+    // Viewers who lost access are stopped within a minute (`tvwatch::stream`).
     Ok(Json(db::get_channel(&pool, id).await?.ok_or_else(not_found)?))
 }
 

@@ -397,8 +397,8 @@ pub struct NamedId {
 
 pub async fn alerts(pool: &PgPool) -> Result<DbAlerts, DbError> {
     let (failed, last, locked, scans): (i64, Option<DateTime<Utc>>, i64, i64) = sqlx::query_as(
-        "SELECT (SELECT count(*) FROM login_events WHERE NOT success AND at > now() - interval '24 hours'), \
-                (SELECT max(at) FROM login_events WHERE NOT success), \
+        "SELECT (SELECT COALESCE(sum(attempts), 0)::int8 FROM login_events WHERE NOT success AND at > now() - interval '24 hours'), \
+                (SELECT max(COALESCE(last_at, at)) FROM login_events WHERE NOT success), \
                 (SELECT count(*) FROM login_lockouts WHERE locked_until > now()), \
                 (SELECT count(*) FROM scan_jobs WHERE status = 'failed' AND finished_at > now() - interval '24 hours')",
     )

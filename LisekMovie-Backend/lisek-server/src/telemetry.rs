@@ -3,8 +3,8 @@
 //! sessions. The rules live in `lisek-telemetry`, persistence in
 //! `lisek_db::playback`.
 
+use crate::json::Json;
 use axum::{
-    Json,
     extract::{Query, State},
     http::StatusCode,
 };
@@ -78,6 +78,7 @@ pub async fn playback_progress(
 
 /// The older per-session endpoint, kept for clients built against it.
 #[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = PlaybackProgressRequest)]
 pub struct ProgressRequest {
     position_seconds: f64,
     duration_seconds: f64,

@@ -22,7 +22,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use axum::Json;
+use crate::json::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use chrono::{Datelike, Utc};
@@ -233,6 +233,12 @@ async fn run_job(state: SharedState, pool: PgPool, job: ScanJob) {
     // New or changed files: the trickplay worker takes over (it skips
     // whatever already has current thumbnails).
     state.trickplay_wakeup.notify_one();
+    // Faza 49: the statistics' formats and the grids' small posters are
+    // ready before anybody asks for them.
+    if let Err(err) = lisek_db::analytics::library::count_formats(pool, progress.job.library_id).await {
+        tracing::warn!(%err, "counting the library's formats failed");
+    }
+    crate::images::POSTERS_CHANGED.notify_one();
     // Removed films can leave a collection empty.
     crate::metadata_enrichment::prune_collections(pool, &crate::state::config_dir()).await;
     // Removed files leave their scene thumbnails behind.

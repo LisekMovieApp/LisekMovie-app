@@ -12,7 +12,7 @@
 	import { resolve } from '$app/paths';
 	import { page, updated } from '$app/state';
 	import { safeCall } from '$lib/util/dispose';
-	import { clearSessionCookie, getSessionCookieClientSide } from '$lib/auth';
+	import { getSessionCookieClientSide } from '$lib/auth';
 	import { player } from '$lib/player/player.svelte';
 	import RemoteMessage from './RemoteMessage.svelte';
 	import { SUPPORTED, handle, parseCommand, type Environment, type RemoteNotice } from './commands';
@@ -75,7 +75,8 @@
 				if ((data as { type?: string })?.type === 'signed_out') {
 					active = false;
 					current.close();
-					clearSessionCookie();
+					// The cookie stays: after a password change in this tab it holds the
+					// new session already, and the login page then goes on to the app.
 					window.location.assign('/login');
 					return;
 				}

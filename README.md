@@ -32,7 +32,7 @@
 
 LisekMovie indexes your movie and TV libraries, fetches metadata and artwork, and streams to any browser, phone or TV — direct play when the device can, a fast HLS remux when only the container is wrong, and a full (optionally GPU-accelerated) transcode when it has to. It is a from-scratch replacement for the classic self-hosted media servers: one small Rust binary, a documented REST API, and a modern web app that works with a mouse, a touchscreen and a TV remote alike.
 
-> **Status: 1.0.0-beta.** Feature-complete for everyday use. The database schema is migrated automatically on start; expect fixes rather than breaking changes until 1.0.0.
+> **Status: 1.1.0-beta.** Feature-complete for everyday use. The database schema is migrated automatically on start; expect fixes rather than breaking changes until 1.0.0.
 
 ## Highlights
 
@@ -271,7 +271,7 @@ docker compose up -d --build
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
 ```
 
-Open `http://<host>:8096`. The first-run wizard only asks for the administrator account — the database comes from the compose file. Then add libraries in **Admin → Libraries** using paths *inside* the container, i.e. under `/media` (your `MEDIA_DIR` is mounted there read-only).
+Open `http://<host>:8096`. The first-run wizard asks for the one-time setup code the server printed when it started (`docker logs lisekmovie-server`) and for the administrator account — the database comes from the compose file. Then add libraries in **Admin → Libraries** using paths *inside* the container, i.e. under `/media` (your `MEDIA_DIR` is mounted there read-only).
 
 Back up both volumes together: `lisekmovie-postgres-data` (the database) and `lisekmovie-data` (settings, posters, trickplay sheets and the generated `LISEK_SECRET_KEY`).
 
@@ -387,8 +387,8 @@ npm run gen:api      # writes src/lib/api/openapi.json and schema.d.ts
 Release packages are built by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) when a version tag is pushed:
 
 ```bash
-git tag v1.0.0-beta
-git push origin v1.0.0-beta
+git tag v1.1.0-beta
+git push origin v1.1.0-beta
 ```
 
 The workflow checks out the app and every provider plugin side by side, builds `lisek-server` and the web app on Ubuntu 22.04 (glibc 2.35, so the binaries run on Debian 12, Ubuntu 22.04+ and Arch) for x86_64 and aarch64, packs them with [`tools/package-release.sh`](tools/package-release.sh) into `lisekmovie-<version>-linux-<arch>.tar.gz` plus a `.sha256` file, and attaches them to the GitHub release. Tags with a suffix (`-beta`, `-rc.1`) become pre-releases. The installer and the updater pick up the newest release, pre-releases included.

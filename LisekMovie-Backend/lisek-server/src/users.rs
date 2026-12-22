@@ -1,4 +1,5 @@
-use axum::{Json, extract::{Path,State}, http::{StatusCode,header}, response::{IntoResponse,Response}};
+use crate::json::Json;
+use axum::{extract::{Path,State}, http::{StatusCode,header}, response::{IntoResponse,Response}};
 use serde::{Deserialize,Serialize};
 use uuid::Uuid;
 use crate::{auth::{AdminUser,AuthReply,LoginResponse,SessionUser,no_store},rate_limit,state::SharedState,playback::pool};
@@ -19,7 +20,7 @@ fn validate(name:&str,language:&str)->Result<(),UserError>{
     if name.trim().is_empty() || name.len()>128 || name.chars().any(char::is_control) || !crate::profile::valid_ui_language(language) {return Err(UserError(StatusCode::BAD_REQUEST,"invalid_user"));} Ok(())
 }
 async fn hash(password:String)->Result<String,UserError>{
-    tokio::task::spawn_blocking(move ||lisek_auth::hash_password(&password)).await.map_err(|_|UserError(StatusCode::INTERNAL_SERVER_ERROR,"internal_error"))?
+    crate::password::run(move ||lisek_auth::hash_password(&password)).await.map_err(|_|UserError(StatusCode::TOO_MANY_REQUESTS,"rate_limited"))?
         .map_err(|e|UserError(if matches!(e,lisek_auth::PasswordError::HashingFailed){StatusCode::INTERNAL_SERVER_ERROR}else{StatusCode::BAD_REQUEST},"invalid_password"))
 }
 #[derive(Deserialize,utoipa::ToSchema)]
@@ -63,20 +64,20 @@ pub struct ChangePassword { current_password:Option<String>, new_password:String
 pub async fn change(auth:SessionUser,State(state):State<SharedState>,Json(req):Json<ChangePassword>)->Result<AuthReply,UserError>{
     if req.new_password.len()>1024 || req.new_password.chars().count()<lisek_auth::MIN_PASSWORD_LENGTH || req.current_password.as_ref().is_some_and(|p|p.len()>1024){return Err(UserError(StatusCode::BAD_REQUEST,"invalid_password"));}
     let limit_key=rate_limit::password_change_key(auth.user.id);
-    if state.auth_failures.check(&limit_key).is_err(){return Err(UserError(StatusCode::TOO_MANY_REQUESTS,"too_many_attempts"));}
     let pool=pool(&state).await?;
     let old_hash=db::credential_hash(&pool,auth.user.id).await?.ok_or(UserError(StatusCode::UNAUTHORIZED,"invalid_token"))?;
     let previous=old_hash.clone();
     let force=auth.user.must_change_password;
-    let checked=tokio::task::spawn_blocking(move ||{
+    // Faza 49: counted first, given back unless the current password was wrong.
+    if state.auth_failures.reserve(&limit_key).is_err(){return Err(UserError(StatusCode::TOO_MANY_REQUESTS,"too_many_attempts"));}
+    let checked=crate::password::run(move ||{
         if !force && !req.current_password.as_ref().is_some_and(|p|lisek_auth::verify_password(p,&previous).unwrap_or(false)){return Err("incorrect_current_password");}
         if lisek_auth::verify_password(&req.new_password,&previous).unwrap_or(false){return Err("password_must_differ");}
         lisek_auth::hash_password(&req.new_password).map_err(|_|"internal_error")
-    }).await.map_err(|_|UserError(StatusCode::INTERNAL_SERVER_ERROR,"internal_error"))?
-        .map_err(|code|{
-            if code=="incorrect_current_password"{state.auth_failures.record_failure(&limit_key);}
-            UserError(if code=="internal_error"{StatusCode::INTERNAL_SERVER_ERROR}else{StatusCode::BAD_REQUEST},code)
-        })?;
+    }).await;
+    if !matches!(checked,Ok(Err("incorrect_current_password"))){state.auth_failures.release(&limit_key);}
+    let checked=checked.map_err(|_|UserError(StatusCode::TOO_MANY_REQUESTS,"rate_limited"))?
+        .map_err(|code|UserError(if code=="internal_error"{StatusCode::INTERNAL_SERVER_ERROR}else{StatusCode::BAD_REQUEST},code))?;
     let token=lisek_auth::generate_session_token();
     let user=db::change_password(&pool,auth.user.id,&auth.token_hash,&old_hash,&checked,&lisek_auth::hash_session_token(&token)).await?;
     Ok(no_store(LoginResponse::basic(token,user)))

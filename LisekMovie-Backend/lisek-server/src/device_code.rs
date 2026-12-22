@@ -16,7 +16,7 @@
 
 use std::net::SocketAddr;
 
-use axum::Json;
+use crate::json::Json;
 use axum::extract::{ConnectInfo, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -83,9 +83,8 @@ pub async fn start(
 ) -> Result<Response, AuthError> {
     let pool = state.pool().ok_or(AuthError::ServerNotReady)?;
     let ip = crate::clients::client_ip(&pool, peer.ip(), &headers).await;
-    let keys = [(format!("device-start:{ip}"), STARTS_PER_IP)];
-    state.auth_failures.check(&keys).map_err(AuthError::TooManyAttempts)?;
-    state.auth_failures.record_failure(&keys);
+    let keys = [(format!("device-start:{}", crate::client_addr::bucket(ip)), STARTS_PER_IP)];
+    state.auth_failures.reserve(&keys).map_err(AuthError::TooManyAttempts)?;
 
     let req = body.map(|Json(b)| b).unwrap_or_default();
     let declared = Declared {
@@ -219,16 +218,17 @@ pub async fn lookup(
 
 async fn find(state: &SharedState, pool: &lisek_db::PgPool, auth: &AuthUser, peer: SocketAddr, headers: &HeaderMap, typed: &str) -> Result<Option<DeviceCodeInfo>, AuthError> {
     let ip = crate::clients::client_ip(pool, peer.ip(), headers).await;
-    let keys = [(format!("device-guess-ip:{ip}"), GUESSES_PER_IP), (format!("device-guess-user:{}", auth.user.id), GUESSES_PER_USER)];
-    state.auth_failures.check(&keys).map_err(AuthError::TooManyAttempts)?;
+    let keys = [(format!("device-guess-ip:{}", crate::client_addr::bucket(ip)), GUESSES_PER_IP), (format!("device-guess-user:{}", auth.user.id), GUESSES_PER_USER)];
+    state.auth_failures.reserve(&keys).map_err(AuthError::TooManyAttempts)?;
     let found = match lisek_auth::normalize_user_code(typed) {
-        Some(code) => db::find_user_code(pool, &code).await.map_err(|_| AuthError::Internal)?,
-        None => None,
+        Some(code) => db::find_user_code(pool, &code).await,
+        None => Ok(None),
     };
-    if found.is_none() {
-        state.auth_failures.record_failure(&keys);
+    // Only a wrong code counts.
+    if !matches!(found, Ok(None)) {
+        state.auth_failures.release(&keys);
     }
-    Ok(found)
+    found.map_err(|_| AuthError::Internal)
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]

@@ -11,7 +11,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use axum::Json;
+use crate::json::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -996,9 +996,7 @@ pub struct SuggestionEntry {
 
 fn limited(state: &SharedState, key: String, max: u32) -> Result<(), GamesError> {
     let keys = [(key, max)];
-    state.auth_failures.check(&keys).map_err(|_| err(StatusCode::TOO_MANY_REQUESTS, "rate_limited"))?;
-    state.auth_failures.record_failure(&keys);
-    Ok(())
+    state.auth_failures.reserve(&keys).map_err(|_| err(StatusCode::TOO_MANY_REQUESTS, "rate_limited"))
 }
 
 /// Titles for the answer box: only from the libraries the game uses.

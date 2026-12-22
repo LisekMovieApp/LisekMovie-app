@@ -27,7 +27,7 @@
 use std::collections::HashMap;
 use std::path::{Path as FsPath, PathBuf};
 
-use axum::Json;
+use crate::json::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -732,7 +732,7 @@ pub async fn media_item_seasons(
 ) -> Result<Json<Vec<SeriesSeasonResponse>>, MediaError> {
     let pool = state.pool().ok_or(MediaError::ServerNotReady)?;
     if !auth.can_see(&pool, item_id).await.map_err(|_| MediaError::Internal)? {
-        return Ok(Json(Vec::new()));
+        return Err(MediaError::NotFound);
     }
     let seasons = lisek_db::list_series_seasons(&pool, item_id)
         .await
@@ -784,7 +784,7 @@ pub async fn next_episode(
     let pool = state.pool().ok_or(MediaError::ServerNotReady)?;
     // The next episode is in the same series: same library and rating.
     if !auth.can_see(&pool, item_id).await.map_err(|_| MediaError::Internal)? {
-        return Ok(StatusCode::NO_CONTENT.into_response());
+        return Err(MediaError::NotFound);
     }
     let next = lisek_db::episodes::next_episode(&pool, item_id)
         .await

@@ -14,7 +14,7 @@
 //!
 //! Queries live in `lisek_db::stats`.
 
-use axum::Json;
+use crate::json::Json;
 use axum::extract::{FromRequestParts, Query, State};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
@@ -171,13 +171,20 @@ pub async fn dashboard(
     _admin: AdminUser,
     State(state): State<SharedState>,
     Query(query): Query<DashboardQuery>,
-) -> Result<Json<Dashboard>, PlaybackError> {
+) -> Result<Json<serde_json::Value>, PlaybackError> {
     let pool = pool(&state).await?;
+    // Faza 49 (PERF-001): eleven queries over the whole history, kept for
+    // 30 s like the other statistics.
+    let key = format!("dashboard|{query:?}");
+    crate::analytics::cached(&pool, key, || async { crate::analytics::to_value(&build_dashboard(&pool, &query).await?) }).await
+}
+
+async fn build_dashboard(pool: &lisek_db::PgPool, query: &DashboardQuery) -> Result<Dashboard, PlaybackError> {
     let Parsed {
         filter: f,
         timezone,
         limit,
-    } = parse(&pool, &query).await?;
+    } = parse(pool, query).await?;
     let (
         totals,
         days,
@@ -191,19 +198,19 @@ pub async fn dashboard(
         dropoff,
         sessions,
     ) = tokio::try_join!(
-        db::totals(&pool, &f),
-        db::by_day(&pool, &f, &timezone),
-        db::by_hour(&pool, &f, &timezone),
-        db::by_platform(&pool, &f),
-        db::by_device_type(&pool, &f),
-        db::by_content(&pool, &f),
-        db::top_users(&pool, &f, limit),
-        db::top_movies(&pool, &f, limit),
-        db::top_series(&pool, &f, limit),
-        db::dropoff(&pool, &f),
-        db::sessions(&pool, &f, SESSIONS_PAGE, 0),
+        db::totals(pool, &f),
+        db::by_day(pool, &f, &timezone),
+        db::by_hour(pool, &f, &timezone),
+        db::by_platform(pool, &f),
+        db::by_device_type(pool, &f),
+        db::by_content(pool, &f),
+        db::top_users(pool, &f, limit),
+        db::top_movies(pool, &f, limit),
+        db::top_series(pool, &f, limit),
+        db::dropoff(pool, &f),
+        db::sessions(pool, &f, SESSIONS_PAGE, 0),
     )?;
-    Ok(Json(Dashboard {
+    Ok(Dashboard {
         from: f.from,
         to: f.to,
         timezone,
@@ -218,7 +225,7 @@ pub async fn dashboard(
         top_series,
         dropoff,
         sessions,
-    }))
+    })
 }
 
 #[utoipa::path(get, path = "/api/admin/stats/sessions", params(DashboardQuery), responses((status = 200, body = Vec<db::SessionRow>), (status = 400), (status = 401), (status = 403)), security(("lisek_auth" = [])))]

@@ -340,6 +340,40 @@ mod tests {
         assert_eq!(fragment_start(&moof, &other), None);
     }
 
+    /// Faza 49 (F3-2): damaged boxes (from a damaged file through FFmpeg) are
+    /// refused, never a panic. The same damage in every run.
+    #[test]
+    fn damaged_boxes_never_panic() {
+        let trun = boxed(b"trun", &[1, 0, 0x0f, 0x01, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 5, 54, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 5, 54]);
+        let moof = boxed(b"moof", &boxed(b"traf", &[boxed(b"tfhd", &[0, 0, 0, 0, 0, 0, 0, 1]), boxed(b"tfdt", &[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 62, 128]), trun].concat()));
+        let stsd = boxed(b"stsd", &[&[0u8; 8][..], &boxed(b"avc1", &[&[0u8; 78][..], &boxed(b"avcC", &[1, 100, 0, 40, 255])].concat())].concat());
+        let mdia = boxed(b"mdia", &[boxed(b"mdhd", &[0; 24]), boxed(b"hdlr", b"\0\0\0\0\0\0\0\0vide\0\0\0\0"), boxed(b"minf", &boxed(b"stbl", &stsd))].concat());
+        let moov = boxed(b"moov", &boxed(b"trak", &[boxed(b"tkhd", &[0; 84]), mdia].concat()));
+        let track = Track { id: 1, timescale: 16000, handler: *b"vide", codec: None };
+        assert!(fragment_start(&moof, &track).is_some());
+        let mut x = 0x4C49_5345_4B00_0003u64;
+        let mut next = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x as usize
+        };
+        for _ in 0..20_000 {
+            for seed in [&moof, &moov] {
+                let mut bytes = seed.clone();
+                for _ in 0..=next() % 4 {
+                    let at = next() % bytes.len();
+                    match next() % 3 {
+                        0 => bytes[at] = next() as u8,
+                        1 => bytes.iter_mut().skip(at).take(4).for_each(|b| *b = 0xFF),
+                        _ => bytes.truncate(at.max(1)),
+                    }
+                }
+                let _ = (parse_init(&bytes), fragment_start(&bytes, &track), fragment_timing(&bytes, &track));
+            }
+        }
+    }
+
     #[test]
     fn aac_codec_string_from_esds() {
         // ES_Descriptor with DecoderConfig (0x40, AAC) and AudioSpecificConfig LC.

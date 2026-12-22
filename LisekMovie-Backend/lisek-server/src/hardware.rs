@@ -2,7 +2,7 @@
 //! "Sprzęt i Transkodowanie". The survey itself lives in
 //! `lisek_playback::hardware`, the balancing in `lisek_playback::gpu`.
 
-use axum::Json;
+use crate::json::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use lisek_core::playback_settings::HardwareDevice;

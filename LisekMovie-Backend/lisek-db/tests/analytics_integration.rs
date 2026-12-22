@@ -417,3 +417,60 @@ async fn timing_on_a_million_sessions() {
     }
     db.drop().await;
 }
+
+/// PERF-001: formats come from the counts kept after a scan; a library
+/// marked as changed is counted again, and so is one never counted.
+#[tokio::test]
+async fn formats_are_counted_once_and_again_after_a_change() {
+    let Some(db) = TestDb::create().await else { return };
+    let pool = &db.pool;
+    let mut ids = Vec::new();
+    for (name, films) in [("Filmy", 3), ("Dokumenty", 1)] {
+        let lib = lisek_db::create_library(pool, name, "movies", &[format!("/{name}")], false).await.unwrap().id;
+        let scanned: Vec<_> = (0..films)
+            .map(|n| ScanResult::Movie(ScannedMovie { file_path: PathBuf::from(format!("/{name}/{n}.mkv")), title: format!("{name} {n}"), year: None, concert: None, file: facts() }))
+            .collect();
+        lisek_db::persist_scan_results(pool, lib, &scanned).await.unwrap();
+        ids.push(lib);
+    }
+    sqlx::query("UPDATE media_items SET container = 'matroska'").execute(pool).await.unwrap();
+    let count = async |libs: &[Uuid]| library::formats(pool, libs).await.unwrap().into_iter().find(|b| b.key == "container:matroska").map_or(0, |b| b.sessions);
+    assert_eq!((count(&[]).await, count(&ids[..1]).await, count(&ids[1..]).await), (4, 3, 1));
+    // Kept: a change nobody announced is not looked for…
+    sqlx::query("DELETE FROM media_items WHERE file_path = '/Filmy/0.mkv'").execute(pool).await.unwrap();
+    assert_eq!(count(&[]).await, 4);
+    // …until the library is marked, or a scan counts it.
+    library::forget_formats(pool, &ids[..1]).await.unwrap();
+    assert_eq!(count(&[]).await, 3);
+    sqlx::query("DELETE FROM media_items WHERE file_path = '/Filmy/1.mkv'").execute(pool).await.unwrap();
+    library::count_formats(pool, ids[0]).await.unwrap();
+    assert_eq!(count(&ids[..1]).await, 1);
+    library::count_formats(pool, Uuid::new_v4()).await.expect("a library deleted meanwhile is no error");
+    db.drop().await;
+}
+
+/// PERF-005: every foreign key whose parent people delete has an index.
+#[tokio::test]
+async fn deleting_parents_does_not_read_whole_tables() {
+    let Some(db) = TestDb::create().await else { return };
+    // Parents nobody deletes (games, providers, administrators' names in
+    // logs), or children of a few rows.
+    let fine = [
+        "admin_audit.admin_id", "api_keys.created_by", "device_codes.approved_by", "ebook_files.pinned_ebook_id", "ebook_progress.file_id", "ebooks.default_file_id",
+        "game_admin_log.admin_id", "game_runs.game_key", "game_stats_daily.user_id", "media_items.forced_provider", "reupload_expectations.created_by",
+        "reupload_expectations.new_item_id", "scan_jobs.requested_by", "transcode_kills.user_id", "tv_channel_history.user_id", "tv_channels.fallback_filler_id",
+        "tv_channels.ident_preset_id", "tv_channels.next_up_video_id", "tv_channels.timeshift_of", "tv_slots.mid_filler_id", "tv_slots.post_filler_id",
+        "tv_slots.pre_filler_id", "tv_slots.tail_filler_id", "activity_sessions.library_id",
+    ];
+    let bare: Vec<String> = sqlx::query_scalar(
+        "SELECT c.conrelid::regclass::text || '.' || a.attname FROM pg_constraint c \
+         JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1] \
+         WHERE c.contype = 'f' AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.conrelid AND i.indkey[0] = c.conkey[1]) ORDER BY 1",
+    )
+    .fetch_all(&db.pool)
+    .await
+    .unwrap();
+    let missing: Vec<_> = bare.iter().filter(|c| !fine.contains(&c.as_str())).collect();
+    assert!(missing.is_empty(), "foreign keys without an index: {missing:?}");
+    db.drop().await;
+}

@@ -68,7 +68,7 @@ async fn a_reupload_is_fulfilled_once_even_with_parallel_scans_and_expiry() {
         tasks.push(tokio::spawn(async move {
             lisek_db::files::fulfil(
                 &pool,
-                &lisek_db::files::Fulfil { expectation: exp, item_id: item, change: serde_json::json!({}), states: &states, collections: &[], now: Utc::now() },
+                &lisek_db::files::Fulfil { expectation: exp, item_id: item, change: serde_json::json!({}), states: &states, collections: &[], playlists: &[], now: Utc::now() },
             )
             .await
             .unwrap()
@@ -108,7 +108,7 @@ async fn the_window_ends_and_nothing_is_kept() {
     assert_eq!(expired.len(), 1);
     let left: i64 = sqlx::query_scalar("SELECT count(*) FROM reupload_expectations").fetch_one(&pool).await.unwrap();
     assert_eq!(left, 0, "rows and users' data deleted");
-    let late = lisek_db::files::fulfil(&pool, &lisek_db::files::Fulfil { expectation: exp, item_id: item, change: serde_json::json!({}), states: &[], collections: &[], now: Utc::now() })
+    let late = lisek_db::files::fulfil(&pool, &lisek_db::files::Fulfil { expectation: exp, item_id: item, change: serde_json::json!({}), states: &[], collections: &[], playlists: &[], now: Utc::now() })
         .await
         .unwrap();
     assert!(!late, "never fulfilled after its window");

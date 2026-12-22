@@ -50,6 +50,8 @@ http-body = "1"
 async-trait = "0.1"
 chrono = { version = "0.4.45", features = ["serde"] }
 reqwest = "0.13.4"
+# Faza 49: networks of the web app's proxy (`client_addr.rs`).
+ipnet = "2"
 tokio-util = { version = "0.7", features = ["io"] }
 utoipa = { version = "5.5", features = ["uuid", "chrono"] }
 utoipa-axum = "0.2"
@@ -67,9 +69,9 @@ sha2 = "0.11.0"
 bytes = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 # Live TV (Faza 20): XMLTV guides, gzip-compressed guides.
-quick-xml = "0.38"
+quick-xml = "0.41"
 # Faza 28: EPUB, CBZ and FB2.ZIP archives (read-only, deflate only).
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 encoding_rs = "0.8"
 base64 = "0.22"
 # Faza 37: announce `_lisek._tcp` on the local network (mDNS / DNS-SD).
@@ -77,6 +79,10 @@ mdns-sd = { version = "0.13", default-features = false }
 flate2 = "1.1"
 # Faza 42: the multipart body of problem reports (`bug_reports.rs`).
 multer = "3"
+
+# Faza 49: removing a file relative to its checked folder (`files/paths.rs`).
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", features = ["fs"] }
 
 [dev-dependencies]
 # Faza 41: paused clocks in the request-budget tests.

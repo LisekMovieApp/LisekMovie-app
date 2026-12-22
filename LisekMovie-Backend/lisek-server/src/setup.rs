@@ -8,10 +8,10 @@
 //! with a plain English description, useful for logs and for any client
 //! that hasn't got a translation for a given code yet.
 
+use crate::json::Json;
 use axum::{
-    Json,
     extract::State,
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
 use serde::{Deserialize, Serialize};
@@ -24,6 +24,9 @@ use crate::state::{AppState, ServerMode, SharedState};
 pub struct StatusResponse {
     pub setup_required: bool,
     pub database_connected: bool,
+    /// Faza 49: the wizard needs the code from the server's console
+    /// (`X-Lisek-Setup-Code`). Always false once setup is done.
+    pub setup_code_required: bool,
 }
 
 /// Always reachable, in every server mode — this is the first thing the
@@ -42,6 +45,7 @@ pub async fn status(State(state): State<SharedState>) -> Json<StatusResponse> {
     Json(StatusResponse {
         setup_required,
         database_connected,
+        setup_code_required: setup_required && crate::setup_code::required(),
     })
 }
 
@@ -53,7 +57,11 @@ pub struct SetupError {
 
 impl IntoResponse for SetupError {
     fn into_response(self) -> Response {
-        (StatusCode::BAD_REQUEST, Json(self)).into_response()
+        let status = match self.error_code {
+            "setup_code_required" | "setup_code_invalid" => StatusCode::FORBIDDEN,
+            _ => StatusCode::BAD_REQUEST,
+        };
+        (status, Json(self)).into_response()
     }
 }
 
@@ -102,17 +110,37 @@ async fn guard_setup_not_already_done(state: &AppState) -> Result<(), SetupError
     Ok(())
 }
 
+/// Faza 49 (SEC-009): the code from the server's console. A wrong one waits
+/// a moment; with 30^8 codes nobody gets further than that by guessing, and
+/// a stranger's guesses never keep the owner out.
+async fn guard_code(headers: &HeaderMap) -> Result<(), SetupError> {
+    let checked = crate::setup_code::check(headers);
+    if checked == Err("setup_code_invalid") {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+    checked.map_err(|code| setup_error(code, "Enter the setup code shown in the server's console or log."))
+}
+
+/// Shows the code when the wizard is open.
+pub async fn announce_code(state: &AppState) {
+    if guard_setup_not_already_done(state).await.is_ok() {
+        crate::setup_code::announce();
+    }
+}
+
 #[derive(Serialize, utoipa::ToSchema)]
 pub struct TestConnectionResponse {
     pub ok: bool,
 }
 
-#[utoipa::path(post,path="/api/setup/database/test",tag="setup",request_body=DatabaseConfig,responses((status=200,body=TestConnectionResponse),(status=400),(status=401),(status=403),(status=404),(status=500),(status=503)))]
+#[utoipa::path(post,path="/api/setup/database/test",tag="setup",request_body=DatabaseConfig,responses((status=200,body=TestConnectionResponse),(status=400),(status=401),(status=403,description="setup_code_required, setup_code_invalid"),(status=404),(status=500),(status=503)))]
 pub async fn test_database(
     State(state): State<SharedState>,
+    headers: HeaderMap,
     Json(config): Json<DatabaseConfig>,
 ) -> Result<Json<TestConnectionResponse>, SetupError> {
     guard_setup_not_already_done(&state).await?;
+    guard_code(&headers).await?;
     if !matches!(&**state.mode.load(), ServerMode::SetupRequired) {
         return Err(setup_error("setup_already_complete", "The database is already configured."));
     }
@@ -139,12 +167,15 @@ pub struct FinishResponse {
     pub ok: bool,
 }
 
-#[utoipa::path(post,path="/api/setup/finish",tag="setup",request_body=FinishRequest,responses((status=200,body=FinishResponse),(status=400),(status=401),(status=403),(status=404),(status=500),(status=503)))]
+#[utoipa::path(post,path="/api/setup/finish",tag="setup",request_body=FinishRequest,responses((status=200,body=FinishResponse),(status=400),(status=401),(status=403,description="setup_code_required, setup_code_invalid"),(status=404),(status=500),(status=503)))]
 pub async fn finish(
     State(state): State<SharedState>,
+    headers: HeaderMap,
     Json(req): Json<FinishRequest>,
 ) -> Result<Json<FinishResponse>, SetupError> {
     static SETUP_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    guard_setup_not_already_done(&state).await?;
+    guard_code(&headers).await?;
     let _guard = SETUP_LOCK.lock().await;
     guard_setup_not_already_done(&state).await?;
 
@@ -180,8 +211,11 @@ pub async fn finish(
         (None, None) => unreachable!("checked above"),
     };
 
-    let password_hash =
-        lisek_auth::hash_password(&req.admin_password).map_err(|err| match err {
+    let admin_password = req.admin_password.clone();
+    let password_hash = crate::password::run(move || lisek_auth::hash_password(&admin_password))
+        .await
+        .map_err(|_| setup_error("internal_error", "The server is busy. Try again in a moment."))?
+        .map_err(|err| match err {
             lisek_auth::PasswordError::TooShort => setup_error(
                 "password_too_weak",
                 format!(

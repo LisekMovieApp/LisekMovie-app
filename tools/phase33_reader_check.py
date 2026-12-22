@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from phase20_smoke import scan  # noqa: E402
 from phase31_browser_probe import free_port, make_pdf  # noqa: E402
+from perf_server import wait_js  # noqa: E402
 
 SENTENCE = "Wokulski stał na peronie i patrzył"
 
@@ -85,7 +86,7 @@ def main():
             base = f"http://127.0.0.1:{port}"
             env = os.environ.copy()
             env.pop("DATABASE_URL", None)
-            env.update({"LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_FFMPEG": args.ffmpeg})
+            env.update({"LISEK_SETUP_CODE": "off", "LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_FFMPEG": args.ffmpeg})
             procs.append(subprocess.Popen([args.server], cwd=root, env=env, stdout=open(root / "server.log", "w"), stderr=subprocess.STDOUT))
 
             def request(path, method="GET", data=None, token=None, headers=None):
@@ -210,7 +211,7 @@ def main():
                         elif fmt == "cbz":
                             img = page.locator("img[alt^='Strona']").first
                             img.wait_for(timeout=15000)
-                            page.wait_for_function("() => { const i = document.querySelector(\"img[alt^='Strona']\"); return i && i.complete && i.naturalWidth > 0; }", timeout=10000)
+                            wait_js(page, "() => { const i = document.querySelector(\"img[alt^='Strona']\"); return i && i.complete && i.naturalWidth > 0; }", timeout=10000)
                             result["ok"] = True
                     except Exception as error:  # noqa: BLE001 - the failure is the finding
                         result["error"] = str(error).splitlines()[0][:300]

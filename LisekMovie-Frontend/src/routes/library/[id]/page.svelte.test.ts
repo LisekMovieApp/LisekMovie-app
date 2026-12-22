@@ -126,7 +126,7 @@ describe('/library/[id] page', () => {
 		fetchLibraryItems.mockReset();
 		fetchLibraryLetters.mockReset();
 		fetchLibraryLetters.mockResolvedValue([]);
-		document.cookie = 'lisek_session=test-token; Path=/';
+		document.cookie = 'lisek_signed_in=1; Path=/';
 		mockParams.id = 'lib-a';
 	});
 
@@ -138,9 +138,9 @@ describe('/library/[id] page', () => {
 
 		render(LibraryPage);
 
-		await waitFor(() => expect(fetchLibraryRecent).toHaveBeenCalledWith('test-token', 'lib-a', expect.any(AbortSignal)));
-		expect(fetchLibraryRecommended).toHaveBeenCalledWith('test-token', 'lib-a', expect.any(AbortSignal));
-		expect(fetchLibraryPopular).toHaveBeenCalledWith('test-token', 'lib-a', expect.any(AbortSignal));
+		await waitFor(() => expect(fetchLibraryRecent).toHaveBeenCalledWith('cookie', 'lib-a', expect.any(AbortSignal)));
+		expect(fetchLibraryRecommended).toHaveBeenCalledWith('cookie', 'lib-a', expect.any(AbortSignal));
+		expect(fetchLibraryPopular).toHaveBeenCalledWith('cookie', 'lib-a', expect.any(AbortSignal));
 		expect(await screen.findByRole('heading', { level: 1, name: 'Filmy' })).toBeTruthy();
 	});
 
@@ -166,7 +166,7 @@ describe('/library/[id] page', () => {
 			mockParams.id = 'lib-b';
 		});
 
-		expect(fetchLibraryRecent).toHaveBeenCalledWith('test-token', 'lib-b', expect.any(AbortSignal));
+		expect(fetchLibraryRecent).toHaveBeenCalledWith('cookie', 'lib-b', expect.any(AbortSignal));
 		// The core assertion: Filmy's title is gone from the DOM the
 		// instant the id changed — BEFORE lib-b's request has resolved at
 		// all. A page that only changed the URL without re-fetching, or
@@ -287,7 +287,7 @@ describe('/library/[id] page', () => {
 		picker[0].click();
 		await waitFor(() => expect(document.activeElement?.textContent).toContain('Matrix'));
 		expect(fetchLibraryItems).toHaveBeenLastCalledWith(
-			'test-token',
+			'cookie',
 			'lib-a',
 			expect.objectContaining({ page: 2, sort: 'title_asc' })
 		);

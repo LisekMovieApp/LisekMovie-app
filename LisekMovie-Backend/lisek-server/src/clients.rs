@@ -6,7 +6,7 @@
 
 use std::net::IpAddr;
 
-use axum::Json;
+use crate::json::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -41,11 +41,11 @@ pub fn identify(headers: &HeaderMap, body: Declared) -> Identity {
     identity::identify(&declared(headers).or(body), user_agent(headers))
 }
 
-/// The client's address: `X-Forwarded-For` only from trusted proxies.
+/// The client's address: `X-Forwarded-For` only from the web app and
+/// trusted proxies (`client_addr`).
 pub async fn client_ip(pool: &lisek_db::PgPool, peer: IpAddr, headers: &HeaderMap) -> IpAddr {
     let trusted = lisek_db::playback::settings(pool).await.map(|s| s.trusted_proxies).unwrap_or_default();
-    let forwarded = headers.get("x-forwarded-for").and_then(|h| h.to_str().ok());
-    lisek_core::playback_settings::client_address(peer, forwarded, &trusted)
+    crate::client_addr::trust().resolve(peer, headers, &trusted)
 }
 
 /// A device key for a client that sent no `device_id`: the same kind of
@@ -148,7 +148,7 @@ pub fn verdict(settings: &ClientSettings, id: &Identity) -> VersionVerdict {
 const LIBRARY_TYPES: [&str; 7] = ["movies", "tv_shows", "concerts", "music", "audiobooks", "ebooks", "live_tv"];
 
 /// Feature flags (strings, so a client ignores the ones it does not know).
-const FEATURES: [&str; 28] = [
+const FEATURES: [&str; 30] = [
     "password_login",
     "device_code",
     "refresh_tokens",
@@ -171,6 +171,10 @@ const FEATURES: [&str; 28] = [
     "livetv",
     "tv_channels",
     "notifications_socket",
+    // Faza 49: playlists of films and episodes (`/api/playlists`).
+    "video_playlists",
+    // Faza 49: `/api/me/continue` (films and the next episode).
+    "continue_watching",
     // Faza 41: `?w=` copies of pictures (widths in `image_variants`).
     "image_variants",
     // Faza 43: commands from the admin panel over the notification socket

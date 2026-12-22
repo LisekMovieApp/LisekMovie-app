@@ -99,7 +99,7 @@ def main():
             base = f"http://127.0.0.1:{port}"
             env = os.environ.copy()
             env.pop("DATABASE_URL", None)
-            env.update({"LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_FFMPEG": ff})
+            env.update({"LISEK_SETUP_CODE": "off", "LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_FFMPEG": ff})
             if args.ffprobe:
                 env["LISEK_FFPROBE"] = args.ffprobe
             log = open(root / "server.log", "w")

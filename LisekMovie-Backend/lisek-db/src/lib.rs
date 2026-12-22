@@ -14,6 +14,9 @@
 //! - runtime `sqlx::query`: used where the SQL text is assembled from
 //!   fixed fragments (library paging), and in modules not migrated yet.
 
+// Faza 49 (QUA-001): no `unwrap()` outside tests; `expect("why")` where it cannot fail.
+#![cfg_attr(not(test), warn(clippy::unwrap_used))]
+
 mod accounts;
 mod catalog;
 mod connection;
@@ -48,6 +51,7 @@ pub mod trickplay;
 pub mod tv;
 pub mod tv_studio;
 pub mod users;
+pub mod video_playlists;
 
 pub use accounts::*;
 pub use catalog::*;

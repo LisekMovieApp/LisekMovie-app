@@ -12,6 +12,8 @@
 		"navigation_stuck": "This page could not be opened. Try again – the page will be loaded afresh."
 	},
 	"setup": {
+		"field_code": "Setup code",
+		"code_hint": "The server printed it when it started: in the terminal, in “docker logs” or in “journalctl”. Only somebody with access to the server knows it.",
 		"wizard_title": "Welcome to LisekMovie",
 		"wizard_subtitle": "Let's get your server set up.",
 		"step_indicator": "Step {current} of {total}",
@@ -53,6 +55,54 @@
 		"log_out": "Log out",
 		"logging_out": "Logging out…",
 		"change_password": "Change password"
+	},
+	"playlists": {
+		"title": "Playlists",
+		"new": "New playlist",
+		"name": "Playlist name",
+		"description": "Description (optional)",
+		"create": "Create",
+		"create_and_add": "Create and add",
+		"save": "Save",
+		"cancel": "Cancel",
+		"edit": "Edit",
+		"add_title": "Add to playlist",
+		"none_yet": "You have no playlists yet. Create the first one below.",
+		"items": {
+			"one": "{count} item",
+			"other": "{count} items"
+		},
+		"added": {
+			"one": "Added {count} item to “{name}”",
+			"other": "Added {count} items to “{name}”"
+		},
+		"already_there": "Everything is already in “{name}”",
+		"empty": "A playlist is your own queue of films and episodes. Create one here, or choose “Add to playlist” in the “⋮” menu of a film or a series.",
+		"empty_list": "This playlist is empty. Add something from the “⋮” menu of a film, a season or a series.",
+		"play": "Play",
+		"continue": "Continue",
+		"from_start": "From the start",
+		"shuffle": "Shuffle",
+		"play_item": "Play: {title}",
+		"delete": "Delete playlist",
+		"delete_confirm": "Yes, delete the playlist",
+		"move_up": "Move up",
+		"move_down": "Move down",
+		"remove_item": "Remove from playlist",
+		"watched": "Watched",
+		"unavailable": "Unavailable",
+		"up_next": "Next in the playlist",
+		"hours_minutes": "{hours} h {minutes} min",
+		"minutes": "{minutes} min",
+		"errors": {
+		"wrong_host": "The server sees this page at a different address than you do, so it cannot keep you signed in. The reverse proxy must pass the Host header on (docs/WDROZENIE.md).",
+			"failed": "That did not work. Try again.",
+			"invalid_playlist_name": "Enter a name (up to 100 characters).",
+			"invalid_playlist_description": "The description can have up to 1000 characters.",
+			"too_many_playlists": "You already have 500 playlists. Delete one to create a new one.",
+			"playlist_not_found": "There is no such playlist.",
+			"media_not_found": "This item is no longer in the library."
+		}
 	},
 	"nav": {
 		"home": "Home",
@@ -320,7 +370,8 @@
 			"artwork_failed": "The picture could not be saved. Try again.",
 			"invalid_rating": "The rating must be a number from 0 to 10.",
 			"invalid_input": "A value is too long or not valid.",
-			"invalid_provider_id": "An id does not look right (IMDb: tt followed by digits; TMDB, TheTVDB, aniDB, AniList: a number)."
+			"invalid_provider_id": "An id does not look right (IMDb: tt followed by digits; TMDB, TheTVDB, aniDB, AniList: a number).",
+			"artwork_blocked_address": "This address leads into the local network. Allow it in Admin → TV → IPTV or upload a file."
 		},
 		"editor_art": {
 			"poster": "Poster",
@@ -478,6 +529,8 @@
 		"fallback_section": "Fallback images"
 	},
 	"errors": {
+		"setup_code_required": "Enter the setup code the server printed when it started.",
+		"setup_code_invalid": "This is not the code the server printed. After a restart it prints a new one.",
 		"database_connection_failed": "Couldn't connect to the database. Check the connection details and try again.",
 		"database_connection_timeout": "Connecting to the database timed out. Check the host and port.",
 		"migration_failed": "The database was reached, but preparing its structure failed.",
@@ -829,7 +882,9 @@
 		"device_path": "Device",
 		"device_path_qsv_placeholder": "/dev/dri/renderD128 (Linux) or auto (Windows)",
 		"device_path_hint": "Linux: a render node, e.g. /dev/dri/renderD128 (in Docker pass /dev/dri). Windows (Quick Sync only): a DirectX adapter number or auto. Empty: /dev/dri/renderD128 or auto.",
-		"hardware_encode_for": "Hardware encoding to:"
+		"hardware_encode_for": "Hardware encoding to:",
+		"invalid_ffmpeg_path": "This path does not lead to FFmpeg. Enter the full path of the ffmpeg file (ffprobe must be next to it).",
+		"ffmpeg_path_locked": "The FFmpeg path is fixed in the server's configuration (LISEK_FFMPEG)."
 	},
 	"browser_notifications": {
 		"new_in_your_library": "New in your library",
@@ -2027,7 +2082,10 @@
 				"timeshift_of": "time shift",
 				"timeshift_minutes": "time shift",
 				"epg_title": "EPG title template",
-				"epg_description": "EPG description template"
+				"epg_description": "EPG description template",
+				"access_mode": "access",
+				"access_users": "access",
+				"access_min_age": "age rating"
 			},
 			"simple_title": "Quick setup",
 			"what_plays": "What plays",
@@ -2085,7 +2143,7 @@
 			"skipped": "Skipped; the programme is planned from now.",
 			"skip_failed": "Nothing is playing or skipping failed.",
 			"quality_hint": "The picture quality the channel is encoded in. Hardware acceleration follows the server's transcoding settings.",
-			"access_hint": "A disabled channel disappears from the guide and the IPTV export. Restrictions for chosen users are not available yet.",
+			"access_hint": "A channel that is switched off disappears from the guide and the IPTV export.",
 			"epg_title": "EPG templates",
 			"epg_title_template": "Title template",
 			"epg_description_template": "Description template",
@@ -2119,7 +2177,14 @@
 			"split_button": "Split in one click",
 			"split_done": "Idents split.",
 			"split_missing": "An ident set “For: Film” and one “For: Series” are needed. Create them in “Ads and breaks”.",
-			"split_count": "Entries changed: {count}."
+			"split_count": "Entries changed: {count}.",
+			"access_who": "Who may watch",
+			"access_all": "All users",
+			"access_some": "Only selected users",
+			"access_admins_only": "Nobody is selected: only administrators see the channel.",
+			"access_min_age": "Age rating of the channel",
+			"access_no_age": "No rating",
+			"access_content_hint": "An account with a library or age restriction sees a channel only when it may watch everything the channel has planned. The IPTV export with an API key does not know accounts and shows every enabled channel."
 		},
 		"health": {
 			"disabled": "The channel is disabled.",
@@ -2231,7 +2296,11 @@
 			"from": "From",
 			"to": "To",
 			"days": "Weekdays"
-		}
+		},
+		"iptv_hide_age": "Hide IPTV channels from accounts with an age limit",
+		"iptv_hide_age_hint": "IPTV channels carry no age rating, so the server cannot know what is on.",
+		"allow_local": "Allow downloads from the local network",
+		"allow_local_hint": "For channel lists, guides and channel logos. Turn on when the IPTV list comes from a server in your network (e.g. ErsatzTV). Off: the server downloads only from the internet."
 	},
 	"concerts": {
 		"sort": "Sort",
@@ -3123,7 +3192,8 @@
 			"account_disabled": "account disabled",
 			"device_blocked": "device blocked",
 			"client_update_required": "outdated app",
-			"password_change_required": "password change required"
+			"password_change_required": "password change required",
+			"server_busy": "server busy"
 		},
 		"result_ok": "succeeded",
 		"result_failed": "failed",
@@ -3136,7 +3206,8 @@
 		"col_method": "Method",
 		"cancel": "Cancel",
 		"confirm": "Confirm",
-		"sign_out_all": "Sign out of every device"
+		"sign_out_all": "Sign out of every device",
+		"attempts": "{n} attempts"
 	},
 	"link": {
 		"title": "Connect a device",
@@ -3915,6 +3986,10 @@
 			}
 		},
 		"impact": {
+			"playlists": {
+				"one": "{count} playlist",
+				"other": "{count} playlists"
+			},
 			"watching_now": {
 				"one": "{count} person is watching this now",
 				"other": "{count} people are watching this now"

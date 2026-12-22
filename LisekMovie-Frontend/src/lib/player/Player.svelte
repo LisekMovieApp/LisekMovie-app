@@ -41,7 +41,6 @@
 		startPlayback,
 		stopPlayback,
 		type DownmixPreference,
-		type NextEpisode,
 		type PlaybackSession,
 		type StartRequest
 	} from '$lib/playback/api';
@@ -56,6 +55,7 @@
 		autoAdvanceAllowed,
 		COUNTDOWN_SECONDS,
 		nextUpDue,
+		type UpNext,
 		recordAutoAdvance,
 		resetAutoAdvances
 	} from './nextUp';
@@ -93,6 +93,8 @@
 		onexit: () => void;
 		/** Plays another item (the next episode) in place of this one. */
 		onnext?: (id: string) => void;
+		/** Faza 49: what follows this item in a playlist, instead of the next episode. */
+		upNext?: () => Promise<UpNext | null>;
 		/** Faza 9 — picked on the detail page: the audio stream (ffprobe
 		 * index), the subtitle (`''` off) and where to start (a scene).
 		 * `null` leaves each to the server / the resume point. */
@@ -113,6 +115,7 @@
 		backdrop = null,
 		onexit,
 		onnext,
+		upNext,
 		initialAudio = null,
 		initialSubtitle = null,
 		startAt: requestedStart = null,
@@ -184,7 +187,7 @@
 	let lines = $state<CueSegment[][]>([]);
 	let resumedAt = $state<number | null>(null);
 	let trick = $state<TrickplayManifest | null>(null);
-	let next = $state<NextEpisode | null>(null);
+	let next = $state<UpNext | null>(null);
 	let nextDismissed = $state(false);
 	/** Seconds until the next episode starts; null when not counting. */
 	let countdown = $state<number | null>(null);
@@ -299,7 +302,7 @@
 	async function loadExtras() {
 		const [manifest, following] = await Promise.all([
 			fetchTrickplay(token, id).catch(() => null),
-			fetchNextEpisode(token, id).catch(() => null)
+			(upNext ? upNext() : fetchNextEpisode(token, id)).catch(() => null)
 		]);
 		if (destroyed) return;
 		trick = manifest;

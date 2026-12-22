@@ -1475,6 +1475,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/livetv/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_access"];
+        put: operations["admin_set_access"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/livetv/channels/{channel_id}": {
         parameters: {
             query?: never;
@@ -2164,6 +2180,22 @@ export interface paths {
         put: operations["update_channel"];
         post?: never;
         delete: operations["delete_channel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/tv/channels/{id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_access"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4546,7 +4578,7 @@ export interface paths {
         put?: never;
         /**
          * A browser reports an error ("[FRONTEND]" in the server log). Signed-in
-         *     or not (the login page can fail too); limited per address.
+         *     or not (the login page can fail too); limited per address and per account.
          */
         post: operations["client"];
         delete?: never;
@@ -4563,6 +4595,27 @@ export interface paths {
             cookie?: never;
         };
         get: operations["my_access"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Faza 49: "Kontynuuj oglądanie" for every client: started films and
+         *     episodes, and the next episode of a series whose last one was finished.
+         *     Books have their own (`/api/audiobooks/continue`, `/api/ebooks/continue`).
+         */
+        get: operations["continue_watching"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5422,6 +5475,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/playlists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/playlists/{playlist_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get"];
+        put: operations["update"];
+        post?: never;
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/playlists/{playlist_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/playlists/{playlist_id}/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/providers/search": {
         parameters: {
             query?: never;
@@ -5900,7 +6017,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Achievement: {
-            category: components["schemas"]["Category"];
+            category: components["schemas"]["AchievementCategory"];
             /** @description `flappy-fox`, `dlugi-lis`, `lisie-oko` or `all`. */
             game: string;
             icon: string;
@@ -5912,6 +6029,11 @@ export interface components {
             threshold: number;
             tier: components["schemas"]["Tier"];
         };
+        /**
+         * @description Groups for the achievements page and for the administrator's switches.
+         * @enum {string}
+         */
+        AchievementCategory: "flappy" | "snake" | "eye" | "streaks" | "time" | "meta";
         /** @description An achievement as the players' pages get it. */
         AchievementInfo: components["schemas"]["Achievement"] & {
             /**
@@ -5944,6 +6066,30 @@ export interface components {
             name?: string | null;
             /** Format: uuid */
             user_id?: string | null;
+        };
+        /**
+         * @description What to add: a film or an episode; with `scope` the whole season or
+         *     series this episode belongs to.
+         */
+        AddToPlaylist: {
+            /** Format: uuid */
+            item_id: string;
+            /** @description `item` (default), `season` or `series`. */
+            scope?: string | null;
+            /**
+             * Format: int32
+             * @description For `season`: its number.
+             */
+            season?: number | null;
+        };
+        AddedToPlaylist: {
+            /**
+             * Format: int64
+             * @description Items added now; the ones already in the playlist do not count.
+             */
+            added: number;
+            /** Format: uuid */
+            id: string;
         };
         AdminAchievement: components["schemas"]["Achievement"] & {
             enabled: boolean;
@@ -6311,6 +6457,13 @@ export interface components {
             /** Format: int32 */
             position: number;
         };
+        AudiobookProgressRequest: {
+            finished?: boolean | null;
+            /** Format: double */
+            position_seconds: number;
+            /** Format: float */
+            speed?: number | null;
+        };
         AudiobookRow: {
             author?: string | null;
             /** @description Faza 33: the chapters were edited by hand. */
@@ -6583,12 +6736,12 @@ export interface components {
             vulkan_available: boolean;
         };
         /**
-         * @description Groups for the achievements page and for the administrator's switches.
+         * @description What a ranking ranks.
          * @enum {string}
          */
-        Category: "flappy" | "snake" | "eye" | "streaks" | "time" | "meta";
+        Category: "movies" | "series" | "episodes" | "concerts" | "tracks" | "albums" | "artists" | "audiobooks" | "ebooks" | "channels";
         CategorySwitch: {
-            category: components["schemas"]["Category"];
+            category: components["schemas"]["AchievementCategory"];
             enabled: boolean;
         };
         /** @enum {string} */
@@ -6609,6 +6762,19 @@ export interface components {
         Changed: {
             /** Format: int64 */
             changed: number;
+        };
+        /**
+         * @description Who may watch a channel (Faza 49). On top of this an account sees only
+         *     channels whose whole programme it may see.
+         */
+        ChannelAccess: {
+            /** @description Null: every account; else only these (administrators always). */
+            allowed_users?: string[] | null;
+            /**
+             * Format: int32
+             * @description The channel's own age rating; accounts with a lower limit do not see it.
+             */
+            min_age?: number | null;
         };
         ChannelBody: {
             enabled?: boolean;
@@ -6982,6 +7148,32 @@ export interface components {
             top: components["schemas"]["RankingGroup"][];
             unwatched: components["schemas"]["UnwatchedSummary"];
             years: components["schemas"]["Share"][];
+        };
+        /** @description Faza 49: one thing to go on with (`/api/me/continue`). */
+        ContinueWatching: {
+            /** @description False: the file is missing ("Niedostępne"). */
+            available: boolean;
+            /** Format: double */
+            duration_seconds?: number | null;
+            /** Format: int32 */
+            episode?: number | null;
+            /** Format: uuid */
+            id: string;
+            /** @description `movie`, `episode` or `concert`. */
+            item_type: string;
+            /** Format: double */
+            position_seconds: number;
+            /**
+             * @description `resume`: started and not finished. `next_episode`: the episode after
+             *     the last one watched.
+             */
+            reason: string;
+            /** Format: int32 */
+            season?: number | null;
+            series_title?: string | null;
+            title: string;
+            /** Format: date-time */
+            updated_at: string;
         };
         /** @description What can turn which formats into something the reader opens. */
         Converters: {
@@ -7523,6 +7715,14 @@ export interface components {
             locator: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        EbookProgressRequest: {
+            /** Format: uuid */
+            file_id?: string | null;
+            finished?: boolean | null;
+            /** Format: float */
+            fraction: number;
+            locator: string;
         };
         EbookRow: {
             author?: string | null;
@@ -8339,7 +8539,7 @@ export interface components {
             programmes: components["schemas"]["Programme"][];
         };
         GuideResponse: {
-            channels: components["schemas"]["GuideChannel"][];
+            channels: components["schemas"]["LiveTvGuideChannel"][];
             /** Format: date-time */
             end: string;
             /** Format: date-time */
@@ -8684,6 +8884,11 @@ export interface components {
              * @description Users with one of the items on "Moja lista".
              */
             my_list: number;
+            /**
+             * Format: int64
+             * @description Faza 49: people's playlists with one of the items.
+             */
+            playlists: number;
             /**
              * Format: int64
              * @description Own TV channels with the items in their planned programme.
@@ -9095,6 +9300,19 @@ export interface components {
             user_id: string;
             username: string;
         };
+        LiveTvAccess: {
+            /**
+             * @description Lists, guides, logos and pictures from a link may come from the local
+             *     network. Off: only from the internet.
+             */
+            allow_local_downloads: boolean;
+            /** @description Accounts with an age limit see no IPTV channels (they carry no ratings). */
+            hide_from_age_limited: boolean;
+        };
+        LiveTvGuideChannel: components["schemas"]["LiveChannel"] & {
+            logo_url?: string | null;
+            programs: components["schemas"]["LiveProgram"][];
+        };
         LiveTvSource: {
             /** Format: int32 */
             channel_count: number;
@@ -9168,6 +9386,11 @@ export interface components {
             app_version?: string | null;
             /** Format: date-time */
             at: string;
+            /**
+             * Format: int32
+             * @description Faza 49: how many refused sign-ins this row stands for (1: just one).
+             */
+            attempts: number;
             client: string;
             /** Format: uuid */
             device_id?: string | null;
@@ -9177,6 +9400,11 @@ export interface components {
             ip?: string | null;
             ip_local?: boolean | null;
             known_user: boolean;
+            /**
+             * Format: date-time
+             * @description The latest of them.
+             */
+            last_at?: string | null;
             method: string;
             platform: string;
             reason?: string | null;
@@ -9568,6 +9796,13 @@ export interface components {
             /** @description Shown once; only its hash is stored. Send it as `X-Lisek-Api-Key`. */
             key: string;
         };
+        NewPlaylist: {
+            add?: null | components["schemas"]["AddToPlaylist"];
+            /** @description Up to 1000 characters. */
+            description?: string | null;
+            /** @description 1 to 100 characters. */
+            name: string;
+        };
         /** @description The episode a player offers when one ends ("Następny odcinek"). */
         NextEpisodeResponse: {
             backdrop_url: string;
@@ -9826,6 +10061,16 @@ export interface components {
              * @description Rebuffering since the previous report (not counting seeks).
              */
             stalls?: number;
+        };
+        /** @description The older per-session endpoint, kept for clients built against it. */
+        PlaybackProgressRequest: {
+            /** Format: double */
+            duration_seconds: number;
+            /** @description The viewer left (not: played to the end). */
+            ended?: boolean;
+            paused: boolean;
+            /** Format: double */
+            position_seconds: number;
         };
         PlaybackSettings: {
             /**
@@ -10348,14 +10593,6 @@ export interface components {
          * @enum {string}
          */
         ProgressEvent: "heartbeat" | "play" | "pause" | "seek" | "ended" | "stop";
-        ProgressRequest: {
-            /** Format: uuid */
-            file_id?: string | null;
-            finished?: boolean | null;
-            /** Format: float */
-            fraction: number;
-            locator: string;
-        };
         ProviderCandidateResponse: {
             /**
              * @description `id`: the provider resolved the id typed as the query; `search`: a
@@ -11690,6 +11927,11 @@ export interface components {
         };
         StatusResponse: {
             database_connected: boolean;
+            /**
+             * @description Faza 49: the wizard needs the code from the server's console
+             *     (`X-Lisek-Setup-Code`). Always false once setup is done.
+             */
+            setup_code_required: boolean;
             setup_required: boolean;
         };
         /** @description A library folder that cannot be trusted right now (P4). */
@@ -12057,6 +12299,8 @@ export interface components {
             paused_for_playback: boolean;
         };
         TvChannel: {
+            /** @description Faza 49: who may watch it. */
+            access: components["schemas"]["ChannelAccess"];
             /** @description Faza 27: the "Coming up" card and the station ident. */
             bumpers: components["schemas"]["Bumpers"];
             /** Format: date-time */
@@ -12264,6 +12508,12 @@ export interface components {
              */
             updated: number;
         };
+        UpdatePlaylist: {
+            description?: string | null;
+            /** @description The new order: every item that stays. One left out is removed. */
+            item_ids?: string[] | null;
+            name?: string | null;
+        };
         UpdateProviderRequest: {
             enabled: boolean;
             /** Format: int32 */
@@ -12467,6 +12717,55 @@ export interface components {
             /** @description `ok`, `update_recommended`, `update_required` or `unknown`. */
             status: string;
             update_url?: string | null;
+        };
+        VideoPlaylist: {
+            /** @description With `?contains=`: this item is in the playlist. */
+            contains: boolean;
+            /** @description The first items, for a cover (`/api/media/{id}/poster`). */
+            cover_items: string[];
+            /** Format: date-time */
+            created_at: string;
+            description: string;
+            /** Format: double */
+            duration_seconds: number;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int64
+             * @description Films and episodes the account can see.
+             */
+            item_count: number;
+            name: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        VideoPlaylistDetail: components["schemas"]["VideoPlaylist"] & {
+            /** @description In playlist order. */
+            items: components["schemas"]["VideoPlaylistItem"][];
+        };
+        VideoPlaylistItem: {
+            /** @description False: the file is missing ("Niedostępne"); players skip it. */
+            available: boolean;
+            /** Format: double */
+            duration_seconds?: number | null;
+            /** Format: int32 */
+            episode?: number | null;
+            /** Format: uuid */
+            id: string;
+            /** @description `movie`, `episode` or `concert`. */
+            item_type: string;
+            /**
+             * Format: double
+             * @description Where this account stopped; 0 when not started or watched to the end.
+             */
+            position_seconds: number;
+            /** Format: int32 */
+            season?: number | null;
+            series_title?: string | null;
+            title: string;
+            watched: boolean;
+            /** Format: int32 */
+            year?: number | null;
         };
         /** @description Average source bitrate (kb/s) and stalls of the video sessions. */
         VideoQuality: {
@@ -16183,6 +16482,72 @@ export interface operations {
             };
         };
     };
+    admin_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveTvAccess"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_set_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveTvAccess"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveTvAccess"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     admin_set_channel: {
         parameters: {
             query?: never;
@@ -18355,6 +18720,56 @@ export interface operations {
         requestBody?: never;
         responses: {
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelAccess"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TvChannel"];
+                };
+            };
+            /** @description invalid_access */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -21386,7 +21801,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProgressRequest"];
+                "application/json": components["schemas"]["AudiobookProgressRequest"];
             };
         };
         responses: {
@@ -21794,7 +22209,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description too_many_attempts or account_locked; see Retry-After */
+            /** @description too_many_attempts; see Retry-After */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -22469,7 +22884,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProgressRequest"];
+                "application/json": components["schemas"]["EbookProgressRequest"];
             };
         };
         responses: {
@@ -24154,6 +24569,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyAccessResponse"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    continue_watching: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContinueWatching"][];
                 };
             };
             401: {
@@ -25932,6 +26372,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description a page of another site */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -26107,7 +26554,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProgressRequest"];
+                "application/json": components["schemas"]["PlaybackProgressRequest"];
             };
         };
         responses: {
@@ -26213,6 +26660,263 @@ export interface operations {
                 content?: never;
             };
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: {
+                /** @description Marks the playlists that have this item (`contains`). */
+                contains?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoPlaylist"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPlaylist"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedToPlaylist"];
+                };
+            };
+            /** @description invalid_playlist_name, invalid_playlist_description, too_many_playlists */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description media_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                playlist_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoPlaylistDetail"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description playlist_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                playlist_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlaylist"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_playlist_name, invalid_playlist_description */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description playlist_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                playlist_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description playlist_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                playlist_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddToPlaylist"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedToPlaylist"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description playlist_not_found, media_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                playlist_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description playlist_not_found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26411,6 +27115,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description setup_code_required, setup_code_invalid */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -26470,6 +27175,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description setup_code_required, setup_code_invalid */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -26698,6 +27404,13 @@ export interface operations {
         responses: {
             /** @description WebSocket. First frame: JSON {token, code}. Server sends joined (room, members, state), then members, command {action: play|pause|seek, position, by} and state {playing, position} every 10 s. Client sends {type: play|pause|seek, position} or {type: state}. Errors: {type: error, code: room_not_found|room_full|unauthorized}. */
             101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description a page of another site */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

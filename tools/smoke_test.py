@@ -194,6 +194,7 @@ def main():
                 sock.bind(("127.0.0.1", 0))
                 port = sock.getsockname()[1]
             env["LISEK_BIND_ADDR"] = f"127.0.0.1:{port}"
+            env["LISEK_SETUP_CODE"] = "off"  # Faza 49: nobody reads this console
             env["LISEK_CONFIG_DIR"] = str(root / "config")
             base = f"http://127.0.0.1:{port}"
             log = open(root / "server.log", "w", encoding="utf-8")
@@ -250,7 +251,9 @@ def main():
             token = login["token"]
             assert request("/api/libraries")[0] == 401
             assert request("/api/libraries?token=" + token)[0] == 401
-            spec = ok_json("/api/openapi.json")
+            # Faza 49: the API document is for accounts only.
+            assert request("/api/openapi.json")[0] == 401
+            spec = ok_json("/api/openapi.json", token=token)
             assert "/api/auth/login" in spec["paths"]
             assert "/api/media/{item_id}/playback" in spec["paths"]
             assert "post" in spec["paths"]["/api/admin/libraries"] and "put" in spec["paths"]["/api/admin/media/{item_id}"]
@@ -548,14 +551,15 @@ def main():
                 assert event['type']=='closed',event
             assert request(resumed["stream_url"])[0] == 401
             assert request("/api/auth/me",token=token)[0] == 401
-            # Failed logins are limited per address; once blocked, even the
-            # right password gets 429 with Retry-After (no hashing done).
+            # Failed logins are limited per address and name: 429 with
+            # Retry-After. Faza 49: that keeps nobody else out.
             for _ in range(15):
-                status=request('/api/auth/login','POST',{'username':'nobody','password':'wrong-password'})[0]
+                status,body,headers=request('/api/auth/login','POST',{'username':'nobody','password':'wrong-password'})
                 if status==429: break
                 assert status==401,status
-            status,body,headers=request('/api/auth/login','POST',{'username':config['admin_username'],'password':config['admin_password']})
             assert status==429 and int(headers['Retry-After'])>0,(status,body)
+            status=request('/api/auth/login','POST',{'username':config['admin_username'],'password':config['admin_password']})[0]
+            assert status==200,status
             server.terminate()
             server.wait(timeout=10)
             log.close()

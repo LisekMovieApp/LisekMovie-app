@@ -9,8 +9,8 @@ use std::collections::HashSet;
 use std::path::{Path as FsPath, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
+use crate::json::Json;
 use axum::{
-    Json,
     body::{Body, Bytes},
     extract::{ConnectInfo, Path, Query, State},
     http::{HeaderMap, StatusCode, header},
@@ -425,7 +425,7 @@ pub async fn start(auth: AuthUser, State(state): State<SharedState>, Path(item_i
         Some((target, reservation)) => (lisek_playback::gpu::apply(&base_settings, &target), Some((target.id, reservation))),
         None => (lisek_playback::gpu::without_hardware(&base_settings), None),
     };
-    let address = lisek_core::playback_settings::client_address(peer.ip(), headers.get("x-forwarded-for").and_then(|h| h.to_str().ok()), &settings.trusted_proxies);
+    let address = crate::client_addr::trust().resolve(peer.ip(), &headers, &settings.trusted_proxies);
     let remote_limit = settings.remote_limit_kbps(address);
     let probe = match media_probe(&pool, item_id, &path, &settings).await {
         Ok(probe) => probe,
@@ -773,7 +773,7 @@ pub async fn stream(State(state): State<SharedState>, Path(id): Path<Uuid>, Quer
     let pool = pool(&state).await?;
     let path = checked_file(&source).await?;
     let settings = db::settings(&pool).await?;
-    let address = lisek_core::playback_settings::client_address(peer.ip(), headers.get("x-forwarded-for").and_then(|h| h.to_str().ok()), &settings.trusted_proxies);
+    let address = crate::client_addr::trust().resolve(peer.ip(), &headers, &settings.trusted_proxies);
     if let Some(limit) = settings.remote_limit_kbps(address) {
         let probe = media_probe(&pool, source.id, &path, &settings).await.map_err(|_| PlaybackError(StatusCode::SERVICE_UNAVAILABLE, "transcode_unavailable"))?;
         let bitrate = probe.bitrate_kbps.and_then(|b| u32::try_from(b).ok()).unwrap_or(0);
@@ -832,6 +832,13 @@ pub async fn set_flags(auth: AuthUser, State(state): State<SharedState>, Path(id
 pub async fn my_list(auth: AuthUser, State(state): State<SharedState>) -> Result<Json<Value>, PlaybackError> {
     Ok(Json(json!(db::my_list(&pool(&state).await?, auth.user.id, &auth.access).await?)))
 }
+/// Faza 49: "Kontynuuj oglądanie" for every client: started films and
+/// episodes, and the next episode of a series whose last one was finished.
+/// Books have their own (`/api/audiobooks/continue`, `/api/ebooks/continue`).
+#[utoipa::path(get,path="/api/me/continue",tag="media",responses((status=200,body=Vec<lisek_db::episodes::ContinueWatching>),(status=401)),security(("lisek_auth"=[])))]
+pub async fn continue_watching(auth: AuthUser, State(state): State<SharedState>) -> Result<Json<Vec<lisek_db::episodes::ContinueWatching>>, PlaybackError> {
+    Ok(Json(lisek_db::episodes::continue_watching(&pool(&state).await?, auth.user.id, &auth.access, 50).await?))
+}
 #[utoipa::path(get,path="/api/admin/stats/users",responses((status=200,body=Value),(status=401),(status=403)),security(("lisek_auth"=[])))]
 pub async fn stats(_admin: AdminUser, State(state): State<SharedState>) -> Result<Json<Value>, PlaybackError> {
     Ok(Json(json!(db::stats(&pool(&state).await?).await?)))
@@ -841,21 +848,40 @@ pub async fn stats(_admin: AdminUser, State(state): State<SharedState>) -> Resul
 pub async fn settings(_admin: AdminUser, State(state): State<SharedState>) -> Result<Json<PlaybackSettings>, PlaybackError> {
     Ok(Json(db::settings(&pool(&state).await?).await?))
 }
+/// Faza 49 (SEC-007): the panel names a program this server will run. A new
+/// path must really be FFmpeg; with `LISEK_FFMPEG_LOCKED=1` it cannot be
+/// changed from the panel at all. The path already saved stays accepted.
+async fn check_ffmpeg_path(pool: &lisek_db::PgPool, new: &PlaybackSettings) -> Result<(), PlaybackError> {
+    if db::settings(pool).await?.ffmpeg_path.trim() == new.ffmpeg_path.trim() {
+        return Ok(());
+    }
+    if std::env::var("LISEK_FFMPEG_LOCKED").is_ok_and(|v| v == "1") {
+        return Err(PlaybackError(StatusCode::BAD_REQUEST, "ffmpeg_path_locked"));
+    }
+    if !transcode::is_ffmpeg(new).await {
+        return Err(PlaybackError(StatusCode::BAD_REQUEST, "invalid_ffmpeg_path"));
+    }
+    Ok(())
+}
+
 #[utoipa::path(put,path="/api/admin/playback/settings",request_body=lisek_core::playback_settings::PlaybackSettings,responses((status=204),(status=400),(status=403)),security(("lisek_auth"=[])))]
 pub async fn set_settings(_admin: AdminUser, State(state): State<SharedState>, Json(req): Json<PlaybackSettings>) -> Result<StatusCode, PlaybackError> {
     if !req.validate() || (!req.transcoding_temp_path.is_empty() && !std::path::Path::new(&req.transcoding_temp_path).is_absolute()) {
         return Err(PlaybackError(StatusCode::BAD_REQUEST, "invalid_playback_settings"));
     }
-    db::set_settings(&pool(&state).await?, &req).await?;
+    let pool = pool(&state).await?;
+    check_ffmpeg_path(&pool, &req).await?;
+    db::set_settings(&pool, &req).await?;
     transcode::forget_tools();
     lisek_playback::hw_health::reset();
     Ok(StatusCode::NO_CONTENT)
 }
 #[utoipa::path(post,path="/api/admin/playback/capabilities",request_body=lisek_core::playback_settings::PlaybackSettings,responses((status=200,body=transcode::Capabilities),(status=400),(status=403),(status=503)),security(("lisek_auth"=[])))]
-pub async fn capabilities(_admin: AdminUser, Json(req): Json<PlaybackSettings>) -> Result<Json<transcode::Capabilities>, PlaybackError> {
+pub async fn capabilities(_admin: AdminUser, State(state): State<SharedState>, Json(req): Json<PlaybackSettings>) -> Result<Json<transcode::Capabilities>, PlaybackError> {
     if !req.validate() {
         return Err(PlaybackError(StatusCode::BAD_REQUEST, "invalid_playback_settings"));
     }
+    check_ffmpeg_path(&pool(&state).await?, &req).await?;
     let caps = transcode::capabilities(&req).await.map_err(|_| PlaybackError(StatusCode::SERVICE_UNAVAILABLE, "ffmpeg_unavailable"))?;
     Ok(Json(caps))
 }

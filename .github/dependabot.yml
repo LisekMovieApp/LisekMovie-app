@@ -1,0 +1,24 @@
+# Weekly update proposals (Faza 49). Grouped, so there is one pull request
+# per ecosystem; security updates come on their own as soon as they exist.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: npm
+    directory: /LisekMovie-Frontend
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+  # The backend's provider plugins are path dependencies outside this
+  # repository. When Dependabot cannot resolve them, cargo audit in ci.yml
+  # still reports advisories every week.
+  - package-ecosystem: cargo
+    directory: /LisekMovie-Backend
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }

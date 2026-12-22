@@ -58,6 +58,24 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+def wait_js(page, expression, timeout=30_000, arg=None):
+    """`page.wait_for_function` that works under the app's content security
+    policy (Faza 49): Playwright polls with `eval` inside the page, which
+    `script-src 'self'` forbids; `page.evaluate` goes through DevTools."""
+    deadline = time.monotonic() + timeout / 1000
+    while True:
+        try:
+            if page.evaluate(expression, arg):
+                return
+        except Exception as e:  # the page is navigating, or not there yet
+            last = str(e)[:200]
+        else:
+            last = "still false"
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"{expression[:160]}: {last}")
+        page.wait_for_timeout(50)
+
+
 class Client:
     def __init__(self, base: str):
         self.base = base.rstrip("/")
@@ -372,7 +390,7 @@ def run_self_contained(args):
             media = make_library(root, args.movies, args.ffmpeg)
             env = os.environ.copy()
             port = free_port()
-            env.update({"LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_DISCOVERY": "off",
+            env.update({"LISEK_SETUP_CODE": "off", "LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_DISCOVERY": "off",
                         "RUST_LOG": env.get("RUST_LOG", "warn"),
                         # The one-time hardware survey would add its test encodes to the numbers.
                         "LISEK_HW_AUTODETECT": env.get("LISEK_HW_AUTODETECT", "0")})

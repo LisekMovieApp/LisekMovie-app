@@ -10,7 +10,7 @@
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
 	import { page } from '$app/state';
-	import { setSessionCookie } from '$lib/auth';
+	import { COOKIE_SESSION_HEADER, COOKIE_TOKEN } from '$lib/auth';
 	import { webDeviceId } from '$lib/auth/device';
 	import { safeNext } from '$lib/devices/next';
 	import logoText from '$lib/assets/logo_text.svg';
@@ -40,7 +40,7 @@
 		try {
 			const response = await fetch('/api/auth/login', {
 				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
+				headers: { 'Content-Type': 'application/json', ...COOKIE_SESSION_HEADER },
 				body: JSON.stringify({ username, password, client: 'Web', device_id: webDeviceId() || undefined })
 			});
 
@@ -56,7 +56,13 @@
 			}
 
 			const { token, user } = (await response.json()) as { token: string; user: { must_change_password: boolean } };
-			setSessionCookie(token);
+			if (token !== COOKIE_TOKEN) {
+				// The server took this page for another site's: a reverse proxy
+				// tells it a wrong address. Say so instead of coming back here.
+				errorCode = 'wrong_host';
+				signingIn = false;
+				return;
+			}
 			const next = safeNext(page.url.searchParams.get('next'));
 			if (user.must_change_password) {
 				await goto(resolve('/change-password'), { invalidateAll: true });

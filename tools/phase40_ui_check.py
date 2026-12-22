@@ -29,6 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from phase31_browser_probe import free_port  # noqa: E402
+from perf_server import wait_js  # noqa: E402
 
 FIT_VIEWPORTS = [(1920, 1080), (1366, 768), (1280, 720), (2560, 1080), (1024, 768), (820, 1180), (1180, 820), (390, 844), (844, 390), (960, 540)]
 KEYS = {"ArrowDown": 40, "ArrowUp": 38, "ArrowLeft": 37, "ArrowRight": 39, "Space": 32, "PageDown": 34, "PageUp": 33, "End": 35, "Home": 36, "Enter": 13, "Escape": 27}
@@ -72,7 +73,7 @@ def main():
             base = f"http://127.0.0.1:{port}"
             env = os.environ.copy()
             env.pop("DATABASE_URL", None)
-            env.update({"LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_DISCOVERY": "off"})
+            env.update({"LISEK_SETUP_CODE": "off", "LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_DISCOVERY": "off"})
             procs.append(subprocess.Popen([args.server], cwd=root, env=env, stdout=open(root / "server.log", "w"), stderr=subprocess.STDOUT))
 
             def request(path, method="GET", data=None, token=None):
@@ -229,7 +230,7 @@ def main():
                     page.get_by_test_id("title-screen").wait_for(timeout=20000)
                     page.wait_for_timeout(500)
                     page.get_by_test_id("play").click()
-                    page.wait_for_function("document.querySelector('[data-testid=game-canvas]').dataset.phase === 'playing'", timeout=15000)
+                    wait_js(page, "document.querySelector('[data-testid=game-canvas]').dataset.phase === 'playing'", timeout=15000)
                     for _ in range(4):
                         page.keyboard.press("Space" if game == "flappy-fox" else "ArrowDown")
                         page.wait_for_timeout(120)
@@ -356,7 +357,7 @@ def main():
                     leaks(page, "fox eye menu")
                     shot(page, "en-lisie-oko-menu")
                     page.get_by_test_id("start-training").click()
-                    page.wait_for_function("() => { const i = document.querySelector('[data-testid=eye-frame]'); return i && i.complete && i.naturalWidth > 0; }", timeout=15000)
+                    wait_js(page, "() => { const i = document.querySelector('[data-testid=eye-frame]'); return i && i.complete && i.naturalWidth > 0; }", timeout=15000)
                     page.wait_for_timeout(400)
                     leaks(page, "fox eye round")
                     shot(page, "en-lisie-oko-round")
@@ -404,7 +405,7 @@ def main():
                     select.wait_for(timeout=20000)
                     page.evaluate("window.__noReload = 1")
                     select.select_option("pl")
-                    page.wait_for_function("() => document.body.innerText.includes('Strona główna')", timeout=10000)
+                    wait_js(page, "() => document.body.innerText.includes('Strona główna')", timeout=10000)
                     page.get_by_role("link", name="Gry").first.click()
                     page.get_by_test_id("open-flappy-fox").wait_for(timeout=20000)
                     page.get_by_test_id("open-flappy-fox").click()
@@ -415,7 +416,7 @@ def main():
                     select = page.locator("select:has(option[value=en])").first
                     select.wait_for(timeout=20000)
                     select.select_option("en")
-                    page.wait_for_function("() => document.body.innerText.includes('Home')", timeout=10000)
+                    wait_js(page, "() => document.body.innerText.includes('Home')", timeout=10000)
                     page.go_forward()
                     page.go_forward()
                     page.get_by_test_id("game-canvas").wait_for(timeout=20000)
@@ -434,7 +435,7 @@ def main():
                         for g in ("flappy-fox", "dlugi-lis"):
                             page.goto(f"{web}/games/{g}")
                             page.get_by_test_id("title-screen").wait_for(timeout=20000)
-                            page.wait_for_function("() => document.body.innerText.includes('~~~')", timeout=10000)
+                            wait_js(page, "() => document.body.innerText.includes('~~~')", timeout=10000)
                             page.wait_for_timeout(300)
                             m = page.evaluate("[document.scrollingElement.scrollHeight, innerHeight, document.scrollingElement.scrollWidth, innerWidth]")
                             check(f"pseudo {vp} {g}: no page scroll", m[0] <= m[1] + 2 and m[2] <= m[3] + 2, m)

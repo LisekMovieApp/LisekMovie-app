@@ -43,7 +43,10 @@
 							{:else}
 								<span class="inline-flex items-center gap-1 text-red-300"
 									><Icon name="close" class="size-4" />{t('devices.result_failed')}{#if l.reason}
-										· {loginReason(l.reason)}{/if}</span
+										· {loginReason(l.reason)}{/if}{#if l.attempts > 1}
+										<span class="tabular-nums" title={l.last_at ? formatDateTime(l.last_at) : undefined}
+											>({t('devices.attempts', { n: l.attempts })})</span
+										>{/if}</span
 								>
 							{/if}
 						</td>

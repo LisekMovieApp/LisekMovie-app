@@ -7,16 +7,13 @@
 //! JWT: an opaque, server-side-revocable token works the same way for a
 //! browser, a future mobile app, or a headless API client, and revoking one
 //! session (or listing a user's active ones, later) is a plain DELETE/SELECT
-//! against `sessions`, not a JWT-blocklist workaround. The web app itself
-//! stores the token in a plain (non-HttpOnly) cookie purely as its own
-//! browser-side transport — see the frontend's `+layout.server.ts` — so
-//! that both server-side rendering and client-side calls can attach the
-//! same header; that's a web-client implementation detail the Rust side
-//! neither knows nor cares about.
+//! against `sessions`, not a JWT-blocklist workaround. The web app sends the
+//! same header with `Token=cookie`, and its token stays in a cookie that
+//! scripts cannot read (Faza 49, see `web_session.rs`).
 
 use std::net::SocketAddr;
 
-use axum::Json;
+use crate::json::Json;
 use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderMap, StatusCode, header, request::Parts};
 use axum::response::{IntoResponse, Response};
@@ -102,27 +99,13 @@ impl LoginResponse {
     }
 }
 
-/// DB-backed lockouts (Faza 37), on top of the in-memory window: an account
-/// name locked for 15 minutes after 10 failures within 15 minutes, an
-/// address for 30 minutes after 30. Keyed by the typed name, so a lockout
-/// never tells whether the account exists.
-const LOCK_USER: (i32, i64, i64) = (10, 15 * 60, 15 * 60);
-const LOCK_IP: (i32, i64, i64) = (30, 15 * 60, 30 * 60);
-
-fn lock_keys(ip: std::net::IpAddr, username: &str) -> [(String, i32, i64, i64); 2] {
-    [
-        (format!("user:{}", username.trim().to_lowercase()), LOCK_USER.0, LOCK_USER.1, LOCK_USER.2),
-        (format!("ip:{ip}"), LOCK_IP.0, LOCK_IP.1, LOCK_IP.2),
-    ]
-}
-
 /// Growing pause after repeated failures: nothing for the first three, then
 /// 0.5 s, 1 s, 2 s, capped at 4 s.
-pub fn failure_delay(failures: i32) -> std::time::Duration {
+pub fn failure_delay(failures: u32) -> std::time::Duration {
     if failures <= 3 {
         return std::time::Duration::ZERO;
     }
-    let ms = 250u64 << (failures - 3).min(5) as u32;
+    let ms = 250u64 << (failures - 3).min(5);
     std::time::Duration::from_millis(ms.min(4000))
 }
 
@@ -135,7 +118,13 @@ pub(crate) struct Attempt {
 
 impl Attempt {
     pub(crate) async fn log(&self, pool: &lisek_db::PgPool, user_id: Option<uuid::Uuid>, username: &str, success: bool, reason: Option<&str>, device_ref: Option<uuid::Uuid>) {
-        let event = lisek_db::devices::LoginEvent {
+        if let Err(e) = lisek_db::devices::record_login(pool, &self.event(user_id, username, success, reason, device_ref)).await {
+            tracing::warn!(error = %e, "recording a sign-in failed");
+        }
+    }
+
+    fn event<'a>(&'a self, user_id: Option<uuid::Uuid>, username: &'a str, success: bool, reason: Option<&'a str>, device_ref: Option<uuid::Uuid>) -> lisek_db::devices::LoginEvent<'a> {
+        lisek_db::devices::LoginEvent {
             user_id,
             username,
             success,
@@ -149,9 +138,30 @@ impl Attempt {
             device_name: self.identity.device_name.as_deref(),
             ip: self.device.ip.as_deref(),
             ip_local: self.device.ip_local,
-        };
-        if let Err(e) = lisek_db::devices::record_login(pool, &event).await {
-            tracing::warn!(error = %e, "recording a sign-in failed");
+        }
+    }
+
+    /// Faza 49 (SEC-021): a sign-in refused before the password was looked
+    /// at. One row per address and window; the rest is a counter.
+    async fn log_refused(&self, state: &SharedState, pool: &lisek_db::PgPool, address: &str, username: &str, reason: &'static str) {
+        use crate::login_log::Step;
+        match state.login_log.refused(std::time::Instant::now(), address, reason) {
+            Step::Counted => {}
+            Step::Write(slot) => match lisek_db::devices::record_login(pool, &self.event(None, username, false, Some(reason), None)).await {
+                Ok(id) => state.login_log.written(&slot, id),
+                Err(e) => tracing::warn!(error = %e, "recording a refused sign-in failed"),
+            },
+            Step::Flush(slot) => {
+                let (state, pool) = (state.clone(), pool.clone());
+                tokio::spawn(async move {
+                    tokio::time::sleep(crate::login_log::FLUSH).await;
+                    if let Some((id, attempts)) = state.login_log.flushed(&slot)
+                        && let Err(e) = lisek_db::devices::count_logins(&pool, id, attempts).await
+                    {
+                        tracing::warn!(error = %e, "counting refused sign-ins failed");
+                    }
+                });
+            }
         }
     }
 }
@@ -232,7 +242,7 @@ pub(crate) async fn issue_session(
 /// password hashing happens. Faza 37: every attempt is logged, repeated
 /// failures lock the name or address for a while and slow the answer down,
 /// and the device is recorded.
-#[utoipa::path(post,path="/api/auth/login",tag="auth",request_body=LoginRequest,responses((status=200,body=LoginResponse),(status=400),(status=401),(status=403,description="device_blocked"),(status=426,description="client_update_required"),(status=429,description="too_many_attempts or account_locked; see Retry-After"),(status=500),(status=503)))]
+#[utoipa::path(post,path="/api/auth/login",tag="auth",request_body=LoginRequest,responses((status=200,body=LoginResponse),(status=400),(status=401),(status=403,description="device_blocked"),(status=426,description="client_update_required"),(status=429,description="too_many_attempts; see Retry-After"),(status=500),(status=503)))]
 pub async fn login(
     State(state): State<SharedState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -250,39 +260,58 @@ pub async fn login(
     let attempt = Attempt { device: crate::clients::device_info(&identity, Some(client), settings.store_full_ip), identity, method: "password" };
     let username = req.username.trim();
 
+    let address = crate::client_addr::bucket(client);
     let verdict = crate::clients::verdict(&settings, &attempt.identity);
     if verdict.status == "update_required" {
-        attempt.log(&pool, None, username, false, Some("client_update_required"), None).await;
+        attempt.log_refused(&state, &pool, &address, username, "client_update_required").await;
         return Err(AuthError::ClientUpdateRequired(Box::new(verdict)));
     }
-    let limit_keys = rate_limit::login_keys(client, username);
-    if let Err(retry) = state.auth_failures.check(&limit_keys) {
-        attempt.log(&pool, None, username, false, Some("too_many_attempts"), None).await;
-        return Err(AuthError::TooManyAttempts(retry));
-    }
-    let locks = lock_keys(client, username);
-    let lock_names: Vec<String> = locks.iter().map(|k| k.0.clone()).collect();
+    // Faza 49 (SEC-020): counted before the password is checked, so
+    // simultaneous attempts cannot slip past the limit; given back when the
+    // password was right.
+    let keys = rate_limit::login_keys(&address, username);
+    let reserved = match state.login_limits.reserve(&keys) {
+        Ok(reserved) => reserved,
+        Err(retry) => {
+            attempt.log_refused(&state, &pool, &address, username, "too_many_attempts").await;
+            return Err(AuthError::TooManyAttempts(retry));
+        }
+    };
+    // Locks from before a restart.
+    let lock_names: Vec<String> = keys.iter().map(|k| k.0.clone()).collect();
     if let Some(retry) = lisek_db::devices::locked_for(&pool, &lock_names).await.map_err(|_| AuthError::Internal)? {
-        attempt.log(&pool, None, username, false, Some("locked"), None).await;
-        return Err(AuthError::AccountLocked(retry));
+        state.login_limits.release(&keys);
+        attempt.log_refused(&state, &pool, &address, username, "locked").await;
+        return Err(AuthError::TooManyAttempts(retry));
     }
 
     let found = lisek_db::find_user_with_password_hash(&pool, username).await.map_err(|_| AuthError::Internal)?;
     let expected_hash = found.as_ref().map(|(_,hash)|hash.clone()).unwrap_or_else(||DUMMY_PASSWORD_HASH.to_owned());
     let check_hash=expected_hash.clone();
     let password=req.password;
-    let password_ok=tokio::task::spawn_blocking(move ||lisek_auth::verify_password(&password,&check_hash).unwrap_or(false)).await.map_err(|_|AuthError::Internal)?;
+    let Ok(password_ok) = crate::password::run(move || lisek_auth::verify_password(&password, &check_hash).unwrap_or(false)).await else {
+        state.login_limits.release(&keys);
+        attempt.log_refused(&state, &pool, &address, username, "server_busy").await;
+        return Err(AuthError::TooManyAttempts(crate::password::BUSY_RETRY));
+    };
     let disabled = found.as_ref().is_some_and(|(u, _)| u.disabled);
     let Some((user,_))=found.filter(|(u,_)|password_ok && !u.disabled) else {
-        state.auth_failures.record_failure(&limit_keys);
-        let failures = lisek_db::devices::record_failure(&pool, &locks).await.unwrap_or(0);
+        for (key, scope, lock) in &reserved.blocks {
+            if let Err(e) = lisek_db::devices::save_lock(&pool, key, *lock).await {
+                tracing::warn!(error = %e, "saving a sign-in lock failed");
+            }
+            if *scope == rate_limit::Scope::Account {
+                // Shown in the administrator's panel (error feed).
+                tracing::error!(target: "security", %username, minutes = lock.as_secs() / 60, "an account is locked: very many failed sign-ins from many addresses");
+            }
+        }
         tracing::warn!(%client, "failed login attempt");
         let reason = if password_ok && disabled { "account_disabled" } else { "invalid_credentials" };
         attempt.log(&pool, None, username, false, Some(reason), None).await;
-        tokio::time::sleep(failure_delay(failures)).await;
+        tokio::time::sleep(failure_delay(reserved.failures)).await;
         return Err(AuthError::InvalidCredentials);
     };
-    let _ = lisek_db::devices::clear_failures(&pool, &lock_names[0]).await;
+    state.login_limits.succeeded(&keys);
     let reply = issue_session(&state, &pool, &user, &attempt, req.refresh, Some(&expected_hash), None).await?;
 
     tracing::info!(username = %user.username, app = attempt.identity.app.as_str(), "user logged in");
@@ -307,17 +336,16 @@ pub async fn refresh(
 ) -> Result<AuthReply, AuthError> {
     let pool = state.pool().ok_or(AuthError::ServerNotReady)?;
     let client = crate::clients::client_ip(&pool, peer.ip(), &headers).await;
-    let keys = [(format!("refresh-ip:{client}"), 30u32)];
-    state.auth_failures.check(&keys).map_err(AuthError::TooManyAttempts)?;
+    let keys = [(format!("refresh-ip:{}", crate::client_addr::bucket(client)), 30u32)];
+    state.auth_failures.reserve(&keys).map_err(AuthError::TooManyAttempts)?;
     if req.refresh_token.is_empty() || req.refresh_token.len() > 256 {
-        state.auth_failures.record_failure(&keys);
         return Err(AuthError::InvalidRefreshToken);
     }
     let identity = crate::clients::identify(&headers, lisek_telemetry::identity::Declared::default());
     let token = lisek_auth::generate_session_token();
     let refresh_token = lisek_auth::generate_session_token();
     use lisek_db::devices::RefreshOutcome;
-    match lisek_db::devices::refresh(
+    let outcome = lisek_db::devices::refresh(
         &pool,
         &lisek_auth::hash_session_token(&req.refresh_token),
         &lisek_auth::hash_session_token(&token),
@@ -326,9 +354,11 @@ pub async fn refresh(
         lisek_auth::REFRESH_TTL.as_secs() as i64,
         identity.version.as_deref(),
     )
-    .await
-    .map_err(|_| AuthError::Internal)?
-    {
+    .await;
+    if !matches!(outcome, Ok(RefreshOutcome::Invalid)) {
+        state.auth_failures.release(&keys);
+    }
+    match outcome.map_err(|_| AuthError::Internal)? {
         RefreshOutcome::Refreshed { user, session_id, device_id } => Ok(no_store(LoginResponse {
             token,
             user,
@@ -344,10 +374,7 @@ pub async fn refresh(
         }
         RefreshOutcome::Expired => Err(AuthError::SessionExpired),
         RefreshOutcome::Refused => Err(AuthError::InvalidRefreshToken),
-        RefreshOutcome::Invalid => {
-            state.auth_failures.record_failure(&keys);
-            Err(AuthError::InvalidRefreshToken)
-        }
+        RefreshOutcome::Invalid => Err(AuthError::InvalidRefreshToken),
     }
 }
 
@@ -465,13 +492,20 @@ async fn resolve_session(
     if let Some(session) = parts.extensions.get::<ResolvedSession>() {
         return Ok(session.clone());
     }
-    let header_token = token_from_header(parts);
-    let image = header_token.is_none() && is_image_path(parts.uri.path());
+    // Faza 49: `Token=cookie` from the web app stands for its cookie.
+    let header_token = match token_from_header(parts) {
+        Some(sent) => Some(crate::web_session::resolve(sent, &parts.headers).ok_or(AuthError::MissingToken)?),
+        None => None,
+    };
+    // Faza 49 (SEC-004): only to read. A `DELETE` or `POST` to the same
+    // address needs the header, whatever is in the URL or the cookie.
+    let reads = matches!(parts.method, axum::http::Method::GET | axum::http::Method::HEAD);
+    let image = header_token.is_none() && reads && is_image_path(parts.uri.path());
     // Faza 37: the web panel's `<img>`/`<audio>` send its session cookie
     // (same origin, `SameSite=Lax`), so its addresses no longer carry the
     // session token (which ended up in the browser history and proxy logs).
     // `?token=` keeps working for older pages and other clients.
-    let query_token = if image { token_from_query(parts.uri.query()).or_else(|| token_from_cookie(&parts.headers)) } else { None };
+    let query_token = if image { token_from_query(parts.uri.query()).or_else(|| crate::web_session::token_from_cookie(&parts.headers)) } else { None };
     if header_token.is_none() && query_token.is_none() {
         return Err(AuthError::MissingToken);
     }
@@ -616,17 +650,6 @@ fn token_from_query(query: Option<&str>) -> Option<String> {
     })
 }
 
-/// The web panel's session cookie (`lisek_session`), read only for the
-/// image and media-file paths, exactly where `?token=` is accepted.
-fn token_from_cookie(headers: &HeaderMap) -> Option<String> {
-    headers.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok()).flat_map(|v| v.split(';')).find_map(|pair| {
-        let (key, value) = pair.trim().split_once('=')?;
-        let value = value.trim().trim_matches('"');
-        (key == "lisek_session" && !value.is_empty() && value.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
-            .then(|| value.to_owned())
-    })
-}
-
 fn is_image_path(path: &str) -> bool {
     let segments: Vec<_> = path.split('/').collect();
     let media = segments.len() >= 5 && segments[1] == "api" && segments[2] == "media";
@@ -685,8 +708,6 @@ pub enum AuthError {
     AdminRequired,
     /// Carries how long until the limit window ends.
     TooManyAttempts(std::time::Duration),
-    /// Faza 37: the name or address is locked out for a while.
-    AccountLocked(std::time::Duration),
     MissingToken,
     InvalidToken,
     InvalidCredentials,
@@ -767,7 +788,6 @@ impl IntoResponse for AuthError {
     fn into_response(self) -> Response {
         let (status, code, retry) = match self {
             AuthError::TooManyAttempts(r) => (StatusCode::TOO_MANY_REQUESTS, "too_many_attempts", Some(r)),
-            AuthError::AccountLocked(r) => (StatusCode::TOO_MANY_REQUESTS, "account_locked", Some(r)),
             AuthError::PasswordChangeRequired => (StatusCode::FORBIDDEN, "password_change_required", None),
             AuthError::AdminRequired => (StatusCode::FORBIDDEN, "admin_required", None),
             AuthError::MissingToken => (StatusCode::UNAUTHORIZED, "missing_token", None),
@@ -852,14 +872,14 @@ mod tests {
     fn the_web_cookie_is_read_for_images() {
         let mut h = HeaderMap::new();
         h.append(header::COOKIE, "theme=dark; lisek_session=abc_DEF-123; other=1".parse().unwrap());
-        assert_eq!(token_from_cookie(&h).as_deref(), Some("abc_DEF-123"));
+        assert_eq!(crate::web_session::token_from_cookie(&h).as_deref(), Some("abc_DEF-123"));
         let mut h = HeaderMap::new();
         h.append(header::COOKIE, "lisek_session=; x=1".parse().unwrap());
-        assert_eq!(token_from_cookie(&h), None, "an empty cookie is no token");
+        assert_eq!(crate::web_session::token_from_cookie(&h), None, "an empty cookie is no token");
         let mut h = HeaderMap::new();
         h.append(header::COOKIE, "lisek_session=a%22b".parse().unwrap());
-        assert_eq!(token_from_cookie(&h), None, "only token characters");
-        assert_eq!(token_from_cookie(&HeaderMap::new()), None);
+        assert_eq!(crate::web_session::token_from_cookie(&h), None, "only token characters");
+        assert_eq!(crate::web_session::token_from_cookie(&HeaderMap::new()), None);
     }
 
     #[test]

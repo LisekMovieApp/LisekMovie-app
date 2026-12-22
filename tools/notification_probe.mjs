@@ -4,7 +4,7 @@ const input = createInterface({ input: process.stdin });
 input.once('line', line => {
     const { base, token } = JSON.parse(line);
     const ws = new WebSocket(base.replace('http:', 'ws:') + '/api/notifications/socket');
-    const timeout = setTimeout(() => { ws.close(); process.exit(2); }, 180000);
+    const timeout = setTimeout(() => { ws.close(); process.exit(2); }, 1800000);
     ws.onopen = () => ws.send(JSON.stringify({ token }));
     ws.onmessage = event => process.stdout.write(event.data + '\n');
     ws.onclose = () => { clearTimeout(timeout); process.stdout.write('{"type":"closed"}\n'); input.close(); process.exit(0); };

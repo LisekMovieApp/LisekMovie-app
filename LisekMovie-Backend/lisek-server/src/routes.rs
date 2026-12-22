@@ -5,8 +5,11 @@
 //! Three groups, by who may call them:
 //! - `public`: no session (health, setup wizard, login, and the two
 //!   ticket-authenticated playback streams);
-//! - `user`: any signed-in account. A `SessionUser` layer guards the whole
-//!   group; handlers then take `AuthUser` (full access) or `SessionUser`;
+//! - `session`: what an account with a temporary password may do (see who it
+//!   is, set its own password, sign out). Guarded by `SessionUser`;
+//! - `user`: any signed-in account that set its own password. An `AuthUser`
+//!   layer guards the whole group (Faza 49: it was `SessionUser`, so a
+//!   handler could let a temporary password in by mistake);
 //! - `admin`: every `/api/admin/*` route. The `AdminUser` extractor runs as
 //!   a `route_layer` in front of the whole group, so no handler in it can be
 //!   reached by a non-administrator, whatever its own parameters say.
@@ -23,10 +26,10 @@ use utoipa::openapi::OpenApi as OpenApiDoc;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::auth::{AdminUser, SessionUser};
+use crate::auth::{AdminUser, AuthUser, SessionUser};
 use crate::openapi::ApiDoc;
 use crate::state::SharedState;
-use crate::{
+use crate::{video_playlists,
     book_edit,
     achievements, admin, bug_reports, dashboard, analytics, api_keys, auth, clients, device_code, iptv, browser_notifications, collections, details, download, editor, eye, games, hardware, identify, livetv, logging, media,
     images, metrics, notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks, tv_studio,
@@ -94,10 +97,13 @@ fn iptv() -> OpenApiRouter<SharedState> {
         .layer(middleware::from_fn(iptv::log_request))
 }
 
+/// Open to an account that still has a temporary password.
+fn session() -> OpenApiRouter<SharedState> {
+    OpenApiRouter::new().routes(routes!(auth::me)).routes(routes!(auth::logout)).routes(routes!(users::change))
+}
+
 fn user() -> OpenApiRouter<SharedState> {
     OpenApiRouter::new()
-        .routes(routes!(auth::me))
-        .routes(routes!(auth::logout))
         // Faza 42: problem reports from the apps (multipart, read in the handler).
         .routes(routes!(bug_reports::create))
         .routes(routes!(clients::my_devices))
@@ -107,7 +113,6 @@ fn user() -> OpenApiRouter<SharedState> {
         .routes(routes!(clients::media_token))
         .routes(routes!(device_code::lookup))
         .routes(routes!(device_code::approve))
-        .routes(routes!(users::change))
         .routes(routes!(profile::set_language))
         .routes(routes!(profile::upload_avatar, profile::delete_avatar))
         .routes(routes!(profile::get_avatar))
@@ -157,6 +162,7 @@ fn user() -> OpenApiRouter<SharedState> {
         .routes(routes!(crate::files::api::file_status))
         .routes(routes!(crate::files::api::file_flags))
         .routes(routes!(playback::my_list))
+        .routes(routes!(playback::continue_watching))
         .routes(routes!(games::list))
         .routes(routes!(games::save))
         .routes(routes!(games::leaderboard))
@@ -213,6 +219,10 @@ fn user() -> OpenApiRouter<SharedState> {
         .routes(routes!(music::playlists, music::create_playlist))
         .routes(routes!(music::playlist, music::update_playlist, music::delete_playlist))
         .routes(routes!(music::add_to_playlist))
+        .routes(routes!(video_playlists::list, video_playlists::create))
+        .routes(routes!(video_playlists::get, video_playlists::update, video_playlists::delete))
+        .routes(routes!(video_playlists::add))
+        .routes(routes!(video_playlists::remove))
         .routes(routes!(audiobooks::books))
         .routes(routes!(audiobooks::book))
         .routes(routes!(audiobooks::cover))
@@ -372,6 +382,7 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(logging::day))
         .routes(routes!(logging::raw))
         .routes(routes!(livetv::admin_sources))
+        .routes(routes!(livetv::admin_access, livetv::admin_set_access))
         .routes(routes!(livetv::admin_set_source))
         .routes(routes!(livetv::admin_refresh))
         .routes(routes!(livetv::admin_channels))
@@ -395,6 +406,7 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(book_edit::merge_books))
         .routes(routes!(book_edit::split_file))
         .routes(routes!(tv::set_timeshift))
+        .routes(routes!(tv::set_access))
         .routes(routes!(tvport::export_channel))
         .routes(routes!(tvport::import_channel))
         .routes(routes!(tv::slot_progress))
@@ -455,21 +467,29 @@ where
 /// document. `state` is only needed by the guard layers.
 pub fn build(state: &SharedState) -> (Router<SharedState>, OpenApiDoc) {
     let (public_router, mut api) = public().split_for_parts();
-    let (user_router, user_api) = guarded::<SessionUser>(user(), state);
+    let (session_router, session_api) = guarded::<SessionUser>(session(), state);
+    let (user_router, user_api) = guarded::<AuthUser>(user(), state);
     let (admin_router, admin_api) = guarded::<AdminUser>(admin(), state);
     let (iptv_router, iptv_api) = guarded::<iptv::IptvClient>(iptv(), state);
     api.merge(iptv_api);
+    api.merge(session_api);
     api.merge(user_api);
     api.merge(admin_api);
-    let router = public_router.merge(user_router).merge(iptv_router);
+    let router = public_router.merge(session_router).merge(user_router).merge(iptv_router);
 
     // Serialized once; the spec does not change while the process runs.
+    // Faza 49 (SEC-013): for accounts only, unless LISEK_PUBLIC_OPENAPI=1.
+    // It lists every address of the administration.
+    let open_to_all = std::env::var("LISEK_PUBLIC_OPENAPI").is_ok_and(|v| v.trim() == "1");
     let spec: Arc<str> = api.to_json().expect("OpenAPI document serializes").into();
     let router = router.merge(admin_router).route(
         "/api/openapi.json",
-        get(move || {
+        get(move |user: Result<AuthUser, crate::auth::AuthError>| {
             let spec = spec.clone();
             async move {
+                if let (false, Err(refused)) = (open_to_all, user) {
+                    return refused.into_response();
+                }
                 (
                     [(header::CONTENT_TYPE, "application/json")],
                     spec.to_string(),
@@ -478,6 +498,10 @@ pub fn build(state: &SharedState) -> (Router<SharedState>, OpenApiDoc) {
             }
         }),
     );
+    // Faza 49: the web app's session token goes into an HttpOnly cookie.
+    let router = router.layer(middleware::from_fn(crate::web_session::keep_in_cookie));
+    // Faza 49: a NUL character in the address (PostgreSQL cannot store it).
+    let router = router.layer(middleware::from_fn(crate::json::no_nul_in_path));
     // Faza 41: smaller copies of pictures (`?w=`), year-long caching of
     // versioned picture addresses (`?v=`). Inside `not_modified`, which
     // then sees the copy's own `ETag`.
@@ -565,7 +589,7 @@ mod tests {
                 .keys()
                 .all(|p| p.starts_with("/api/admin/"))
         );
-        let (_, open_api) = public().merge(user()).split_for_parts();
+        let (_, open_api) = public().merge(session()).merge(user()).split_for_parts();
         let leaked: Vec<_> = open_api
             .paths
             .paths
@@ -576,6 +600,51 @@ mod tests {
             leaked.is_empty(),
             "admin paths outside the admin router: {leaked:?}"
         );
+    }
+
+    /// Faza 49 (SEC-010): an account that must change its password gets
+    /// exactly these three.
+    #[test]
+    fn a_temporary_password_opens_three_addresses() {
+        let (_, api) = session().split_for_parts();
+        let mut ops = operations(&api).into_iter().map(|(m, p)| format!("{m} {p}")).collect::<Vec<_>>();
+        ops.sort();
+        assert_eq!(ops, ["GET /api/auth/me", "POST /api/auth/logout", "POST /api/auth/password"]);
+    }
+
+    /// Faza 49 (BUG-004): utoipa keeps one schema per name; two types with
+    /// the same name silently describe one of them wrongly.
+    #[test]
+    fn schema_names_are_unique() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf();
+        let mut files = Vec::new();
+        let mut dirs: Vec<_> = std::fs::read_dir(&root).unwrap().flatten().map(|e| e.path().join("src")).filter(|p| p.is_dir()).collect();
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() { dirs.push(path) } else if path.extension().is_some_and(|e| e == "rs") { files.push(path) }
+            }
+        }
+        assert!(files.len() > 100, "found {}", files.len());
+        let mut names: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+        for file in files {
+            let text = std::fs::read_to_string(&file).unwrap();
+            // From each `derive(... ToSchema ...)` to the item it is on.
+            for part in text.split("#[derive(").skip(1) {
+                let Some((derives, rest)) = part.split_once(")]") else { continue };
+                if !derives.contains("ToSchema") { continue }
+                let Some(at) = ["struct ", "enum "].iter().filter_map(|k| rest.find(k).map(|i| i + k.len())).min() else { continue };
+                let (attributes, item) = rest.split_at(at);
+                let name = match attributes.split_once("schema(as = ") {
+                    Some((_, renamed)) => renamed.split([')', ',']).next().unwrap(),
+                    None => item.split(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap(),
+                };
+                names.entry(name.trim().to_string()).or_default().push(file.strip_prefix(&root).unwrap().display().to_string());
+            }
+        }
+        assert!(names.len() > 300, "found {}", names.len());
+        let twice: Vec<_> = names.into_iter().filter(|(_, at)| at.len() > 1).collect();
+        assert!(twice.is_empty(), "give one of them #[schema(as = OtherName)]: {twice:#?}");
     }
 
     /// A handler with no auth parameter at all, to prove the layer alone
@@ -654,7 +723,7 @@ mod tests {
         }
         assert_eq!(
             send(&app, Method::GET, "/api/openapi.json", None).await,
-            StatusCode::OK
+            StatusCode::UNAUTHORIZED
         );
         assert_eq!(
             send(&app, Method::GET, "/api/health", None).await,

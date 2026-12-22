@@ -2,7 +2,7 @@
 	import { safeCall } from '$lib/util/dispose';
 	import { onMount } from 'svelte';
 	import { t } from '$lib/i18n';
-	import { clearSessionCookie, getSessionCookieClientSide } from '$lib/auth';
+	import { getSessionCookieClientSide } from '$lib/auth';
 	import { clientName } from '$lib/devices/labels';
 	import { page } from '$app/state';
 	import icon from '$lib/assets/favicon.svg';
@@ -97,7 +97,8 @@
 					if (data.type === 'signed_out') {
 						active = false;
 						stop();
-						clearSessionCookie();
+						// The cookie stays: after a password change in this tab it holds the
+						// new session already, and the login page then goes on to the app.
 						window.location.assign('/login');
 						return;
 					}

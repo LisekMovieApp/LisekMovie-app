@@ -20,9 +20,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-use axum::Json;
+use crate::json::Json;
 use axum::extract::ws::{Message, WebSocket};
-use axum::extract::{Path, State, WebSocketUpgrade};
+use axum::extract::{ConnectInfo, Path, State, WebSocketUpgrade};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
@@ -341,12 +341,16 @@ enum ClientMessage {
     State,
 }
 
-#[utoipa::path(get,path="/api/syncplay/socket",tag="media",responses((status=101,description="WebSocket. First frame: JSON {token, code}. Server sends joined (room, members, state), then members, command {action: play|pause|seek, position, by} and state {playing, position} every 10 s. Client sends {type: play|pause|seek, position} or {type: state}. Errors: {type: error, code: room_not_found|room_full|unauthorized}."),(status=503)))]
-pub async fn socket(State(state): State<SharedState>, ws: WebSocketUpgrade) -> Result<Response, StatusCode> {
-    let permit = CONNECTIONS.clone().try_acquire_owned().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+#[utoipa::path(get,path="/api/syncplay/socket",tag="media",responses((status=101,description="WebSocket. First frame: JSON {token, code}. Server sends joined (room, members, state), then members, command {action: play|pause|seek, position, by} and state {playing, position} every 10 s. Client sends {type: play|pause|seek, position} or {type: state}. Errors: {type: error, code: room_not_found|room_full|unauthorized}."),(status=403,description="a page of another site"),(status=503)))]
+pub async fn socket(
+    State(state): State<SharedState>,
+    ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>,
+    headers: axum::http::HeaderMap,
+    ws: WebSocketUpgrade,
+) -> Result<Response, StatusCode> {
+    let pending = crate::ws_gate::admit(&state, peer, &headers).await?;
     Ok(ws.max_message_size(4096).max_frame_size(4096).on_upgrade(move |socket| async move {
-        let _permit = permit;
-        run(socket, state).await;
+        run(socket, state, pending, headers).await;
     }))
 }
 
@@ -363,9 +367,9 @@ fn valid_position(position: f64) -> bool {
     position.is_finite() && (0.0..=MAX_POSITION).contains(&position)
 }
 
-async fn run(mut socket: WebSocket, state: SharedState) {
+async fn run(mut socket: WebSocket, state: SharedState, pending: crate::ws_gate::Pending, headers: axum::http::HeaderMap) {
     let Some(pool) = state.pool() else { return };
-    let Ok(Some(Ok(Message::Text(text)))) = tokio::time::timeout(Duration::from_secs(5), socket.recv()).await else {
+    let Ok(Some(Ok(Message::Text(text)))) = tokio::time::timeout(crate::ws_gate::FIRST_FRAME, socket.recv()).await else {
         return;
     };
     let Ok(hello) = serde_json::from_str::<Hello>(&text) else {
@@ -374,11 +378,17 @@ async fn run(mut socket: WebSocket, state: SharedState) {
     if hello.token.is_empty() || hello.token.len() > 1024 {
         return refuse(socket, "unauthorized").await;
     }
-    let hash = lisek_auth::hash_session_token(&hello.token);
+    // Faza 49: the web app's token is in its cookie, sent with the handshake.
+    let Some(token) = crate::web_session::resolve(hello.token.clone(), &headers) else {
+        return refuse(socket, "unauthorized").await;
+    };
+    let hash = lisek_auth::hash_session_token(&token);
     let (user, access) = match lisek_db::access::find_session(&pool, &hash).await {
         Ok(Some((user, access))) if !user.must_change_password => (user, access),
         _ => return refuse(socket, "unauthorized").await,
     };
+    let Ok(_permit) = CONNECTIONS.clone().try_acquire_owned() else { return };
+    drop(pending);
     let Some(code) = normalize_code(&hello.code) else {
         return refuse(socket, "room_not_found").await;
     };

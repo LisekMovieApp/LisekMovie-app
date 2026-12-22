@@ -113,6 +113,35 @@ pub fn binary_path(name: &str, config: &PlaybackSettings) -> PathBuf {
         path
     }
 }
+/// Input options for a file of a library (before its `-i`; for ffprobe
+/// before the path). Faza 49 (SEC-006): a file that turns out to be a
+/// playlist must not send FFmpeg to other addresses, whatever the build's
+/// own defaults are.
+pub const LIBRARY_INPUT: [&str; 2] = ["-protocol_whitelist", "file,pipe,crypto,data"];
+
+/// Faza 49 (SEC-007): whether the path from the panel really is an FFmpeg:
+/// a file of that name which answers `-version` like one. Empty: the
+/// server's own (`LISEK_FFMPEG` or the one in PATH).
+pub async fn is_ffmpeg(config: &PlaybackSettings) -> bool {
+    if config.ffmpeg_path.trim().is_empty() {
+        return true;
+    }
+    for name in ["ffmpeg", "ffprobe"] {
+        let path = binary_path(name, config);
+        let named = path.file_stem().and_then(|s| s.to_str()).is_some_and(|s| s.eq_ignore_ascii_case(name))
+            && path.extension().is_none_or(|e| cfg!(windows) && e.eq_ignore_ascii_case("exe"));
+        if !named || !path.is_absolute() || !path.is_file() {
+            return false;
+        }
+        let answer = tokio::time::timeout(std::time::Duration::from_secs(10), command(name, config).arg("-version").output()).await;
+        let Ok(Ok(output)) = answer else { return false };
+        if !output.status.success() || !output.stdout.starts_with(format!("{name} version ").as_bytes()) {
+            return false;
+        }
+    }
+    true
+}
+
 pub(crate) fn command(name: &str, config: &PlaybackSettings) -> Command {
     let mut command = Command::new(binary_path(name, config));
     command.kill_on_drop(true);
@@ -378,6 +407,7 @@ pub async fn probe(path: &Path, config: &PlaybackSettings) -> Result<SourceInfo,
 pub async fn probe_media(path: &Path, config: &PlaybackSettings) -> Result<MediaProbe, String> {
     let mut cmd = command("ffprobe", config);
     cmd.args(["-v", "error", "-show_streams", "-show_format", "-show_chapters", "-of", "json"])
+        .args(LIBRARY_INPUT)
         .arg(path);
     let output = tokio::time::timeout(Duration::from_secs(20), cmd.output())
         .await

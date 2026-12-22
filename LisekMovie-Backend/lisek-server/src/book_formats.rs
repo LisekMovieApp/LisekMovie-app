@@ -101,7 +101,7 @@ pub fn parse_xml(bytes: &[u8]) -> Option<Node> {
     let attrs = |e: &quick_xml::events::BytesStart<'_>| -> Vec<(String, String)> {
         e.attributes()
             .flatten()
-            .map(|a| (local(a.key.as_ref()), a.unescape_value().map(|v| v.into_owned()).unwrap_or_default()))
+            .map(|a| (local(a.key.as_ref()), a.normalized_value(quick_xml::XmlVersion::Implicit1_0).map(|v| v.into_owned()).unwrap_or_default()))
             .collect()
     };
     loop {
@@ -187,7 +187,7 @@ pub fn read_entry(zip: &mut Zip, name: &str, max: u64) -> Result<Vec<u8>, &'stat
         Some(i) => i,
         None => {
             let lower = name.to_lowercase();
-            (0..zip.len()).find(|&i| zip.name_for_index(i).is_some_and(|n| n.to_lowercase() == lower)).ok_or("entry_missing")?
+            (0..zip.len()).find(|&i| zip.name_for_index(i).is_some_and(|n| n.is_ok_and(|n| n.to_lowercase() == lower))).ok_or("entry_missing")?
         }
     };
     let entry = zip.by_index(index).map_err(|_| "bad_archive")?;
@@ -209,7 +209,8 @@ pub fn read_entry(zip: &mut Zip, name: &str, max: u64) -> Result<Vec<u8>, &'stat
 
 /// The names in an archive that are safe.
 pub fn names(zip: &Zip) -> Vec<String> {
-    zip.file_names().filter(|n| safe_name(n)).map(str::to_string).collect()
+    // A name in an unknown encoding is skipped, like an unsafe one.
+    zip.file_names().filter_map(Result::ok).filter(|n| safe_name(n)).map(std::borrow::Cow::into_owned).collect()
 }
 
 /// Joins a link inside a book with the folder of the file it is in;

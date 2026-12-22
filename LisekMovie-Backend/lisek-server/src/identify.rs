@@ -15,7 +15,7 @@
 //!   neither a rescan nor the six-hourly refresh searches by the file name
 //!   again. A series is fixed as a whole: every episode of it.
 
-use axum::Json;
+use crate::json::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use lisek_db::EnrichTarget;

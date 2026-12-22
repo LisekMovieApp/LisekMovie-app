@@ -109,6 +109,7 @@ pub enum Tier {
 /// Groups for the achievements page and for the administrator's switches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, serde::Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
+#[schema(as = AchievementCategory)]
 pub enum Category {
     Flappy,
     Snake,

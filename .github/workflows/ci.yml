@@ -1,0 +1,213 @@
+# Tests and checks of every push and pull request (Faza 49, OPS-001).
+#
+# Every step counts by its exit code. The provider plugins are Cargo path
+# dependencies and are cloned next to this repository, as in release.yml.
+
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  # release.yml runs these checks before it publishes.
+  workflow_call:
+    inputs:
+      ref:
+        description: 'The tag to check (default: what started the run)'
+        type: string
+        required: false
+  schedule:
+    # New advisories show up without a commit.
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # A release run is never cancelled half way.
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  DATABASE: postgres://lisekmovie:lisekmovie@localhost:5432/postgres
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services: &postgres
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: lisekmovie
+          POSTGRES_PASSWORD: lisekmovie
+          POSTGRES_DB: lisekmovie
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U lisekmovie" --health-interval 5s
+          --health-timeout 5s --health-retries 20
+    steps:
+      - &checkout
+        uses: actions/checkout@v5
+        with:
+          path: LisekMovie-app
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - &plugins
+        name: Check out the provider plugins
+        env:
+          GH_TOKEN: ${{ secrets.PLUGINS_TOKEN || github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          grep -o 'LisekMovie-plugin-[a-z][a-z]*' LisekMovie-app/LisekMovie-Backend/Cargo.toml | sort -u |
+            while read -r repo; do
+              gh repo clone "$OWNER/$repo" "$repo" -- --depth 1
+            done
+          ls -d LisekMovie-plugin-*
+      - &ffmpeg
+        name: FFmpeg
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: LisekMovie-app/LisekMovie-Backend
+      - name: Clippy
+        working-directory: LisekMovie-app/LisekMovie-Backend
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Tests (with PostgreSQL, migrations and "upgrade")
+        working-directory: LisekMovie-app/LisekMovie-Backend
+        env:
+          LISEK_TEST_DATABASE_URL: ${{ env.DATABASE }}
+        run: cargo test --locked --workspace
+      - name: Server for the gates
+        working-directory: LisekMovie-app/LisekMovie-Backend
+        run: cargo build --locked -p lisek-server
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lisek-server
+          path: LisekMovie-app/LisekMovie-Backend/target/debug/lisek-server
+          retention-days: 3
+          if-no-files-found: error
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: LisekMovie-app/LisekMovie-Frontend
+    steps:
+      - *checkout
+      - &node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: LisekMovie-app/LisekMovie-Frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npx eslint src server.js
+      # Fails on unhandled errors too, not only on failed tests (BUG-002).
+      - run: npx vitest run --coverage
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-build
+          path: LisekMovie-app/LisekMovie-Frontend/build
+          retention-days: 3
+          if-no-files-found: error
+
+  gates:
+    # The scripts of the Faza 48 audit, on throw-away servers and databases.
+    needs: [backend, frontend]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services: *postgres
+    defaults:
+      run:
+        working-directory: LisekMovie-app
+    env:
+      SERVER: ${{ github.workspace }}/bin/lisek-server
+    steps:
+      - *checkout
+      - *ffmpeg
+      - *node
+      - uses: actions/download-artifact@v4
+        with:
+          name: lisek-server
+          path: bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-build
+          path: LisekMovie-app/LisekMovie-Frontend/build
+      - run: chmod +x "$SERVER"
+      # server.js needs the packages the build left outside (hls.js, epubjs…).
+      - run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+        working-directory: LisekMovie-app/LisekMovie-Frontend
+      - name: Sign-in limits, memory, sockets, SSRF, who may call what, migrations
+        env:
+          GATES_LOGS: ${{ github.workspace }}/gates
+        run: bash tools/gates.sh "$SERVER" "$DATABASE" audit migration
+      - name: Chromium
+        run: python3 -m pip install --quiet --break-system-packages playwright==1.63.0 && python3 -m playwright install --with-deps chromium
+      - name: In a real browser (sign-in, headers, CSP, /iptv, readers)
+        env:
+          GATES_LOGS: ${{ github.workspace }}/gates
+        run: bash tools/gates.sh "$SERVER" "$DATABASE" browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gates
+          path: gates
+          retention-days: 14
+
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: LisekMovie-app
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - *plugins
+      - name: Tools (pinned, checked by their SHA-256)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p tools-bin && cd tools-bin
+          gh release download "cargo-audit/v0.22.1" -R rustsec/rustsec -p "cargo-audit-x86_64-unknown-linux-musl-v0.22.1.tgz"
+          gh release download 0.18.3 -R EmbarkStudios/cargo-deny -p "cargo-deny-0.18.3-x86_64-unknown-linux-musl.tar.gz"
+          gh release download v8.24.3 -R gitleaks/gitleaks -p "gitleaks_8.24.3_linux_x64.tar.gz"
+          sha256sum -c <<'SUMS'
+          c32506f338bdcdaef5a17fb9f33abb6ecf9561324cfd34237fd335f9283a1eab  cargo-audit-x86_64-unknown-linux-musl-v0.22.1.tgz
+          5037f3c167a8da8cea04c34a89e74cef95c646f2a537750b2db58e54f6a788e7  cargo-deny-0.18.3-x86_64-unknown-linux-musl.tar.gz
+          9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c  gitleaks_8.24.3_linux_x64.tar.gz
+          SUMS
+          tar -xzf cargo-audit-*.tgz --strip-components=1
+          tar -xzf cargo-deny-*.tar.gz --strip-components=1
+          tar -xzf gitleaks_*.tar.gz gitleaks
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Rust advisories
+        if: always()
+        working-directory: LisekMovie-app/LisekMovie-Backend
+        run: cargo-audit audit
+      - name: Licences, sources, duplicates
+        if: always()
+        working-directory: LisekMovie-app/LisekMovie-Backend
+        run: cargo-deny check licenses sources bans
+      - *node
+      - name: npm advisories (all packages; exceptions in audit-exceptions.json)
+        if: always()
+        working-directory: LisekMovie-app/LisekMovie-Frontend
+        run: node ../tools/npm_audit_check.mjs
+      - name: Secrets in the whole history
+        if: always()
+        working-directory: LisekMovie-app
+        run: gitleaks git --redact --no-banner .

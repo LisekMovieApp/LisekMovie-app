@@ -63,6 +63,8 @@ pub fn ffmpeg_args(
         "2",
         "-ss",
         &format!("{at:.3}"),
+        crate::transcode::LIBRARY_INPUT[0],
+        crate::transcode::LIBRARY_INPUT[1],
         "-i",
         &input.to_string_lossy(),
         "-map",

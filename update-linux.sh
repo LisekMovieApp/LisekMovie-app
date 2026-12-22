@@ -829,7 +829,7 @@ update_docker() {
     container=$(docker compose ps -q postgres 2>/dev/null || true)
     running_image=""
     [[ -z "$container" ]] || running_image=$(docker inspect -f '{{.Config.Image}}' "$container" 2>/dev/null || true)
-    new_image=$(docker compose config --images 2>/dev/null | grep -m1 '^postgres' || true)
+    new_image=$(grep -m1 '^postgres' <<< "$(docker compose config --images 2>/dev/null)" || true)
     old_major=$(pg_image_major "$running_image")
     new_major=$(pg_image_major "$new_image")
     if [[ -n "$old_major" && -n "$new_major" && "$old_major" != "$new_major" ]]; then
@@ -838,7 +838,7 @@ update_docker() {
     backup_docker
     info "$(t compose_pull)"
     # Images built here (lisek-server, lisek-web) are rebuilt below, not pulled.
-    if docker compose pull --help 2>/dev/null | grep -q -- '--ignore-buildable'; then
+    if grep -q -- '--ignore-buildable' <<< "$(docker compose pull --help 2>/dev/null)"; then
         run docker compose pull --ignore-buildable
     else
         run docker compose pull --ignore-pull-failures

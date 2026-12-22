@@ -35,6 +35,47 @@ async fn id_of(pool: &lisek_db::PgPool, file: &str) -> Uuid {
     id
 }
 
+/// Faza 49: `/api/me/continue`.
+#[tokio::test]
+async fn continue_watching_resumes_or_offers_the_next_episode() {
+    let Some(db) = TestDb::create().await else {
+        return;
+    };
+    let pool = &db.pool;
+    let user: Uuid = sqlx::query_scalar("INSERT INTO users (username, password_hash) VALUES ('u', 'x') RETURNING id").fetch_one(pool).await.unwrap();
+    let tv = lisek_db::create_library(pool, "Seriale", "tv_shows", &["/tv".to_string()], false).await.unwrap().id;
+    lisek_db::persist_scan_results(pool, tv, &[episode("S01E01.mkv", 1, 1, None), episode("S01E02.mkv", 1, 2, None), episode("S02E01.mkv", 2, 1, None)]).await.unwrap();
+    let films = lisek_db::create_library(pool, "Filmy", "movies", &["/films".to_string()], false).await.unwrap().id;
+    let film = |n: &str| ScanResult::Movie(ScannedMovie { file_path: PathBuf::from(format!("/films/{n}.mkv")), title: n.into(), year: None, concert: None, file: FileFacts { size_bytes: Some(1), modified: None } });
+    lisek_db::persist_scan_results(pool, films, &[film("A"), film("B")]).await.unwrap();
+    let state = async |file: &str, position: f64, watched: bool, minutes_ago: i32| {
+        sqlx::query("INSERT INTO user_media_state (user_id, item_id, position_seconds, watched, updated_at) VALUES ($1, $2, $3, $4, now() - make_interval(mins => $5)) \
+                     ON CONFLICT (user_id, item_id) DO UPDATE SET position_seconds = $3, watched = $4, updated_at = EXCLUDED.updated_at")
+            .bind(user).bind(id_of(pool, file).await).bind(position).bind(watched).bind(minutes_ago).execute(pool).await.unwrap();
+    };
+    let any = lisek_db::access::Restrictions::NONE;
+    let row = async |access: &lisek_db::access::Restrictions| -> Vec<(String, Option<i32>, Option<i32>)> {
+        episodes::continue_watching(pool, user, access, 50).await.unwrap().into_iter().map(|c| (c.reason, c.season, c.episode)).collect()
+    };
+    assert!(row(&any).await.is_empty());
+    let (resume, next) = ("resume".to_string(), "next_episode".to_string());
+    // A film half way, a film watched to the end, an episode finished.
+    state("A.mkv", 600.0, false, 30).await;
+    state("B.mkv", 0.0, true, 10).await;
+    state("S01E01.mkv", 0.0, true, 20).await;
+    assert_eq!(row(&any).await, [(next.clone(), Some(1), Some(2)), (resume.clone(), None, None)]);
+    // The next one started: only it; finished: the next season.
+    state("S01E02.mkv", 60.0, false, 5).await;
+    assert_eq!(row(&any).await[0], (resume.clone(), Some(1), Some(2)));
+    state("S01E02.mkv", 0.0, true, 4).await;
+    assert_eq!(row(&any).await[0], (next, Some(2), Some(1)));
+    // The end of the series: nothing left of it. A hidden library: nothing.
+    state("S02E01.mkv", 0.0, true, 1).await;
+    assert_eq!(row(&any).await, [(resume, None, None)]);
+    assert!(row(&lisek_db::access::Restrictions { libraries: Some(vec![tv]), ..any.clone() }).await.is_empty());
+    db.drop().await;
+}
+
 #[tokio::test]
 async fn next_episode_follows_season_and_episode_order() {
     let Some(db) = TestDb::create().await else {

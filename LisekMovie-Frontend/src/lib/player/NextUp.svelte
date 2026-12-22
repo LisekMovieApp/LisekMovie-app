@@ -10,11 +10,10 @@
 	import { t } from '$lib/i18n';
 	import Icon from '$lib/components/Icon.svelte';
 	import { imageUrl, sized } from '$lib/media/api';
-	import type { NextEpisode } from '$lib/playback/api';
-	import { COUNTDOWN_SECONDS } from './nextUp';
+	import { COUNTDOWN_SECONDS, type UpNext } from './nextUp';
 
 	interface Props {
-		next: NextEpisode;
+		next: UpNext;
 		token: string;
 		/** Seconds until the next episode starts by itself; null = waits for a press. */
 		countdown: number | null;
@@ -36,7 +35,9 @@
 		typeof window !== 'undefined' &&
 		window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 	const label = $derived(
-		next.end_episode
+		next.season == null || next.episode == null
+			? next.title
+			: next.end_episode
 			? t('player.episode_range', {
 					season: next.season,
 					episode: next.episode,
@@ -72,10 +73,10 @@
 		</div>
 		<div class="min-w-0 flex-1">
 			<p class="text-xs font-semibold tracking-[0.12em] text-gold uppercase">
-				{t('player.next_episode')}
+				{t(next.playlist ? 'playlists.up_next' : 'player.next_episode')}
 			</p>
 			<p class="mt-1 truncate text-lg leading-tight font-bold">{label}</p>
-			<p class="truncate text-sm text-neutral-300">{next.title}</p>
+			{#if label !== next.title}<p class="truncate text-sm text-neutral-300">{next.title}</p>{/if}
 			{#if countdown !== null}
 				<p class="mt-1 text-sm text-neutral-300 tabular-nums" aria-live="polite">
 					{t('player.next_in', { seconds: Math.ceil(countdown) })}

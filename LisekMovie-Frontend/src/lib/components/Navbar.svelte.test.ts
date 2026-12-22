@@ -66,7 +66,7 @@ function isActive(el: Element | null): boolean {
 describe('Navbar active item', () => {
 	beforeEach(() => {
 		fetchLibraries.mockReset();
-		document.cookie = 'lisek_session=test-token; Path=/';
+		document.cookie = 'lisek_signed_in=1; Path=/';
 		mockPage.url.pathname = '/';
 	});
 
@@ -138,7 +138,7 @@ describe('Navbar active item', () => {
 describe('Navbar library subtitle (Faza 29)', () => {
 	beforeEach(() => {
 		fetchLibraries.mockReset();
-		document.cookie = 'lisek_session=test-token; Path=/';
+		document.cookie = 'lisek_signed_in=1; Path=/';
 		mockPage.url.pathname = '/';
 	});
 

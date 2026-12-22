@@ -151,6 +151,7 @@ pub fn ffmpeg_args(
     ]
     .iter()
     .chain(skip)
+    .chain(&crate::transcode::LIBRARY_INPUT)
     .chain(&["-i"])
     .map(|s| s.to_string())
     .chain([input.to_string_lossy().into_owned()])

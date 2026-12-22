@@ -8,7 +8,7 @@ use arc_swap::ArcSwap;
 use lisek_auth::secrets::SecretBox;
 use tokio::sync::{Notify, broadcast};
 
-use crate::rate_limit::FailureLimiter;
+use crate::rate_limit::{FailureLimiter, LoginLimiter};
 
 /// Where the app keeps everything that isn't in Postgres: right now, just
 /// `metadata/{posters,backdrops}/{item_id}.jpg` (see
@@ -97,6 +97,10 @@ pub struct AppState {
     pub secrets: SecretBox,
     /// Failed login / password-change counters (`rate_limit`).
     pub auth_failures: FailureLimiter,
+    /// Faza 49: sign-in attempts per account and address.
+    pub login_limits: LoginLimiter,
+    /// Faza 49: refused sign-ins, one log row per address and window.
+    pub login_log: crate::login_log::LoginLog,
     /// Live server events fanned out to WebSocket clients. Slow receivers
     /// lag and skip, which is fine: every event is a full snapshot.
     pub events: broadcast::Sender<ServerEvent>,
@@ -135,6 +139,8 @@ impl AppState {
             mode: ArcSwap::from_pointee(mode),
             secrets,
             auth_failures: FailureLimiter::default(),
+            login_limits: LoginLimiter::default(),
+            login_log: crate::login_log::LoginLog::default(),
             events,
             scan_wakeup: Notify::new(),
             trickplay_wakeup: Notify::new(),

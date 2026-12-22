@@ -698,6 +698,63 @@ async fn a_time_shifted_channel_plays_the_other_one_later() {
     db.drop().await;
 }
 
+/// Faza 49 (SEC-017): an account sees a channel only when it may see all it
+/// plays, and when the channel's own settings let it.
+#[tokio::test]
+async fn channels_follow_the_accounts_restrictions() {
+    use lisek_db::access::Restrictions;
+    let Some(db) = TestDb::create().await else { return };
+    let pool = &db.pool;
+    let (family, adults) = (library(pool, "Rodzinne", "movies").await, library(pool, "Dorosłe", "movies").await);
+    let fox = movie(pool, family, "Lis", 30.0).await;
+    let horror = movie(pool, adults, "Horror", 30.0).await;
+    for (id, age) in [(fox, 7), (horror, 18)] {
+        sqlx::query("UPDATE media_items SET metadata = metadata || jsonb_build_object('age_rating', $2::int) WHERE id = $1").bind(id).bind(age).execute(pool).await.unwrap();
+    }
+    let now = Utc::now();
+    let mut ids = Vec::new();
+    for (n, items) in [vec![fox], vec![horror], vec![fox, horror]].into_iter().enumerate() {
+        let channel = tv::create_channel(pool, &channel_input(&(n + 1).to_string(), &format!("K{n}"))).await.unwrap();
+        tv::replace_slots(pool, channel.id, &items.iter().map(|i| slot("movie", *i, "one")).collect::<Vec<_>>()).await.unwrap();
+        tv::rebuild(pool, channel.id, RebuildMode::Reset, now).await.unwrap();
+        ids.push(channel.id);
+    }
+    let copy = tv::create_channel(pool, &channel_input("12", "K1 +1")).await.unwrap().id;
+    tv::set_timeshift(pool, copy, Some(ids[1]), 60).await.unwrap();
+    let empty = tv::create_channel(pool, &channel_input("20", "Pusty")).await.unwrap().id;
+    let all = vec![ids[0], ids[1], ids[2], copy, empty];
+
+    let (ola, jan) = (Uuid::new_v4(), Uuid::new_v4());
+    let seen = async |user: Uuid, admin: bool, access: &Restrictions| {
+        let mut v = tv::visible_channels(pool, user, admin, access, None).await.unwrap();
+        v.sort_by_key(|id| all.iter().position(|a| a == id));
+        v
+    };
+    let only_family = Restrictions { libraries: Some(vec![family]), ..Restrictions::NONE };
+    let child = Restrictions { max_age_rating: Some(12), ..Restrictions::NONE };
+    assert_eq!(seen(ola, false, &Restrictions::NONE).await, all);
+    assert_eq!(seen(ola, false, &only_family).await, [ids[0], empty], "the mixed channel and the copy too");
+    assert_eq!(seen(ola, false, &child).await, [ids[0], empty]);
+    assert!(tv::visible_channels(pool, ola, false, &child, Some(ids[1])).await.unwrap().is_empty());
+    assert_eq!(tv::visible_items(pool, &[fox, horror], &child).await.unwrap(), [fox]);
+
+    // The channel's own settings.
+    let set = |min_age, users: Option<Vec<Uuid>>| tv::ChannelAccess { allowed_users: users, min_age };
+    assert!(tv::set_access(pool, ids[0], &set(Some(16), None)).await.unwrap());
+    assert_eq!(seen(ola, false, &child).await, [empty]);
+    assert_eq!(seen(ola, false, &Restrictions::NONE).await, all, "without a limit the rating hides nothing");
+    tv::set_access(pool, ids[0], &set(None, Some(vec![jan]))).await.unwrap();
+    assert!(!seen(ola, false, &Restrictions::NONE).await.contains(&ids[0]));
+    assert!(seen(jan, false, &Restrictions::NONE).await.contains(&ids[0]));
+    assert!(seen(ola, true, &Restrictions::NONE).await.contains(&ids[0]), "administrators always");
+    tv::set_access(pool, ids[1], &set(None, Some(vec![]))).await.unwrap();
+    assert!(!seen(jan, false, &Restrictions::NONE).await.contains(&copy), "a copy follows its channel");
+    assert_eq!(tv::get_channel(pool, ids[0]).await.unwrap().unwrap().access.allowed_users, Some(vec![jan]));
+    sqlx::query("UPDATE tv_channels SET enabled = false WHERE id = $1").bind(ids[2]).execute(pool).await.unwrap();
+    assert!(!seen(ola, true, &Restrictions::NONE).await.contains(&ids[2]), "switched off");
+    db.drop().await;
+}
+
 /// Faza 33, the report: two ident sets with a folder each ("Canal Film",
 /// "Canal Seriale", both with the category "station ident"), and a series
 /// got the film ident. A set draws only from its own folders now, and the

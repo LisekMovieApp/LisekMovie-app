@@ -1,7 +1,10 @@
 """Faza 27: several schedules (ramówki) per channel and the channel logo on
 screen, end to end on the disposable database: schedules by weekday, the
 week plan and its warnings, a simulated day, copying a schedule, and a
-real stream with the logo drawn over a programme."""
+real stream with the logo drawn over a programme.
+
+Faza 49 (TST-003): the channels live in a time zone where it is noon now, so
+"today" always has hours left and the result does not depend on the clock."""
 
 import datetime
 import json
@@ -14,7 +17,15 @@ from phase26_smoke import make_clip
 from profiles_smoke import png
 
 
+def noon_zone():
+    """An Etc/GMT zone where it is about 12:00 now, and its offset."""
+    hours = 12 - datetime.datetime.now(datetime.timezone.utc).hour
+    # The signs of Etc/GMT names are reversed: Etc/GMT-3 is UTC+3.
+    return ("UTC" if hours == 0 else f"Etc/GMT{-hours:+d}"), datetime.timezone(datetime.timedelta(hours=hours))
+
+
 def check_schedules_and_watermark(request, ok_json, sql, base, token, other_token, root, ffmpeg, ffprobe):
+    zone, local = noon_zone()
     films = root / "tv27-films"
     films.mkdir()
     make_clip(ffmpeg, films / "Poniedzialek (2001).mp4", "640x360", 25, 20, 440)
@@ -26,7 +37,7 @@ def check_schedules_and_watermark(request, ok_json, sql, base, token, other_toke
         hits = ok_json("/api/admin/tv/sources?q=Wtorek", token=token)
         tuesday_film = next(h for h in hits if h["kind"] == "movie")
         monday_film = next(h for h in ok_json("/api/admin/tv/sources?q=Poniedzialek", token=token) if h["kind"] == "movie")
-        channel = ok_json("/api/admin/tv/channels", "POST", {"name": "Ramówkowy", "timezone": "UTC", "quality": "480p"}, token)
+        channel = ok_json("/api/admin/tv/channels", "POST", {"name": "Ramówkowy", "timezone": zone, "quality": "480p"}, token)
         cid = channel["id"]
 
         # A new channel has its default schedule; it cannot be deleted.
@@ -40,8 +51,8 @@ def check_schedules_and_watermark(request, ok_json, sql, base, token, other_toke
                 "title_override": None, "in_guide": True}
         ok_json(f"/api/admin/tv/schedules/{default['id']}/slots", "PUT", [slot], token)
 
-        # Tomorrow (UTC) gets its own schedule.
-        tomorrow = datetime.datetime.now(datetime.timezone.utc).date() + datetime.timedelta(days=1)
+        # Tomorrow gets its own schedule.
+        tomorrow = datetime.datetime.now(local).date() + datetime.timedelta(days=1)
         bit = 1 << tomorrow.weekday()
         body = {"name": "Jutro", "color": "#3b82f6", "days_of_week": bit, "priority": 0, "date_from": None, "date_to": None, "enabled": True}
         for bad in ({**body, "name": ""}, {**body, "color": "blue"}, {**body, "days_of_week": 0}, {**body, "priority": 500},
@@ -69,7 +80,7 @@ def check_schedules_and_watermark(request, ok_json, sql, base, token, other_toke
         assert request(f"/api/admin/tv/channels/{cid}/day?date=2020-01-01", "GET", None, token)[0] == 400
 
         # Copy the schedule within the channel and to another one.
-        other = ok_json("/api/admin/tv/channels", "POST", {"name": "Kopia", "timezone": "UTC", "quality": "480p"}, token)
+        other = ok_json("/api/admin/tv/channels", "POST", {"name": "Kopia", "timezone": zone, "quality": "480p"}, token)
         copied = ok_json(f"/api/admin/tv/schedules/{special['id']}/copy", "POST", {"channel_id": other["id"], "name": "Jutro (kopia)"}, token)
         assert copied["channel_id"] == other["id"] and copied["slot_count"] == 1, copied
         twin = ok_json(f"/api/admin/tv/schedules/{special['id']}/copy", "POST", {"channel_id": cid, "name": "Jutro 2"}, token)
@@ -152,7 +163,7 @@ def check_schedules_and_watermark(request, ok_json, sql, base, token, other_toke
         assert request(f"/api/admin/tv/channels/{cid}/bumpers", "PUT", {**bumpers, "next_up_seconds": 99}, token)[0] == 400
         assert ok_json(f"/api/admin/tv/channels/{cid}/bumpers", "PUT", bumpers, token)["bumpers"]["next_up_background"] == "#102030"
         ok_json(f"/api/admin/tv/channels/{cid}/rebuild", "POST", {"mode": "refresh"}, token)
-        today = datetime.datetime.now(datetime.timezone.utc).date()
+        today = datetime.datetime.now(local).date()
         planned = [e for e in ok_json(f"/api/admin/tv/channels/{cid}/day?date={today.isoformat()}", token=token)
                    if e["starts_at"] > datetime.datetime.now(datetime.timezone.utc).isoformat()][:40]
         kinds = [e["kind"] for e in planned]

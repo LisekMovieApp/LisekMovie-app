@@ -8,6 +8,7 @@
   asks first. On a phone the panels stack and the sections are tabs.
 -->
 <script lang="ts">
+	import { accountRequest, type Account } from '$lib/users/api';
 	import { onMount } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -69,6 +70,7 @@
 		saveEpg,
 		saveScheduleSlots,
 		setBumpers,
+		setChannelAccess,
 		setTimeshift,
 		setWatermark,
 		simulateChannel,
@@ -142,6 +144,9 @@
 			bumpers: blankBumpers() as StudioDraft['bumpers'],
 			timeshift_of: null,
 			timeshift_minutes: 60,
+			access_mode: 'all',
+			access_users: [],
+			access_min_age: null,
 			epg_title: '',
 			epg_description: ''
 		};
@@ -161,9 +166,23 @@
 			bumpers: { ...c.bumpers, next_up_video_id: c.bumpers.next_up_video_id ?? null, ident_preset_id: c.bumpers.ident_preset_id ?? null, ident_rules: c.bumpers.ident_rules ?? [] },
 			timeshift_of: c.timeshift_of ?? null,
 			timeshift_minutes: c.timeshift_minutes,
+			access_mode: c.access.allowed_users ? 'some' : 'all',
+			access_users: c.access.allowed_users ?? [],
+			access_min_age: c.access.min_age ?? null,
 			epg_title: epg.title ?? '',
 			epg_description: epg.description ?? ''
 		};
+	}
+
+	let accounts = $state<Account[]>([]);
+	$effect(() => {
+		if (section !== 'access' || !token || accounts.length > 0) return;
+		accountRequest<Account[]>(token, '/api/admin/users')
+			.then((list) => (accounts = list))
+			.catch(() => (errorKey = 'admin.load_failed'));
+	});
+	function toggleAccess(id: string, on: boolean) {
+		change((d) => (d.access_users = on ? [...d.access_users, id] : d.access_users.filter((u) => u !== id)));
 	}
 
 	const modeKey = () => `lisek.studio.mode.${page.data.user?.username ?? ''}`;
@@ -296,6 +315,10 @@
 			await setWatermark(token, channel.id, draft.watermark as Watermark);
 			await setBumpers(token, channel.id, { ...draft.bumpers, next_up_template: draft.bumpers.next_up_template.trim() });
 			await setTimeshift(token, channel.id, draft.timeshift_of, Math.round(draft.timeshift_minutes));
+			await setChannelAccess(token, channel.id, {
+				allowed_users: draft.access_mode === 'some' ? $state.snapshot(draft.access_users) : null,
+				min_age: draft.access_min_age
+			});
 			await saveEpg(token, channel.id, { title: draft.epg_title.trim() || null, description: draft.epg_description.trim() || null });
 			const changed = diffDraft(before, $state.snapshot(draft) as StudioDraft).map((d) => d.field.split('.')[0]);
 			const names = [...new Set(changed)].map((f) => t(`tv_admin.studio.field.${f}`)).join(', ');
@@ -921,6 +944,27 @@
 					<div class="{card} flex flex-col gap-3">
 						<label class="flex items-center gap-2 text-sm text-neutral-300"><input type="checkbox" checked={draft.enabled} onchange={(e) => { const on = e.currentTarget.checked; change((d) => (d.enabled = on)); }} />{t('tv_admin.field_enabled')}</label>
 						<p class="text-xs text-neutral-500">{t('tv_admin.studio.access_hint')}</p>
+						<fieldset class="flex flex-col gap-2 border-t border-white/5 pt-3 text-sm text-neutral-300">
+							<legend class="sr-only">{t('tv_admin.studio.access_who')}</legend>
+							<label class="flex items-center gap-2"><input type="radio" name="access" checked={draft.access_mode === 'all'} onchange={() => change((d) => (d.access_mode = 'all'))} />{t('tv_admin.studio.access_all')}</label>
+							<label class="flex items-center gap-2"><input type="radio" name="access" checked={draft.access_mode === 'some'} onchange={() => change((d) => (d.access_mode = 'some'))} />{t('tv_admin.studio.access_some')}</label>
+							{#if draft.access_mode === 'some'}
+								<ul class="ml-6 grid max-h-64 gap-1 overflow-y-auto sm:grid-cols-2" data-testid="access-users">
+									{#each accounts as account (account.id)}
+										<li><label class="flex items-center gap-2"><input type="checkbox" disabled={account.is_admin} checked={account.is_admin || draft.access_users.includes(account.id)} onchange={(e) => toggleAccess(account.id, e.currentTarget.checked)} /><span class="truncate">{account.username}</span>{#if account.is_admin}<span class="text-xs text-neutral-500">{t('accounts.administrator')}</span>{/if}</label></li>
+									{/each}
+								</ul>
+								{#if draft.access_users.length === 0}<p class="ml-6 text-xs text-amber-400">{t('tv_admin.studio.access_admins_only')}</p>{/if}
+							{/if}
+						</fieldset>
+						<label class="{label} max-w-60">
+							{t('tv_admin.studio.access_min_age')}
+							<select class={field} value={String(draft.access_min_age ?? '')} onchange={(e) => { const v = e.currentTarget.value; change((d) => (d.access_min_age = v === '' ? null : Number(v))); }}>
+								<option value="">{t('tv_admin.studio.access_no_age')}</option>
+								{#each [7, 12, 13, 16, 18] as age (age)}<option value={String(age)}>{age}+</option>{/each}
+							</select>
+						</label>
+						<p class="text-xs text-neutral-500">{t('tv_admin.studio.access_content_hint')}</p>
 					</div>
 				{:else if section === 'epg'}
 					<div class="flex flex-col gap-4">

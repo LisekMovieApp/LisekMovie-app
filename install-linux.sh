@@ -156,6 +156,7 @@ declare -A EN=(
     [checksum_bad]="Checksum mismatch: the download is damaged or was tampered with. Nothing was installed."
     [checksum_missing]="The release has no .sha256 file: the download cannot be verified."
     [done_title]="LisekMovie is installed!"
+    [done_code]="The setup wizard will ask for this code: %s"
     [done_open]="Open %s in your browser to create the administrator account."
     [done_data]="Your data: %s (never touched by updates)."
     [done_update]="Update later with: sudo bash %s/update-linux.sh"
@@ -230,6 +231,7 @@ declare -A PL=(
     [checksum_bad]="Suma kontrolna się nie zgadza: plik jest uszkodzony lub podmieniony. Nic nie zostało zainstalowane."
     [checksum_missing]="Wydanie nie ma pliku .sha256: nie da się zweryfikować pobranego pliku."
     [done_title]="LisekMovie zainstalowany!"
+    [done_code]="Kreator zapyta o kod pierwszej konfiguracji: %s"
     [done_open]="Otwórz %s w przeglądarce i utwórz konto administratora."
     [done_data]="Twoje dane: %s (aktualizacje ich nie ruszają)."
     [done_update]="Aktualizacja: sudo bash %s/update-linux.sh"
@@ -482,6 +484,19 @@ SQL
     ok "$(t db_created)"
 }
 
+# Shared by the server and the web app (Faza 49): the server believes the
+# client addresses passed on only by a caller that knows it. Made only when
+# both settings files are new, so they always agree.
+PROXY_SECRET=""
+
+# The code the first-run wizard asks for (Faza 49), so that nobody else who
+# reaches the address first becomes the administrator. Shown at the end of a
+# new installation; worthless once the administrator exists.
+SETUP_CODE=""
+new_setup_code() {
+    SETUP_CODE=$(openssl rand -hex 4 | tr 'a-f' 'A-F' | sed 's/^..../&-/')
+}
+
 # The server's .env lives in its working directory (the data folder): it
 # is created once and never overwritten.
 prepare_data_dir() {
@@ -495,6 +510,12 @@ prepare_data_dir() {
     fi
     install -m 0600 -o "$SERVICE_USER" -g "$SERVICE_USER" "$example" "$env"
     set_env_var "$env" LISEK_BIND_ADDR "127.0.0.1:8080"
+    if [[ ! -f /etc/lisekmovie/web.env ]]; then
+        PROXY_SECRET=$(openssl rand -hex 32)
+        set_env_var "$env" LISEK_PROXY_SECRET "$PROXY_SECRET"
+    fi
+    new_setup_code
+    set_env_var "$env" LISEK_SETUP_CODE "$SETUP_CODE"
     if [[ -n "$DB_URL" ]]; then
         set_env_var "$env" DATABASE_URL "$DB_URL"
     else
@@ -523,9 +544,14 @@ write_services() {
 PORT=${HTTP_PORT}
 HOST=0.0.0.0
 LISEK_API_URL=http://127.0.0.1:8080
-# 1 behind another reverse proxy (Caddy, nginx, Traefik) with TLS.
+# Behind another reverse proxy (Caddy, nginx, Traefik) with TLS: its address
+# (127.0.0.1 on this machine) or network. Never 1 when browsers can also
+# open this port directly.
 TRUST_PROXY=0
+# The same value as in the server's .env (see .env.example).
+LISEK_PROXY_SECRET=${PROXY_SECRET}
 EOF
+        chmod 0600 /etc/lisekmovie/web.env
     fi
     local node_bin
     node_bin=$(command -v node)
@@ -771,6 +797,9 @@ install_docker() {
         set_env_var "$env" MEDIA_DIR "$media"
         set_env_var "$env" LISEK_HTTP_PORT "$HTTP_PORT"
         set_env_var "$env" POSTGRES_PASSWORD "$(openssl rand -hex 24)"
+        set_env_var "$env" LISEK_PROXY_SECRET "$(openssl rand -hex 32)"
+        new_setup_code
+        set_env_var "$env" LISEK_SETUP_CODE "$SETUP_CODE"
         set_env_var "$env" TZ "$(cat /etc/timezone 2>/dev/null || timedatectl show -p Timezone --value 2>/dev/null || echo UTC)"
         if command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1 && ask_yes_no docker_gpu_nvidia y; then
             files="$files:docker-compose.gpu.yml"
@@ -853,6 +882,7 @@ finish() {
     local url=$1 data=$2
     printf '\n%s%s  %s%s\n\n' "$C_BOLD" "$C_GREEN" "$(t done_title)" "$C_RESET"
     printf '  %s\n' "$(t done_open "${C_BOLD}${url}${C_RESET}")"
+    [[ -z "$SETUP_CODE" ]] || printf '  %s\n' "$(t done_code "${C_BOLD}${SETUP_CODE}${C_RESET}")"
     printf '  %s\n' "$(t done_data "$data")"
     printf '  %s\n' "$(t done_update "$PREFIX")"
     printf '  %s%s%s\n\n' "$C_DIM" "$(t done_log "$LOG_FILE")" "$C_RESET"

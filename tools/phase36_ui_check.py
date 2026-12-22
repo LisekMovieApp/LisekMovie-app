@@ -67,7 +67,7 @@ def main():
             base = f"http://127.0.0.1:{port}"
             env = os.environ.copy()
             env.pop("DATABASE_URL", None)
-            env.update({"LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config")})
+            env.update({"LISEK_SETUP_CODE": "off", "LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config")})
             procs.append(subprocess.Popen([args.server], cwd=root, env=env, stdout=open(root / "server.log", "w"), stderr=subprocess.STDOUT))
 
             def request(path, method="GET", data=None, token=None):
@@ -249,7 +249,7 @@ def main():
                     menu = page.get_by_role("menu")
                     items = menu.locator("[role^=menuitem]")
                     labels = [items.nth(i).inner_text().strip() for i in range(items.count())]
-                    check(f"{name}: entries in order, Wyloguj last and red", labels[0].startswith("Ustawienia profilu") and "Panel administratora" in " ".join(labels) and labels[-1].startswith("Wyloguj")
+                    check(f"{name}: entries in order, Wyloguj last and red", labels[:2] == ["Playlisty", "Ustawienia profilu"] and "Panel administratora" in " ".join(labels) and labels[-1].startswith("Wyloguj")
                           and items.last.evaluate("e => getComputedStyle(e).color") != items.first.evaluate("e => getComputedStyle(e).color"), labels)
                     clip = card.evaluate("e => getComputedStyle(e).clipPath")
                     check(f"{name}: card fully open", card.evaluate("e => getComputedStyle(e).opacity") == "1" and "150%" in clip, clip)

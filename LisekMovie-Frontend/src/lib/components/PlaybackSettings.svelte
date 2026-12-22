@@ -27,7 +27,7 @@
     let networks = $state(''), proxies = $state(''), devices = $state('');
     let remoteLimit = $state<number | undefined>(), toneParam = $state<number | undefined>();
     let caps = $state<Caps>();
-    let busy = $state(false), checking = $state(false), failed = $state(false), saved = $state(false), checkFailed = $state(false);
+    let busy = $state(false), checking = $state(false), failed = $state(false), problem = $state<string | null>(null), saved = $state(false), checkFailed = $state(false);
     let token = '';
     onMount(async () => {
         token = getSessionCookieClientSide() ?? '';
@@ -43,20 +43,22 @@
             trusted_proxies: proxies.split(/[,\n]/).map(s => s.trim()).filter(Boolean),
             hardware_devices: devices.split(/[,\s]+/).map(s => s.trim()).filter(s => /^\d+$/.test(s)).map(Number) };
     }
+    /** Faza 49: the server runs only a real FFmpeg from this field. */
+    const ffmpegProblem = (e: unknown) => ['invalid_ffmpeg_path', 'ffmpeg_path_locked'].find((code) => String(e instanceof Error ? e.message : e).includes(code)) ?? null;
     async function save(event: SubmitEvent) {
-        event.preventDefault(); busy = true; saved = false; failed = false;
+        event.preventDefault(); busy = true; saved = false; failed = false; problem = null;
         try {
             // The pool is edited in the panel above: keep what is saved now.
             const current = await api<Config>(token, '/api/admin/playback/settings');
             await api(token, '/api/admin/playback/settings', 'PUT', { ...payload(), hardware_pool: current.hardware_pool });
             saved = true;
         }
-        catch { failed = true; } finally { busy = false; }
+        catch (e) { failed = true; problem = ffmpegProblem(e); } finally { busy = false; }
     }
     async function check() {
-        checking = true; caps = undefined; checkFailed = false;
+        checking = true; caps = undefined; checkFailed = false; problem = null;
         try { caps = await api<Caps>(token, '/api/admin/playback/capabilities', 'POST', payload()); }
-        catch { checkFailed = true; } finally { checking = false; }
+        catch (e) { checkFailed = true; problem = ffmpegProblem(e); } finally { checking = false; }
     }
 </script>
 <section class="mb-12">
@@ -88,7 +90,7 @@
             <label>{t('playback_settings.temporary_files_folder')}<input bind:value={config.transcoding_temp_path} placeholder={t('playback_settings.default_server_folder')} /></label>
             <button type="button" class="secondary" disabled={checking} onclick={check}>{checking ? t('playback_settings.checking') : t('playback_settings.check_ffmpeg_and_nvidia_gpu')}</button>
             {#if caps}<div role="status" class="break-all rounded bg-white/5 p-3 text-sm">{caps.version}<br />{t('playback_settings.ffmpeg_label')} {caps.ffmpeg_path}<br />{t('playback_settings.ffprobe_label')} {caps.ffprobe_path}<br />{t('playback_settings.nvenc_label')} {caps.nvenc_available ? t('playback_settings.encoding_test_passed') : t('playback_settings.unavailable')}<br />{t('playback_settings.hdr_sdr_label')} {caps.tonemapping_backends.length ? caps.tonemapping_backends.join(', ') : t('playback_settings.filters_unavailable')}<br />{t('playback_settings.vulkan_label')} {caps.vulkan_available ? t('playback_settings.available') : t('playback_settings.unavailable')}{#if caps.jellyfin_build}<br />{t('playback_settings.jellyfin_build')}{/if}</div>{/if}
-            {#if checkFailed}<p role="alert">{t('playback_settings.ffmpeg_check_failed')}</p>{/if}
+            {#if checkFailed}<p role="alert">{t(problem ? `playback_settings.${problem}` : 'playback_settings.ffmpeg_check_failed')}</p>{/if}
             <label>{t('playback_settings.hardware_acceleration')}<select bind:value={config.hardware_acceleration}><option value="none">{t('playback_settings.none_cpu')}</option><option value="nvenc">{t('playback_settings.nvidia_nvenc_nvdec')}</option><option value="qsv">{t('playback_settings.intel_qsv')}</option><option value="vaapi">{t('playback_settings.vaapi')}</option><option value="pool">{t('playback_settings.pool')}</option></select></label>
             {#if config.hardware_acceleration === 'pool'}<p>{t('playback_settings.pool_hint')}</p>{/if}
             {#if config.hardware_acceleration === 'qsv' || config.hardware_acceleration === 'vaapi'}
@@ -155,7 +157,7 @@
     </form>
     {:else if !failed}<p role="status">{t('playback_settings.loading')}</p>{/if}
     {#if saved}<p role="status" class="mt-4 text-gold">{t('playback_settings.saved')}</p>{/if}
-    {#if failed}<p role="alert" class="mt-4">{t('playback_settings.load_or_save_failed')}</p>{/if}
+    {#if failed}<p role="alert" class="mt-4">{t(problem ? `playback_settings.${problem}` : 'playback_settings.load_or_save_failed')}</p>{/if}
 </section>
 <style>
     fieldset { display:flex; flex-direction:column; gap:0.9rem; border:1px solid #ffffff20; border-radius:0.75rem; padding:1.25rem; }

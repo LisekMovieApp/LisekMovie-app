@@ -15,8 +15,8 @@
 
 use std::fmt::Write;
 
-use axum::Json;
-use axum::extract::{FromRequestParts, Path, Query, Request, State};
+use crate::json::Json;
+use axum::extract::{ConnectInfo, FromRequestParts, Path, Query, Request, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::Next;
@@ -253,13 +253,28 @@ pub fn rewrite_playlist(playlist: &str, key: Option<&str>) -> String {
         + "\n"
 }
 
-/// `http://host` from the request (behind a proxy: its forwarded scheme).
-fn base_url(headers: &HeaderMap) -> String {
-    let Some(host) = headers.get(header::HOST).and_then(|h| h.to_str().ok()).filter(|h| !h.is_empty()) else {
+/// `http://host` as the player wrote it. Faza 49 (BUG-003): the web app
+/// passes requests on under this server's own name, so the address the
+/// player used is in `X-Forwarded-Host`; believed only from the web app and
+/// the administrator's proxies (`trusted`).
+fn base_url(headers: &HeaderMap, trusted: bool) -> String {
+    let text = |name: &str| {
+        headers
+            .get(name)
+            .and_then(|h| h.to_str().ok())
+            .map(|h| h.split(',').next().unwrap_or_default().trim())
+            .filter(|h| !h.is_empty() && h.len() <= 255 && h.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '[' | ']' | '_')))
+    };
+    let Some(host) = text("x-forwarded-host").filter(|_| trusted).or_else(|| text("host")) else {
         return String::new();
     };
     let scheme = headers.get("x-forwarded-proto").and_then(|h| h.to_str().ok()).filter(|p| matches!(*p, "http" | "https")).unwrap_or("http");
     format!("{scheme}://{host}")
+}
+
+async fn public_url(pool: &lisek_db::PgPool, peer: std::net::SocketAddr, headers: &HeaderMap) -> String {
+    let proxies = lisek_db::playback::settings(pool).await.map(|s| s.trusted_proxies).unwrap_or_default();
+    base_url(headers, crate::client_addr::trust().trusts(peer.ip(), headers, &proxies))
 }
 
 fn problem(code: &'static str, status: StatusCode) -> Response {
@@ -286,16 +301,16 @@ async fn entries(pool: &lisek_db::PgPool) -> Result<Vec<Entry>, lisek_db::DbErro
 
 /// The channel list for IPTV players.
 #[utoipa::path(get,path="/iptv/channels.m3u",tag="iptv",params(KeyQuery),responses((status=200,description="M3U playlist"),(status=401),(status=403)))]
-pub async fn channels_m3u(State(state): State<SharedState>, headers: HeaderMap, Query(q): Query<KeyQuery>) -> Response {
+pub async fn channels_m3u(State(state): State<SharedState>, ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>, headers: HeaderMap, Query(q): Query<KeyQuery>) -> Response {
     let Some(pool) = state.pool() else { return problem("server_not_ready", StatusCode::SERVICE_UNAVAILABLE) };
     let Ok(entries) = entries(&pool).await else { return problem("internal_error", StatusCode::INTERNAL_SERVER_ERROR) };
-    let body = render_m3u(&entries, &base_url(&headers), q.key.as_deref());
+    let body = render_m3u(&entries, &public_url(&pool, peer, &headers).await, q.key.as_deref());
     ([(header::CONTENT_TYPE, "audio/x-mpegurl; charset=utf-8"), (header::CACHE_CONTROL, "no-store")], body).into_response()
 }
 
 /// The programme guide (XMLTV) of every channel in the list.
 #[utoipa::path(get,path="/iptv/epg.xml",tag="iptv",params(KeyQuery),responses((status=200,description="XMLTV guide"),(status=401),(status=403)))]
-pub async fn epg_xml(State(state): State<SharedState>, headers: HeaderMap, Query(q): Query<KeyQuery>) -> Response {
+pub async fn epg_xml(State(state): State<SharedState>, ConnectInfo(peer): ConnectInfo<std::net::SocketAddr>, headers: HeaderMap, Query(q): Query<KeyQuery>) -> Response {
     let Some(pool) = state.pool() else { return problem("server_not_ready", StatusCode::SERVICE_UNAVAILABLE) };
     let Ok(entries) = entries(&pool).await else { return problem("internal_error", StatusCode::INTERNAL_SERVER_ERROR) };
     let now = Utc::now();
@@ -315,7 +330,7 @@ pub async fn epg_xml(State(state): State<SharedState>, headers: HeaderMap, Query
                 .map(|p| Slot::basic(p.channel_id, p.starts_at, p.ends_at, p.title, p.subtitle, p.description)),
         );
     }
-    let body = render_xmltv(&entries, &slots, &base_url(&headers), q.key.as_deref());
+    let body = render_xmltv(&entries, &slots, &public_url(&pool, peer, &headers).await, q.key.as_deref());
     ([(header::CONTENT_TYPE, "application/xml; charset=utf-8"), (header::CACHE_CONTROL, "no-store")], body).into_response()
 }
 
@@ -474,12 +489,17 @@ mod tests {
     #[test]
     fn links_follow_the_scheme_the_proxy_reports() {
         let mut headers = HeaderMap::new();
-        assert_eq!(base_url(&headers), "");
+        assert_eq!(base_url(&headers, true), "");
         headers.insert(header::HOST, "tv.example:8409".parse().unwrap());
-        assert_eq!(base_url(&headers), "http://tv.example:8409");
+        assert_eq!(base_url(&headers, true), "http://tv.example:8409");
         headers.insert("x-forwarded-proto", "https".parse().unwrap());
-        assert_eq!(base_url(&headers), "https://tv.example:8409");
+        assert_eq!(base_url(&headers, true), "https://tv.example:8409");
         headers.insert("x-forwarded-proto", "javascript".parse().unwrap());
-        assert_eq!(base_url(&headers), "http://tv.example:8409");
+        assert_eq!(base_url(&headers, true), "http://tv.example:8409");
+        headers.insert("x-forwarded-host", "nas.local:8096".parse().unwrap());
+        assert_eq!(base_url(&headers, true), "http://nas.local:8096", "through the web app");
+        assert_eq!(base_url(&headers, false), "http://tv.example:8409", "a stranger's header is ignored");
+        headers.insert("x-forwarded-host", "evil/\"x".parse().unwrap());
+        assert_eq!(base_url(&headers, true), "http://tv.example:8409");
     }
 }

@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use axum::Json;
+use crate::json::Json;
 use axum::extract::{Path as UrlPath, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -607,6 +607,7 @@ pub async fn page(auth: AuthUser, State(state): State<SharedState>, UrlPath((fil
 }
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
+#[schema(as = EbookProgressRequest)]
 pub struct ProgressRequest {
     pub file_id: Option<Uuid>,
     pub locator: String,

@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use axum::Json;
+use crate::json::Json;
 use axum::body::Body;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -25,7 +25,7 @@ use uuid::Uuid;
 use lisek_core::User;
 use lisek_db::profiles as db;
 
-use crate::auth::{AdminUser, SessionUser};
+use crate::auth::{AdminUser, AuthUser};
 use crate::state::SharedState;
 
 /// Side of the stored square avatar, in pixels.
@@ -101,7 +101,7 @@ pub struct SetLanguage {
 /// Changes the account's own interface language.
 #[utoipa::path(put,path="/api/users/me/language",tag="auth",request_body=SetLanguage,responses((status=200,body=Me),(status=400),(status=401)),security(("lisek_auth"=[])))]
 pub async fn set_language(
-    SessionUser { user, .. }: SessionUser,
+    AuthUser { user, .. }: AuthUser,
     State(state): State<SharedState>,
     Json(req): Json<SetLanguage>,
 ) -> Result<Json<Me>, ProfileError> {
@@ -169,7 +169,7 @@ pub fn process_avatar(bytes: &[u8]) -> Result<Vec<u8>, AvatarImageError> {
 /// WebP or GIF, up to 10 MB). Stored as a 256×256 JPEG.
 #[utoipa::path(post,path="/api/users/me/avatar",tag="auth",request_body(content=Vec<u8>,content_type="image/*"),responses((status=200,body=AvatarResponse),(status=400,description="avatar_empty / avatar_invalid_image"),(status=401),(status=413,description="avatar_too_large")),security(("lisek_auth"=[])))]
 pub async fn upload_avatar(
-    SessionUser { user, .. }: SessionUser,
+    AuthUser { user, .. }: AuthUser,
     State(state): State<SharedState>,
     body: Body,
 ) -> Result<Json<AvatarResponse>, ProfileError> {
@@ -209,7 +209,7 @@ pub async fn upload_avatar(
 /// Removes the account's avatar (the initial is shown again).
 #[utoipa::path(delete,path="/api/users/me/avatar",tag="auth",responses((status=200,body=AvatarResponse),(status=401)),security(("lisek_auth"=[])))]
 pub async fn delete_avatar(
-    SessionUser { user, .. }: SessionUser,
+    AuthUser { user, .. }: AuthUser,
     State(state): State<SharedState>,
 ) -> Result<Json<AvatarResponse>, ProfileError> {
     db::set_avatar_version(&pool(&state)?, user.id, None).await?;
@@ -226,7 +226,7 @@ pub async fn delete_avatar(
 /// tags may pass the session as `?token=`.
 #[utoipa::path(get,path="/api/users/{id}/avatar",tag="auth",params(("id"=Uuid,Path)),responses((status=200,content_type="image/jpeg"),(status=304),(status=401),(status=404)),security(("lisek_auth"=[])))]
 pub async fn get_avatar(
-    _auth: SessionUser,
+    _auth: AuthUser,
     State(state): State<SharedState>,
     Path(id): Path<Uuid>,
 ) -> Result<Response, ProfileError> {
@@ -238,7 +238,7 @@ pub async fn get_avatar(
 /// Keep-alive from an open app tab. The request itself marks the session
 /// as seen (see `Presence`); nothing else happens.
 #[utoipa::path(post,path="/api/users/me/heartbeat",tag="auth",responses((status=204),(status=401)),security(("lisek_auth"=[])))]
-pub async fn heartbeat(_auth: SessionUser) -> StatusCode {
+pub async fn heartbeat(_auth: AuthUser) -> StatusCode {
     StatusCode::NO_CONTENT
 }
 

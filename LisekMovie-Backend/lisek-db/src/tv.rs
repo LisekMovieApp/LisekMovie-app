@@ -61,6 +61,21 @@ pub struct TvChannel {
     /// Faza 27: a time-shifted copy of this channel ("+1h"), when set.
     pub timeshift_of: Option<Uuid>,
     pub timeshift_minutes: i32,
+    /// Faza 49: who may watch it.
+    #[sqlx(flatten)]
+    pub access: ChannelAccess,
+}
+
+/// Who may watch a channel (Faza 49). On top of this an account sees only
+/// channels whose whole programme it may see.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, sqlx::FromRow, utoipa::ToSchema)]
+pub struct ChannelAccess {
+    /// Null: every account; else only these (administrators always).
+    #[serde(default)]
+    pub allowed_users: Option<Vec<Uuid>>,
+    /// The channel's own age rating; accounts with a lower limit do not see it.
+    #[serde(default)]
+    pub min_age: Option<i32>,
 }
 
 /// A channel's generated "Coming up: <title>" card and its station ident.
@@ -150,7 +165,7 @@ impl Default for Watermark {
 const CHANNEL_COLUMNS: &str = "id, number, name, group_title, (logo_path IS NOT NULL) AS has_logo, enabled, position, timezone, \
      quality, fallback_filler_id, keep_running, schedule_version, created_at, wm_enabled, wm_corner, wm_margin_pct, wm_size_pct, \
      wm_opacity, wm_delay_s, wm_hide_end_s, wm_fade_s, next_up_seconds, next_up_template, next_up_background, next_up_color, \
-     next_up_video_id, ident_preset_id, ident_every_minutes, ident_rules, timeshift_of, timeshift_minutes";
+     next_up_video_id, ident_preset_id, ident_every_minutes, ident_rules, timeshift_of, timeshift_minutes, allowed_users, min_age";
 
 /// The editable fields of a channel.
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
@@ -169,6 +184,65 @@ pub async fn list_channels(pool: &PgPool) -> Result<Vec<TvChannel>, DbError> {
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {CHANNEL_COLUMNS} FROM tv_channels ORDER BY position, sort_number, name")))
         .fetch_all(pool)
         .await?)
+}
+
+/// How far back a stream or a "what was on" view may still reach.
+const VISIBLE_PAST_MINUTES: i32 = 30;
+
+/// Faza 49 (SEC-017): the enabled channels an account may watch.
+///
+/// Everybody on a channel shares one stream, so a programme cannot be hidden
+/// from a single viewer: a channel is there only when *everything* it plays
+/// from now to the end of its plan is allowed (`lisek_visible`, the rule of
+/// the catalogue). A time-shifted copy follows the channel it copies.
+/// `only`: just this channel.
+pub async fn visible_channels(pool: &PgPool, user_id: Uuid, is_admin: bool, access: &crate::access::Restrictions, only: Option<Uuid>) -> Result<Vec<Uuid>, DbError> {
+    let (libraries, max_age, block_unrated) = access.binds();
+    Ok(sqlx::query_scalar(
+        "SELECT c.id FROM tv_channels c \
+         LEFT JOIN tv_channels s ON s.id = c.timeshift_of \
+         WHERE c.enabled AND ($6::uuid IS NULL OR c.id = $6) AND ($2 OR ( \
+             (c.allowed_users IS NULL OR $1 = ANY (c.allowed_users)) AND (s.allowed_users IS NULL OR $1 = ANY (s.allowed_users)) \
+             AND ($4::int IS NULL OR (COALESCE(c.min_age, 0) <= $4 AND COALESCE(s.min_age, 0) <= $4)) \
+             AND (($3::uuid[] IS NULL AND $4::int IS NULL) OR NOT EXISTS ( \
+                 SELECT 1 FROM (SELECT DISTINCT p.media_item_id FROM tv_playout_items p \
+                     WHERE p.channel_id = COALESCE(c.timeshift_of, c.id) AND p.media_item_id IS NOT NULL \
+                       AND p.ends_at > now() - ($7 + CASE WHEN c.timeshift_of IS NULL THEN 0 ELSE c.timeshift_minutes END) * interval '1 minute') played \
+                 JOIN media_items m ON m.id = played.media_item_id \
+                 WHERE NOT lisek_visible(m.library_id, m.age_rating, $3, $4, $5)))))",
+    )
+    .bind(user_id)
+    .bind(is_admin)
+    .bind(libraries)
+    .bind(max_age)
+    .bind(block_unrated)
+    .bind(only)
+    .bind(VISIBLE_PAST_MINUTES)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Which of `items` the account may see (older programmes in the guide).
+pub async fn visible_items(pool: &PgPool, items: &[Uuid], access: &crate::access::Restrictions) -> Result<Vec<Uuid>, DbError> {
+    let (libraries, max_age, block_unrated) = access.binds();
+    Ok(sqlx::query_scalar("SELECT id FROM media_items WHERE id = ANY($1) AND lisek_visible(library_id, age_rating, $2, $3, $4)")
+        .bind(items)
+        .bind(libraries)
+        .bind(max_age)
+        .bind(block_unrated)
+        .fetch_all(pool)
+        .await?)
+}
+
+pub async fn set_access(pool: &PgPool, id: Uuid, access: &ChannelAccess) -> Result<bool, DbError> {
+    Ok(sqlx::query("UPDATE tv_channels SET allowed_users = $2, min_age = $3, updated_at = now() WHERE id = $1")
+        .bind(id)
+        .bind(access.allowed_users.as_deref())
+        .bind(access.min_age)
+        .execute(pool)
+        .await?
+        .rows_affected()
+        > 0)
 }
 
 pub async fn get_channel(pool: &PgPool, id: Uuid) -> Result<Option<TvChannel>, DbError> {

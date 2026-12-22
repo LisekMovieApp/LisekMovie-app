@@ -9,7 +9,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { t, SUPPORTED_LOCALES, setLocaleCookie, type Locale, languageName } from '$lib/i18n';
-	import { getSessionCookieClientSide, setSessionCookie } from '$lib/auth';
+	import { getSessionCookieClientSide } from '$lib/auth';
 	import { accountRequest, accountErrorKey } from '$lib/users/api';
 	import {
 		AVATAR_TYPES,
@@ -88,13 +88,12 @@
 		passwordBusy = true;
 		passwordError = '';
 		try {
-			const result = await accountRequest<{ token: string }>(
+			await accountRequest(
 				getSessionCookieClientSide() ?? '',
 				'/api/auth/password',
 				'POST',
 				{ current_password: current, new_password: password }
 			);
-			setSessionCookie(result.token);
 			current = password = repeat = '';
 			showToast('success', t('profile.password.saved'));
 			await invalidateAll();

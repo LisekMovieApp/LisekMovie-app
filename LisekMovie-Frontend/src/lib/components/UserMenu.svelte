@@ -28,7 +28,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { t } from '$lib/i18n';
-	import { buildAuthHeader, clearSessionCookie, getSessionCookieClientSide } from '$lib/auth';
+	import { signOut } from '$lib/auth';
 	import { install, promptInstall } from '$lib/pwa/install.svelte';
 	import Icon from './Icon.svelte';
 
@@ -120,20 +120,7 @@
 
 	async function handleLogout() {
 		loggingOut = true;
-		const token = getSessionCookieClientSide();
-
-		if (token) {
-			try {
-				await fetch('/api/auth/logout', { method: 'POST', headers: buildAuthHeader(token) });
-			} catch {
-				// The session is cleared client-side regardless — a failed logout
-				// call just means the (now-abandoned) server session outlives the
-				// cookie until its own 30-day expiry, not that the user stays
-				// signed in on this browser.
-			}
-		}
-
-		clearSessionCookie();
+		await signOut();
 		await goto(resolve('/login'), { invalidateAll: true });
 	}
 </script>
@@ -192,6 +179,16 @@
 			class="max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain border-t border-white/10"
 		>
 			<div class="flex flex-col gap-0.5 p-2">
+				<a
+					href={resolve('/playlists')}
+					role="menuitem"
+					class={ITEM}
+					style:--i={0}
+					onclick={() => close()}
+				>
+					<Icon name="list_plus" class="size-4.5 shrink-0 text-neutral-400" />
+					{t('playlists.title')}
+				</a>
 				<a
 					href={resolve('/settings/profile')}
 					role="menuitem"

@@ -22,7 +22,7 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { t } from '$lib/i18n';
 	import Icon from './Icon.svelte';
 	import { frameThrottle } from '$lib/util/frame';
@@ -141,6 +141,14 @@
 		const active = scroller?.querySelector<HTMLElement>('[aria-current="page"]');
 		if (active) reveal(active, mounted);
 		measure();
+		// The first measurement may show the arrows. They take their place with
+		// the next update of the page and make the strip narrower: look again.
+		const width = scroller?.clientWidth;
+		let alive = true;
+		void tick().then(() => {
+			if (alive && active?.isConnected && scroller && scroller.clientWidth !== width) reveal(active, false);
+		});
+		return () => (alive = false);
 	});
 
 	$effect(() => {

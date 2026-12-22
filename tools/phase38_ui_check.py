@@ -27,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from phase31_browser_probe import free_port  # noqa: E402
+from perf_server import wait_js  # noqa: E402
 
 VIEWPORTS = {"phone": (390, 844), "wide": (2560, 1080)}
 
@@ -67,7 +68,7 @@ def main():
             base = f"http://127.0.0.1:{port}"
             env = os.environ.copy()
             env.pop("DATABASE_URL", None)
-            env.update({"LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_DISCOVERY": "off"})
+            env.update({"LISEK_SETUP_CODE": "off", "LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_DISCOVERY": "off"})
             procs.append(subprocess.Popen([args.server], cwd=root, env=env, stdout=open(root / "server.log", "w"), stderr=subprocess.STDOUT))
 
             def request(path, method="GET", data=None, token=None):
@@ -254,7 +255,7 @@ def main():
                     page.get_by_role("button", name="Graj").nth(1).click()
                     frame = page.get_by_test_id("eye-frame")
                     frame.wait_for(timeout=15000)
-                    page.wait_for_function("() => { const i = document.querySelector('[data-testid=eye-frame]'); return i && i.complete && i.naturalWidth > 0; }", timeout=15000)
+                    wait_js(page, "() => { const i = document.querySelector('[data-testid=eye-frame]'); return i && i.complete && i.naturalWidth > 0; }", timeout=15000)
                     check(f"{vp}: eye frame loads at 800 px", page.evaluate("document.querySelector('[data-testid=eye-frame]').naturalWidth") == 800)
                     shot(page, f"eye-round-{vp}")
                     state = json.loads(psql("SELECT state FROM game_runs WHERE game_key = 'lisie-oko' ORDER BY started_at DESC LIMIT 1"))

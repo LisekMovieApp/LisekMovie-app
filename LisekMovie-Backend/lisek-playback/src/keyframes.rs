@@ -245,6 +245,7 @@ pub async fn scan_with_ffprobe(
         "-of",
         "csv=p=0",
     ])
+    .args(crate::transcode::LIBRARY_INPUT)
     .arg(path);
     let output = tokio::time::timeout(Duration::from_secs(3600), cmd.output())
         .await
@@ -361,6 +362,45 @@ mod tests {
         assert_eq!(vint(&[0xFF], false), Some((127, 1, true)), "unknown size");
         assert_eq!(vint(&[0x1A, 0x45, 0xDF, 0xA3], true), Some((EBML as u64, 4, false)));
         assert_eq!(header(&[0x1F, 0x43, 0xB6, 0x75, 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]), Some((CLUSTER, None, 12)));
+    }
+
+    /// Faza 49 (F3-2): damaged Matroska headers are refused, never a panic.
+    /// The same damage in every run.
+    #[test]
+    fn damaged_matroska_never_panics() {
+        fn element(id: &[u8], body: &[u8]) -> Vec<u8> {
+            [id, &[0x10 | (body.len() >> 24) as u8, (body.len() >> 16) as u8, (body.len() >> 8) as u8, body.len() as u8], body].concat()
+        }
+        let cue = |time: u16| element(&[0xBB], &[element(&[0xB3], &time.to_be_bytes()), element(&[0xB7], &[element(&[0xF7], &[1]), element(&[0xF1], &[0])].concat())].concat());
+        let tracks = element(&[0x16, 0x54, 0xAE, 0x6B], &element(&[0xAE], &[element(&[0xD7], &[1]), element(&[0x83], &[1])].concat()));
+        let info = element(&[0x15, 0x49, 0xA9, 0x66], &element(&[0x2A, 0xD7, 0xB1], &[0x0F, 0x42, 0x40]));
+        let cues = element(&[0x1C, 0x53, 0xBB, 0x6B], &[cue(0), cue(4000), cue(8000)].concat());
+        let seek = element(&[0x11, 0x4D, 0x9B, 0x74], &element(&[0x4D, 0xBB], &[element(&[0x53, 0xAB], &[0x1C, 0x53, 0xBB, 0x6B]), element(&[0x53, 0xAC], &[0])].concat()));
+        let file = [element(&[0x1A, 0x45, 0xDF, 0xA3], &[0x42, 0x86, 0x81, 1]), element(&[0x18, 0x53, 0x80, 0x67], &[seek, info, tracks, cues].concat())].concat();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.mkv");
+        std::fs::write(&path, &file).unwrap();
+        assert_eq!(matroska_keyframes(&path).unwrap(), Some(vec![0.0, 4.0, 8.0]), "the undamaged one is read");
+        let mut x = 0x4C49_5345_4B00_0004u64;
+        let mut next = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x as usize
+        };
+        for _ in 0..3_000 {
+            let mut bytes = file.clone();
+            for _ in 0..=next() % 4 {
+                let at = next() % bytes.len();
+                match next() % 3 {
+                    0 => bytes[at] = next() as u8,
+                    1 => bytes.iter_mut().skip(at).take(8).for_each(|b| *b = 0xFE),
+                    _ => bytes.truncate(at.max(1)),
+                }
+            }
+            std::fs::write(&path, &bytes).unwrap();
+            let _ = matroska_keyframes(&path);
+        }
     }
 
     #[test]

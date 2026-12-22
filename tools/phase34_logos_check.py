@@ -22,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from phase31_browser_probe import free_port  # noqa: E402
+from perf_server import wait_js  # noqa: E402
 
 VIEWPORTS = {"phone": (390, 844), "desktop": (1280, 860), "ultrawide": (2560, 1080)}
 
@@ -57,7 +58,7 @@ def main():
             base = f"http://127.0.0.1:{port}"
             env = os.environ.copy()
             env.pop("DATABASE_URL", None)
-            env.update({"LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config")})
+            env.update({"LISEK_SETUP_CODE": "off", "LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config")})
             procs.append(subprocess.Popen([args.server], cwd=root, env=env, stdout=open(root / "server.log", "w"), stderr=subprocess.STDOUT))
 
             def request(path, method="GET", data=None, token=None, url=None):
@@ -119,7 +120,7 @@ def main():
                     page.on("pageerror", lambda e: errors.append("pageerror: " + str(e)[:300]))
                     page.goto(f"{web}/admin/plugins")
                     page.wait_for_selector("li[data-provider]")
-                    page.wait_for_function("[...document.querySelectorAll('li[data-provider] img')].every(i => i.complete)", timeout=10000)
+                    wait_js(page, "[...document.querySelectorAll('li[data-provider] img')].every(i => i.complete)", timeout=10000)
                     cards = page.evaluate("""() => [...document.querySelectorAll('li[data-provider]')].map(li => {
                         const tile = li.querySelector('.provider-tile'); const img = tile.querySelector('img');
                         const r = li.getBoundingClientRect(), t = tile.getBoundingClientRect();
@@ -159,7 +160,7 @@ def main():
 
                         page.goto(f"{web}/about")
                         page.wait_for_selector("[data-attribution='tmdb']")
-                        page.wait_for_function("[...document.querySelectorAll('main img')].every(i => i.complete)", timeout=10000)
+                        wait_js(page, "[...document.querySelectorAll('main img')].every(i => i.complete)", timeout=10000)
                         broken = page.evaluate("[...document.querySelectorAll('main img')].filter(i => !i.naturalWidth).map(i => i.alt)")
                         check("about: all logos load", not broken, broken)
                         text = page.inner_text("main")

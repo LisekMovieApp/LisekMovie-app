@@ -8,7 +8,7 @@
 //! Each handler also takes `AdminUser` itself, so moving a handler to the
 //! wrong router cannot silently make it public.
 
-use axum::Json;
+use crate::json::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};

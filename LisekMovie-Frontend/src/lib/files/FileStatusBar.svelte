@@ -19,16 +19,22 @@
 		const id = itemId;
 		status = null;
 		if (!token) return;
+		// Faza 49 (BUG-002): never read `itemId` in the answer. The page may
+		// have let go of its item by then, and the getter behind the prop throws.
+		let alive = true;
 		fetchFileStatus(token, id)
 			.then((s) => {
-				if (id !== itemId) return;
+				if (!alive) return;
 				status = s;
 				missing = s.state === 'missing';
 			})
 			.catch(() => {
 				// No status means "not known": never block playback on it.
-				if (id === itemId) missing = false;
+				if (alive) missing = false;
 			});
+		return () => {
+			alive = false;
+		};
 	});
 
 	interface Snap {

@@ -4,7 +4,7 @@ import { load } from './+layout';
 function event(path: string, required: boolean) {
     return {
         url: new URL(`http://localhost${path}`),
-        data: { token: 'test-token', localeFromCookie: 'pl' },
+        data: { signedIn: true, localeFromCookie: 'pl' },
         fetch: async (url: string) => new Response(JSON.stringify(url === '/api/status'
             ? { setup_required: false, database_connected: true }
             : { id: 'test-user', username: 'test', is_admin: true, must_change_password: required, ui_language: 'pl' }),

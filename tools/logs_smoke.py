@@ -13,10 +13,12 @@ def check_logs(request, ok_json, token, other_token, root, has_ffprobe):
     files = sorted(p.name for p in logs_dir.iterdir())
     assert files and all(f.startswith("lisekmovie.") and f.endswith(".log") for f in files), files
 
-    # A browser error, signed in or not.
+    # A browser error, signed in or not. Faza 49: without an account it is only
+    # an INFO line, short and without the stack: anybody may send it.
     report = {"level": "error", "kind": "error", "message": "TypeError: x is undefined",
               "stack": "at load (app.js:1:2)", "url": "http://localhost/media/1", "source": "app.js:1:2"}
-    assert request("/api/logs/client", "POST", report)[0] == 204
+    assert request("/api/logs/client", "POST", report, token)[0] == 204
+    assert request("/api/logs/client", "POST", dict(report, message="Anonymous " + "x" * 1000))[0] == 204
     assert request("/api/logs/client", "POST", dict(report, message="Warning from Lisek", level="warn"), other_token)[0] == 204
     assert request("/api/logs/client", "POST", dict(report, message="  "))[0] == 400
 
@@ -47,7 +49,7 @@ def check_logs(request, ok_json, token, other_token, root, has_ffprobe):
     # The file writer flushes in the background: give it a moment.
     for _ in range(50):
         frontend = ok_json(f"/api/admin/logs/{today}?" + urllib.parse.urlencode({"source": "frontend"}), token=token)
-        if len(frontend["entries"]) >= 2:
+        if len(frontend["entries"]) >= 3:
             break
         time.sleep(.1)
     messages = [(e["level"], e["message"]) for e in frontend["entries"]]
@@ -55,7 +57,9 @@ def check_logs(request, ok_json, token, other_token, root, has_ffprobe):
     assert ("WARN", "[FRONTEND] Warning from Lisek") in messages, messages
     error = next(e for e in frontend["entries"] if e["level"] == "ERROR")
     assert error["source"] == "frontend" and error["fields"]["stack"] == "at load (app.js:1:2)", error
-    assert "user" not in error["fields"] or error["fields"]["user"] is None, "anonymous report"
+    anonymous = next(e for e in frontend["entries"] if "Anonymous" in e["message"])
+    assert anonymous["level"] == "INFO" and len(anonymous["message"]) < 400, anonymous
+    assert not anonymous["fields"].get("user") and not anonymous["fields"].get("stack"), anonymous
     warning = next(e for e in frontend["entries"] if e["level"] == "WARN")
     assert warning["fields"]["user"], warning
 

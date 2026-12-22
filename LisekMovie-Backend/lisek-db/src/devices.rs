@@ -429,10 +429,11 @@ pub struct LoginEvent<'a> {
     pub ip_local: Option<bool>,
 }
 
-pub async fn record_login(pool: &PgPool, e: &LoginEvent<'_>) -> Result<(), DbError> {
-    sqlx::query(
+/// Returns the row's id (for `count_logins`).
+pub async fn record_login(pool: &PgPool, e: &LoginEvent<'_>) -> Result<i64, DbError> {
+    Ok(sqlx::query_scalar(
         "INSERT INTO login_events (user_id, username, success, reason, method, app, client, platform, app_version, device_ref, device_name, ip, ip_local) \
-         VALUES ($1, left($2, 64), $3, $4, $5, $6, left($7, 64), $8, left($9, 32), $10, left($11, 64), left($12, 64), $13)",
+         VALUES ($1, left($2, 64), $3, $4, $5, $6, left($7, 64), $8, left($9, 32), $10, left($11, 64), left($12, 64), $13) RETURNING id",
     )
     .bind(e.user_id)
     .bind(e.username)
@@ -447,8 +448,13 @@ pub async fn record_login(pool: &PgPool, e: &LoginEvent<'_>) -> Result<(), DbErr
     .bind(e.device_name)
     .bind(e.ip)
     .bind(e.ip_local)
-    .execute(pool)
-    .await?;
+    .fetch_one(pool)
+    .await?)
+}
+
+/// The counter of a row that stands for many refused sign-ins.
+pub async fn count_logins(pool: &PgPool, id: i64, attempts: i32) -> Result<(), DbError> {
+    sqlx::query("UPDATE login_events SET attempts = greatest(attempts, $2), last_at = now() WHERE id = $1").bind(id).bind(attempts).execute(pool).await?;
     Ok(())
 }
 
@@ -483,6 +489,10 @@ pub struct LoginEntry {
     pub device_name: Option<String>,
     pub ip: Option<String>,
     pub ip_local: Option<bool>,
+    /// Faza 49: how many refused sign-ins this row stands for (1: just one).
+    pub attempts: i32,
+    /// The latest of them.
+    pub last_at: Option<DateTime<Utc>>,
 }
 
 fn push_login_filter(q: &mut QueryBuilder<Postgres>, f: &LoginFilter) {
@@ -511,7 +521,7 @@ fn push_login_filter(q: &mut QueryBuilder<Postgres>, f: &LoginFilter) {
 pub async fn list_logins(pool: &PgPool, f: &LoginFilter, limit: i64, before_id: Option<i64>) -> Result<Vec<LoginEntry>, DbError> {
     let mut q = QueryBuilder::<Postgres>::new(
         "SELECT e.id, e.at, e.user_id, COALESCE(u.username, e.username) AS username, u.id IS NOT NULL AS known_user, e.success, e.reason, e.method, \
-                e.app, e.client, e.platform, e.app_version, e.device_ref AS device_id, COALESCE(NULLIF(d.name, ''), e.device_name) AS device_name, e.ip, e.ip_local \
+                e.app, e.client, e.platform, e.app_version, e.device_ref AS device_id, COALESCE(NULLIF(d.name, ''), e.device_name) AS device_name, e.ip, e.ip_local, e.attempts, e.last_at \
          FROM login_events e LEFT JOIN users u ON u.id = e.user_id LEFT JOIN devices d ON d.id = e.device_ref",
     );
     push_login_filter(&mut q, f);
@@ -535,13 +545,16 @@ pub struct LoginDay {
 pub async fn login_days(pool: &PgPool, f: &LoginFilter, timezone: &str) -> Result<Vec<LoginDay>, DbError> {
     let mut q = QueryBuilder::<Postgres>::new("SELECT (e.at AT TIME ZONE ");
     q.push_bind(timezone.to_owned()).push(
-        ")::date AS day, count(*) FILTER (WHERE e.success) AS succeeded, count(*) FILTER (WHERE NOT e.success) AS failed, \
+        ")::date AS day, count(*) FILTER (WHERE e.success) AS succeeded, COALESCE(sum(e.attempts) FILTER (WHERE NOT e.success), 0)::int8 AS failed, \
          count(DISTINCT e.ip) FILTER (WHERE NOT e.success) AS failing_addresses FROM login_events e",
     );
     push_login_filter(&mut q, f);
     q.push(" GROUP BY 1 ORDER BY 1");
     Ok(q.build_query_as().fetch_all(pool).await?)
 }
+
+/// Newest sign-ins kept, whatever the retention setting says.
+const MAX_LOGIN_ROWS: i64 = 200_000;
 
 /// Deletes sign-ins older than the setting, spent device codes and
 /// sessions that ended more than a day ago.
@@ -551,7 +564,13 @@ pub async fn purge(pool: &PgPool) -> Result<u64, DbError> {
     )
     .execute(pool)
     .await?
-    .rows_affected();
+    .rows_affected()
+        // Faza 49: also a limit on the number of rows, whatever the setting says.
+        + sqlx::query("DELETE FROM login_events WHERE id <= (SELECT id FROM login_events ORDER BY id DESC OFFSET $1 LIMIT 1)")
+            .bind(MAX_LOGIN_ROWS)
+            .execute(pool)
+            .await?
+            .rows_affected();
     sqlx::query("DELETE FROM device_codes WHERE expires_at < now() - interval '1 day'").execute(pool).await?;
     sqlx::query("DELETE FROM sessions WHERE COALESCE(refresh_expires_at, expires_at) < now() - interval '1 day'").execute(pool).await?;
     sqlx::query("DELETE FROM login_lockouts WHERE COALESCE(locked_until, window_start) < now() - interval '1 day'").execute(pool).await?;
@@ -571,38 +590,17 @@ pub async fn locked_for(pool: &PgPool, keys: &[String]) -> Result<Option<std::ti
     Ok(secs.map(|s| std::time::Duration::from_secs_f64(s.max(1.0))))
 }
 
-/// Counts a failure under each `(key, threshold, window_seconds, lock_seconds)`
-/// and locks the key once it reaches the threshold within the window.
-/// Returns the highest failure count (for the growing delay).
-pub async fn record_failure(pool: &PgPool, keys: &[(String, i32, i64, i64)]) -> Result<i32, DbError> {
-    let mut highest = 0;
-    for (key, threshold, window, lock) in keys {
-        let (failures,): (i32,) = sqlx::query_as(
-            "INSERT INTO login_lockouts (key, failures, window_start) VALUES ($1, 1, now()) \
-             ON CONFLICT (key) DO UPDATE SET \
-                failures = CASE WHEN login_lockouts.window_start < now() - $2::bigint * interval '1 second' THEN 1 ELSE login_lockouts.failures + 1 END, \
-                window_start = CASE WHEN login_lockouts.window_start < now() - $2::bigint * interval '1 second' THEN now() ELSE login_lockouts.window_start END \
-             RETURNING failures",
-        )
-        .bind(key)
-        .bind(window)
-        .fetch_one(pool)
-        .await?;
-        if failures >= *threshold {
-            sqlx::query("UPDATE login_lockouts SET locked_until = now() + $2::bigint * interval '1 second', failures = 0, window_start = now() WHERE key = $1")
-                .bind(key)
-                .bind(lock)
-                .execute(pool)
-                .await?;
-        }
-        highest = highest.max(failures);
-    }
-    Ok(highest)
-}
-
-/// A successful sign-in clears the account's counter (not the address's).
-pub async fn clear_failures(pool: &PgPool, key: &str) -> Result<(), DbError> {
-    sqlx::query("DELETE FROM login_lockouts WHERE key = $1 AND (locked_until IS NULL OR locked_until <= now())").bind(key).execute(pool).await?;
+/// Keeps a lock across a restart (the counting itself is in memory, see
+/// `rate_limit::LoginLimiter`).
+pub async fn save_lock(pool: &PgPool, key: &str, lock: std::time::Duration) -> Result<(), DbError> {
+    sqlx::query(
+        "INSERT INTO login_lockouts (key, failures, window_start, locked_until) VALUES ($1, 1, now(), now() + $2::float8 * interval '1 second') \
+         ON CONFLICT (key) DO UPDATE SET failures = login_lockouts.failures + 1, window_start = now(), locked_until = greatest(login_lockouts.locked_until, EXCLUDED.locked_until)",
+    )
+    .bind(key)
+    .bind(lock.as_secs_f64())
+    .execute(pool)
+    .await?;
     Ok(())
 }
 

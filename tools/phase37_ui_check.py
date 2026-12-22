@@ -24,6 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from phase31_browser_probe import free_port  # noqa: E402
+from perf_server import wait_js  # noqa: E402
 
 VIEWPORTS = {"phone": (390, 844), "desktop": (1280, 860)}
 
@@ -65,7 +66,7 @@ def main():
             base = f"http://127.0.0.1:{port}"
             env = os.environ.copy()
             env.pop("DATABASE_URL", None)
-            env.update({"LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_DISCOVERY": "off"})
+            env.update({"LISEK_SETUP_CODE": "off", "LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_DISCOVERY": "off"})
             procs.append(subprocess.Popen([args.server], cwd=root, env=env, stdout=open(root / "server.log", "w"), stderr=subprocess.STDOUT))
 
             def request(path, method="GET", data=None, token=None, headers=None):
@@ -226,7 +227,7 @@ def main():
                     for tab in ("apps", "logins"):
                         page.goto(f"{web}/admin/stats?tab={tab}")
                         page.wait_for_selector(".stats-card", timeout=20000)
-                        page.wait_for_function("!document.querySelector('.stats-card [aria-busy=true]')", timeout=30000)
+                        wait_js(page, "!document.querySelector('.stats-card [aria-busy=true]')", timeout=30000)
                         alerts = page.locator(".stats-card [role=alert]").count()
                         check(f"{vp}: stats {tab} renders", alerts == 0, alerts)
                         no_scroll(page, f"{vp} stats {tab}")

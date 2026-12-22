@@ -69,7 +69,7 @@ function itemFixture(id: string, title: string): MediaItem {
 describe('/media/[id] page', () => {
 	beforeEach(() => {
 		fetchMediaDetail.mockReset();
-		document.cookie = 'lisek_session=test-token; Path=/';
+		document.cookie = 'lisek_signed_in=1; Path=/';
 		mockParams.id = 'item-a';
 	});
 
@@ -78,7 +78,7 @@ describe('/media/[id] page', () => {
 
 		render(MediaPage);
 
-		await waitFor(() => expect(fetchMediaDetail).toHaveBeenCalledWith('test-token', 'item-a'));
+		await waitFor(() => expect(fetchMediaDetail).toHaveBeenCalledWith('cookie', 'item-a'));
 		expect(await screen.findByRole('heading', { level: 1, name: 'Test Movie A' })).toBeTruthy();
 	});
 
@@ -97,7 +97,7 @@ describe('/media/[id] page', () => {
 			mockParams.id = 'item-b';
 		});
 
-		expect(fetchMediaDetail).toHaveBeenCalledWith('test-token', 'item-b');
+		expect(fetchMediaDetail).toHaveBeenCalledWith('cookie', 'item-b');
 		// The core assertion: item A's title is gone from the DOM the
 		// instant the id changed — before item B's request has resolved.
 		expect(screen.queryByRole('heading', { level: 1, name: 'Test Movie A' })).toBeNull();

@@ -271,6 +271,7 @@ pub fn hls_run_args(a: &RunArgs) -> Vec<OsString> {
     if a.start > 0.0 {
         args.extend(os(&["-ss", &format!("{:.3}", a.start)]));
     }
+    args.extend(os(&crate::transcode::LIBRARY_INPUT));
     args.push("-i".into());
     args.push(a.input.into());
 
@@ -288,6 +289,7 @@ pub fn hls_run_args(a: &RunArgs) -> Vec<OsString> {
         if a.start > 0.0 {
             args.extend(os(&["-ss", "0"]));
         }
+        args.extend(os(&crate::transcode::LIBRARY_INPUT));
         args.push("-i".into());
         args.push(path.into());
     }
@@ -520,7 +522,8 @@ mod tests {
             joined.starts_with(
                 "-hide_banner -loglevel warning -nostdin -y -copyts \
                  -init_hw_device vaapi=va:/dev/dri/renderD128 -init_hw_device qsv=qs@va -filter_hw_device qs \
-                 -hwaccel qsv -hwaccel_device qs -hwaccel_output_format qsv -c:v h264_qsv -i "
+                 -hwaccel qsv -hwaccel_device qs -hwaccel_output_format qsv -c:v h264_qsv \
+                 -protocol_whitelist file,pipe,crypto,data -i "
             ),
             "{joined}"
         );
