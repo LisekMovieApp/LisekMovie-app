@@ -48,6 +48,7 @@ niedokończonego zadania. Punkt wyjścia: commit 7c70575.
 | P4-1 | GAP-002 | zrobione | migracja 0055, `video_playlists.rs`, strony `/playlists`, wybór w menu „⋮”, kolejka w odtwarzaczu; 4 testy bazy, 5 testów kolejki, `phase49_ui_check.py` 58/58, `authz_matrix.py` | 2026-12-22 |
 | P4-7 (część) | GAP-007 | częściowo | `GET /api/me/continue` (filmy i następny odcinek), flagi `video_playlists` i `continue_watching`; bez ścieżki bazowej, typowanych zdarzeń, odcisku TLS i listy wydań klientów | 2026-12-22 |
 | P4-8 | GAP-012 | zrobione | `AKTUALIZACJE.md` („Numery wersji i wydania”), wersja 1.1.0-beta, bez taga i publikacji | 2026-12-22 |
+| poprawka do F1-7 | SEC-003 | naprawione | przy adresie innym niż `127.0.0.1` strona `/login` odświeżała się bez końca: backend brał zapytanie własnej aplikacji webowej za obcą stronę; `hooks.server.ts`, `+layout.ts`, `hooks.server.spec.ts`; `phase49_ui_check.py` otwiera teraz adres z sieci lokalnej | 2026-12-22 |
 
 ## Nie ruszone
 

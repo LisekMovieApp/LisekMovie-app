@@ -99,7 +99,13 @@ async function fetchCurrentUser(
 
 	try {
 		const response = await fetchFn('/api/auth/me', { headers: buildAuthHeader(COOKIE_TOKEN) });
-		if (!response.ok) return null;
+		if (!response.ok) {
+			// Read, so that SvelteKit hands this very answer to the browser. If
+			// the browser asked again and heard "signed in", /login and "/"
+			// would send each other back and forth without end.
+			await response.text();
+			return null;
+		}
 		return (await response.json()) as AuthUser;
 	} catch {
 		return null;

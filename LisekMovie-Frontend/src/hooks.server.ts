@@ -27,6 +27,11 @@ export const handleFetch: HandleFetch = async ({ event, request, fetch }) => {
 		// not send to another address by itself.
 		const cookie = event.request.headers.get('cookie');
 		if (cookie) forwarded.headers.set('cookie', cookie);
+		// SvelteKit adds this page's `Origin` to a request for another address.
+		// The backend compares it with the address of the page, which it only
+		// knows from here: without it, it took the web app's own question for
+		// another site's and refused the session.
+		forwarded.headers.set('x-forwarded-host', event.url.host);
 		if (env.LISEK_PROXY_SECRET) forwarded.headers.set('x-lisek-proxy-secret', env.LISEK_PROXY_SECRET);
 		return fetch(forwarded);
 	}

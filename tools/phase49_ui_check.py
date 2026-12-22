@@ -18,11 +18,20 @@
 Usage: python tools/phase49_ui_check.py --server PATH --database-url URL --web LisekMovie-Frontend \\
        --ffmpeg ffmpeg [--node node] [--shots DIR]
 """
-import argparse, http.server, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, uuid
+import argparse, http.server, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from perf_server import free_port, wait_js  # noqa: E402
+
+
+def lan_address():
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("198.51.100.1", 9))  # sends nothing
+            return s.getsockname()[0]
+        except OSError:
+            return "127.0.0.1"
 
 
 def main():
@@ -34,6 +43,9 @@ def main():
     ap.add_argument("--node", default="node")
     ap.add_argument("--ffmpeg", required=True)
     ap.add_argument("--shots")
+    # Not 127.0.0.1: checks of the page's address are looser for this machine
+    # itself, so a browser elsewhere at home may see something else.
+    ap.add_argument("--address", default=lan_address(), help="address the browser opens (default: this machine's in the local network)")
     args = ap.parse_args()
     shots = Path(args.shots) if args.shots else None
     if shots:
@@ -75,9 +87,9 @@ def main():
             procs.append(subprocess.Popen([args.server], cwd=root, env=env, stdout=open(root / "server.log", "w"), stderr=subprocess.STDOUT))
             wenv = os.environ.copy()
             wenv.pop("LISEK_CSP", None)
-            wenv.update({"LISEK_API_URL": f"http://127.0.0.1:{port}", "PORT": str(web_port), "HOST": "127.0.0.1"})
+            wenv.update({"LISEK_API_URL": f"http://127.0.0.1:{port}", "PORT": str(web_port), "HOST": args.address})
             procs.append(subprocess.Popen([args.node, "server.js"], cwd=args.web, env=wenv, stdout=open(root / "web.log", "w"), stderr=subprocess.STDOUT))
-            web = f"http://127.0.0.1:{web_port}"
+            web = f"http://{args.address}:{web_port}"
 
             def call(path, method="GET", data=None, headers=None, base=web):
                 h = dict(headers or {})
