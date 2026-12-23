@@ -156,3 +156,27 @@ fn extra_data_travels_in_the_match_and_is_taken_out() {
     assert_eq!(fields, serde_json::json!({"tmdb_id": 1}));
     assert!(extended::take(&mut fields).is_empty());
 }
+
+#[test]
+fn a_translated_title_needs_the_year_and_another_shared_word() {
+    use crate::matching::best;
+    let wanted = "Asterix i Obelix W Służbie Jej Królewskiej Mości";
+    let found = [(vec!["Asterix Conquers America"], Some(2012)), (vec!["Asterix and Obelix: God Save Britannia"], Some(2012))];
+    assert_eq!(best(wanted, Some(2012), "asterix i", &found), Some(1));
+    assert_eq!(best(wanted, Some(1999), "asterix i", &found), None, "another year");
+    assert_eq!(best(wanted, None, "asterix i", &found), None, "no year to go by");
+}
+
+#[test]
+fn the_cache_forgets_by_age_and_by_size() {
+    use crate::cache::Cache;
+    let cache = Cache::new(Duration::from_secs(60), 2);
+    for key in ["a", "b", "c"] {
+        cache.put(key, key.to_owned());
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert_eq!((cache.get("a"), cache.get("c")), (None, Some("c".to_owned())));
+    let short = Cache::new(Duration::ZERO, 2);
+    short.put("a", 1);
+    assert_eq!(short.get("a"), None);
+}

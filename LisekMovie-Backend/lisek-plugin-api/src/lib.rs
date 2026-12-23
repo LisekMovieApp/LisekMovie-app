@@ -27,6 +27,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use thiserror::Error;
 
+pub mod cache;
 pub mod clean;
 pub mod extended;
 pub mod lenient;

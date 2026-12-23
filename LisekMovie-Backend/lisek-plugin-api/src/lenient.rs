@@ -70,3 +70,8 @@ pub fn object<'de, D: Deserializer<'de>, T: DeserializeOwned>(d: D) -> Result<Op
     let value = Value::deserialize(d)?;
     Ok(if value.is_null() { None } else { serde_json::from_value(value).ok() })
 }
+
+/// [`int`] with 0 for "nothing".
+pub fn whole<'de, D: Deserializer<'de>, T: TryFrom<i64> + Default>(d: D) -> Result<T, D::Error> {
+    Ok(int(d)?.unwrap_or_default())
+}

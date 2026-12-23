@@ -6,7 +6,10 @@
 //! the title (and year) looked for. The last, loose query
 //! ([`crate::query_candidates`] shortens to two words) is different: its
 //! first result can be anything that starts alike, so a result is taken
-//! only when it resembles the whole scanned title.
+//! only when it resembles the whole scanned title, or, for a title the
+//! provider only knows translated, when the year is the same and it shares
+//! a real word that was not in the query ("asterix i" finding "Asterix and
+//! Obelix: God Save Britannia" of the same year).
 
 use crate::{normalize_query_title, strip_diacritics};
 
@@ -52,10 +55,14 @@ pub fn best(wanted: &str, year: Option<i32>, query: &str, results: &[(Vec<&str>,
     if words(query) == words(wanted) {
         return (!results.is_empty()).then_some(0);
     }
+    let sent = words(query);
+    let beyond: Vec<String> = words(wanted).into_iter().filter(|w| w.chars().count() >= 4 && !sent.contains(w)).collect();
+    let shares_more = |titles: &[&str]| titles.iter().any(|t| words(t).iter().any(|w| beyond.contains(w)));
     all()
         .filter(|i| year_fits(results[*i].1))
         .map(|i| (i, score(&results[i].0)))
         .filter(|(_, s)| *s >= LOOSE_THRESHOLD)
         .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
         .map(|(i, _)| i)
+        .or_else(|| all().find(|i| same_year(i) && shares_more(&results[*i].0)))
 }
