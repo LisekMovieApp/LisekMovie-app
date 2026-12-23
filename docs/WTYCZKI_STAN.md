@@ -28,13 +28,13 @@ Wszystkie mają wersję `1.0.0-beta`.
 | TMDB | `tmdb` | oficjalne API v3 | wymagany | pełna | pełna |
 | TheTVDB | `tvdb` | oficjalne API v4 | wymagany | częściowa: bez sezonów, odcinków, gatunków | pełna dla filmów i seriali |
 | IMDb | `imdb` | **nieoficjalny** adres podpowiedzi wyszukiwarki | brak | częściowa | bez rozszerzeń, oznaczona „eksperymentalna" |
-| OMDb | `omdb` | oficjalne API | wymagany | częściowa | częściowa (dane tylko po angielsku) |
+| OMDb | `omdb` | oficjalne API | wymagany | częściowa: bez odcinków | odcinki (tytuł, data, ocena); dane tylko po angielsku |
 | AniList | `anilist` | oficjalne API GraphQL | brak | częściowa: bez relacji i sezonów | sezony z relacji SEQUEL |
-| aniDB | `anidb` | oficjalne API HTTP (XML) | nazwa klienta | częściowa: tylko po ID | odcinki i sezony z relacji Sequel |
-| aniSearch | `anisearch` | brak kodu pobierającego | | szkielet | szkielet, oznaczona „eksperymentalna" |
+| aniDB | `anidb` | oficjalne API HTTP (XML) | nazwa klienta | częściowa: tylko po ID | odcinki i sezony z relacji Sequel; nadal tylko po ID, oznaczona „eksperymentalna" |
+| aniSearch | `anisearch` | brak kodu pobierającego | | szkielet | szkielet, w panelu „Wkrótce" |
 | IMVDb | `imvdb` | oficjalne API | wymagany | częściowa | częściowa |
-| VGMdb | `vgmdb` | brak kodu pobierającego | | szkielet | szkielet, oznaczona „eksperymentalna" |
-| TheAudioDB | `audiodb` | brak kodu pobierającego | | szkielet | szkielet, oznaczona „eksperymentalna" |
+| VGMdb | `vgmdb` | brak kodu pobierającego | | szkielet | szkielet, w panelu „Wkrótce" |
+| TheAudioDB | `audiodb` | brak kodu pobierającego | | szkielet | szkielet, w panelu „Wkrótce" |
 
 ## Macierz możliwości
 
@@ -52,7 +52,7 @@ Wszystkie mają wersję `1.0.0-beta`.
 | Gatunki | PZW | PZW+ | | PZW | PZW | PZW | |
 | Ocena | PZW | | | PZW | PZW | PZW | |
 | Kategoria wiekowa | PZW | | | PZW | | | |
-| Obsada, ekipa | PZW | (P)+ | | reżyser w danych | | | reżyser w danych |
+| Obsada, ekipa | PZW | (P)+ | | (P)+ | (P)+ | (P)+ | (P)+ |
 | Plakat | PZW | PZW | PZW | PZW | PZW | PZW | PZW |
 | Tło | PZW | PZW+ | | | PZW | | |
 | Logo | PZW | PZW+ | | | | | |
@@ -67,9 +67,9 @@ Wszystkie mają wersję `1.0.0-beta`.
 | Plakat sezonu | PZW | PZW+ | PZW+ (okładka wpisu) | PZW+ (okładka wpisu) | |
 | Tytuł, rok sezonu | PZW | PZW+ | PZW+ | PZW+ | |
 | Opis sezonu | PZW | | PZW+ | PZW+ | |
-| Odcinek: tytuł, data, czas | PZW | PZW+ | | PZW+ | |
+| Odcinek: tytuł, data, czas | PZW | PZW+ | | PZW+ | OMDb: tytuł, data (PZW+) |
 | Odcinek: opis | PZW | PZW+ | | PZW+ | |
-| Odcinek: ocena | PZW | | | PZW+ | |
+| Odcinek: ocena | PZW | | | PZW+ | OMDb: PZW+ |
 | Odcinek: miniatura | PZW | PZW+ | | | |
 
 ### Pozostałe rodzaje
@@ -79,8 +79,21 @@ Wszystkie mają wersję `1.0.0-beta`.
 - **Osoba:** tylko TMDB (biografia, daty, miejsce urodzenia, zdjęcie); zapis w `people`, widok na stronie osoby.
 - **Wideoklip:** IMVDb.
 
-## Przeszukanie kodu
+## Wynik przeszukania kodu
 
-Wzorce `TODO`, `FIXME`, `unimplemented!`, `todo!`, `#[allow(dead_code)]` w 10 repozytoriach wtyczek i w modułach
-wzbogacania: patrz sekcja „Wynik przeszukania" niżej. Szkielety (`anisearch`, `vgmdb`, `audiodb`) zwracają pusty wynik i
-nie wykonują żadnych zapytań; panel podawał to już wcześniej znacznikiem `stage: skeleton`.
+Szukane: `TODO`, `FIXME`, `unimplemented!`, `todo!`, `#[allow(dead_code)]` w 10 repozytoriach wtyczek i w modułach
+wzbogacania.
+
+| Miejsce | Co | Stan |
+|---|---|---|
+| aniSearch `src/lib.rs` | TODO: pobieranie danych, `allow(dead_code)` na kluczu | zostaje: API tylko po umowie (api@anisearch.com) |
+| TheAudioDB, VGMdb `src/lib.rs` | TODO: pobieranie danych | zostaje: serwer nie zna rodzajów muzycznych we wtyczkach |
+| aniDB `src/lib.rs` | TODO: szukanie po tytule | zostaje: wymaga lokalnego spisu tytułów pobieranego raz dziennie |
+
+Innych śladów nie ma. Szkielety zwracają pusty wynik i nie wykonują żadnych zapytań.
+
+## Czego macierz nie gwarantuje
+
+Kształt odpowiedzi sprawdzono z dokumentacją i na serwerach zastępczych, nie z prawdziwymi usługami (brak kluczy).
+Niepewne: numery typów obrazów TheTVDB, części `sources`, `countries`, `popularity` w IMVDb, komunikat OMDb o
+wyczerpanym limicie. Sprawdza to `tools/live_check.sh`.
