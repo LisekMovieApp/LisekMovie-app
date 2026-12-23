@@ -62,10 +62,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PLUGINS_TOKEN || github.token }}
           OWNER: ${{ github.repository_owner }}
+          # A change that spans repositories lives on branches of one name.
+          BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           grep -o 'LisekMovie-plugin-[a-z][a-z]*' LisekMovie-app/LisekMovie-Backend/Cargo.toml | sort -u |
             while read -r repo; do
-              gh repo clone "$OWNER/$repo" "$repo" -- --depth 1
+              gh repo clone "$OWNER/$repo" "$repo" -- --quiet --depth 1 --branch "$BRANCH" ||
+                gh repo clone "$OWNER/$repo" "$repo" -- --quiet --depth 1
             done
           ls -d LisekMovie-plugin-*
       - &ffmpeg

@@ -16,9 +16,12 @@
 	import {
 		setProviderApiKey,
 		clearProviderApiKey,
-		type ProviderConfig
+		testProvider,
+		type ProviderConfig,
+		type ProviderTestCode
 	} from '$lib/admin/providers';
 	import ProviderLogo from './ProviderLogo.svelte';
+	import Icon from './Icon.svelte';
 
 	interface Props {
 		provider: ProviderConfig;
@@ -34,8 +37,36 @@
 	let saving = $state(false);
 	let clearing = $state(false);
 	let errorKey = $state<string | null>(null);
+	let testing = $state(false);
+	let tested = $state<ProviderTestCode | null>(null);
+	/** A key was saved here, before the parent's list is loaded again. */
+	let keySaved = $state(false);
 
-	let busy = $derived(saving || clearing);
+	let busy = $derived(saving || clearing || testing);
+
+	/** Faza 50: tries the stored key, or the one just typed after saving it. */
+	async function handleTest() {
+		const token = getSessionCookieClientSide();
+		if (!token) return;
+
+		testing = true;
+		tested = null;
+		errorKey = null;
+		try {
+			const typed = apiKey.trim();
+			if (typed) {
+				await setProviderApiKey(token, provider.provider_key, typed);
+				apiKey = '';
+				keySaved = true;
+				onSaved();
+			}
+			tested = (await testProvider(token, provider.provider_key)).code;
+		} catch {
+			errorKey = 'admin.test_failed';
+		} finally {
+			testing = false;
+		}
+	}
 
 	async function handleSave(event: SubmitEvent) {
 		event.preventDefault();
@@ -134,8 +165,10 @@
 					href={provider.website}
 					target="_blank"
 					rel="noopener noreferrer"
-					class="text-gold underline-offset-2 hover:underline">{t('admin.get_key')}</a
+					class="text-gold underline-offset-2 hover:underline"
 				>
+					{t('admin.get_key')}
+				</a>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{/if}
 		</p>
@@ -154,6 +187,33 @@
 
 			{#if errorKey}
 				<p class="text-sm text-red-400">{t(errorKey)}</p>
+			{/if}
+
+			{#if provider.stage !== 'skeleton'}
+				<button
+					type="button"
+					disabled={busy || (!apiKey.trim() && !provider.is_configured && !keySaved)}
+					onclick={handleTest}
+					class="flex items-center justify-center gap-2 rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 transition-colors hover:border-gold-dim disabled:cursor-not-allowed disabled:opacity-50"
+				>
+					<Icon name="refresh" class="size-4" />
+					{testing
+						? t('admin.testing')
+						: apiKey.trim()
+							? t('admin.save_and_test')
+							: t('admin.test_connection')}
+				</button>
+			{/if}
+			{#if tested}
+				<p
+					role="status"
+					class="flex items-start gap-2 text-sm {tested === 'ok'
+						? 'text-emerald-400'
+						: 'text-amber-300'}"
+				>
+					<Icon name={tested === 'ok' ? 'check' : 'alert'} class="mt-0.5 size-4 shrink-0" />
+					{t(`admin.provider_test.${tested}`)}
+				</p>
 			{/if}
 
 			<div class="mt-2 flex items-center justify-between gap-2">

@@ -137,13 +137,26 @@
 												<span
 													title={provider.stage === 'skeleton'
 														? t('admin.stage_skeleton_hint')
-														: undefined}
+														: provider.stage === 'experimental'
+															? t('admin.stage_experimental_hint')
+															: undefined}
 													class="rounded-full border px-2 py-0.5 text-xs {provider.stage ===
 													'skeleton'
 														? 'border-amber-400/40 text-amber-300'
 														: 'border-white/15 text-neutral-400'}"
 												>
 													{t(`admin.stage.${provider.stage}`)}
+												</span>
+											{/if}
+											{#if provider.enabled && provider.last_state}
+												<span
+													title={t(`admin.provider_test.${provider.last_state}`)}
+													class="rounded-full border px-2 py-0.5 text-xs {provider.last_state ===
+													'ok'
+														? 'border-emerald-400/30 text-emerald-300'
+														: 'border-red-400/40 text-red-300'}"
+												>
+													{t(`admin.provider_state.${provider.last_state}`)}
 												</span>
 											{/if}
 										</div>

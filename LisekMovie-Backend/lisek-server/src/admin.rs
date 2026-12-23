@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::auth::AdminUser;
+use crate::provider_limits::{self, ProviderState};
 use crate::state::SharedState;
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -34,15 +35,25 @@ pub struct ProviderConfigResponse {
     /// What the provider has data for: `movies`, `series`, `anime`,
     /// `music_videos`, `music`.
     pub covers: Vec<String>,
-    /// `full`, `basic` or `skeleton` (registered, no results yet).
+    /// `full`, `basic`, `experimental` or `skeleton` (registered, no
+    /// results yet).
     pub stage: String,
+    /// Faza 50: how the plugin's last request since the server started
+    /// ended; missing when it has made none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_state: Option<ProviderState>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_state_at: Option<chrono::DateTime<chrono::Utc>>,
     /// Where to get a key or read about the source.
     pub website: Option<String>,
 }
 
 impl From<lisek_metadata::ProviderConfig> for ProviderConfigResponse {
     fn from(config: lisek_metadata::ProviderConfig) -> Self {
+        let last = provider_limits::status(&config.provider_key);
         Self {
+            last_state: last.map(|(state, _)| state),
+            last_state_at: last.map(|(_, at)| at),
             provider_key: config.provider_key,
             display_name: config.display_name,
             enabled: config.enabled,
@@ -90,6 +101,7 @@ pub async fn update_provider(
         .await
         .map_err(map_db_error)?;
 
+    provider_limits::forget(&provider_key);
     tracing::info!(
         provider_key,
         enabled = req.enabled,
@@ -131,6 +143,7 @@ pub async fn set_provider_key(
         .await
         .map_err(map_db_error)?;
 
+    provider_limits::forget(&provider_key);
     tracing::info!(provider_key, admin = %auth.user.username, "provider API key set");
 
     Ok(Json(json!({ "ok": true })))
@@ -148,9 +161,84 @@ pub async fn clear_provider_key(
         .await
         .map_err(map_db_error)?;
 
+    provider_limits::forget(&provider_key);
     tracing::info!(provider_key, admin = %auth.user.username, "provider API key cleared");
 
     Ok(Json(json!({ "ok": true })))
+}
+
+/// Faza 50: the outcome of a plugin's connection test.
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+pub struct ProviderTestResponse {
+    pub ok: bool,
+    /// `ok`, `unauthorized` (the key was refused), `rate_limited`,
+    /// `network`, `unexpected` (an answer the plugin cannot read),
+    /// `no_key`, `key_unreadable` (the server's secret changed),
+    /// `not_implemented` (a skeleton) or `too_soon` (tested a moment ago).
+    pub code: &'static str,
+}
+
+/// A test may be repeated after this time, per plugin.
+const TEST_PAUSE: std::time::Duration = std::time::Duration::from_secs(5);
+/// The longest a test may take, waiting for the plugin's turn included.
+const TEST_TIME: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// True when the plugin may be tested now (and counts as tested).
+fn may_test(provider_key: &str, now: std::time::Instant) -> bool {
+    type Tested = std::collections::HashMap<String, std::time::Instant>;
+    static TESTED: std::sync::LazyLock<std::sync::Mutex<Tested>> = std::sync::LazyLock::new(Default::default);
+    let mut tested = TESTED.lock().unwrap_or_else(|e| e.into_inner());
+    if tested.get(provider_key).is_some_and(|at| now.saturating_duration_since(*at) < TEST_PAUSE) {
+        return false;
+    }
+    tested.insert(provider_key.to_owned(), now);
+    true
+}
+
+/// Asks the plugin's service one small question with the stored key, also
+/// while the plugin is off (so a key can be checked before it is used).
+/// A failure is an answer (200 with a code), not an error of this server.
+#[utoipa::path(post,path="/api/admin/providers/{provider_key}/test",tag="admin",params(("provider_key"=String,Path)),responses((status=200,body=ProviderTestResponse),(status=401),(status=403),(status=404),(status=500),(status=503)),security(("lisek_auth"=[])))]
+pub async fn test_provider(
+    AdminUser(auth): AdminUser,
+    State(state): State<SharedState>,
+    Path(provider_key): Path<String>,
+) -> Result<Json<ProviderTestResponse>, AdminError> {
+    let answer = |code: &'static str| Ok(Json(ProviderTestResponse { ok: code == "ok", code }));
+    let pool = state.pool().ok_or(AdminError::ServerNotReady)?;
+    let stored = lisek_db::provider_api_key(&pool, &provider_key)
+        .await
+        .map_err(map_db_error)?
+        .ok_or(AdminError::ProviderNotFound)?;
+    let info = lisek_metadata::provider_info(&provider_key).ok_or(AdminError::ProviderNotFound)?;
+    if info.stage == lisek_metadata::ProviderStage::Skeleton {
+        return answer("not_implemented");
+    }
+    let api_key = match stored {
+        Some(stored) => match crate::provider_registry::open_key(&state.secrets, &provider_key, stored) {
+            Some(key) => key,
+            None => return answer("key_unreadable"),
+        },
+        None if lisek_metadata::works_without_api_key(&provider_key) => String::new(),
+        None => return answer("no_key"),
+    };
+    if !may_test(&provider_key, std::time::Instant::now()) {
+        return answer("too_soon");
+    }
+    let provider =
+        crate::provider_registry::build_provider(&provider_key, &api_key).ok_or(AdminError::ProviderNotFound)?;
+    let code = match tokio::time::timeout(TEST_TIME, provider.check()).await {
+        Ok(Ok(())) => "ok",
+        Ok(Err(err)) => match ProviderState::of(&err) {
+            ProviderState::Unauthorized => "unauthorized",
+            ProviderState::RateLimited => "rate_limited",
+            ProviderState::Unexpected => "unexpected",
+            _ => "network",
+        },
+        Err(_) => "network",
+    };
+    tracing::info!(provider_key, code, admin = %auth.user.username, "provider connection tested");
+    answer(code)
 }
 
 #[derive(Serialize, utoipa::ToSchema)]

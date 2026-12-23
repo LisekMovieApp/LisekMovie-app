@@ -104,6 +104,17 @@ pub async fn list_enabled_provider_keys(
         .collect())
 }
 
+/// One provider's API key, also of a disabled one (the connection test in
+/// the panel): `None` for no such provider, `Some(None)` for no key.
+pub async fn provider_api_key(pool: &PgPool, provider_key: &str) -> Result<Option<Option<StoredApiKey>>, DbError> {
+    let settings: Option<serde_json::Value> =
+        sqlx::query_scalar("SELECT settings FROM provider_config WHERE provider_key = $1")
+            .bind(provider_key)
+            .fetch_optional(pool)
+            .await?;
+    Ok(settings.map(|s| stored_api_key(&s)))
+}
+
 /// Updates a provider's enabled state and display priority. Returns
 /// [`DbError::ProviderNotFound`] if `provider_key` doesn't match a row —
 /// callers use this to tell "updated" apart from "no such provider" without

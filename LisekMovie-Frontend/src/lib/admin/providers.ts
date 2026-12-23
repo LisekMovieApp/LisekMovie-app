@@ -14,7 +14,11 @@ export { AdminApiError };
 
 export type KeyRequirement = 'required' | 'optional' | 'none';
 export type ProviderCoverage = 'movies' | 'series' | 'anime' | 'music_videos' | 'music';
-export type ProviderStage = 'full' | 'basic' | 'skeleton';
+export type ProviderStage = 'full' | 'basic' | 'experimental' | 'skeleton';
+/** How a plugin's last request ended (Faza 50). */
+export type ProviderState = 'ok' | 'unauthorized' | 'rate_limited' | 'network' | 'unexpected';
+export type ProviderTestCode =
+	ProviderState | 'no_key' | 'key_unreadable' | 'not_implemented' | 'too_soon';
 
 export interface ProviderConfig {
 	provider_key: string;
@@ -29,6 +33,8 @@ export interface ProviderConfig {
 	covers: ProviderCoverage[];
 	stage: ProviderStage;
 	website?: string | null;
+	last_state?: ProviderState;
+	last_state_at?: string;
 }
 
 /** Providers that can be asked right now: enabled, with a key when one is needed. */
@@ -67,6 +73,19 @@ export async function setProviderApiKey(
 		body: JSON.stringify({ api_key: apiKey })
 	});
 	await assertOk(response);
+}
+
+/** Asks the plugin's service one small question with the stored key. */
+export async function testProvider(
+	token: string,
+	providerKey: string
+): Promise<{ ok: boolean; code: ProviderTestCode }> {
+	const response = await fetch(`/api/admin/providers/${encodeURIComponent(providerKey)}/test`, {
+		method: 'POST',
+		headers: buildAuthHeader(token)
+	});
+	await assertOk(response);
+	return (await response.json()) as { ok: boolean; code: ProviderTestCode };
 }
 
 export async function clearProviderApiKey(token: string, providerKey: string): Promise<void> {

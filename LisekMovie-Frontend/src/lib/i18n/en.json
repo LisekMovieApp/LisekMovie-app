@@ -318,20 +318,44 @@
 		"stage": {
 			"full": "Complete",
 			"basic": "Basic",
+			"experimental": "Experimental",
 			"skeleton": "Coming soon"
+		},
+		"stage_experimental_hint": "Works in part, or rests on a source that may stop answering without notice.",
+		"test_connection": "Test connection",
+		"save_and_test": "Save and test",
+		"testing": "Testing…",
+		"test_failed": "The test could not be run.",
+		"provider_state": {
+			"ok": "Working",
+			"unauthorized": "Key error",
+			"rate_limited": "Request limit",
+			"network": "No answer",
+			"unexpected": "Bad answer"
+		},
+		"provider_test": {
+			"ok": "The connection works and the key is valid.",
+			"unauthorized": "The provider refused the key. Check that all of it was entered.",
+			"rate_limited": "The provider's request limit is used up. Try again later.",
+			"network": "The provider does not answer. Check the server's internet connection and try again.",
+			"unexpected": "The provider answered in a way the plugin does not understand.",
+			"no_key": "Save an API key first.",
+			"key_unreadable": "The stored key cannot be read (the server's secret changed). Enter it again.",
+			"not_implemented": "This plugin does not fetch anything yet.",
+			"too_soon": "It was tested a moment ago. Wait a few seconds."
 		},
 		"stage_skeleton_hint": "Registered, but returns no results yet.",
 		"plugins_order_hint": "Priority is the global order. A library can use its own order (for example AniList or aniDB first for anime) under Libraries → the library → items.",
 		"get_key": "Where to get it",
 		"provider_hint": {
-			"tmdb": "A free API key (v3) from your TMDB account settings.",
-			"tvdb": "A project API key from TheTVDB.",
+			"tmdb": "A free key from your TMDB account settings. The API read token (v4) is best; a v3 key works too.",
+			"tvdb": "A project API key from TheTVDB. Enter a key that needs a PIN as key:PIN.",
 			"imdb": "Uses IMDb's public title suggestions: titles, years and posters, no plot. Pair it with OMDb or TMDB for details.",
 			"omdb": "A free key (1,000 requests a day) from omdbapi.com: plots, genres, ratings and certifications from IMDb data.",
 			"anilist": "Public GraphQL API, no key. Anime only; automatic matches need an exact title.",
 			"anidb": "aniDB needs a registered client: enter its name, or name:version (e.g. lisekmovie:1). Lookups by aniDB ID only for now; at most one request every 2 seconds.",
 			"anisearch": "aniSearch has no public API yet; the provider is registered and returns nothing.",
-			"imvdb": "A free key from imvdb.com/developers. Matches music videos named \"Artist - Song\".",
+			"imvdb": "A key from imvdb.com/developers (new ones are no longer issued). Matches music videos named \"Artist - Song\".",
 			"vgmdb": "Soundtracks and game music, for the coming audio libraries.",
 			"audiodb": "Artists and albums, for the coming audio libraries. Without a key the public test key is used."
 		},

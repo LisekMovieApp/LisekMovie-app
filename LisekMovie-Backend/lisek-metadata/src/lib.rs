@@ -73,6 +73,9 @@ pub enum ProviderStage {
     Full,
     /// Search and lookup with the main fields; parts are still missing.
     Basic,
+    /// Works in part, or rests on a source that may stop without notice
+    /// (Faza 50).
+    Experimental,
     /// Registered, answers nothing yet (endpoints to be implemented).
     Skeleton,
 }
@@ -82,6 +85,7 @@ impl ProviderStage {
         match self {
             ProviderStage::Full => "full",
             ProviderStage::Basic => "basic",
+            ProviderStage::Experimental => "experimental",
             ProviderStage::Skeleton => "skeleton",
         }
     }
@@ -119,7 +123,7 @@ pub const PROVIDERS: &[ProviderInfo] = &[
         display_name: "TheTVDB",
         api_key: ApiKeyNeed::Required,
         covers: &[Movies, Series, Anime],
-        stage: ProviderStage::Basic,
+        stage: ProviderStage::Full,
         website: "https://thetvdb.com/api-information",
     },
     ProviderInfo {
@@ -127,7 +131,7 @@ pub const PROVIDERS: &[ProviderInfo] = &[
         display_name: "IMDb",
         api_key: ApiKeyNeed::None,
         covers: &[Movies, Series],
-        stage: ProviderStage::Basic,
+        stage: ProviderStage::Experimental,
         website: "https://www.imdb.com",
     },
     ProviderInfo {
@@ -151,7 +155,7 @@ pub const PROVIDERS: &[ProviderInfo] = &[
         display_name: "aniDB",
         api_key: ApiKeyNeed::Required,
         covers: &[Anime],
-        stage: ProviderStage::Basic,
+        stage: ProviderStage::Experimental,
         website: "https://anidb.net/software/add",
     },
     ProviderInfo {

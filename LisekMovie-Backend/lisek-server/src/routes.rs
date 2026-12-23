@@ -261,6 +261,7 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(users::get_restrictions, users::set_restrictions))
         .routes(routes!(users::list_restrictions))
         .routes(routes!(admin::list_providers))
+        .routes(routes!(admin::test_provider))
         .routes(routes!(admin::update_provider))
         .routes(routes!(admin::set_provider_key, admin::clear_provider_key))
         .routes(routes!(admin::list_libraries, admin::create_library))

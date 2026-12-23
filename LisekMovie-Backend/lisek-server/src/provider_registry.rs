@@ -108,26 +108,31 @@ pub async fn enabled_provider_keys(
     pool: &lisek_db::PgPool,
     secrets: &lisek_auth::secrets::SecretBox,
 ) -> Result<Vec<(String, String)>, lisek_db::DbError> {
-    use lisek_db::StoredApiKey;
     Ok(lisek_db::list_enabled_provider_keys(pool)
         .await?
         .into_iter()
-        .filter_map(|(provider, stored)| match stored {
-            StoredApiKey::Plain(key) => Some((provider, key)),
-            StoredApiKey::Sealed(sealed) => match secrets.open(&sealed, &provider) {
-                Ok(key) => Some((provider, key)),
-                Err(err) => {
-                    tracing::warn!(
-                        provider,
-                        %err,
-                        "cannot decrypt this provider's API key (was LISEK_SECRET_KEY changed?) \
-                         — enter it again under Admin Panel \u{2192} Plugins"
-                    );
-                    None
-                }
-            },
-        })
+        .filter_map(|(provider, stored)| open_key(secrets, &provider, stored).map(|key| (provider, key)))
         .collect())
+}
+
+/// A stored key in plain text; `None` when it cannot be decrypted.
+pub fn open_key(secrets: &lisek_auth::secrets::SecretBox, provider: &str, stored: lisek_db::StoredApiKey) -> Option<String> {
+    use lisek_db::StoredApiKey;
+    match stored {
+        StoredApiKey::Plain(key) => Some(key),
+        StoredApiKey::Sealed(sealed) => match secrets.open(&sealed, provider) {
+            Ok(key) => Some(key),
+            Err(err) => {
+                tracing::warn!(
+                    provider,
+                    %err,
+                    "cannot decrypt this provider's API key (was LISEK_SECRET_KEY changed?) \
+                     — enter it again under Admin Panel \u{2192} Plugins"
+                );
+                None
+            }
+        },
+    }
 }
 
 #[cfg(test)]

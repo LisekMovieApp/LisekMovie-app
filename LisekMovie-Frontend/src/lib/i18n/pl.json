@@ -322,20 +322,44 @@
 		"stage": {
 			"full": "Pełny",
 			"basic": "Podstawowy",
+			"experimental": "Eksperymentalny",
 			"skeleton": "Wkrótce"
+		},
+		"stage_experimental_hint": "Działa częściowo albo korzysta ze źródła, które może przestać odpowiadać bez zapowiedzi.",
+		"test_connection": "Testuj połączenie",
+		"save_and_test": "Zapisz i testuj",
+		"testing": "Sprawdzam…",
+		"test_failed": "Nie udało się wykonać testu.",
+		"provider_state": {
+			"ok": "Działa",
+			"unauthorized": "Błąd klucza",
+			"rate_limited": "Limit zapytań",
+			"network": "Brak odpowiedzi",
+			"unexpected": "Zła odpowiedź"
+		},
+		"provider_test": {
+			"ok": "Połączenie działa, klucz jest poprawny.",
+			"unauthorized": "Dostawca odrzucił klucz. Sprawdź, czy jest wpisany w całości.",
+			"rate_limited": "Limit zapytań u dostawcy jest wyczerpany. Spróbuj później.",
+			"network": "Dostawca nie odpowiada. Sprawdź połączenie serwera z internetem i spróbuj ponownie.",
+			"unexpected": "Dostawca odpowiedział w sposób, którego wtyczka nie rozumie.",
+			"no_key": "Najpierw zapisz klucz API.",
+			"key_unreadable": "Nie można odczytać zapisanego klucza (zmienił się sekret serwera). Wpisz go ponownie.",
+			"not_implemented": "Ta wtyczka jeszcze nic nie pobiera.",
+			"too_soon": "Test był przed chwilą. Odczekaj kilka sekund."
 		},
 		"stage_skeleton_hint": "Zarejestrowany, ale jeszcze nie zwraca wyników.",
 		"plugins_order_hint": "Priorytet to kolejność globalna. Biblioteka może mieć własną (np. AniList lub aniDB na początku dla anime) w Bibliotekach → biblioteka → pozycje.",
 		"get_key": "Skąd go wziąć",
 		"provider_hint": {
-			"tmdb": "Darmowy klucz API (v3) z ustawień konta TMDB.",
-			"tvdb": "Klucz API projektu z TheTVDB.",
+			"tmdb": "Darmowy klucz z ustawień konta TMDB. Najlepiej token odczytu API (v4), klucz v3 też działa.",
+			"tvdb": "Klucz API projektu z TheTVDB. Klucz wymagający PIN-u wpisz jako klucz:PIN.",
 			"imdb": "Korzysta z publicznych podpowiedzi tytułów IMDb: tytuły, lata i plakaty, bez opisu. Połącz z OMDb lub TMDB, aby mieć szczegóły.",
 			"omdb": "Darmowy klucz (1000 zapytań dziennie) z omdbapi.com: opisy, gatunki, oceny i kategorie wiekowe z danych IMDb.",
 			"anilist": "Publiczne API GraphQL, bez klucza. Tylko anime; automatyczne dopasowanie wymaga dokładnego tytułu.",
 			"anidb": "aniDB wymaga zarejestrowanego klienta: wpisz jego nazwę albo nazwa:wersja (np. lisekmovie:1). Na razie tylko pobieranie po ID z aniDB; najwyżej jedno zapytanie co 2 sekundy.",
 			"anisearch": "aniSearch nie ma jeszcze publicznego API; dostawca jest zarejestrowany i nic nie zwraca.",
-			"imvdb": "Darmowy klucz z imvdb.com/developers. Dopasowuje teledyski nazwane „Wykonawca - Utwór”.",
+			"imvdb": "Klucz z imvdb.com/developers (nowych już nie wydają). Dopasowuje teledyski nazwane „Wykonawca - Utwór”.",
 			"vgmdb": "Ścieżki dźwiękowe i muzyka z gier, pod nadchodzące biblioteki audio.",
 			"audiodb": "Wykonawcy i albumy, pod nadchodzące biblioteki audio. Bez klucza używany jest publiczny klucz testowy."
 		},

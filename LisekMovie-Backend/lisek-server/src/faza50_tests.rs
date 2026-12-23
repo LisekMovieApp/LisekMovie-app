@@ -93,6 +93,7 @@ impl MetadataProvider for Scripted {
         self.answer()
     }
     async fn search(&self, _: MediaKind, _: &str, _: Option<i32>, _: &str) -> Result<Vec<ProviderCandidate>, ProviderError> {
+        self.0.calls.fetch_add(1, Ordering::SeqCst);
         Ok(Vec::new())
     }
     async fn lookup(&self, _: MediaKind, _: &str, _: &str) -> Result<Option<ProviderMatch>, ProviderError> {
@@ -400,6 +401,36 @@ async fn a_plugin_without_episodes_is_completed_by_the_next_one() {
     let before = tmdb.calls.load(Ordering::SeqCst);
     lab.enrich(&["anilist"]).await;
     assert_eq!(tmdb.calls.load(Ordering::SeqCst), before);
+    lab.close().await;
+}
+
+/// The connection test: for administrators, with a code instead of the
+/// provider's own words, and never the key.
+#[tokio::test]
+async fn a_plugin_is_tested_from_the_panel() {
+    let Some(lab) = Lab::new().await else { return };
+    let plugin = lab.plugin("tvdb", 1, json!({})).await;
+    sqlx::query("UPDATE provider_config SET enabled = false WHERE provider_key = 'tvdb'").execute(&lab.pool).await.unwrap();
+    let test = |key: &'static str, token: String| {
+        let lab = &lab;
+        async move {
+            let (status, body) = lab.call(Method::POST, &format!("/api/admin/providers/{key}/test"), &token, None).await;
+            (status, serde_json::from_slice::<Value>(&body).unwrap_or(Value::Null)["code"].clone())
+        }
+    };
+    let admin = || lab.token.clone();
+    assert_eq!(test("tvdb", lab.viewer.clone()).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(plugin.calls.load(Ordering::SeqCst), 0);
+    assert_eq!(test("tvdb", admin()).await, (StatusCode::OK, json!("ok")));
+    assert_eq!(test("tvdb", admin()).await, (StatusCode::OK, json!("too_soon")));
+    assert_eq!(plugin.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(test("audiodb", admin()).await.1, "not_implemented");
+    assert_eq!(test("imvdb", admin()).await.1, "no_key");
+    assert_eq!(test("nothing", admin()).await.0, StatusCode::NOT_FOUND);
+    let (_, list) = lab.get("/api/admin/providers").await;
+    let row = list.as_array().unwrap().iter().find(|p| p["provider_key"] == "tvdb").unwrap().clone();
+    assert_eq!(row["last_state"], "ok", "{row}");
+    assert!(!list.to_string().contains(&lab.database), "the key is never part of an answer");
     lab.close().await;
 }
 
