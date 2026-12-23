@@ -22,8 +22,18 @@
 //! module), so flipping a provider on/off from the Admin Panel never
 //! requires a server restart.
 
+use std::time::Duration;
+
 use async_trait::async_trait;
 use thiserror::Error;
+
+pub mod clean;
+pub mod extended;
+pub mod lenient;
+pub mod matching;
+pub mod net;
+#[cfg(test)]
+mod faza50_tests;
 
 /// What `lisek-server` is asking a provider to look up for a movie.
 /// Deliberately not `lisek_db::EnrichTarget` — this crate cannot depend on
@@ -110,6 +120,29 @@ pub struct ProviderEpisode {
     pub still_url: Option<String>,
     /// `YYYY-MM-DD`.
     pub air_date: Option<String>,
+}
+
+/// One picture an administrator can choose from
+/// ([`MetadataProvider::season_posters`]).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ProviderImage {
+    pub url: String,
+    /// A small copy for the list; the full one when the provider has none.
+    pub preview_url: Option<String>,
+    /// Two-letter code; `None`: no text on it, or not known.
+    pub language: Option<String>,
+    pub score: Option<f64>,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+}
+
+/// Everything one request about a season tells
+/// ([`MetadataProvider::season_details`]).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ProviderSeasonDetails {
+    /// The season itself; `None`: only its episodes are known.
+    pub season: Option<ProviderSeason>,
+    pub episodes: Vec<ProviderEpisode>,
 }
 
 /// What a credited person did on a title. Stored as the variant name
@@ -343,6 +376,10 @@ pub enum ProviderError {
     Unauthorized,
     #[error("the provider returned an unexpected response: {0}")]
     UnexpectedResponse(String),
+    /// Faza 50: too many requests, or a used-up daily quota. The server
+    /// waits as long as the provider asks (`retry_after`).
+    #[error("the provider's request limit is used up")]
+    RateLimited { retry_after: Option<Duration> },
 }
 
 /// Implemented by every metadata provider extension (`LisekMovie-plugin-*`)
@@ -437,6 +474,57 @@ pub trait MetadataProvider: Send + Sync {
         _primary_language: &str,
     ) -> Result<Vec<ProviderEpisode>, ProviderError> {
         Ok(Vec::new())
+    }
+
+    /// Faza 50: a season with its episodes, from the request
+    /// [`Self::season_episodes`] makes anyway. A provider that learns more
+    /// about the season there (a poster in the right language, the entry of
+    /// an anime's sequel) overrides this; what it says wins over the season
+    /// list of the match.
+    async fn season_details(
+        &self,
+        series_id: &str,
+        season: i32,
+        primary_language: &str,
+    ) -> Result<ProviderSeasonDetails, ProviderError> {
+        Ok(ProviderSeasonDetails {
+            season: None,
+            episodes: self.season_episodes(series_id, season, primary_language).await?,
+        })
+    }
+
+    /// Faza 50: every poster the provider has for a season, best first, for
+    /// an administrator to choose from.
+    async fn season_posters(
+        &self,
+        _series_id: &str,
+        _season: i32,
+        _primary_language: &str,
+    ) -> Result<Vec<ProviderImage>, ProviderError> {
+        Ok(Vec::new())
+    }
+
+    /// Faza 50: the extra data this provider can deliver ([`extended`]).
+    fn capabilities(&self) -> &'static [extended::Capability] {
+        &[]
+    }
+
+    /// Faza 50: one kind of extra data that needs a request of its own
+    /// ([`extended::Cost::Request`]). `Ok(None)`: nothing there.
+    async fn extended(
+        &self,
+        _media: MediaKind,
+        _provider_id: &str,
+        _kind: &str,
+        _primary_language: &str,
+    ) -> Result<Option<serde_json::Value>, ProviderError> {
+        Ok(None)
+    }
+
+    /// Faza 50: one cheap request that shows whether the provider can be
+    /// reached and takes the key ("Test connection" in the admin panel).
+    async fn check(&self) -> Result<(), ProviderError> {
+        self.search(MediaKind::Movie, "Matrix", None, "en").await.map(|_| ())
     }
 
     /// One person's biography and dates, for an id this provider returned
