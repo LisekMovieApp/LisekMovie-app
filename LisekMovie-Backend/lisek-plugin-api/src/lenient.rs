@@ -44,7 +44,11 @@ pub fn int<'de, D: Deserializer<'de>, T: TryFrom<i64>>(d: D) -> Result<Option<T>
         Value::String(s) => s.trim().parse().ok(),
         _ => None,
     }
-    .or_else(|| as_float(&value).filter(|f| f.fract() == 0.0 && f.abs() < 9e15).map(|f| f as i64));
+    .or_else(|| {
+        as_float(&value)
+            .filter(|f| f.fract() == 0.0 && f.abs() < 9e15)
+            .map(|f| f as i64)
+    });
     Ok(whole.and_then(|v| T::try_from(v).ok()))
 }
 
@@ -60,7 +64,10 @@ pub fn boolean<'de, D: Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
 /// A list; entries that do not fit are left out, anything else is empty.
 pub fn list<'de, D: Deserializer<'de>, T: DeserializeOwned>(d: D) -> Result<Vec<T>, D::Error> {
     Ok(match Value::deserialize(d)? {
-        Value::Array(items) => items.into_iter().filter_map(|v| serde_json::from_value(v).ok()).collect(),
+        Value::Array(items) => items
+            .into_iter()
+            .filter_map(|v| serde_json::from_value(v).ok())
+            .collect(),
         _ => Vec::new(),
     })
 }
@@ -68,7 +75,11 @@ pub fn list<'de, D: Deserializer<'de>, T: DeserializeOwned>(d: D) -> Result<Vec<
 /// An object, or nothing when it is missing or shaped differently.
 pub fn object<'de, D: Deserializer<'de>, T: DeserializeOwned>(d: D) -> Result<Option<T>, D::Error> {
     let value = Value::deserialize(d)?;
-    Ok(if value.is_null() { None } else { serde_json::from_value(value).ok() })
+    Ok(if value.is_null() {
+        None
+    } else {
+        serde_json::from_value(value).ok()
+    })
 }
 
 /// [`int`] with 0 for "nothing".

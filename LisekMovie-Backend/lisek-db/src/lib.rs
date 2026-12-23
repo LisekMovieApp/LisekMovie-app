@@ -33,6 +33,7 @@ pub mod collections;
 pub mod devices;
 pub mod editor;
 pub mod episodes;
+pub mod external_metadata;
 pub mod eye;
 pub mod games;
 pub mod identity;

@@ -812,6 +812,8 @@ pub struct EnrichCache {
     /// Series whose season data, season posters and legacy artwork were
     /// handled this pass.
     series_done: HashSet<Uuid>,
+    /// Films and series whose extra data was stored this pass.
+    extra_done: HashSet<Uuid>,
     /// A season with its episodes from the provider, once per pass:
     /// `(provider, series id, season, language)`; `None`: lookup failed.
     seasons: HashMap<(String, String, i32, String), Option<Arc<ProviderSeasonDetails>>>,
@@ -1104,7 +1106,7 @@ pub async fn apply_match(
         .unwrap_or_default();
     let is_locked = |name: &str| locked.iter().any(|l| l == name);
     let mut fields = matched.fields.clone();
-    let _extra = extended::take(&mut fields);
+    let extra = extended::take(&mut fields);
     let sources = if is_series { season_sources(providers, provider_key, &matched.fields) } else { Vec::new() };
     let mut still_url = None;
     // Only an answer from the provider decides about the still; without one
@@ -1134,6 +1136,11 @@ pub async fn apply_match(
                 false
             }
         };
+    // Faza 50: what the plugins sent beyond the shown fields, once per film
+    // or series.
+    if !extra.is_empty() && cache.extra_done.insert(placement.as_ref().map_or(item_id, |p| p.series_id)) {
+        crate::external_metadata::keep(pool, item_id, language, &extra).await;
+    }
     // `episode_known` implies an episode (a placement).
     if episode_known && !is_locked("thumb") {
         sync_episode_still(http, config_dir, item_id, previous_still, still_url.as_deref()).await;

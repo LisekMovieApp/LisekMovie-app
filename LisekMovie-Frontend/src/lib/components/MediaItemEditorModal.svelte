@@ -51,6 +51,7 @@
 	import { AGE_LIMITS } from '$lib/users/restrictions';
 	import { showToast } from '$lib/toast/toast.svelte';
 	import ArtworkEditor from './ArtworkEditor.svelte';
+	import ExternalMetadataView from './ExternalMetadataView.svelte';
 	import Icon from './Icon.svelte';
 
 	const SHARED_FIELDS = [
@@ -122,9 +123,7 @@
 	);
 	const episodeMode = $derived(scope === 'episode');
 	const lockable = $derived<string[]>(
-		episodeMode
-			? [...EPISODE_FIELDS, 'thumb']
-			: [...SHARED_FIELDS, ...SHARED_ART, 'provider_ids']
+		episodeMode ? [...EPISODE_FIELDS, 'thumb'] : [...SHARED_FIELDS, ...SHARED_ART, 'provider_ids']
 	);
 	const artKinds = $derived<ArtworkKind[]>(episodeMode ? ['thumb'] : SHARED_ART);
 
@@ -396,7 +395,9 @@
 
 {#snippet externalIds()}
 	<fieldset class="rounded-md border border-white/10 p-3">
-		<legend class="px-1 text-sm font-semibold text-neutral-200">{t('admin.editor_ids.title')}</legend>
+		<legend class="px-1 text-sm font-semibold text-neutral-200">
+			{t('admin.editor_ids.title')}
+		</legend>
 		<p class="text-xs text-neutral-400">{t('admin.editor_ids.hint')}</p>
 		{#if ids.length === 0}
 			<p class="mt-2 text-xs text-neutral-500">{t('admin.editor_ids.none')}</p>
@@ -457,7 +458,9 @@
 			<button
 				type="button"
 				disabled={refreshing || saving || changed.length > 0 || idsChanged}
-				title={changed.length > 0 || idsChanged ? t('admin.editor_ids.refresh_save_first') : undefined}
+				title={changed.length > 0 || idsChanged
+					? t('admin.editor_ids.refresh_save_first')
+					: undefined}
 				onclick={fetchAgain}
 				class="ml-auto flex items-center gap-1.5 rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 hover:border-gold-dim disabled:opacity-50"
 			>
@@ -496,7 +499,9 @@
 		</label>
 		<label class="flex flex-col gap-1 text-sm text-neutral-300">
 			{t(
-				level === 'episode' ? 'admin.editor_field_episode_directors' : 'admin.editor_field_directors'
+				level === 'episode'
+					? 'admin.editor_field_episode_directors'
+					: 'admin.editor_field_directors'
 			)}
 			{#if level === 'episode'}
 				<textarea bind:value={episodeDirectors} rows="2" class="resize-y {input}"></textarea>
@@ -533,15 +538,19 @@
 						role="tab"
 						aria-selected={tab === 'details'}
 						class="{tabClass} {tab === 'details' ? '' : 'border-transparent text-neutral-400'}"
-						onclick={() => (tab = 'details')}>{t('admin.editor_tab_details')}</button
+						onclick={() => (tab = 'details')}
 					>
+						{t('admin.editor_tab_details')}
+					</button>
 					<button
 						type="button"
 						role="tab"
 						aria-selected={tab === 'artwork'}
 						class="{tabClass} {tab === 'artwork' ? '' : 'border-transparent text-neutral-400'}"
-						onclick={() => (tab = 'artwork')}>{t('admin.editor_tab_artwork')}</button
+						onclick={() => (tab = 'artwork')}
 					>
+						{t('admin.editor_tab_artwork')}
+					</button>
 				</div>
 			{/if}
 		</header>
@@ -574,8 +583,9 @@
 						type="button"
 						onclick={close}
 						class="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 hover:border-gold-dim"
-						>{t('admin.editor_close')}</button
 					>
+						{t('admin.editor_close')}
+					</button>
 				</div>
 			{:else}
 				<form onsubmit={handleSave} class="flex flex-col gap-3">
@@ -599,9 +609,9 @@
 								? t('admin.editor_field_series_title')
 								: t('admin.editor_field_title')}
 							<input type="text" maxlength="500" bind:value={title} class={input} />
-							{#if scope === 'series'}<span class="text-xs text-neutral-500"
-									>{t('admin.editor_series_title_hint')}</span
-								>{/if}
+							{#if scope === 'series'}<span class="text-xs text-neutral-500">
+									{t('admin.editor_series_title_hint')}
+								</span>{/if}
 						</label>
 
 						<div class="grid gap-3 sm:grid-cols-[1fr_8rem]">
@@ -673,8 +683,9 @@
 									{t(`admin.editor_field_${field}`)}
 									{#if autoLocked(field) || replaced.includes(field)}<span
 											class="rounded-full bg-gold/15 px-1.5 text-[0.65rem] text-gold"
-											>{t('admin.editor_changed')}</span
-										>{/if}
+										>
+											{t('admin.editor_changed')}
+										</span>{/if}
 								</label>
 							{/each}
 						</div>
@@ -705,6 +716,7 @@
 						</button>
 					</div>
 				</form>
+				<ExternalMetadataView {itemId} />
 			{/if}
 		</div>
 	</div>

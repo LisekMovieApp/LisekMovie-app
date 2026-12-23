@@ -31,11 +31,17 @@ pub struct Capability {
 }
 
 pub const fn free(kind: &'static str) -> Capability {
-    Capability { kind, cost: Cost::Free }
+    Capability {
+        kind,
+        cost: Cost::Free,
+    }
 }
 
 pub const fn request(kind: &'static str) -> Capability {
-    Capability { kind, cost: Cost::Request }
+    Capability {
+        kind,
+        cost: Cost::Request,
+    }
 }
 
 fn is_blank(value: &Value) -> bool {
@@ -52,9 +58,18 @@ fn is_blank(value: &Value) -> bool {
 pub fn compact(value: Value) -> Value {
     match value {
         Value::Object(map) => Value::Object(
-            map.into_iter().map(|(k, v)| (k, compact(v))).filter(|(_, v)| !is_blank(v)).collect(),
+            map.into_iter()
+                .map(|(k, v)| (k, compact(v)))
+                .filter(|(_, v)| !is_blank(v))
+                .collect(),
         ),
-        Value::Array(items) => Value::Array(items.into_iter().map(compact).filter(|v| !is_blank(v)).collect()),
+        Value::Array(items) => Value::Array(
+            items
+                .into_iter()
+                .map(compact)
+                .filter(|v| !is_blank(v))
+                .collect(),
+        ),
         other => other,
     }
 }

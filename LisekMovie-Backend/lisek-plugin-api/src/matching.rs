@@ -17,7 +17,10 @@ use crate::{normalize_query_title, strip_diacritics};
 pub const LOOSE_THRESHOLD: f64 = 0.6;
 
 fn words(title: &str) -> Vec<String> {
-    strip_diacritics(&normalize_query_title(title)).split_whitespace().map(str::to_owned).collect()
+    strip_diacritics(&normalize_query_title(title))
+        .split_whitespace()
+        .map(str::to_owned)
+        .collect()
 }
 
 /// 0.0 to 1.0: the share of words two titles have in common (Dice).
@@ -29,7 +32,12 @@ pub fn similarity(a: &str, b: &str) -> f64 {
     let total = a.len() + b.len();
     let shared = a
         .iter()
-        .filter(|w| b.iter().position(|x| x == *w).map(|i| b.swap_remove(i)).is_some())
+        .filter(|w| {
+            b.iter()
+                .position(|x| x == *w)
+                .map(|i| b.swap_remove(i))
+                .is_some()
+        })
         .count();
     2.0 * shared as f64 / total as f64
 }
@@ -37,8 +45,18 @@ pub fn similarity(a: &str, b: &str) -> f64 {
 /// The index of the result to take. `results`: every title a result is
 /// known by, and its year, in the provider's order. `query`: what was sent
 /// to the search for the scanned title `wanted`.
-pub fn best(wanted: &str, year: Option<i32>, query: &str, results: &[(Vec<&str>, Option<i32>)]) -> Option<usize> {
-    let score = |titles: &[&str]| titles.iter().map(|t| similarity(wanted, t)).fold(0.0, f64::max);
+pub fn best(
+    wanted: &str,
+    year: Option<i32>,
+    query: &str,
+    results: &[(Vec<&str>, Option<i32>)],
+) -> Option<usize> {
+    let score = |titles: &[&str]| {
+        titles
+            .iter()
+            .map(|t| similarity(wanted, t))
+            .fold(0.0, f64::max)
+    };
     let year_fits = |found: Option<i32>| match (year, found) {
         (Some(a), Some(b)) => (a - b).abs() <= 1,
         _ => true,
@@ -56,8 +74,15 @@ pub fn best(wanted: &str, year: Option<i32>, query: &str, results: &[(Vec<&str>,
         return (!results.is_empty()).then_some(0);
     }
     let sent = words(query);
-    let beyond: Vec<String> = words(wanted).into_iter().filter(|w| w.chars().count() >= 4 && !sent.contains(w)).collect();
-    let shares_more = |titles: &[&str]| titles.iter().any(|t| words(t).iter().any(|w| beyond.contains(w)));
+    let beyond: Vec<String> = words(wanted)
+        .into_iter()
+        .filter(|w| w.chars().count() >= 4 && !sent.contains(w))
+        .collect();
+    let shares_more = |titles: &[&str]| {
+        titles
+            .iter()
+            .any(|t| words(t).iter().any(|w| beyond.contains(w)))
+    };
     all()
         .filter(|i| year_fits(results[*i].1))
         .map(|i| (i, score(&results[i].0)))

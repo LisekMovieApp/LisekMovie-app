@@ -15,12 +15,13 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from fixmatch_smoke import TINY_JPEG
 from phase20_smoke import raw, scan
 from profiles_smoke import png
 
 IMDB_ID = "tt7654321"
 TMDB_ID = 7654321
-OMDB_POSTER = b"\xff\xd8\xff\xe0OMDB-POSTER-KASKADA"
+OMDB_POSTER = TINY_JPEG + b"OMDB-POSTER-KASKADA"
 ENGLISH = "A waterfall nobody had ever seen."
 # Faza 22: another film the mock finds for a renamed title, and every
 # title search the TMDB mock received.

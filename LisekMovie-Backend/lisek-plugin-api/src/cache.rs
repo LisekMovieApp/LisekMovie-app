@@ -14,12 +14,18 @@ pub struct Cache<V> {
 
 impl<V: Clone> Cache<V> {
     pub fn new(ttl: Duration, max: usize) -> Self {
-        Self { ttl, max: max.max(1), kept: Mutex::new(HashMap::new()) }
+        Self {
+            ttl,
+            max: max.max(1),
+            kept: Mutex::new(HashMap::new()),
+        }
     }
 
     pub fn get(&self, key: &str) -> Option<V> {
         let kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
-        kept.get(key).filter(|(at, _)| at.elapsed() < self.ttl).map(|(_, v)| v.clone())
+        kept.get(key)
+            .filter(|(at, _)| at.elapsed() < self.ttl)
+            .map(|(_, v)| v.clone())
     }
 
     /// The oldest answer makes room for a new one.
@@ -28,7 +34,10 @@ impl<V: Clone> Cache<V> {
         kept.retain(|_, (at, _)| at.elapsed() < self.ttl);
         if kept.len() >= self.max
             && !kept.contains_key(key)
-            && let Some(oldest) = kept.iter().min_by_key(|(_, (at, _))| *at).map(|(k, _)| k.clone())
+            && let Some(oldest) = kept
+                .iter()
+                .min_by_key(|(_, (at, _))| *at)
+                .map(|(k, _)| k.clone())
         {
             kept.remove(&oldest);
         }

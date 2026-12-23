@@ -321,6 +321,32 @@
 			"experimental": "Experimental",
 			"skeleton": "Coming soon"
 		},
+		"external": {
+			"title": "Data from plugins",
+			"hint": "What the providers sent beyond what LisekMovie shows. Read only.",
+			"empty": "No data yet. It appears after the metadata is refreshed.",
+			"fetched": "fetched {date}",
+			"settings_title": "Fetch extended metadata",
+			"settings_hint": "Data that comes along with the usual requests is always kept. Here you switch on what needs a request of its own for every title.",
+			"settings_warning": "Switching it on means more requests to the provider and uses up its limit sooner. The data is fetched in the background, a little at a time.",
+			"kinds": {
+				"airing": "Next episodes",
+				"characters": "Characters",
+				"companies": "Companies",
+				"content_ratings": "Age ratings by country",
+				"external_links": "Links and ids",
+				"facts": "Facts",
+				"images": "Extra images (addresses)",
+				"ratings": "Ratings",
+				"recommendations": "Recommended titles",
+				"relations": "Related titles",
+				"staff": "Staff",
+				"streaming_episodes": "Episodes on streaming sites",
+				"titles": "Titles in other languages",
+				"videos": "Trailers and videos",
+				"watch_providers": "Where to watch (JustWatch)"
+			}
+		},
 		"stage_experimental_hint": "Works in part, or rests on a source that may stop answering without notice.",
 		"test_connection": "Test connection",
 		"save_and_test": "Save and test",

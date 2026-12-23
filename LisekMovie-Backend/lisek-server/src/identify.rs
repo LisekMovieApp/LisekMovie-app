@@ -358,6 +358,7 @@ pub async fn identify(
     // swept by `prune_collections` below.
     let removed = lisek_db::people::reset_credits(&pool, &items).await?;
     tracing::info!(%item_id, removed, "fix match: previous cast and crew removed");
+    lisek_db::external_metadata::clear(&pool, &items).await?;
     let config = config_dir();
     let http = crate::http_client::pictures();
     let mut image_saved = false;

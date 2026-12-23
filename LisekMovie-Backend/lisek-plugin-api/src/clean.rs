@@ -17,10 +17,64 @@ const MAX_LIST: usize = 1_000;
 const MAX_DEPTH: usize = 12;
 
 const TAGS: &[&str] = &[
-    "a", "b", "i", "u", "p", "br", "em", "strong", "span", "div", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6", "img",
-    "script", "style", "iframe", "svg", "object", "embed", "form", "input", "button", "link", "meta", "center", "font",
-    "small", "sup", "sub", "blockquote", "code", "pre", "table", "tr", "td", "th", "hr", "video", "audio", "source", "base",
-    "math", "body", "html", "head", "title", "textarea", "details", "marquee", "s", "del",
+    "a",
+    "b",
+    "i",
+    "u",
+    "p",
+    "br",
+    "em",
+    "strong",
+    "span",
+    "div",
+    "ul",
+    "ol",
+    "li",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "img",
+    "script",
+    "style",
+    "iframe",
+    "svg",
+    "object",
+    "embed",
+    "form",
+    "input",
+    "button",
+    "link",
+    "meta",
+    "center",
+    "font",
+    "small",
+    "sup",
+    "sub",
+    "blockquote",
+    "code",
+    "pre",
+    "table",
+    "tr",
+    "td",
+    "th",
+    "hr",
+    "video",
+    "audio",
+    "source",
+    "base",
+    "math",
+    "body",
+    "html",
+    "head",
+    "title",
+    "textarea",
+    "details",
+    "marquee",
+    "s",
+    "del",
 ];
 
 /// The length of the HTML tag at the start of `text` (`<br />`, `</i>`),
@@ -33,10 +87,15 @@ fn tag_at(text: &str) -> Option<(usize, bool, &str)> {
         let end = text.find("-->").map_or(text.len(), |e| e + 3);
         return Some((end, false, ""));
     }
-    let len = name_part.find(|c: char| !c.is_ascii_alphanumeric()).unwrap_or(name_part.len());
-    let name = TAGS.iter().find(|t| t.eq_ignore_ascii_case(&name_part[..len]))?;
+    let len = name_part
+        .find(|c: char| !c.is_ascii_alphanumeric())
+        .unwrap_or(name_part.len());
+    let name = TAGS
+        .iter()
+        .find(|t| t.eq_ignore_ascii_case(&name_part[..len]))?;
     let after = &name_part[len..];
-    if !after.is_empty() && !after.starts_with(|c: char| c.is_whitespace() || c == '>' || c == '/') {
+    if !after.is_empty() && !after.starts_with(|c: char| c.is_whitespace() || c == '>' || c == '/')
+    {
         return None;
     }
     let end = text.find('>').map_or(text.len(), |e| e + 1);
@@ -72,7 +131,8 @@ fn entity(name: &str) -> Option<char> {
 /// Characters that never belong in shown text: control characters and the
 /// invisible ones that turn the reading direction around.
 fn hidden(c: char) -> bool {
-    (c.is_control() && c != '\n') || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
+    (c.is_control() && c != '\n')
+        || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
 }
 
 /// Plain text out of a provider's text: HTML tags go (`<br>` becomes a new
@@ -127,13 +187,20 @@ pub fn plain(text: &str, max: usize) -> String {
 
 /// One line: a title, a name.
 pub fn line(text: &str) -> String {
-    plain(text, MAX_NAME).split_whitespace().collect::<Vec<_>>().join(" ")
+    plain(text, MAX_NAME)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// An `http(s)` link with a host and without a user name, else nothing.
 pub fn url(value: &str) -> Option<String> {
     let value = value.trim();
-    if value.len() > MAX_URL || value.chars().any(|c| c.is_control() || c.is_whitespace() || c == '\\') {
+    if value.len() > MAX_URL
+        || value
+            .chars()
+            .any(|c| c.is_control() || c.is_whitespace() || c == '\\')
+    {
         return None;
     }
     let parsed = reqwest::Url::parse(value).ok()?;
@@ -149,7 +216,10 @@ fn is_url_key(key: &str) -> bool {
 }
 
 fn is_long_key(key: &str) -> bool {
-    matches!(key, "overview" | "biography" | "description" | "plot" | "content")
+    matches!(
+        key,
+        "overview" | "biography" | "description" | "plot" | "content"
+    )
 }
 
 /// Cleans a JSON value in place; keys keep their names.
@@ -193,7 +263,10 @@ fn opt_line(field: &mut Option<String>) {
 }
 
 fn opt_text(field: &mut Option<String>) {
-    *field = field.take().map(|t| plain(&t, MAX_TEXT)).filter(|t| !t.is_empty());
+    *field = field
+        .take()
+        .map(|t| plain(&t, MAX_TEXT))
+        .filter(|t| !t.is_empty());
 }
 
 pub fn clean_match(matched: &mut ProviderMatch) {

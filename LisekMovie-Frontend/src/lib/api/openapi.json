@@ -4037,6 +4037,86 @@
         ]
       }
     },
+    "/api/admin/extended-metadata": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Which extra kinds are fetched (\"Pobieraj rozszerzone metadane\").",
+        "operationId": "get_settings",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtendedMetadataSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "503": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "set_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateExtendedMetadata"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtendedMetadataSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "503": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/files/badge": {
       "get": {
         "tags": [
@@ -6690,6 +6770,55 @@
         ]
       }
     },
+    "/api/admin/media/{item_id}/external-metadata": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Everything the plugins delivered for a film, or for an episode's whole\nseries, beyond what LisekMovie shows.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalMetadataResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "503": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/media/{item_id}/migrate-to-media-folder": {
       "post": {
         "tags": [
@@ -7556,6 +7685,57 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "500": {
+            "description": ""
+          },
+          "503": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/providers/{provider_key}/test": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Asks the plugin's service one small question with the stored key, also\nwhile the plugin is off (so a key can be checked before it is used).\nA failure is an answer (200 with a code), not an error of this server.",
+        "operationId": "test_provider",
+        "parameters": [
+          {
+            "name": "provider_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderTestResponse"
+                }
               }
             }
           },
@@ -26495,6 +26675,99 @@
           }
         }
       },
+      "ExtendedCategory": {
+        "type": "object",
+        "description": "A kind of extra data that costs one more request per title.",
+        "required": [
+          "kind",
+          "providers",
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The enabled plugins that can deliver it."
+          }
+        }
+      },
+      "ExtendedMetadataSettings": {
+        "type": "object",
+        "required": [
+          "categories"
+        ],
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtendedCategory"
+            }
+          }
+        }
+      },
+      "ExternalMetadataEntry": {
+        "type": "object",
+        "required": [
+          "provider",
+          "provider_name",
+          "kind",
+          "locale",
+          "schema_version",
+          "fetched_at",
+          "expires_at",
+          "payload"
+        ],
+        "properties": {
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`videos`, `relations`, `facts` …; clients skip kinds they do not know."
+          },
+          "locale": {
+            "type": "string"
+          },
+          "payload": {},
+          "provider": {
+            "type": "string"
+          },
+          "provider_name": {
+            "type": "string"
+          },
+          "schema_version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ExternalMetadataResponse": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExternalMetadataEntry"
+            }
+          }
+        }
+      },
       "EyeChoice": {
         "type": "object",
         "description": "Faza 39: one title of the list a TV remote picks from (no typing).",
@@ -33550,6 +33823,24 @@
             "type": "boolean",
             "description": "A key is stored (the key itself is never returned)."
           },
+          "last_state": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProviderState",
+                "description": "Faza 50: how the plugin's last request since the server started\nended; missing when it has made none."
+              }
+            ]
+          },
+          "last_state_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
           "priority": {
             "type": "integer",
             "format": "int32"
@@ -33559,7 +33850,7 @@
           },
           "stage": {
             "type": "string",
-            "description": "`full`, `basic` or `skeleton` (registered, no results yet)."
+            "description": "`full`, `basic`, `experimental` or `skeleton` (registered, no\nresults yet)."
           },
           "website": {
             "type": [
@@ -33626,6 +33917,34 @@
               "$ref": "#/components/schemas/ProviderCandidateResponse"
             },
             "description": "Candidates of every provider asked: id matches first, then each\nprovider's search results, best first."
+          }
+        }
+      },
+      "ProviderState": {
+        "type": "string",
+        "description": "How the last call of a provider ended, for the panel.",
+        "enum": [
+          "ok",
+          "unauthorized",
+          "rate_limited",
+          "network",
+          "unexpected"
+        ]
+      },
+      "ProviderTestResponse": {
+        "type": "object",
+        "description": "Faza 50: the outcome of a plugin's connection test.",
+        "required": [
+          "ok",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "`ok`, `unauthorized` (the key was refused), `rate_limited`,\n`network`, `unexpected` (an answer the plugin cannot read),\n`no_key`, `key_unreadable` (the server's secret changed),\n`not_implemented` (a skeleton) or `too_soon` (tested a moment ago)."
+          },
+          "ok": {
+            "type": "boolean"
           }
         }
       },
@@ -38983,6 +39302,21 @@
               "$ref": "#/components/schemas/Unwatched"
             },
             "description": "The oldest ones first."
+          }
+        }
+      },
+      "UpdateExtendedMetadata": {
+        "type": "object",
+        "required": [
+          "kinds"
+        ],
+        "properties": {
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The kinds to fetch; the others are switched off."
           }
         }
       },

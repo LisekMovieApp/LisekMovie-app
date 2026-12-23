@@ -325,6 +325,32 @@
 			"experimental": "Eksperymentalny",
 			"skeleton": "Wkrótce"
 		},
+		"external": {
+			"title": "Dane z wtyczek",
+			"hint": "To, co dostawcy przysłali ponad to, co LisekMovie pokazuje. Tylko do odczytu.",
+			"empty": "Brak danych. Pojawią się po odświeżeniu metadanych.",
+			"fetched": "pobrano {date}",
+			"settings_title": "Pobieraj rozszerzone metadane",
+			"settings_hint": "Dane przychodzące razem ze zwykłymi zapytaniami są zachowywane zawsze. Tu włączasz te, które wymagają osobnego zapytania dla każdego tytułu.",
+			"settings_warning": "Włączenie zwiększa liczbę zapytań do dostawcy i szybciej zużywa jego limit. Dane są pobierane w tle, po trochu.",
+			"kinds": {
+				"airing": "Najbliższe odcinki",
+				"characters": "Postacie",
+				"companies": "Firmy",
+				"content_ratings": "Kategorie wiekowe w krajach",
+				"external_links": "Linki i identyfikatory",
+				"facts": "Fakty",
+				"images": "Dodatkowe obrazy (adresy)",
+				"ratings": "Oceny",
+				"recommendations": "Polecane tytuły",
+				"relations": "Powiązane tytuły",
+				"staff": "Ekipa",
+				"streaming_episodes": "Odcinki w serwisach",
+				"titles": "Tytuły w innych językach",
+				"videos": "Zwiastuny i wideo",
+				"watch_providers": "Gdzie obejrzeć (JustWatch)"
+			}
+		},
 		"stage_experimental_hint": "Działa częściowo albo korzysta ze źródła, które może przestać odpowiadać bez zapowiedzi.",
 		"test_connection": "Testuj połączenie",
 		"save_and_test": "Zapisz i testuj",

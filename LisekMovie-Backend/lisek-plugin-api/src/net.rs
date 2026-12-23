@@ -73,7 +73,13 @@ pub fn request_error(err: reqwest::Error) -> ProviderError {
 /// `Retry-After` in seconds (the date form is not used by any provider
 /// here), at most a day.
 pub fn retry_after(headers: &header::HeaderMap) -> Option<Duration> {
-    let seconds: u64 = headers.get(header::RETRY_AFTER)?.to_str().ok()?.trim().parse().ok()?;
+    let seconds: u64 = headers
+        .get(header::RETRY_AFTER)?
+        .to_str()
+        .ok()?
+        .trim()
+        .parse()
+        .ok()?;
     Some(Duration::from_secs(seconds.min(86_400)))
 }
 
@@ -95,7 +101,10 @@ pub fn check(response: Response) -> Result<Option<Response>, ProviderError> {
 /// The answer's bytes, at most `max`.
 pub async fn body(mut response: Response, max: usize) -> Result<Vec<u8>, ProviderError> {
     let too_large = || ProviderError::UnexpectedResponse("the answer is too large".into());
-    if response.content_length().is_some_and(|len| len > max as u64) {
+    if response
+        .content_length()
+        .is_some_and(|len| len > max as u64)
+    {
         return Err(too_large());
     }
     let mut bytes = Vec::new();
@@ -121,7 +130,11 @@ pub fn parse<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, Provider
             serde_json::error::Category::Data => "unexpected fields",
             _ => "not valid JSON",
         };
-        ProviderError::UnexpectedResponse(format!("{what} (line {}, column {})", err.line(), err.column()))
+        ProviderError::UnexpectedResponse(format!(
+            "{what} (line {}, column {})",
+            err.line(),
+            err.column()
+        ))
     })
 }
 
@@ -129,5 +142,9 @@ pub fn parse<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, Provider
 /// defence for logs and error messages.
 pub fn mask(text: &str, secret: &str) -> String {
     let secret = secret.trim();
-    if secret.len() < 4 { text.to_owned() } else { text.replace(secret, "***") }
+    if secret.len() < 4 {
+        text.to_owned()
+    } else {
+        text.replace(secret, "***")
+    }
 }

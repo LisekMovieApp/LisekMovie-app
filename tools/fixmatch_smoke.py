@@ -8,6 +8,7 @@ The IMDb provider talks to a local mock of its suggestion endpoint
 (`LISEK_PROVIDER_URL_IMDB`, set by `smoke_test.py` before the server
 starts)."""
 
+import base64
 import json
 import os
 import threading
@@ -16,7 +17,13 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 IMDB_ID = "tt37543164"
-NEW_POSTER = b"\xff\xd8\xff\xe0NEW-POSTER-ROJBERS"
+# A real 2×3 JPEG: since Faza 50 only real pictures are stored.
+TINY_JPEG = base64.b64decode(
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAFA3PEY8MlBGQUZaVVBfeMiCeG5uePWvuZHI////////////////////////////////"
+    "////////////////////wAALCAADAAIBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAI"
+    "AQEAAD8AN//Z"
+)
+NEW_POSTER = TINY_JPEG + b"NEW-POSTER-ROJBERS"
 OLD_POSTER = b"\xff\xd8\xff\xe0OLD-JELLYFIN-POSTER"
 
 

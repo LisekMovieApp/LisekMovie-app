@@ -150,31 +150,26 @@ pub fn consistent(primary: &Value, other: &Value) -> bool {
     }
 }
 
-fn note(fields: &mut Value, record: &str, field: &str, from: &str) {
-    if !fields.is_object() {
-        *fields = Value::Object(Map::new());
+/// `value` as an object; anything else a plugin sent becomes an empty one.
+fn object_of(value: &mut Value) -> &mut Map<String, Value> {
+    if !value.is_object() {
+        *value = Value::Object(Map::new());
     }
-    let object = fields.as_object_mut().expect("object");
-    let entry = object
+    match value {
+        Value::Object(map) => map,
+        _ => unreachable!("made an object above"),
+    }
+}
+
+fn note(fields: &mut Value, record: &str, field: &str, from: &str) {
+    let entry = object_of(fields)
         .entry(record.to_owned())
         .or_insert_with(|| Value::Object(Map::new()));
-    if !entry.is_object() {
-        *entry = Value::Object(Map::new());
-    }
-    entry
-        .as_object_mut()
-        .expect("object")
-        .insert(field.to_owned(), Value::String(from.to_owned()));
+    object_of(entry).insert(field.to_owned(), Value::String(from.to_owned()));
 }
 
 fn set_field(fields: &mut Value, key: &str, value: Value) {
-    if !fields.is_object() {
-        *fields = Value::Object(Map::new());
-    }
-    fields
-        .as_object_mut()
-        .expect("object")
-        .insert(key.to_owned(), value);
+    object_of(fields).insert(key.to_owned(), value);
 }
 
 /// Fills `primary`'s gaps in [`CASCADE_FIELDS`] from `other` (a match
@@ -374,10 +369,7 @@ pub fn take_people(merged: &mut ProviderMatch, other: &ProviderMatch, source: &s
 /// Faza 22: the ids an administrator set are the only ones kept: every
 /// `<kind>_id` the plugins sent is replaced by `stored`.
 pub fn enforce_ids(matched: &mut ProviderMatch, stored: &std::collections::BTreeMap<String, String>) {
-    if !matched.fields.is_object() {
-        matched.fields = Value::Object(Map::new());
-    }
-    let object = matched.fields.as_object_mut().expect("object");
+    let object = object_of(&mut matched.fields);
     for kind in lisek_db::identity::ID_KINDS {
         object.remove(&format!("{kind}_id"));
     }

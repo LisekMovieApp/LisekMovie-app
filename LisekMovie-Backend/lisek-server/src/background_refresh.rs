@@ -121,9 +121,6 @@ async fn run_once(state: &Arc<AppState>, stale_only: bool) {
             return;
         }
     };
-    if items.is_empty() {
-        return;
-    }
     // Providers fetch descriptions and artwork in the server's default
     // language (Faza 19), like scans and Fix match.
     let language = lisek_db::profiles::default_language(&pool)
@@ -225,6 +222,8 @@ async fn run_once(state: &Arc<AppState>, stale_only: bool) {
     }
 
     metadata_enrichment::prune_collections(&pool, &config_dir).await;
+    // Faza 50: the switched-on extra data, after everything that is shown.
+    crate::external_metadata::fetch_missing(&pool, &global_providers, &language).await;
 
     tracing::info!(
         items_considered,

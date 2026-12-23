@@ -30,6 +30,7 @@
 	import { fetchProviders, updateProvider, type ProviderConfig } from '$lib/admin/providers';
 	import ProviderConfigModal from '$lib/components/ProviderConfigModal.svelte';
 	import MetadataLanguagesPanel from '$lib/components/MetadataLanguagesPanel.svelte';
+	import ExtendedMetadataPanel from '$lib/components/ExtendedMetadataPanel.svelte';
 	import ProviderLogo from '$lib/components/ProviderLogo.svelte';
 	import { groupProviders } from '$lib/providers';
 	import { resolve } from '$app/paths';
@@ -90,7 +91,9 @@
 <main class="min-h-screen bg-base px-4 py-12 md:px-8">
 	<div class="mx-auto max-w-[110rem]">
 		<div class="max-w-2xl">
-			<h1 class="flex items-center gap-2 text-2xl font-semibold text-neutral-100"><Icon name="puzzle" class="size-6 shrink-0 text-gold" />{t('admin.plugins_title')}</h1>
+			<h1 class="flex items-center gap-2 text-2xl font-semibold text-neutral-100">
+				<Icon name="puzzle" class="size-6 shrink-0 text-gold" />{t('admin.plugins_title')}
+			</h1>
 			<p class="mt-1 text-sm text-neutral-400">{t('admin.plugins_subtitle')}</p>
 			<p class="mt-2 text-xs text-neutral-500">{t('admin.plugins_order_hint')}</p>
 			<p class="mt-1 text-xs text-neutral-500">{t('admin.plugins_cascade_hint')}</p>
@@ -162,13 +165,13 @@
 										</div>
 										<div class="flex flex-wrap items-center gap-1.5 text-xs text-neutral-400">
 											{#each provider.covers as cover (cover)}
-												<span class="rounded bg-white/5 px-1.5 py-0.5"
-													>{t(`admin.covers.${cover}`)}</span
-												>
+												<span class="rounded bg-white/5 px-1.5 py-0.5">
+													{t(`admin.covers.${cover}`)}
+												</span>
 											{/each}
-											<span class="text-neutral-500"
-												>· {t(`admin.key_requirement.${provider.key_requirement}`)}</span
-											>
+											<span class="text-neutral-500">
+												· {t(`admin.key_requirement.${provider.key_requirement}`)}
+											</span>
 										</div>
 									</div>
 								</div>
@@ -237,14 +240,15 @@
 
 		<div class="max-w-2xl">
 			<MetadataLanguagesPanel />
+			<ExtendedMetadataPanel />
 		</div>
 
 		<footer class="mt-12 border-t border-white/10 pt-4 text-xs text-neutral-500">
 			<p>
 				{t('admin.plugins_attribution')}
-				<a href={resolve('/about')} class="text-neutral-300 underline hover:text-gold"
-					>{t('about.sources_link')}</a
-				>
+				<a href={resolve('/about')} class="text-neutral-300 underline hover:text-gold">
+					{t('about.sources_link')}
+				</a>
 			</p>
 		</footer>
 	</div>

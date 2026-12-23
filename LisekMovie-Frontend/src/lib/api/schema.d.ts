@@ -796,6 +796,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/extended-metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which extra kinds are fetched ("Pobieraj rozszerzone metadane"). */
+        get: operations["get_settings"];
+        put: operations["set_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/files/badge": {
         parameters: {
             query?: never;
@@ -1688,6 +1705,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/media/{item_id}/external-metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything the plugins delivered for a film, or for an episode's whole
+         *     series, beyond what LisekMovie shows.
+         */
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/media/{item_id}/migrate-to-media-folder": {
         parameters: {
             query?: never;
@@ -1938,6 +1975,27 @@ export interface paths {
         put: operations["set_provider_key"];
         post?: never;
         delete: operations["clear_provider_key"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/providers/{provider_key}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Asks the plugin's service one small question with the stored key, also
+         *     while the plugin is off (so a key can be checked before it is used).
+         *     A failure is an answer (200 with a code), not an error of this server.
+         */
+        post: operations["test_provider"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -8026,6 +8084,33 @@ export interface components {
             /** Format: int64 */
             days: number;
         };
+        /** @description A kind of extra data that costs one more request per title. */
+        ExtendedCategory: {
+            enabled: boolean;
+            kind: string;
+            /** @description The enabled plugins that can deliver it. */
+            providers: string[];
+        };
+        ExtendedMetadataSettings: {
+            categories: components["schemas"]["ExtendedCategory"][];
+        };
+        ExternalMetadataEntry: {
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            fetched_at: string;
+            /** @description `videos`, `relations`, `facts` …; clients skip kinds they do not know. */
+            kind: string;
+            locale: string;
+            payload: unknown;
+            provider: string;
+            provider_name: string;
+            /** Format: int32 */
+            schema_version: number;
+        };
+        ExternalMetadataResponse: {
+            items: components["schemas"]["ExternalMetadataEntry"][];
+        };
         /** @description Faza 39: one title of the list a TV remote picks from (no typing). */
         EyeChoice: {
             /** Format: uuid */
@@ -10642,10 +10727,16 @@ export interface components {
             key_requirement: string;
             /** @description A key is stored (the key itself is never returned). */
             key_stored: boolean;
+            last_state?: null | components["schemas"]["ProviderState"];
+            /** Format: date-time */
+            last_state_at?: string | null;
             /** Format: int32 */
             priority: number;
             provider_key: string;
-            /** @description `full`, `basic` or `skeleton` (registered, no results yet). */
+            /**
+             * @description `full`, `basic`, `experimental` or `skeleton` (registered, no
+             *     results yet).
+             */
             stage: string;
             /** @description Where to get a key or read about the source. */
             website?: string | null;
@@ -10670,6 +10761,22 @@ export interface components {
              *     provider's search results, best first.
              */
             results: components["schemas"]["ProviderCandidateResponse"][];
+        };
+        /**
+         * @description How the last call of a provider ended, for the panel.
+         * @enum {string}
+         */
+        ProviderState: "ok" | "unauthorized" | "rate_limited" | "network" | "unexpected";
+        /** @description Faza 50: the outcome of a plugin's connection test. */
+        ProviderTestResponse: {
+            /**
+             * @description `ok`, `unauthorized` (the key was refused), `rate_limited`,
+             *     `network`, `unexpected` (an answer the plugin cannot read),
+             *     `no_key`, `key_unreadable` (the server's secret changed),
+             *     `not_implemented` (a skeleton) or `too_soon` (tested a moment ago).
+             */
+            code: string;
+            ok: boolean;
         };
         /**
          * @description One library as the Navbar/`/library/[id]` grid consume it — deliberately
@@ -12466,6 +12573,10 @@ export interface components {
             counts: components["schemas"]["Breakdown"][];
             /** @description The oldest ones first. */
             oldest: components["schemas"]["Unwatched"][];
+        };
+        UpdateExtendedMetadata: {
+            /** @description The kinds to fetch; the others are switched off. */
+            kinds: string[];
         };
         /** @description Faza 25: what the "Edytuj" modal sends. Fields left out stay as they are. */
         UpdateLibraryRequest: {
@@ -14985,6 +15096,90 @@ export interface operations {
             };
         };
     };
+    get_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtendedMetadataSettings"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateExtendedMetadata"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtendedMetadataSettings"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     badge: {
         parameters: {
             query?: never;
@@ -17156,6 +17351,51 @@ export interface operations {
             };
         };
     };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalMetadataResponse"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     migrate_fallback_item: {
         parameters: {
             query?: never;
@@ -17977,6 +18217,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    test_provider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderTestResponse"];
                 };
             };
             401: {

@@ -41,6 +41,7 @@ mod metrics;
 mod playback;
 mod profile;
 mod achievements;
+mod external_metadata;
 mod eye;
 mod games;
 mod hardware;

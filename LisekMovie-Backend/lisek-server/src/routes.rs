@@ -31,7 +31,7 @@ use crate::openapi::ApiDoc;
 use crate::state::SharedState;
 use crate::{video_playlists,
     book_edit,
-    achievements, admin, bug_reports, dashboard, analytics, api_keys, auth, clients, device_code, iptv, browser_notifications, collections, details, download, editor, eye, games, hardware, identify, livetv, logging, media,
+    achievements, admin, bug_reports, dashboard, analytics, api_keys, auth, clients, device_code, iptv, browser_notifications, collections, details, download, editor, external_metadata, eye, games, hardware, identify, livetv, logging, media,
     images, metrics, notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks, tv_studio,
 };
 
@@ -262,6 +262,8 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(users::list_restrictions))
         .routes(routes!(admin::list_providers))
         .routes(routes!(admin::test_provider))
+        .routes(routes!(external_metadata::list))
+        .routes(routes!(external_metadata::get_settings, external_metadata::set_settings))
         .routes(routes!(admin::update_provider))
         .routes(routes!(admin::set_provider_key, admin::clear_provider_key))
         .routes(routes!(admin::list_libraries, admin::create_library))
