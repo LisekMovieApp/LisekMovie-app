@@ -24,23 +24,38 @@ use lisek_plugin_api::MetadataProvider;
 /// made per item), wrapped in the provider's shared request budget
 /// (`provider_limits`).
 pub fn build_provider(provider_key: &str, api_key: &str) -> Option<std::sync::Arc<dyn MetadataProvider>> {
-    use std::hash::{DefaultHasher, Hash, Hasher};
-    type Built = std::collections::HashMap<(String, u64), std::sync::Arc<dyn MetadataProvider>>;
-    static BUILT: std::sync::LazyLock<std::sync::Mutex<Built>> = std::sync::LazyLock::new(Default::default);
-    let mut h = DefaultHasher::new();
-    (api_key, base_url_override(provider_key)).hash(&mut h);
-    let key = (provider_key.to_owned(), h.finish());
+    let key = built_key(provider_key, api_key);
     let mut built = BUILT.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(found) = built.get(&key) {
         return Some(found.clone());
     }
-    let provider: std::sync::Arc<dyn MetadataProvider> = std::sync::Arc::new(crate::provider_limits::Limited::new(new_provider(provider_key, api_key)?));
+    let provider: std::sync::Arc<dyn MetadataProvider> = std::sync::Arc::new(crate::provider_limits::Limited::new(new_provider(provider_key, api_key)?, api_key));
     // Old keys of a provider are dropped with the map now and then.
     if built.len() > 64 {
         built.clear();
     }
     built.insert(key, provider.clone());
     Some(provider)
+}
+
+type BuiltKey = (String, u64);
+static BUILT: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<BuiltKey, std::sync::Arc<dyn MetadataProvider>>>> =
+    std::sync::LazyLock::new(Default::default);
+
+fn built_key(provider_key: &str, api_key: &str) -> BuiltKey {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut h = DefaultHasher::new();
+    (api_key, base_url_override(provider_key)).hash(&mut h);
+    (provider_key.to_owned(), h.finish())
+}
+
+/// Tests put a provider of their own in place of a real one; `api_key`
+/// keeps them apart.
+#[cfg(test)]
+pub fn install_for_tests(api_key: &str, provider: Box<dyn MetadataProvider>) {
+    let key = built_key(provider.provider_key(), api_key);
+    let provider = std::sync::Arc::new(crate::provider_limits::Limited::new(provider, api_key));
+    BUILT.lock().unwrap().insert(key, provider);
 }
 
 fn new_provider(provider_key: &str, api_key: &str) -> Option<Box<dyn MetadataProvider>> {

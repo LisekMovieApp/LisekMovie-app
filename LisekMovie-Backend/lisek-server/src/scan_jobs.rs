@@ -510,7 +510,7 @@ async fn enrich(
     let language = lisek_db::profiles::default_language(&pool)
         .await
         .unwrap_or_else(|_| "en".to_owned());
-    let http = crate::http_client::shared();
+    let http = crate::http_client::pictures();
     let config_dir = crate::state::config_dir();
 
     // Faza 41: several items at once (`enrich_parallelism`), each provider

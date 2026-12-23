@@ -522,7 +522,12 @@ pub fn original_language(matched: &ProviderMatch) -> Option<String> {
 
 /// The plugin's own id for the title (`tmdb_id` for `tmdb` ...).
 pub fn own_id(matched: &ProviderMatch, provider_key: &str) -> Option<String> {
-    match matched.fields.get(format!("{provider_key}_id"))? {
+    own_id_in(&matched.fields, provider_key)
+}
+
+/// [`own_id`] from a match's fields.
+pub fn own_id_in(fields: &Value, provider_key: &str) -> Option<String> {
+    match fields.get(format!("{provider_key}_id"))? {
         Value::Number(n) => Some(n.to_string()),
         Value::String(s) if !s.trim().is_empty() => Some(s.trim().to_owned()),
         _ => None,

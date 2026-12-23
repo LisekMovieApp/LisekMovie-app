@@ -1769,6 +1769,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/media/{item_id}/seasons/{season}/posters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Faza 50: the posters the enabled providers have for a season. One is
+         *     chosen by sending its `url` to `PUT …/poster`, which keeps it over every
+         *     later refresh.
+         */
+        get: operations["season_posters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/media/{item_id}/trickplay": {
         parameters: {
             query?: never;
@@ -11462,6 +11483,30 @@ export interface components {
             /** Format: int32 */
             season: number;
         };
+        /** @description One poster a provider has for a season. */
+        SeasonPosterChoice: {
+            /** Format: int32 */
+            height?: number | null;
+            /** @description Two-letter code; null: no text on it, or not known. */
+            language?: string | null;
+            /** @description A small copy for the list; `url` when the provider has none. */
+            preview_url: string;
+            provider: string;
+            /** Format: double */
+            score?: number | null;
+            url: string;
+            /** Format: int32 */
+            width?: number | null;
+        };
+        SeasonPosterChoices: {
+            /** @description Providers that did not answer. */
+            failures: string[];
+            /**
+             * @description In each provider's order: the metadata language, English, no text,
+             *     the rest; the best scored first.
+             */
+            posters: components["schemas"]["SeasonPosterChoice"][];
+        };
         /**
          * @description One episode, as the "Sezony" section renders it — see
          *     `lisek_db::list_series_seasons`'s doc comment for exactly why this is
@@ -17360,6 +17405,47 @@ export interface operations {
                 content?: never;
             };
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    season_posters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Any episode of the series */
+                item_id: string;
+                season: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeasonPosterChoices"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

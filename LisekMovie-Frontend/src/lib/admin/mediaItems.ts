@@ -261,11 +261,14 @@ export interface UpdateSeasonPayload {
 }
 
 /** `itemId` is any episode of the series. */
-export async function fetchSeason(token: string, itemId: string, season: number): Promise<SeasonDetail> {
-	const response = await fetch(
-		`/api/admin/media/${encodeURIComponent(itemId)}/seasons/${season}`,
-		{ headers: buildAuthHeader(token) }
-	);
+export async function fetchSeason(
+	token: string,
+	itemId: string,
+	season: number
+): Promise<SeasonDetail> {
+	const response = await fetch(`/api/admin/media/${encodeURIComponent(itemId)}/seasons/${season}`, {
+		headers: buildAuthHeader(token)
+	});
 	await assertOk(response);
 	return (await response.json()) as SeasonDetail;
 }
@@ -276,16 +279,38 @@ export async function updateSeason(
 	season: number,
 	payload: UpdateSeasonPayload
 ): Promise<UpdateMediaItemResult> {
-	const response = await fetch(
-		`/api/admin/media/${encodeURIComponent(itemId)}/seasons/${season}`,
-		{
-			method: 'PUT',
-			headers: { ...buildAuthHeader(token), 'Content-Type': 'application/json' },
-			body: JSON.stringify(payload)
-		}
-	);
+	const response = await fetch(`/api/admin/media/${encodeURIComponent(itemId)}/seasons/${season}`, {
+		method: 'PUT',
+		headers: { ...buildAuthHeader(token), 'Content-Type': 'application/json' },
+		body: JSON.stringify(payload)
+	});
 	await assertOk(response);
 	return (await response.json()) as UpdateMediaItemResult;
+}
+
+/** One poster a plugin has for a season (`editor::SeasonPosterChoice`). */
+export interface SeasonPosterChoice {
+	provider: string;
+	url: string;
+	preview_url: string;
+	language: string | null;
+	score: number | null;
+	width: number | null;
+	height: number | null;
+}
+
+/** Faza 50: the posters the enabled plugins have for a season. */
+export async function fetchSeasonPosters(
+	token: string,
+	itemId: string,
+	season: number
+): Promise<{ posters: SeasonPosterChoice[]; failures: string[] }> {
+	const response = await fetch(
+		`/api/admin/media/${encodeURIComponent(itemId)}/seasons/${season}/posters`,
+		{ headers: buildAuthHeader(token) }
+	);
+	await assertOk(response);
+	return (await response.json()) as { posters: SeasonPosterChoice[]; failures: string[] };
 }
 
 /** Replaces a season's poster; returns its URL with a cache-buster. */

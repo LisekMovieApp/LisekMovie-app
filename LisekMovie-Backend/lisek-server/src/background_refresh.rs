@@ -48,7 +48,7 @@ pub async fn run(state: Arc<AppState>) {
     loop {
         set_next(Some(chrono::Utc::now() + chrono::Duration::from_std(REFRESH_INTERVAL).unwrap_or_default()));
         tokio::time::sleep(REFRESH_INTERVAL).await;
-        guarded(&state).await;
+        guarded(&state, true).await;
     }
 }
 
@@ -73,19 +73,39 @@ pub fn start_now(state: Arc<AppState>) -> bool {
     if RUNNING.load(std::sync::atomic::Ordering::Relaxed) {
         return false;
     }
-    tokio::spawn(async move { guarded(&state).await });
+    // Asked for by hand: every item, however fresh.
+    tokio::spawn(async move { guarded(&state, false).await });
     true
 }
 
-async fn guarded(state: &Arc<AppState>) {
-    if RUNNING.swap(true, std::sync::atomic::Ordering::SeqCst) {
-        return;
+/// Holds [`RUNNING`]; dropped also when a pass panics, so one bad item
+/// cannot keep every later refresh from starting (BUG-W010).
+struct Pass;
+
+impl Pass {
+    fn begin() -> Option<Self> {
+        (!RUNNING.swap(true, std::sync::atomic::Ordering::SeqCst)).then_some(Self)
     }
-    run_once(state).await;
-    RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
 }
 
-async fn run_once(state: &Arc<AppState>) {
+impl Drop for Pass {
+    fn drop(&mut self) {
+        RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+async fn guarded(state: &Arc<AppState>, stale_only: bool) {
+    let Some(_pass) = Pass::begin() else {
+        return;
+    };
+    // The task of its own: a panic ends this pass, not the loop in `run`.
+    let state = state.clone();
+    if let Err(err) = tokio::spawn(async move { run_once(&state, stale_only).await }).await {
+        tracing::error!(%err, "background metadata refresh pass crashed");
+    }
+}
+
+async fn run_once(state: &Arc<AppState>, stale_only: bool) {
     let Some(pool) = state.pool() else {
         // Not `Ready` yet — a fresh install still sitting in the
         // First-Run Wizard, or a database that's temporarily unreachable.
@@ -94,7 +114,7 @@ async fn run_once(state: &Arc<AppState>) {
         return;
     };
 
-    let items = match lisek_db::list_unlocked_items_for_refresh(&pool).await {
+    let items = match lisek_db::list_unlocked_items_for_refresh(&pool, stale_only).await {
         Ok(items) => items,
         Err(err) => {
             tracing::warn!(%err, "background metadata refresh: failed to list eligible items");
@@ -128,7 +148,7 @@ async fn run_once(state: &Arc<AppState>) {
         return;
     }
 
-    let http = crate::http_client::shared();
+    let http = crate::http_client::pictures();
     let config_dir = crate::state::config_dir();
 
     // Both caches are keyed per pass (not shared across passes) since a
@@ -211,4 +231,21 @@ async fn run_once(state: &Arc<AppState>) {
         items_matched,
         "background metadata refresh pass completed"
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_crashed_pass_does_not_block_the_next_one() {
+        let crashed = tokio::spawn(async {
+            let _pass = Pass::begin().unwrap();
+            assert!(Pass::begin().is_none(), "one at a time");
+            panic!("a bad item");
+        });
+        assert!(crashed.await.is_err());
+        assert!(!status().0);
+        assert!(Pass::begin().is_some());
+    }
 }

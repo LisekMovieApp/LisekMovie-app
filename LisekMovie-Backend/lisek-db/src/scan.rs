@@ -442,17 +442,33 @@ type UnlockedItemRow = (
 ///
 /// Ordered so every episode of a series is adjacent: the refresh pass then
 /// looks each series up once instead of once per episode.
+///
+/// Faza 50: with `stale_only` (the pass every six hours) an item matched
+/// within the last three days is left out: providers forbid asking for the
+/// same title several times a day (AniDB bans for it) and free keys have
+/// daily limits (OMDb: 1000). An episode whose title is not known yet, as
+/// right after it aired, is asked for again after a day.
 pub async fn list_unlocked_items_for_refresh(
     pool: &PgPool,
+    stale_only: bool,
 ) -> Result<Vec<(Uuid, Uuid, EnrichTarget, PathBuf, Option<String>)>, DbError> {
     let rows: Vec<UnlockedItemRow> = sqlx::query_as(
         r#"
         SELECT id, library_id, item_type, title, year, file_path, forced_provider
         FROM media_items
         WHERE NOT metadata_locked
+          AND (
+              NOT $1
+              OR metadata->>'provider' IS NULL
+              OR updated_at < now() - interval '3 days'
+              OR (item_type = 'episode'
+                  AND metadata->'provider_data'->'episode'->>'title' IS NULL
+                  AND updated_at < now() - interval '20 hours')
+          )
         ORDER BY item_type, library_id, title, id
         "#,
     )
+    .bind(stale_only)
     .fetch_all(pool)
     .await?;
 

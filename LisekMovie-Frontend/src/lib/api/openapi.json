@@ -6990,6 +6990,62 @@
         ]
       }
     },
+    "/api/admin/media/{item_id}/seasons/{season}/posters": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Faza 50: the posters the enabled providers have for a season. One is\nchosen by sending its `url` to `PUT …/poster`, which keeps it over every\nlater refresh.",
+        "operationId": "season_posters",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "description": "Any episode of the series",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "season",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonPosterChoices"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/media/{item_id}/trickplay": {
       "post": {
         "tags": [
@@ -36120,6 +36176,80 @@
           "season": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "SeasonPosterChoice": {
+        "type": "object",
+        "description": "One poster a provider has for a season.",
+        "required": [
+          "provider",
+          "url",
+          "preview_url"
+        ],
+        "properties": {
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Two-letter code; null: no text on it, or not known."
+          },
+          "preview_url": {
+            "type": "string",
+            "description": "A small copy for the list; `url` when the provider has none."
+          },
+          "provider": {
+            "type": "string"
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "SeasonPosterChoices": {
+        "type": "object",
+        "required": [
+          "posters",
+          "failures"
+        ],
+        "properties": {
+          "failures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Providers that did not answer."
+          },
+          "posters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeasonPosterChoice"
+            },
+            "description": "In each provider's order: the metadata language, English, no text,\nthe rest; the best scored first."
           }
         }
       },

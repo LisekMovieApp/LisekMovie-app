@@ -247,10 +247,11 @@ pub async fn season_poster(
             .await
             .ok()
             .flatten()
-            .and_then(|(_, reset_at)| reset_at)
-            // Faza 21: a poster replaced in the editor beats older files.
-            .max(poster_override_at)
-            .or(poster_override_at);
+            .and_then(|(_, reset_at)| reset_at);
+        // Faza 21: a poster replaced in the editor beats older files. Faza
+        // 50: it was chosen for this season by hand, so it also outlives a
+        // later Fix match (BUG-W011).
+        let reset_at = poster_override_at.or(reset_at);
         for (i, path) in candidates.iter().enumerate() {
             if i + 1 < candidates.len() && !fresh_media_file(path, reset_at).await {
                 continue;

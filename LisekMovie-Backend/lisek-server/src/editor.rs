@@ -731,6 +731,75 @@ pub async fn update_season(
     Ok(Json(UpdateMediaItemResponse { ok: true, updated: 1, auto_locked, refetched: None }))
 }
 
+/// One poster a provider has for a season.
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct SeasonPosterChoice {
+    pub provider: String,
+    pub url: String,
+    /// A small copy for the list; `url` when the provider has none.
+    pub preview_url: String,
+    /// Two-letter code; null: no text on it, or not known.
+    pub language: Option<String>,
+    pub score: Option<f64>,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+}
+
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct SeasonPosterChoices {
+    /// In each provider's order: the metadata language, English, no text,
+    /// the rest; the best scored first.
+    pub posters: Vec<SeasonPosterChoice>,
+    /// Providers that did not answer.
+    pub failures: Vec<String>,
+}
+
+/// Posters shown at most.
+const MAX_POSTER_CHOICES: usize = 60;
+
+/// Faza 50: the posters the enabled providers have for a season. One is
+/// chosen by sending its `url` to `PUT …/poster`, which keeps it over every
+/// later refresh.
+#[utoipa::path(get,path="/api/admin/media/{item_id}/seasons/{season}/posters",tag="admin",params(("item_id"=Uuid,Path,description="Any episode of the series"),("season"=i32,Path)),responses((status=200,body=SeasonPosterChoices),(status=401),(status=403),(status=404)),security(("lisek_auth"=[])))]
+pub async fn season_posters(
+    _admin: AdminUser,
+    State(state): State<SharedState>,
+    Path((item_id, season)): Path<(Uuid, i32)>,
+) -> Result<Json<SeasonPosterChoices>, EditorError> {
+    let pool = pool(&state)?;
+    db::season_detail(&pool, item_id, season).await?.ok_or_else(not_found)?;
+    let ids = lisek_db::identity::stored_identity(&pool, item_id).await?.ids;
+    let default_language = lisek_db::profiles::default_language(&pool).await.unwrap_or_else(|_| "en".to_owned());
+    let stored = lisek_db::profiles::metadata_languages(&pool).await.unwrap_or_default();
+    let language = crate::metadata_cascade::first_language(
+        &crate::metadata_cascade::effective_chain(&stored, &default_language),
+        &default_language,
+    );
+    let mut out = SeasonPosterChoices { posters: Vec::new(), failures: Vec::new() };
+    for (key, api_key) in crate::provider_registry::enabled_provider_keys(&pool, &state.secrets).await? {
+        let (Some(id), Some(provider)) = (ids.get(&key), crate::provider_registry::build_provider(&key, &api_key)) else {
+            continue;
+        };
+        match provider.season_posters(id, season, &language).await {
+            Ok(found) => out.posters.extend(found.into_iter().map(|p| SeasonPosterChoice {
+                provider: key.clone(),
+                preview_url: p.preview_url.unwrap_or_else(|| p.url.clone()),
+                url: p.url,
+                language: p.language,
+                score: p.score,
+                width: p.width,
+                height: p.height,
+            })),
+            Err(err) => {
+                tracing::warn!(provider = key, season, %err, "listing season posters failed");
+                out.failures.push(key);
+            }
+        }
+    }
+    out.posters.truncate(MAX_POSTER_CHOICES);
+    Ok(Json(out))
+}
+
 /// Replaces a season's poster (raw picture or JSON `{url}`).
 #[utoipa::path(put,path="/api/admin/media/{item_id}/seasons/{season}/poster",tag="admin",params(("item_id"=Uuid,Path),("season"=i32,Path)),request_body(content=ArtworkUrl,description="JSON {url}, or the raw picture (image/*)"),responses((status=200,body=ArtworkResponse),(status=400),(status=401),(status=403),(status=404),(status=413),(status=502)),security(("lisek_auth"=[])))]
 pub async fn set_season_poster(

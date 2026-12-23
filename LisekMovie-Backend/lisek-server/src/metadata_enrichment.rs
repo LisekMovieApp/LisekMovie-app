@@ -41,7 +41,8 @@ use lisek_metadata::image_cache::{
 };
 use lisek_metadata::layout;
 use lisek_plugin_api::{
-    DirectId, MediaKind, MovieQuery, ProviderEpisode, ProviderMatch, ProviderPerson, SeriesQuery,
+    DirectId, MediaKind, MovieQuery, ProviderEpisode, ProviderMatch, ProviderPerson, ProviderSeason, ProviderSeasonDetails,
+    SeriesQuery, extended,
 };
 use uuid::Uuid;
 
@@ -229,7 +230,7 @@ async fn find_complete(
     let (primary_key, mut merged) = found?;
     if cascade {
         for (provider_key, api_key) in rest {
-            if !wants_more(&merged, first_language, &primary_key, providers) {
+            if !wants_more(kind, &merged, first_language, &primary_key, providers) {
                 break;
             }
             let Some(other) = try_provider(provider_key, api_key, target, first_language).await
@@ -243,15 +244,18 @@ async fn find_complete(
 }
 
 /// Whether the match still lacks a key field (synopsis, poster, genres),
-/// a title in the first metadata language, or (Faza 24) a cast the server
-/// can store while TMDB is enabled.
+/// a title in the first metadata language, (Faza 24) a cast the server
+/// can store while TMDB is enabled, or (Faza 50) a series has no season
+/// with a poster of its own.
 fn wants_more(
+    kind: MediaKind,
     merged: &ProviderMatch,
     first_language: &str,
     primary_key: &str,
     providers: &[(String, String)],
 ) -> bool {
     !metadata_cascade::missing_key_fields(merged).is_empty()
+        || (kind == MediaKind::Series && merged.seasons.iter().all(|s| s.poster_url.is_none()))
         || metadata_cascade::needs_local_title(merged, first_language)
         || (!metadata_cascade::has_usable_people(merged, primary_key)
             && providers.iter().any(|(k, _)| k == metadata_cascade::PEOPLE_SOURCE))
@@ -287,6 +291,15 @@ async fn fold_in(
     } else {
         other
     };
+    // Faza 50: every plugin's extra data is kept under its own key.
+    if let Some(extra) = other.fields.get(extended::KEY).and_then(|e| e.as_object()).cloned()
+        && let Some(fields) = merged.fields.as_object_mut()
+        && let Some(all) = fields.entry(extended::KEY).or_insert_with(|| serde_json::json!({})).as_object_mut()
+    {
+        for (provider, kinds) in extra {
+            all.entry(provider).or_insert(kinds);
+        }
+    }
     let mut filled = metadata_cascade::fill_from(merged, &other, provider_key);
     if metadata_cascade::fill_title(merged, &other, provider_key, first_language) {
         filled.push("title");
@@ -403,7 +416,7 @@ pub(crate) async fn complete_by_ids(
         if provider_key == primary_key {
             continue;
         }
-        if !wants_more(&merged, first_language, primary_key, providers) {
+        if !wants_more(kind, &merged, first_language, primary_key, providers) {
             break;
         }
         let Some(other) =
@@ -446,31 +459,48 @@ fn series_folder_destination(
     layout::series_folder(episode_file).map(|dir| dir.join(filename))
 }
 
-/// One season's episodes from the provider in `language`, once per pass
-/// (`None`: the lookup failed).
-async fn season_list(
+/// One season with its episodes from the provider in `language`, once per
+/// pass (`None`: the lookup failed).
+async fn season_of(
     cache: &mut EnrichCache,
     provider_key: &str,
     api_key: &str,
     series_id: &str,
     season: i32,
     language: &str,
-) -> Option<Vec<ProviderEpisode>> {
+) -> Option<Arc<ProviderSeasonDetails>> {
     let key = (provider_key.to_owned(), series_id.to_owned(), season, language.to_owned());
-    if !cache.season_episodes.contains_key(&key) {
+    if !cache.seasons.contains_key(&key) {
         let found = match provider_registry::build_provider(provider_key, api_key) {
-            Some(provider) => match provider.season_episodes(series_id, season, language).await {
-                Ok(episodes) => Some(episodes),
+            Some(provider) => match provider.season_details(series_id, season, language).await {
+                Ok(details) => Some(Arc::new(details)),
                 Err(err) => {
-                    tracing::warn!(provider = provider_key, series_id, season, language, %err, "season episodes lookup failed");
+                    tracing::warn!(provider = provider_key, series_id, season, language, %err, "season lookup failed");
                     None
                 }
             },
             None => None,
         };
-        cache.season_episodes.insert(key.clone(), found);
+        cache.seasons.insert(key.clone(), found);
     }
-    cache.season_episodes.get(&key)?.clone()
+    cache.seasons.get(&key)?.clone()
+}
+
+/// The plugins that can tell about the seasons of a match: the one that
+/// matched, then every other enabled one whose id for the series is known.
+fn season_sources<'a>(
+    providers: &'a [(String, String)],
+    primary_key: &str,
+    fields: &serde_json::Value,
+) -> Vec<(&'a str, &'a str, String)> {
+    let mut found: Vec<(&str, &str, String)> = Vec::new();
+    let first = providers.iter().filter(|(k, _)| k == primary_key);
+    for (key, api_key) in first.chain(providers.iter().filter(|(k, _)| k != primary_key)) {
+        if let Some(id) = metadata_cascade::own_id_in(fields, key) {
+            found.push((key, api_key, id));
+        }
+    }
+    found
 }
 
 fn episode_title(episodes: &[ProviderEpisode], place: &lisek_db::seasons::Placement) -> Option<String> {
@@ -496,20 +526,18 @@ fn episode_title(episodes: &[ProviderEpisode], place: &lisek_db::seasons::Placem
 /// when empty); a title or synopsis missing in one language comes from
 /// the next. The other facts come from the first language that knows
 /// the episode.
+///
+/// Faza 50: `sources` ([`season_sources`]) are asked in turn: a plugin that
+/// does not know the episode (AniList has no episodes at all) leaves it to
+/// the next one whose id for the series is known.
 async fn episode_facts(
     cache: &mut EnrichCache,
-    provider_key: &str,
-    api_key: &str,
+    sources: &[(&str, &str, String)],
     language: &str,
     chain: &[String],
     series_fields: &serde_json::Value,
     place: &lisek_db::seasons::Placement,
 ) -> Option<serde_json::Value> {
-    let series_id = match series_fields.get(format!("{provider_key}_id"))? {
-        serde_json::Value::Number(n) => n.to_string(),
-        serde_json::Value::String(s) if !s.is_empty() => s.clone(),
-        _ => return None,
-    };
     let original = series_fields
         .get("original_language")
         .and_then(|v| v.as_str());
@@ -520,24 +548,29 @@ async fn episode_facts(
     let mut base: Option<ProviderEpisode> = None;
     let mut title: Option<String> = None;
     let mut overview: Option<String> = None;
-    for code in &languages {
-        if base.is_some() && title.is_some() && overview.is_some() {
+    for (provider_key, api_key, series_id) in sources {
+        for code in &languages {
+            if base.is_some() && title.is_some() && overview.is_some() {
+                break;
+            }
+            let Some(details) = season_of(cache, provider_key, api_key, series_id, place.season, code).await else {
+                continue;
+            };
+            let Some(episode) = details.episodes.iter().find(|e| e.episode == place.episode) else {
+                continue;
+            };
+            if title.is_none() {
+                title = episode_title(&details.episodes, place);
+            }
+            if overview.is_none() {
+                overview = episode.overview.clone().filter(|o| !o.trim().is_empty());
+            }
+            if base.is_none() {
+                base = Some(episode.clone());
+            }
+        }
+        if base.is_some() {
             break;
-        }
-        let Some(episodes) = season_list(cache, provider_key, api_key, &series_id, place.season, code).await else {
-            continue;
-        };
-        let Some(episode) = episodes.iter().find(|e| e.episode == place.episode) else {
-            continue;
-        };
-        if title.is_none() {
-            title = episode_title(&episodes, place);
-        }
-        if overview.is_none() {
-            overview = episode.overview.clone().filter(|o| !o.trim().is_empty());
-        }
-        if base.is_none() {
-            base = Some(episode.clone());
         }
     }
     let episode = base?;
@@ -564,6 +597,56 @@ async fn sync_episode_still(
     let _ = sync_artwork(http, &path, &label, previous, wanted).await;
 }
 
+/// Faza 50: what is known about one season on disk. The season's own
+/// answer ([`season_of`]) goes before the list that came with the series:
+/// its poster was chosen by language and votes. While there is no poster,
+/// the other plugins with a known id are asked. The flag: every lookup
+/// answered, so "no poster" means the providers have none.
+async fn season_facts(
+    cache: &mut EnrichCache,
+    sources: &[(&str, &str, String)],
+    language: &str,
+    listed: Option<&ProviderSeason>,
+    number: i32,
+) -> (Option<ProviderSeason>, bool) {
+    let filled = |v: &Option<String>| v.as_deref().is_some_and(|t| !t.trim().is_empty());
+    let mut season: Option<ProviderSeason> = None;
+    let mut answered = true;
+    for (provider_key, api_key, series_id) in sources {
+        match season_of(cache, provider_key, api_key, series_id, number, language).await {
+            Some(details) => {
+                if let Some(found) = &details.season {
+                    let known = season.get_or_insert_with(|| ProviderSeason { number, ..ProviderSeason::default() });
+                    if !filled(&known.name) {
+                        known.name = found.name.clone();
+                    }
+                    if !filled(&known.overview) {
+                        known.overview = found.overview.clone();
+                    }
+                    if !filled(&known.poster_url) {
+                        known.poster_url = found.poster_url.clone();
+                    }
+                    known.air_year = known.air_year.or(found.air_year);
+                }
+            }
+            None => answered = false,
+        }
+        if season.as_ref().is_some_and(|s| filled(&s.poster_url)) || listed.is_some_and(|l| filled(&l.poster_url)) {
+            break;
+        }
+    }
+    match (season, listed) {
+        (Some(mut own), Some(listed)) => {
+            own.name = own.name.filter(|n| !n.trim().is_empty()).or_else(|| listed.name.clone());
+            own.overview = own.overview.filter(|o| !o.trim().is_empty()).or_else(|| listed.overview.clone());
+            own.poster_url = own.poster_url.filter(|p| !p.trim().is_empty()).or_else(|| listed.poster_url.clone());
+            own.air_year = own.air_year.or(listed.air_year);
+            (Some(own), answered)
+        }
+        (own, listed) => (own.or_else(|| listed.cloned()), answered),
+    }
+}
+
 /// Once per series and pass: season names and posters from the provider
 /// (`<series folder>/season01-poster.jpg`, or the local cache) and removal
 /// of the copies of the series' artwork older versions wrote into season
@@ -579,6 +662,8 @@ async fn sync_series_layout(
     file_path: &Path,
     save_in_media_folder: bool,
     matched: &ProviderMatch,
+    sources: &[(&str, &str, String)],
+    language: &str,
 ) {
     let (stored, files) = match lisek_db::seasons::series_layout(pool, series_id).await {
         Ok(layout) => layout,
@@ -590,8 +675,9 @@ async fn sync_series_layout(
     let series_dir = layout::series_folder(file_path);
     let series_key = series_id.to_string();
     for season in &stored {
-        let provided = matched.seasons.iter().find(|s| s.number == season.number);
-        if let Some(p) = provided
+        let listed = matched.seasons.iter().find(|s| s.number == season.number);
+        let (provided, answered) = season_facts(cache, sources, language, listed, season.number).await;
+        if let Some(p) = &provided
             && let Err(err) = lisek_db::seasons::set_season_metadata(
                 pool,
                 series_id,
@@ -604,12 +690,16 @@ async fn sync_series_layout(
         {
             tracing::warn!(%series_id, season = season.number, %err, "cannot save season metadata");
         }
-        // No season data at all (another provider, a failed lookup): keep
-        // whatever poster is there. A poster replaced by hand stays too.
-        if matched.seasons.is_empty() || season.locked_fields.iter().any(|f| f == "poster") {
+        // A poster replaced by hand stays.
+        if season.locked_fields.iter().any(|f| f == "poster") {
             continue;
         }
-        let wanted = provided.and_then(|p| p.poster_url.as_deref());
+        let wanted = provided.as_ref().and_then(|p| p.poster_url.as_deref());
+        // No season data at all or a failed lookup: keep whatever poster is
+        // there.
+        if wanted.is_none() && (!answered || (provided.is_none() && matched.seasons.is_empty())) {
+            continue;
+        }
         let name = layout::season_poster_name(season.number);
         let media_dest = save_in_media_folder
             .then(|| series_dir.as_ref().map(|d| d.join(&name)))
@@ -649,6 +739,17 @@ async fn sync_series_layout(
     }
     if save_in_media_folder && let Some(series_dir) = series_dir {
         remove_legacy_season_artwork(&series_dir, &files).await;
+    }
+}
+
+/// Removes the files of the given seasons' posters ("Fix match").
+pub(crate) async fn remove_season_posters(config_dir: &Path, series_id: Uuid, series_dir: Option<&Path>, seasons: &[i32]) {
+    let key = series_id.to_string();
+    for season in seasons {
+        let _ = tokio::fs::remove_file(layout::season_poster_cache_path(config_dir, &key, *season)).await;
+        if let Some(dir) = series_dir {
+            let _ = tokio::fs::remove_file(dir.join(layout::season_poster_name(*season))).await;
+        }
     }
 }
 
@@ -711,10 +812,9 @@ pub struct EnrichCache {
     /// Series whose season data, season posters and legacy artwork were
     /// handled this pass.
     series_done: HashSet<Uuid>,
-    /// A season's episodes from the provider, once per pass:
-    /// `(provider, series id, season)` → episodes (`None`: lookup failed).
-    /// `(provider, series id, season, language)`.
-    season_episodes: HashMap<(String, String, i32, String), Option<Vec<ProviderEpisode>>>,
+    /// A season with its episodes from the provider, once per pass:
+    /// `(provider, series id, season, language)`; `None`: lookup failed.
+    seasons: HashMap<(String, String, i32, String), Option<Arc<ProviderSeasonDetails>>>,
     /// Faza 21: the metadata language order in effect, read once per pass.
     languages: Option<Vec<String>>,
 }
@@ -746,6 +846,9 @@ impl EnrichCache {
         }
         if let Some(bytes) = self.images.get(url) {
             return Ok(bytes.clone());
+        }
+        if !crate::http_client::picture_address_ok(url) {
+            return Err(lisek_metadata::image_cache::ImageCacheError::Refused("the address is not a public one"));
         }
         let bytes = Arc::new(fetch_image(http, url).await?);
         if cacheable {
@@ -900,11 +1003,6 @@ pub async fn enrich_item_cached(
         tracing::debug!(%item_id, ?target, "no provider match");
         return EnrichOutcome::default();
     };
-    let api_key = providers
-        .iter()
-        .find(|(key, _)| *key == provider_key)
-        .map(|(_, api_key)| api_key.as_str())
-        .unwrap_or_default();
     apply_match(
         cache,
         pool,
@@ -915,7 +1013,7 @@ pub async fn enrich_item_cached(
         file_path,
         save_in_media_folder,
         &provider_key,
-        api_key,
+        providers,
         &first_language,
         &matched,
     )
@@ -958,9 +1056,12 @@ fn pinned_providers(
 /// Episodes (Faza 10): the series' artwork goes into the series folder
 /// (the parent of `Season 01/`, Jellyfin's layout), season posters next to
 /// it as `season01-poster.jpg`; the episode's own title, synopsis, runtime,
-/// score and still come from the provider's season (`api_key` and
-/// `language` ask for it) and the still is kept in the local cache, so
+/// score and still come from the provider's season (asked for in
+/// `language`) and the still is kept in the local cache, so
 /// season folders hold only videos.
+///
+/// `providers`: the enabled ones with their keys, `provider_key` among
+/// them; the others may know a season or an episode it does not.
 #[allow(clippy::too_many_arguments)]
 pub async fn apply_match(
     cache: &mut EnrichCache,
@@ -972,7 +1073,7 @@ pub async fn apply_match(
     file_path: &Path,
     save_in_media_folder: bool,
     provider_key: &str,
-    api_key: &str,
+    providers: &[(String, String)],
     language: &str,
     matched: &ProviderMatch,
 ) -> EnrichOutcome {
@@ -1003,13 +1104,15 @@ pub async fn apply_match(
         .unwrap_or_default();
     let is_locked = |name: &str| locked.iter().any(|l| l == name);
     let mut fields = matched.fields.clone();
+    let _extra = extended::take(&mut fields);
+    let sources = if is_series { season_sources(providers, provider_key, &matched.fields) } else { Vec::new() };
     let mut still_url = None;
     // Only an answer from the provider decides about the still; without one
     // the episode keeps what it has.
     let mut episode_known = false;
     if let Some(place) = &placement
         && let Some(episode) =
-            episode_facts(cache, provider_key, api_key, language, &chain, &matched.fields, place).await
+            episode_facts(cache, &sources, language, &chain, &matched.fields, place).await
     {
         still_url = episode.get("still_url").and_then(|u| u.as_str()).map(str::to_owned);
         episode_known = true;
@@ -1110,6 +1213,8 @@ pub async fn apply_match(
             file_path,
             save_in_media_folder,
             matched,
+            &sources,
+            language,
         )
         .await;
     }
@@ -1286,6 +1391,10 @@ pub(crate) async fn sync_artwork(
     };
     let unchanged = stored_url.as_deref() == Some(url);
     if unchanged && tokio::fs::try_exists(path).await.unwrap_or(false) {
+        return stored_url;
+    }
+    if !crate::http_client::picture_address_ok(url) {
+        tracing::warn!(label, "the provider's picture address is not a public one; refused");
         return stored_url;
     }
     tracing::debug!(label, url, path = %path.display(), "downloading artwork");
@@ -1555,6 +1664,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    fn png() -> Vec<u8> {
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::RgbImage::new(2, 3).write_to(&mut out, image::ImageFormat::Png).unwrap();
+        out.into_inner()
+    }
+
     /// A tiny HTTP server answering every request with the same bytes,
     /// counting requests.
     async fn image_server() -> (String, Arc<std::sync::atomic::AtomicUsize>) {
@@ -1568,13 +1683,13 @@ mod tests {
                 counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                 let mut buf = [0u8; 2048];
                 let _ = socket.read(&mut buf).await;
-                let body = b"jpeg";
+                let body = png();
                 let head = format!(
                     "HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                     body.len()
                 );
                 let _ = socket.write_all(head.as_bytes()).await;
-                let _ = socket.write_all(body).await;
+                let _ = socket.write_all(&body).await;
             }
         });
         (base, hits)
@@ -1669,7 +1784,7 @@ mod tests {
         );
         let ford = credits[1].person_id;
         let photo = person_image_path(&config, ford);
-        assert_eq!(std::fs::read(&photo).unwrap(), b"jpeg");
+        assert_eq!(std::fs::read(&photo).unwrap(), png());
         assert_eq!(hits.load(Ordering::SeqCst), 1);
 
         // Again (the six-hourly refresh): nothing downloaded.
@@ -1745,7 +1860,7 @@ mod tests {
         let series_dir = root.join("Shows").join("13 Posterunek (1997)");
         let season_dir = series_dir.join("Season 01");
         std::fs::create_dir_all(&season_dir).unwrap();
-        std::fs::write(season_dir.join("poster.jpg"), b"jpeg").unwrap(); // our old copy
+        std::fs::write(season_dir.join("poster.jpg"), png()).unwrap(); // our old copy
         std::fs::write(season_dir.join("backdrop.jpg"), b"admin's own").unwrap();
         let library = lisek_db::create_library(
             &pool,
@@ -1809,7 +1924,7 @@ mod tests {
                 for (id, file) in &ids {
                     let outcome = apply_match(
                         &mut cache, &pool, &http, &config, *id, &target, Path::new(file), true,
-                        "test", "", "pl", &matched,
+                        "test", &[], "pl", &matched,
                     )
                     .await;
                     assert!(outcome.image_saved);

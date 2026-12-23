@@ -281,6 +281,7 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(editor::refresh_item))
         .routes(routes!(editor::get_season, editor::update_season))
         .routes(routes!(editor::set_season_poster))
+        .routes(routes!(editor::season_posters))
         .routes(routes!(admin::migrate_fallback_item))
         .routes(routes!(scan_jobs::scan_library))
         .routes(routes!(scan_jobs::list))

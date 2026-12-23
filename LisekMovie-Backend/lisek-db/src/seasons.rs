@@ -94,6 +94,50 @@ pub async fn set_season_metadata(
     Ok(())
 }
 
+/// Faza 50 ("Fix match"): the series is another production from now on, so
+/// what the previous match said about its seasons and episodes goes, also
+/// where the new one says nothing. What an administrator edited stays.
+/// Returns the seasons whose poster file is stale.
+pub async fn reset_provider_data(pool: &PgPool, series_id: Uuid) -> Result<Vec<i32>, DbError> {
+    let mut tx = pool.begin().await?;
+    let stale = sqlx::query_scalar::<_, Option<i32>>(
+        "UPDATE seasons SET
+             name = CASE WHEN 'name' = ANY(locked_fields) THEN name END,
+             overview = CASE WHEN 'overview' = ANY(locked_fields) THEN overview END,
+             air_year = CASE WHEN 'air_year' = ANY(locked_fields) THEN air_year END,
+             poster_url = CASE WHEN 'poster' = ANY(locked_fields) THEN poster_url END
+         WHERE series_id = $1
+         RETURNING CASE WHEN 'poster' = ANY(locked_fields) THEN NULL ELSE season_number END",
+    )
+    .bind(series_id)
+    .fetch_all(&mut *tx)
+    .await?
+    .into_iter()
+    .flatten()
+    .collect();
+    sqlx::query(
+        "UPDATE media_items m SET metadata = CASE
+             WHEN kept.data = '{}'::jsonb THEN m.metadata #- '{provider_data,episode}'
+             ELSE jsonb_set(m.metadata, '{provider_data,episode}', kept.data) END
+         FROM (
+             SELECT i.id, COALESCE((
+                 SELECT jsonb_object_agg(f.key, f.value)
+                 FROM jsonb_each(i.metadata->'provider_data'->'episode') f
+                 WHERE ('episode_' || f.key) = ANY(i.locked_fields)
+                    OR (f.key = 'still_url' AND 'thumb' = ANY(i.locked_fields))
+             ), '{}'::jsonb) AS data
+             FROM episodes e JOIN media_items i ON i.id = e.media_item_id
+             WHERE e.series_id = $1 AND jsonb_typeof(i.metadata->'provider_data'->'episode') = 'object'
+         ) kept
+         WHERE m.id = kept.id",
+    )
+    .bind(series_id)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(stale)
+}
+
 pub async fn set_season_poster_url(
     pool: &PgPool,
     series_id: Uuid,

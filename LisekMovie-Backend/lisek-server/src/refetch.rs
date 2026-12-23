@@ -40,7 +40,7 @@ pub async fn refetch(
     let language = lisek_db::profiles::default_language(pool)
         .await
         .unwrap_or_else(|_| "en".to_owned());
-    let http = crate::http_client::shared();
+    let http = crate::http_client::pictures();
     let config_dir = crate::state::config_dir();
     let mut cache = EnrichCache::default();
     let mut libraries: HashMap<Uuid, Option<lisek_core::Library>> = HashMap::new();

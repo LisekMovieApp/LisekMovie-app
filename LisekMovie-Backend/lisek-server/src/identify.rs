@@ -359,10 +359,24 @@ pub async fn identify(
     let removed = lisek_db::people::reset_credits(&pool, &items).await?;
     tracing::info!(%item_id, removed, "fix match: previous cast and crew removed");
     let config = config_dir();
-    let http = crate::http_client::shared();
+    let http = crate::http_client::pictures();
     let mut image_saved = false;
     let mut warnings: Vec<String> = Vec::new();
     let mut unsaved = 0usize;
+    // Faza 50: so do the names, posters and stills of the old match's
+    // seasons and episodes, also when the new plugin has none (BUG-W004).
+    if kind == MediaKind::Series
+        && let Some(place) = lisek_db::seasons::placement(&pool, item_id).await?
+    {
+        let stale = lisek_db::seasons::reset_provider_data(&pool, place.series_id).await?;
+        let folder = match lisek_db::get_media_item_file_path(&pool, item_id).await? {
+            Some(file) if library.save_metadata_in_media_folder => {
+                lisek_metadata::layout::series_folder(std::path::Path::new(&file))
+            }
+            _ => None,
+        };
+        metadata_enrichment::remove_season_posters(&config, place.series_id, folder.as_deref(), &stale).await;
+    }
     for id in &items {
         // The old match's artwork goes: a new match without a logo must not
         // keep showing the wrong film's one.
@@ -372,6 +386,11 @@ pub async fn identify(
             logo_cache_path(&config, *id),
         ] {
             let _ = tokio::fs::remove_file(stale).await;
+        }
+        if kind == MediaKind::Series
+            && !lisek_db::editor::effective_locked_fields(&pool, *id).await?.iter().any(|f| f == "thumb")
+        {
+            let _ = tokio::fs::remove_file(lisek_metadata::layout::episode_still_path(&config, &id.to_string())).await;
         }
         let Some(file_path) = lisek_db::get_media_item_file_path(&pool, *id).await? else {
             continue;
@@ -397,7 +416,7 @@ pub async fn identify(
             &file_path,
             library.save_metadata_in_media_folder,
             &req.provider,
-            &api_key,
+            &enabled,
             &language,
             &matched,
         )

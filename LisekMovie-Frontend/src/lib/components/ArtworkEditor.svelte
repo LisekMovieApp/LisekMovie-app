@@ -6,6 +6,7 @@
   against provider refreshes.
 
   Faza 21: with `season`, the picture is that season's poster.
+  Faza 50: it can also be picked from what the plugins have for the season.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -13,9 +14,11 @@
 	import { getSessionCookieClientSide } from '$lib/auth';
 	import {
 		editorErrorKey,
+		fetchSeasonPosters,
 		setArtwork,
 		setSeasonPoster,
-		type ArtworkKind
+		type ArtworkKind,
+		type SeasonPosterChoice
 	} from '$lib/admin/mediaItems';
 	import Icon from './Icon.svelte';
 
@@ -48,6 +51,8 @@
 	let url = $state('');
 	let dragging = $state(false);
 	let fileInput: HTMLInputElement | undefined = $state();
+	let choices = $state<SeasonPosterChoice[] | null>(null);
+	let loadingChoices = $state(false);
 
 	// Faza 37: no session token in the address; the browser sends the session cookie (same origin) and the server accepts it for images and media files.
 	function withToken(path: string) {
@@ -81,6 +86,25 @@
 		} finally {
 			busy = false;
 		}
+	}
+
+	async function loadChoices() {
+		if (season === undefined || loadingChoices) return;
+		loadingChoices = true;
+		errorKey = null;
+		try {
+			choices = (await fetchSeasonPosters(token, itemId, season)).posters;
+		} catch (error) {
+			errorKey = editorErrorKey(error, 'admin.editor_art.choices_failed');
+		} finally {
+			loadingChoices = false;
+		}
+	}
+
+	/** "pl · 1000×1500 · TMDB": what tells two posters apart. */
+	function describe(choice: SeasonPosterChoice) {
+		const size = choice.width && choice.height ? `${choice.width}×${choice.height}` : null;
+		return [choice.language, size, choice.provider.toUpperCase()].filter(Boolean).join(' · ');
 	}
 
 	function pick(file: File | undefined) {
@@ -118,9 +142,9 @@
 >
 	<div class="mb-2 flex items-center justify-between gap-2">
 		<h4 class="text-sm font-semibold text-neutral-100">{t(`admin.editor_art.${kind}`)}</h4>
-		{#if done}<span role="status" class="flex items-center gap-1 text-xs text-emerald-400"
-				><Icon name="check" class="size-3.5" />{t('admin.editor_art.saved')}</span
-			>{/if}
+		{#if done}<span role="status" class="flex items-center gap-1 text-xs text-emerald-400">
+				<Icon name="check" class="size-3.5" />{t('admin.editor_art.saved')}
+			</span>{/if}
 	</div>
 	<button
 		type="button"
@@ -195,5 +219,45 @@
 			{t('admin.editor_art.use_url')}
 		</button>
 	</div>
+	{#if season !== undefined}
+		{#if choices === null}
+			<button
+				type="button"
+				disabled={busy || loadingChoices}
+				onclick={loadChoices}
+				class="mt-2 w-full rounded-md border border-neutral-700 px-2 py-1.5 text-xs text-neutral-200 hover:border-gold-dim disabled:opacity-50"
+			>
+				{loadingChoices ? t('admin.editor_loading') : t('admin.editor_art.choose_from_plugins')}
+			</button>
+		{:else if choices.length === 0}
+			<p class="mt-2 text-xs text-neutral-400">{t('admin.editor_art.no_choices')}</p>
+		{:else}
+			<ul
+				class="mt-2 grid max-h-64 grid-cols-3 gap-1.5 overflow-y-auto"
+				aria-label={t('admin.editor_art.choose_from_plugins')}
+			>
+				{#each choices as choice (choice.url)}
+					<li>
+						<button
+							type="button"
+							disabled={busy}
+							title={describe(choice)}
+							aria-label={describe(choice)}
+							onclick={() => send(choice.url)}
+							class="block aspect-[2/3] w-full overflow-hidden rounded border border-white/10 bg-neutral-900 hover:border-gold disabled:opacity-50"
+						>
+							<img
+								src={choice.preview_url}
+								alt=""
+								loading="lazy"
+								referrerpolicy="no-referrer"
+								class="size-full object-cover"
+							/>
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	{/if}
 	{#if errorKey}<p role="alert" class="mt-1.5 text-xs text-red-400">{t(errorKey)}</p>{/if}
 </section>

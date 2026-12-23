@@ -1024,7 +1024,11 @@ pub(crate) async fn fresh_media_file(path: &FsPath, reset_at: Option<i64>) -> bo
         let modified = modified
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
-        if modified < reset_at {
+        // File times come from the kernel's coarse clock, a few milliseconds
+        // behind: a picture written right after `reset_at` was taken would
+        // look older than it (BUG-W012).
+        const CLOCK_TICK_MS: i64 = 20;
+        if modified.saturating_add(CLOCK_TICK_MS) < reset_at {
             tracing::debug!(path = %path.display(), "media-folder image predates the last fix match; ignored");
             return false;
         }

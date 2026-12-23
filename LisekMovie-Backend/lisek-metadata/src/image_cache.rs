@@ -30,13 +30,17 @@ pub enum ImageCacheError {
     Download(String),
     #[error("provider returned {0} for the image request")]
     UnexpectedStatus(u16),
+    /// Not a picture, or a harmful one; asking again changes nothing.
+    #[error("the downloaded file was refused: {0}")]
+    Refused(&'static str),
     #[error("failed to write cached image to disk: {0}")]
     Io(String),
 }
 
 impl From<reqwest::Error> for ImageCacheError {
     fn from(err: reqwest::Error) -> Self {
-        ImageCacheError::Download(err.to_string())
+        // Without the address: a link may carry a token.
+        ImageCacheError::Download(err.without_url().to_string())
     }
 }
 
@@ -184,13 +188,59 @@ async fn fetch_bytes_with(
     }
 }
 
+/// The largest picture kept. TMDB's original posters are 1 to 5 MB.
+pub const MAX_IMAGE_BYTES: usize = 20 * 1024 * 1024;
+/// The longest side kept: a small file can unpack into gigabytes.
+pub const MAX_IMAGE_SIDE: u32 = 12_000;
+const MAX_IMAGE_PIXELS: u64 = 80_000_000;
+
+/// Faza 50 (PSEC-004): whether the bytes are a picture of a kind and size
+/// the server serves. The kind is read from the content, never from the
+/// address or the `Content-Type` a provider sent; only the header is read,
+/// nothing is unpacked.
+pub fn check_image(bytes: &[u8]) -> Result<(), ImageCacheError> {
+    use image::ImageFormat;
+    let reader = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|_| ImageCacheError::Refused("not a picture"))?;
+    if !matches!(
+        reader.format(),
+        Some(ImageFormat::Jpeg | ImageFormat::Png | ImageFormat::WebP | ImageFormat::Gif)
+    ) {
+        return Err(ImageCacheError::Refused("not a JPEG, PNG, WebP or GIF picture"));
+    }
+    let (width, height) = reader
+        .into_dimensions()
+        .map_err(|_| ImageCacheError::Refused("a damaged picture"))?;
+    if width == 0
+        || height == 0
+        || width.max(height) > MAX_IMAGE_SIDE
+        || u64::from(width) * u64::from(height) > MAX_IMAGE_PIXELS
+    {
+        return Err(ImageCacheError::Refused("the picture's dimensions are out of range"));
+    }
+    Ok(())
+}
+
 async fn fetch_once(http: &reqwest::Client, url: &str) -> Result<Vec<u8>, ImageCacheError> {
-    let response = http.get(url).send().await?;
+    let mut response = http.get(url).send().await?;
     let status = response.status();
     if !status.is_success() {
         return Err(ImageCacheError::UnexpectedStatus(status.as_u16()));
     }
-    Ok(response.bytes().await?.to_vec())
+    let too_large = ImageCacheError::Refused("the file is too large");
+    if response.content_length().is_some_and(|len| len > MAX_IMAGE_BYTES as u64) {
+        return Err(too_large);
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await? {
+        if bytes.len() + chunk.len() > MAX_IMAGE_BYTES {
+            return Err(too_large);
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    check_image(&bytes)?;
+    Ok(bytes)
 }
 
 /// Worth another try: network errors, 408, 429 and 5xx.
@@ -198,7 +248,7 @@ fn is_transient(err: &ImageCacheError) -> bool {
     match err {
         ImageCacheError::Download(_) => true,
         ImageCacheError::UnexpectedStatus(status) => matches!(status, 408 | 429 | 500..=599),
-        ImageCacheError::Io(_) => false,
+        ImageCacheError::Refused(_) | ImageCacheError::Io(_) => false,
     }
 }
 
@@ -269,7 +319,7 @@ mod tests {
             .await;
         Mock::given(method("GET"))
             .and(path("/blip.jpg"))
-            .respond_with(ResponseTemplate::new(200).set_body_bytes(b"jpeg".to_vec()))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(png(1, 1)))
             .expect(1)
             .mount(&server)
             .await;
@@ -277,7 +327,7 @@ mod tests {
         let http = reqwest::Client::new();
         let quick = [std::time::Duration::from_millis(1); 2];
         let bytes = fetch_bytes_with(&http, &format!("{}/blip.jpg", server.uri()), &quick).await.unwrap();
-        assert_eq!(bytes, b"jpeg");
+        assert_eq!(bytes, png(1, 1));
         let gone = fetch_bytes_with(&http, &format!("{}/gone.jpg", server.uri()), &quick).await;
         assert!(matches!(gone, Err(ImageCacheError::UnexpectedStatus(404))));
         // Three 503s in a row: the third answer is the error.
@@ -312,7 +362,7 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/poster.jpg"))
-            .respond_with(ResponseTemplate::new(200).set_body_bytes(b"fake-jpeg-bytes".to_vec()))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(png(2, 1)))
             .mount(&server)
             .await;
 
@@ -325,7 +375,7 @@ mod tests {
             .unwrap();
 
         let written = std::fs::read(&dest).unwrap();
-        assert_eq!(written, b"fake-jpeg-bytes");
+        assert_eq!(written, png(2, 1));
     }
 
     #[tokio::test]
@@ -354,7 +404,7 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/poster.jpg"))
-            .respond_with(ResponseTemplate::new(200).set_body_bytes(b"new-bytes".to_vec()))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(png(3, 1)))
             .mount(&server)
             .await;
 
@@ -367,7 +417,7 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(std::fs::read(&dest).unwrap(), b"new-bytes");
+        assert_eq!(std::fs::read(&dest).unwrap(), png(3, 1));
     }
 
     #[test]
@@ -389,7 +439,7 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/poster.jpg"))
-            .respond_with(ResponseTemplate::new(200).set_body_bytes(b"media-folder-bytes".to_vec()))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(png(4, 1)))
             .mount(&server)
             .await;
 
@@ -409,7 +459,7 @@ mod tests {
         .unwrap();
 
         assert!(!used_fallback);
-        assert_eq!(std::fs::read(&media_dest).unwrap(), b"media-folder-bytes");
+        assert_eq!(std::fs::read(&media_dest).unwrap(), png(4, 1));
         assert!(!fallback_dest.exists());
     }
 
@@ -419,7 +469,7 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/backdrop.jpg"))
-            .respond_with(ResponseTemplate::new(200).set_body_bytes(b"cache-only-bytes".to_vec()))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(png(5, 1)))
             .mount(&server)
             .await;
 
@@ -441,7 +491,7 @@ mod tests {
         // turned off" case, not a permission problem, so the caller must
         // not record this as a `metadata_fallback` exception either.
         assert!(!used_fallback);
-        assert_eq!(std::fs::read(&fallback_dest).unwrap(), b"cache-only-bytes");
+        assert_eq!(std::fs::read(&fallback_dest).unwrap(), png(5, 1));
     }
 
     #[tokio::test]
@@ -449,7 +499,7 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/poster.jpg"))
-            .respond_with(ResponseTemplate::new(200).set_body_bytes(b"bytes".to_vec()))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(png(6, 1)))
             .mount(&server)
             .await;
 
@@ -481,5 +531,69 @@ mod tests {
             !fallback_dest.exists(),
             "a non-permission error must not silently fall back to the cache"
         );
+    }
+
+    /// A real picture; the width tells them apart.
+    fn png(width: u32, height: u32) -> Vec<u8> {
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::RgbImage::new(width, height).write_to(&mut out, image::ImageFormat::Png).unwrap();
+        out.into_inner()
+    }
+
+    /// The header of a PNG that claims to be `width` by `height`.
+    fn claimed(width: u32, height: u32) -> Vec<u8> {
+        let mut bytes = png(1, 1);
+        bytes[16..20].copy_from_slice(&width.to_be_bytes());
+        bytes[20..24].copy_from_slice(&height.to_be_bytes());
+        let crc = crc32(&bytes[12..29]);
+        bytes[29..33].copy_from_slice(&crc.to_be_bytes());
+        bytes
+    }
+
+    fn crc32(data: &[u8]) -> u32 {
+        !data.iter().fold(!0u32, |mut crc, byte| {
+            crc ^= u32::from(*byte);
+            for _ in 0..8 {
+                crc = if crc & 1 == 1 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+            }
+            crc
+        })
+    }
+
+    #[tokio::test]
+    async fn only_real_pictures_of_a_sane_size_are_kept() {
+        let refused: Vec<Vec<u8>> = vec![
+            Vec::new(),
+            b"<html><script>alert(1)</script></html>".to_vec(),
+            b"<svg xmlns=\"http://www.w3.org/2000/svg\" onload=\"alert(1)\"/>".to_vec(),
+            b"\x89PNG\r\n\x1a\n".to_vec(),
+            b"BM".repeat(100),
+            claimed(100_000, 100_000),
+            claimed(12_000, 12_000),
+        ];
+        for body in refused {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .respond_with(ResponseTemplate::new(200).insert_header("Content-Type", "image/jpeg").set_body_bytes(body.clone()))
+                .expect(1)
+                .mount(&server)
+                .await;
+            let result = fetch_image(&reqwest::Client::new(), &server.uri()).await;
+            assert!(matches!(result, Err(ImageCacheError::Refused(_))), "{:?}", String::from_utf8_lossy(&body));
+        }
+        assert!(check_image(&claimed(2000, 3000)).is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_download_is_cut_off_at_the_limit() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(vec![0u8; MAX_IMAGE_BYTES + 1]))
+            .mount(&server)
+            .await;
+        let result = fetch_image(&reqwest::Client::new(), &format!("{}/x?token=SECRET", server.uri())).await;
+        assert!(matches!(result, Err(ImageCacheError::Refused("the file is too large"))));
+        let offline = fetch_bytes_with(&reqwest::Client::new(), "http://127.0.0.1:9/x?token=SECRET", &[]).await.unwrap_err();
+        assert!(!offline.to_string().contains("SECRET"));
     }
 }

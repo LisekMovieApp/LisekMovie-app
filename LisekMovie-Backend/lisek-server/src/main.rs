@@ -97,6 +97,8 @@ mod updates;
 #[cfg(test)]
 mod hostile_input_tests;
 #[cfg(test)]
+mod faza50_tests;
+#[cfg(test)]
 mod upgrade_tests;
 
 use std::sync::Arc;

@@ -85,7 +85,7 @@ fn is_local(ip: IpAddr) -> bool {
     }
 }
 
-fn allowed(ip: IpAddr, allow_local: bool) -> bool {
+pub(crate) fn allowed(ip: IpAddr, allow_local: bool) -> bool {
     is_public(ip) || (allow_local && is_local(ip))
 }
 

@@ -187,7 +187,7 @@ async fn refresh_details(
     {
         let path = person_image_path(&config_dir(), person.id);
         let now = sync_artwork(
-            &crate::http_client::shared(),
+            &crate::http_client::pictures(),
             &path,
             &tmdb_id,
             person.profile_url.clone(),

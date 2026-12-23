@@ -99,7 +99,7 @@
 		"hours_minutes": "{hours} h {minutes} min",
 		"minutes": "{minutes} min",
 		"errors": {
-		"wrong_host": "Serwer widzi tę stronę pod innym adresem niż Ty, więc nie może zapisać logowania. Reverse proxy musi przekazywać nagłówek Host (docs/WDROZENIE.md).",
+			"wrong_host": "Serwer widzi tę stronę pod innym adresem niż Ty, więc nie może zapisać logowania. Reverse proxy musi przekazywać nagłówek Host (docs/WDROZENIE.md).",
 			"failed": "Nie udało się. Spróbuj ponownie.",
 			"invalid_playlist_name": "Podaj nazwę (do 100 znaków).",
 			"invalid_playlist_description": "Opis może mieć do 1000 znaków.",
@@ -378,6 +378,9 @@
 			"artwork_blocked_address": "Ten adres prowadzi do sieci lokalnej. Zezwól na to w Admin → TV → IPTV albo wgraj plik."
 		},
 		"editor_art": {
+			"choose_from_plugins": "Wybierz z wtyczek",
+			"no_choices": "Wtyczki nie mają okładek tego sezonu.",
+			"choices_failed": "Nie udało się pobrać listy okładek.",
 			"poster": "Plakat",
 			"backdrop": "Tło",
 			"logo": "Logo (najlepiej przezroczysty PNG)",

@@ -95,7 +95,7 @@
 		"hours_minutes": "{hours} h {minutes} min",
 		"minutes": "{minutes} min",
 		"errors": {
-		"wrong_host": "The server sees this page at a different address than you do, so it cannot keep you signed in. The reverse proxy must pass the Host header on (docs/WDROZENIE.md).",
+			"wrong_host": "The server sees this page at a different address than you do, so it cannot keep you signed in. The reverse proxy must pass the Host header on (docs/WDROZENIE.md).",
 			"failed": "That did not work. Try again.",
 			"invalid_playlist_name": "Enter a name (up to 100 characters).",
 			"invalid_playlist_description": "The description can have up to 1000 characters.",
@@ -374,6 +374,9 @@
 			"artwork_blocked_address": "This address leads into the local network. Allow it in Admin → TV → IPTV or upload a file."
 		},
 		"editor_art": {
+			"choose_from_plugins": "Choose from plugins",
+			"no_choices": "The plugins have no posters for this season.",
+			"choices_failed": "The list of posters could not be loaded.",
 			"poster": "Poster",
 			"backdrop": "Backdrop",
 			"logo": "Logo (transparent PNG works best)",
