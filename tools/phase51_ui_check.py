@@ -99,10 +99,20 @@ def main():
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(content)
                 os.utime(path, (time.time() - 30 * 86400,) * 2)
+            # The server's pg_dump: the real one, or one that fails on request.
+            real, failing, tools = shutil.which("pg_dump"), root / "pg_dump-fails", root / "bin"
+            tools.mkdir()
+            (tools / "pg_dump").write_text(f"""#!/bin/sh
+[ -e '{failing}' ] && {{ echo 'pg_dump: error: aborting because of server version mismatch' >&2; exit 1; }}
+exec {real or 'false'} "$@"
+""")
+            (tools / "pg_dump").chmod(0o755)
+            can_dump = bool(real) and subprocess.run([real, "--schema-only", "-d", db_url], capture_output=True).returncode == 0
+            print(f"pg_dump {'works' if can_dump else 'does not work'} with this database", flush=True)
             port, web_port = free_port(), free_port()
             env = os.environ | {"DATABASE_URL": db_url, "LISEK_BIND_ADDR": f"127.0.0.1:{port}", "LISEK_CONFIG_DIR": str(root / "config"), "LISEK_DISCOVERY": "off",
                                 "LISEK_HW_AUTODETECT": "0", "LISEK_FFMPEG": args.ffmpeg, "LISEK_SETUP_CODE": "off", "LISEK_ALLOW_LOCAL_DOWNLOADS": "1",
-                                "LISEK_PROVIDER_URL_TVDB": f"http://127.0.0.1:{tvdb.server_port}"}
+                                "LISEK_PROVIDER_URL_TVDB": f"http://127.0.0.1:{tvdb.server_port}", "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}"}
             log = open(root / "server.log", "w")
             procs.append(subprocess.Popen([args.server], cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT))
             wenv = os.environ | {"LISEK_API_URL": f"http://127.0.0.1:{port}", "PORT": str(web_port), "HOST": "127.0.0.1"}
@@ -262,19 +272,27 @@ def main():
                 dialog = page.get_by_role("dialog")
                 dialog.get_by_role("checkbox").nth(1).wait_for(timeout=20_000)
                 shot("scal-wszystkie")
-                if shutil.which("pg_dump"):
-                    page.get_by_test_id("merge-all-confirm").click()
-                    page.get_by_test_id("merge-all-done").wait_for(timeout=60_000)
-                    copies = [p for p in (root / "config" / "backups").glob("*.sql.gz") if p.stat().st_size > 1000]
-                    check("merge all: a copy of the database first", len(copies) == 1, copies)
+                # pg_dump is there and fails, as an older one does on a newer
+                # server: nothing is merged before the administrator's word.
+                failing.touch()
+                page.get_by_test_id("merge-all-confirm").click()
+                page.get_by_test_id("no-backup").wait_for(timeout=60_000)
+                films_now = lambda: psql(f"SELECT string_agg(item_type || ':' || title, ', ' ORDER BY item_type, title) FROM media_items WHERE library_id = '{movies['id']}'")
+                check("merge all: a copy that fails stops it", "version:" not in films_now() and page.get_by_test_id("merge-all-confirm").is_disabled(), films_now())
+                shot("kopia-nieudana")
+                failing.unlink()
+                if can_dump:
+                    dialog.get_by_role("button", name="Anuluj").click()
+                    page.get_by_test_id("merge-all").click()
+                    dialog.get_by_role("checkbox").nth(1).wait_for(timeout=20_000)
                 else:
-                    check("merge all: without pg_dump it waits for a word", page.get_by_test_id("merge-all-confirm").is_disabled())
                     page.get_by_test_id("no-backup").get_by_role("checkbox").check()
-                    page.get_by_test_id("merge-all-confirm").click()
-                    page.get_by_test_id("merge-all-done").wait_for(timeout=60_000)
+                page.get_by_test_id("merge-all-confirm").click()
+                page.get_by_test_id("merge-all-done").wait_for(timeout=60_000)
+                copies = [p for p in (root / "config" / "backups").glob("*") if p.stat().st_size > 1000]
+                check("merge all: a copy of the database first" if can_dump else "merge all: without a copy only when told so", len(copies) == int(can_dump), copies)
                 shot("scalono-wszystkie")
-                films_now = psql(f"SELECT string_agg(item_type || ':' || title, ', ' ORDER BY item_type, title) FROM media_items WHERE library_id = '{movies['id']}'")
-                check("merge all: two films with a second file each", films_now.count("version:") == 2 and films_now.count("movie:") == 3, films_now)
+                check("merge all: two films with a second file each", films_now().count("version:") == 2 and films_now().count("movie:") == 3, films_now())
                 dialog.get_by_role("button", name="Zamknij").last.click()
                 settled()
                 page.goto(web + "/admin/media/fallback", wait_until="networkidle")
