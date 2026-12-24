@@ -381,7 +381,7 @@ clone_or_update() {
         dir="$SRC_DIR/$repo"
         if [[ -d "$dir/.git" ]]; then
             info "$(t fetching "$repo")"
-            run git -C "$dir" fetch --tags origin
+            run git -C "$dir" fetch --tags --force origin
             run git -C "$dir" checkout "$GIT_REF"
             # Tags have no upstream: only branches are pulled.
             if git -C "$dir" symbolic-ref -q HEAD >/dev/null; then run git -C "$dir" pull --ff-only; fi

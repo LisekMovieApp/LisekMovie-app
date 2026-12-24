@@ -566,7 +566,9 @@ check_git() {
         if [[ -n "$(repo_git "$dir" status --porcelain --untracked-files=no)" ]]; then
             fail "$(t dirty "$dir")"
         fi
-        run repo_git "$dir" fetch --tags --prune origin
+        # --force: a release tag that was moved on GitHub replaces the old one
+        # here. Without it git refuses ("would clobber existing tag") and stops.
+        run repo_git "$dir" fetch --tags --force --prune origin
         if ! repo_git "$dir" symbolic-ref -q HEAD >/dev/null; then
             warn "$(t no_upstream "$repo" "$(repo_git "$dir" rev-parse --short HEAD)")"
             continue
