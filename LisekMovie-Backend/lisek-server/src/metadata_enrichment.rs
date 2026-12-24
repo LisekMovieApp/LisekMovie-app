@@ -63,13 +63,15 @@ async fn try_provider(
     primary_language: &str,
 ) -> Option<ProviderMatch> {
     let Some(provider) = provider_registry::build_provider(provider_key, api_key) else {
-        tracing::warn!(
-            provider = provider_key,
-            "no metadata client for this provider key"
-        );
+        crate::logging::warn_rarely(&format!("no-client-{provider_key}"), || {
+            tracing::warn!(provider = provider_key, "no metadata client for this provider key");
+        });
         return None;
     };
 
+    // Faza 51: "Battlestar Galactica (2003)" is asked for by its title, and
+    // the answer has to be of that year.
+    let mut year_wanted = None;
     let result = match target {
         EnrichTarget::Movie { title, year } => {
             provider
@@ -82,17 +84,19 @@ async fn try_provider(
                 )
                 .await
         }
-        EnrichTarget::Series { title } => {
-            provider
-                .find_series(
-                    &SeriesQuery {
-                        title: title.as_str(),
-                    },
-                    primary_language,
-                )
-                .await
+        EnrichTarget::Series { title, year } => {
+            let read = lisek_library::naming::title::read_title(title);
+            year_wanted = year.or(read.year);
+            let asked = if read.title.is_empty() { title.as_str() } else { read.title.as_str() };
+            provider.find_series(&SeriesQuery { title: asked }, primary_language).await
         }
     };
+    let result = result.map(|found| {
+        found.filter(|m| match (year_wanted, metadata_cascade::year_of(&m.fields)) {
+            (Some(wanted), Some(year)) => (i64::from(wanted) - year).abs() <= 1,
+            _ => true,
+        })
+    });
 
     match result {
         Ok(Some(matched)) => Some(matched),
@@ -107,26 +111,27 @@ async fn try_provider(
         // provider's own listing for the title is the single fastest way
         // to tell "the parser mangled the title" apart from "this title
         // genuinely isn't in this provider's catalog."
+        // Faza 51: a detail; that no provider knew the title is told once,
+        // with the item (`enrich_item_cached`) and in the panel.
         Ok(None) => {
-            match target {
-                EnrichTarget::Movie { title, year } => tracing::warn!(
-                    provider = provider_key,
-                    title,
-                    ?year,
-                    "provider returned no match for this title/year"
-                ),
-                EnrichTarget::Series { title } => tracing::warn!(
-                    provider = provider_key,
-                    title,
-                    "provider returned no match for this title"
-                ),
-            }
+            tracing::debug!(provider = provider_key, ?target, "provider returned no match for this title/year");
             None
         }
         Err(err) => {
-            tracing::warn!(provider = provider_key, %err, "metadata lookup failed");
+            lookup_failed(provider_key, "metadata lookup failed", &err);
             None
         }
+    }
+}
+
+/// A provider that does not answer says so for every item of a scan: the
+/// first failure in five minutes is a warning, the rest are details.
+fn lookup_failed(provider_key: &str, what: &str, err: &dyn std::fmt::Display) {
+    let said = crate::logging::warn_rarely(&format!("lookup-{provider_key}"), || {
+        tracing::warn!(provider = provider_key, %err, "{what} (more of these in the next minutes are logged at debug level)");
+    });
+    if !said {
+        tracing::debug!(provider = provider_key, %err, "{what}");
     }
 }
 
@@ -177,7 +182,7 @@ pub(crate) async fn localize(
             match provider.lookup(kind, &id, code).await {
                 Ok(Some(other)) => metadata_cascade::prefer_text(&mut base, &other, code),
                 Ok(None) => {}
-                Err(err) => tracing::warn!(provider = provider_key, language = %code, %err, "metadata lookup in another language failed"),
+                Err(err) => lookup_failed(provider_key, "metadata lookup in another language failed", &err),
             }
         }
         for code in lower {
@@ -194,7 +199,7 @@ pub(crate) async fn localize(
                     }
                 }
                 Ok(None) => {}
-                Err(err) => tracing::warn!(provider = provider_key, language = %code, %err, "metadata lookup in another language failed"),
+                Err(err) => lookup_failed(provider_key, "metadata lookup in another language failed", &err),
             }
         }
     }
@@ -345,7 +350,7 @@ async fn lookup_known(
                 Ok(Some(candidate)) => candidate.provider_id,
                 Ok(None) => return None,
                 Err(err) => {
-                    tracing::warn!(provider = provider_key, %err, "lookup by IMDb id failed");
+                    lookup_failed(provider_key, "lookup by IMDb id failed", &err);
                     return None;
                 }
             }
@@ -354,11 +359,11 @@ async fn lookup_known(
     match provider.lookup(kind, &id, language).await {
         Ok(Some(matched)) => Some(matched),
         Ok(None) => {
-            tracing::warn!(provider = provider_key, id, "the plugin no longer knows this id");
+            tracing::info!(provider = provider_key, id, "the plugin does not know this id");
             None
         }
         Err(err) => {
-            tracing::warn!(provider = provider_key, id, %err, "metadata lookup by id failed");
+            lookup_failed(provider_key, "metadata lookup by id failed", &err);
             None
         }
     }
@@ -475,7 +480,7 @@ async fn season_of(
             Some(provider) => match provider.season_details(series_id, season, language).await {
                 Ok(details) => Some(Arc::new(details)),
                 Err(err) => {
-                    tracing::warn!(provider = provider_key, series_id, season, language, %err, "season lookup failed");
+                    lookup_failed(provider_key, "season lookup failed", &err);
                     None
                 }
             },
@@ -819,6 +824,8 @@ pub struct EnrichCache {
     seasons: HashMap<(String, String, i32, String), Option<Arc<ProviderSeasonDetails>>>,
     /// Faza 21: the metadata language order in effect, read once per pass.
     languages: Option<Vec<String>>,
+    /// Faza 51: whether items take their provider's title.
+    provider_titles: Option<bool>,
 }
 
 impl EnrichCache {
@@ -833,6 +840,13 @@ impl EnrichCache {
             self.languages = Some(metadata_cascade::effective_chain(&stored, fallback));
         }
         self.languages.clone().unwrap_or_default()
+    }
+
+    async fn provider_titles(&mut self, pool: &PgPool) -> bool {
+        if self.provider_titles.is_none() {
+            self.provider_titles = Some(lisek_db::health::settings(pool).await.unwrap_or_default().provider_titles);
+        }
+        self.provider_titles.unwrap_or(true)
     }
 
     async fn image(
@@ -986,15 +1000,27 @@ pub async fn enrich_item_cached(
                     forced_provider.is_none(),
                 )
                 .await;
-                if found.is_none() {
-                    tracing::warn!(
-                        %item_id,
-                        ids = ?identity.ids,
-                        "no plugin answered for the stored ids — the item keeps its metadata"
-                    );
+                if found.is_none() && identity.from_name {
+                    // An id in a file's name nobody knows (a typo, or of a
+                    // plugin that is off): the title may still find it, as
+                    // long as the answer does not contradict the name.
+                    find_complete(providers, target, &chain, &first_language, forced_provider.is_none())
+                        .await
+                        .filter(|(_, m)| metadata_cascade::agrees_with_ids(&m.fields, &identity.ids))
+                } else {
+                    if found.is_none() {
+                        tracing::info!(
+                            %item_id,
+                            ids = ?identity.ids,
+                            "no plugin answered for the stored ids — the item keeps its metadata"
+                        );
+                    }
+                    found
                 }
-                found
             };
+            if found.is_none() {
+                tracing::info!(%item_id, ?target, providers = providers.len(), "no metadata provider knows this title");
+            }
             if matches!(target, EnrichTarget::Series { .. }) {
                 cache.lookups.insert(memo_key, found.clone());
             }
@@ -1002,9 +1028,16 @@ pub async fn enrich_item_cached(
         }
     };
     let Some((provider_key, matched)) = found else {
-        tracing::debug!(%item_id, ?target, "no provider match");
         return EnrichOutcome::default();
     };
+    let sure = !pinned.is_empty() || crate::titles::same_title(target, &matched);
+    if sure
+        && cache.provider_titles(pool).await
+        && let Some(title) = crate::titles::provider_title(target, &matched, &first_language)
+        && let Err(err) = lisek_db::titles::apply_provider_title(pool, item_id, &title).await
+    {
+        tracing::warn!(%item_id, %err, "cannot save the provider's title");
+    }
     apply_match(
         cache,
         pool,
@@ -1040,12 +1073,17 @@ fn pinned_providers(
             pinned.push(key.clone());
         }
     }
-    // OMDb answers for IMDb ids too.
-    if identity.ids.contains_key("imdb")
-        && providers.iter().any(|(k, _)| k == "omdb")
-        && !pinned.iter().any(|k| k == "omdb")
-    {
-        pinned.push("omdb".to_owned());
+    // An IMDb id alone: these plugins find their own entry by it (Faza 51),
+    // OMDb has no other.
+    if identity.ids.contains_key("imdb") {
+        for (key, _) in providers {
+            if matches!(key.as_str(), "tmdb" | "tvdb") && identity.from_name && !pinned.contains(key) {
+                pinned.push(key.clone());
+            }
+        }
+        if providers.iter().any(|(k, _)| k == "omdb") && !pinned.iter().any(|k| k == "omdb") {
+            pinned.push("omdb".to_owned());
+        }
     }
     pinned
 }
@@ -1181,7 +1219,13 @@ pub async fn apply_match(
         let bytes = match cache.image(http, target, url).await {
             Ok(bytes) => bytes,
             Err(err) => {
-                tracing::warn!(%item_id, %err, image = filename, "failed to download image");
+                // One line when a picture host is down, not one per item.
+                let said = crate::logging::warn_rarely("image-download", || {
+                    tracing::warn!(%item_id, %err, image = filename, "failed to download image (more of these in the next minutes are logged at debug level)");
+                });
+                if !said {
+                    tracing::debug!(%item_id, %err, image = filename, "failed to download image");
+                }
                 problems.push(format!("{}_download_failed", image_kind(filename)));
                 continue;
             }
@@ -1581,6 +1625,7 @@ mod tests {
             ids: BTreeMap::from([("tmdb".into(), "936".into()), ("imdb".into(), "tt0057413".into())]),
             edited: true,
             ids_locked: true,
+            from_name: false,
         };
         // The last match first, then the order; OMDb answers for IMDb ids.
         assert_eq!(pinned_providers(&providers, &identity), vec!["tmdb", "imdb", "omdb"]);
@@ -1588,6 +1633,10 @@ mod tests {
         assert!(pinned_providers(&providers, &none).is_empty());
         let other = StoredIdentity { ids: BTreeMap::from([("anidb".into(), "1".into())]), ..StoredIdentity::default() };
         assert!(pinned_providers(&providers, &other).is_empty(), "only enabled plugins");
+        // Faza 51: an IMDb id in a file's name: the plugins that can find
+        // their own entry by it, before any search by title.
+        let named = StoredIdentity { ids: BTreeMap::from([("imdb".into(), "tt1337032".into())]), from_name: true, ..StoredIdentity::default() };
+        assert_eq!(pinned_providers(&providers, &named), vec!["imdb", "tvdb", "tmdb", "omdb"]);
     }
 
     #[test]
@@ -1739,7 +1788,7 @@ mod tests {
         lisek_db::persist_scan_results(
             &pool,
             library,
-            &[lisek_library::ScanResult::Movie(lisek_library::ScannedMovie {
+            &[lisek_library::ScanResult::Movie(lisek_library::ScannedMovie { ids: Default::default(), part: None,
                 file_path: PathBuf::from("/media/Filmy/Star Wars.mkv"),
                 title: "Star Wars".into(),
                 year: Some(1977),
@@ -1883,7 +1932,7 @@ mod tests {
             .map(|n| {
                 let file = season_dir.join(format!("S01E0{n}.mkv"));
                 std::fs::write(&file, b"video").unwrap();
-                lisek_library::ScanResult::Episode(lisek_library::ScannedEpisode {
+                lisek_library::ScanResult::Episode(lisek_library::ScannedEpisode { identity: Default::default(), aired: None,
                     file_path: file,
                     series_title: "13 Posterunek".into(),
                     season: 1,
@@ -1919,7 +1968,7 @@ mod tests {
             ],
             ..ProviderMatch::default()
         };
-        let target = EnrichTarget::Series { title: "13 Posterunek".into() };
+        let target = EnrichTarget::Series { title: "13 Posterunek".into(), year: None };
         let config = root.join("config");
         let http = reqwest::Client::new();
         let pass = |cache: &mut EnrichCache| {

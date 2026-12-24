@@ -23,10 +23,13 @@ fn facts() -> FileFacts {
 }
 
 async fn library(pool: &PgPool, name: &str, kind: &str) -> Uuid {
-    lisek_db::create_library(pool, name, kind, &[format!("/media/{name}")], false)
+    let id = lisek_db::create_library(pool, name, kind, &[format!("/media/{name}")], false)
         .await
         .unwrap()
-        .id
+        .id;
+    // Past its first scan (Faza 51): what comes in is dated today.
+    sqlx::query("UPDATE libraries SET first_scan_at = now() - interval '1 day' WHERE id = $1").bind(id).execute(pool).await.unwrap();
+    id
 }
 
 /// Scans one movie and returns its id.
@@ -35,7 +38,7 @@ async fn movie(pool: &PgPool, library_id: Uuid, title: &str, year: i32) -> Uuid 
     lisek_db::persist_scan_results(
         pool,
         library_id,
-        &[ScanResult::Movie(ScannedMovie {
+        &[ScanResult::Movie(ScannedMovie { ids: Default::default(), part: None,
             file_path: PathBuf::from(&path),
             title: title.into(),
             year: Some(year),
@@ -302,7 +305,7 @@ async fn series_cards_use_their_episodes_rating() {
     lisek_db::persist_scan_results(
         pool,
         tv,
-        &[ScanResult::Episode(ScannedEpisode {
+        &[ScanResult::Episode(ScannedEpisode { identity: Default::default(), aired: None,
             file_path: PathBuf::from("/media/Seriale/BB/S01E01.mkv"),
             series_title: "Breaking Bad".into(),
             season: 1,
@@ -362,7 +365,7 @@ async fn fix_match_renames_a_whole_series_and_pins_the_provider() {
     let tv = library(pool, "Seriale", "tv_shows").await;
     let episodes: Vec<ScanResult> = (1..=2)
         .map(|n| {
-            ScanResult::Episode(ScannedEpisode {
+            ScanResult::Episode(ScannedEpisode { identity: Default::default(), aired: None,
                 file_path: PathBuf::from(format!("/media/Seriale/IE/S01E0{n}.mkv")),
                 series_title: "Inazuma Elevn".into(),
                 season: 1,

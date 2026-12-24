@@ -348,6 +348,107 @@ async fn every_get_endpoint_survives_an_upgrade_from_older_data() {
     }
     assert!(!serde_json::to_string(&audit).unwrap().contains(secret), "never in the audit");
 
+    // 7b. Faza 51: a library with duplicates from before the update: found by
+    // the check, merged from the preview, and after the merge every GET
+    // endpoint answers again (TV, collections, statistics, games had them).
+    let tv: Uuid = sqlx::query_scalar("INSERT INTO libraries (name, library_type, sort_order, root_paths) VALUES ('Duplikaty', 'tv_shows', 90, '{/dup}') RETURNING id").fetch_one(&pool).await.unwrap();
+    let movies: Uuid = sqlx::query_scalar("INSERT INTO libraries (name, library_type, sort_order, root_paths) VALUES ('Duplikaty 2', 'movies', 91, '{/dupm}') RETURNING id").fetch_one(&pool).await.unwrap();
+    sqlx::raw_sql(AssertSqlSafe(format!(
+        "INSERT INTO media_items (library_id, item_type, title, file_path, metadata) \
+           SELECT '{tv}', 'episode', t, '/dup/Na ratunek 112/Season 1/' || t || n || '.mkv', jsonb_build_object('season', 1, 'episode', n) \
+           FROM (VALUES ('Na ratunek 112', 1), ('Na ratunek 112', 2), ('Na Ratunek 112', 2), ('Na Ratunek 112', 3)) v(t, n); \
+         INSERT INTO media_items (library_id, item_type, title, file_path, metadata) VALUES \
+           ('{movies}', 'movie', 'Obcy', '/dupm/Obcy (1979).mkv', '{{\"year\": 1979}}'), ('{movies}', 'movie', 'OBCY', '/dupm/obcy.1979.mkv', '{{\"year\": 1979}}'); \
+         INSERT INTO collections (id, provider, provider_id, name) VALUES ('00000000-0000-4000-8000-00000000c051', 'tmdb', '51', 'Dwa razy'); \
+         INSERT INTO collection_items (collection_id, media_item_id) SELECT '00000000-0000-4000-8000-00000000c051', id FROM media_items WHERE library_id = '{movies}'; \
+         INSERT INTO user_media_state (user_id, item_id, position_seconds, duration_seconds, watched, favorite) SELECT '{PLAIN}', id, 60, 600, false, true FROM media_items WHERE library_id IN ('{tv}', '{movies}'); \
+         INSERT INTO game_daily (day, idx, item_id, thumb, difficulty) SELECT current_date - 1, row_number() OVER (ORDER BY id), id, 1, 'normal' FROM media_items WHERE library_id = '{tv}'; \
+         INSERT INTO tv_playout_items (channel_id, starts_at, ends_at, kind, media_item_id, out_ms, title) \
+           SELECT '00000000-0000-4000-8000-0000000000f1', now() + (n + 30) * interval '1 day', now() + (n + 30) * interval '1 day' + interval '1 hour', 'content', id, 3600000, title \
+           FROM (SELECT id, title, row_number() OVER (ORDER BY id) AS n FROM media_items WHERE library_id = '{tv}') x; \
+         INSERT INTO playback_sessions (user_id, item_id, auth_token_hash, ticket_hash, watched_seconds, started_at, last_heartbeat_at, ended_at) \
+           SELECT '{PLAIN}', id, 'x', 'dup-' || id, 120, now() - interval '3 days', now() - interval '3 days', now() - interval '3 days' FROM media_items WHERE library_id IN ('{tv}', '{movies}');"
+    )))
+    .execute(&pool)
+    .await
+    .unwrap();
+    let post = |path: &'static str, body: serde_json::Value| send(&app, Method::POST, path, admin_token, Some(body));
+    let json_of = |body: &[u8]| serde_json::from_slice::<serde_json::Value>(body).unwrap();
+    let checked = || async {
+        for _ in 0..200 {
+            let (status, body) = send(&app, Method::GET, "/api/admin/library-health/summary", admin_token, None).await;
+            assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+            let summary = json_of(&body);
+            if summary["check"]["running"] == false {
+                return summary;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("the check does not end");
+    };
+    let (status, body) = post("/api/admin/library-health/recheck", serde_json::json!({})).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{}", String::from_utf8_lossy(&body));
+    let summary = checked().await;
+    assert_eq!(summary["certain_duplicates"], 2, "{summary}");
+    let (_, body) = send(&app, Method::GET, "/api/admin/library-health?kind=duplicate_series", admin_token, None).await;
+    let issue = json_of(&body)["issues"][0].clone();
+    let ids: Vec<&str> = issue["details"]["members"].as_array().unwrap().iter().map(|m| m["id"].as_str().unwrap()).collect();
+    let request = serde_json::json!({"kind": "series", "ids": ids});
+    let (status, body) = post("/api/admin/library-health/merge-preview", request.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    let preview = json_of(&body);
+    assert_eq!((preview["conflict_count"].as_i64(), preview["moved_files"].as_i64()), (Some(1), Some(2)), "{preview}");
+    let (status, _) = post("/api/admin/library-health/merge", serde_json::json!({"request": request, "plan_id": "0"})).await;
+    assert_eq!(status, StatusCode::CONFLICT, "not without the preview seen");
+    let (status, body) = post("/api/admin/library-health/merge", serde_json::json!({"request": request, "plan_id": preview["plan_id"]})).await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    let page = format!("/api/media/{}", json_of(&body)["item_id"].as_str().unwrap());
+    assert_eq!(send(&app, Method::GET, &page, admin_token, None).await.0, StatusCode::OK);
+    let (status, _) = post("/api/admin/library-health/merge", serde_json::json!({"request": request, "plan_id": preview["plan_id"]})).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "a second click finds nothing to merge");
+    checked().await;
+    // The films with "merge all": not without a copy or the word that none is wanted.
+    let (_, body) = send(&app, Method::GET, "/api/admin/library-health?group=duplicates", admin_token, None).await;
+    let left: Vec<serde_json::Value> = json_of(&body)["issues"].as_array().unwrap().iter().map(|i| i["id"].clone()).collect();
+    assert_eq!(left.len(), 1);
+    let (status, body) = post("/api/admin/library-health/merge-all", serde_json::json!({"ids": left})).await;
+    assert_eq!((status, json_of(&body)["error_code"].as_str()), (StatusCode::CONFLICT, Some("no_backup")));
+    let (status, body) = post("/api/admin/library-health/merge-all", serde_json::json!({"ids": left, "without_backup": true})).await;
+    assert_eq!((status, json_of(&body)["merged"].as_i64()), (StatusCode::OK, Some(1)), "{}", String::from_utf8_lossy(&body));
+    assert_eq!(checked().await["certain_duplicates"], 0);
+    let version: Uuid = sqlx::query_scalar("SELECT id FROM media_items WHERE item_type = 'version' AND library_id = $1").bind(movies).fetch_one(&pool).await.unwrap();
+    let mut failures = Vec::new();
+    for (who, token) in &tokens {
+        let versions = [format!("/api/media/{version}"), format!("/api/media/{version}/versions"), page.clone()];
+        for path in paths.iter().chain(&versions) {
+            match get(&app, path, token).await {
+                Ok((status, body)) if status.is_server_error() => {
+                    failures.push(format!("after a merge, {who} GET {path}: {status} {}", String::from_utf8_lossy(&body[..body.len().min(300)])));
+                }
+                Ok(_) => {}
+                Err(timeout) => failures.push(format!("after a merge, {who} {timeout}")),
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{} failures:\n{}", failures.len(), failures.join("\n"));
+    let mut health_endpoints = 0;
+    for (path, item) in &api.paths.paths {
+        if !path.starts_with("/api/admin/library-health") {
+            continue;
+        }
+        for (method, op) in [(Method::GET, &item.get), (Method::POST, &item.post), (Method::PUT, &item.put), (Method::DELETE, &item.delete)] {
+            if op.is_some() {
+                health_endpoints += 1;
+                let path = path.replace("{item_id}", &Uuid::new_v4().to_string());
+                let (status, _) = send(&app, method.clone(), &path, plain, Some(serde_json::json!({}))).await;
+                assert_eq!(status, StatusCode::FORBIDDEN, "{method} {path} as an ordinary account");
+            }
+        }
+    }
+    assert_eq!(health_endpoints, 12);
+    // The rest of the test counts what it made itself.
+    sqlx::query("DELETE FROM libraries WHERE id = ANY($1)").bind([tv, movies]).execute(&pool).await.unwrap();
+
     // 8. Faza 46: after removal. Items used by TV, a collection, "Moja lista",
     // a Lisie Oko daily set and the statistics are removed (a film only from
     // Lisek, the series waiting for a re-upload), another is missing; then

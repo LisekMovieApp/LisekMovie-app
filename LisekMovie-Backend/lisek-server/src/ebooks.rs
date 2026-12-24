@@ -195,6 +195,7 @@ pub(crate) async fn scan(progress: &mut Progress<'_>, library: &lisek_core::Libr
             scanned.push(s);
         }
         progress.tick(i + 1).await;
+        progress.go_on()?;
     }
     progress.phase("saving", scanned.len()).await;
     let books = merge(scanned);

@@ -9,7 +9,7 @@ use lisek_library::LibraryType;
 use crate::{DbError, PgPool};
 
 /// The row shape a `libraries` SELECT comes back as.
-type LibraryRow = (Uuid, String, String, i32, Vec<String>, bool, DateTime<Utc>, Option<String>, bool);
+type LibraryRow = (Uuid, String, String, i32, Vec<String>, bool, DateTime<Utc>, Option<String>, bool, String);
 
 fn library_from_row(row: LibraryRow) -> Library {
     Library {
@@ -22,6 +22,7 @@ fn library_from_row(row: LibraryRow) -> Library {
         created_at: row.6,
         subtitle: row.7,
         subtitle_in_nav: row.8,
+        added_date: row.9,
     }
 }
 
@@ -51,7 +52,7 @@ pub async fn create_library(
         r#"
         INSERT INTO libraries (name, library_type, sort_order, root_paths, save_metadata_in_media_folder)
         VALUES ($1, $2, $3, $4, $5)
-        RETURNING id, name, library_type, sort_order, root_paths, save_metadata_in_media_folder, created_at, subtitle, subtitle_in_nav
+        RETURNING id, name, library_type, sort_order, root_paths, save_metadata_in_media_folder, created_at, subtitle, subtitle_in_nav, added_date
         "#,
     )
     .bind(name)
@@ -69,7 +70,7 @@ pub async fn create_library(
 pub async fn list_libraries(pool: &PgPool) -> Result<Vec<Library>, DbError> {
     let rows = sqlx::query_as::<_, LibraryRow>(
         r#"
-        SELECT id, name, library_type, sort_order, root_paths, save_metadata_in_media_folder, created_at, subtitle, subtitle_in_nav
+        SELECT id, name, library_type, sort_order, root_paths, save_metadata_in_media_folder, created_at, subtitle, subtitle_in_nav, added_date
         FROM libraries
         ORDER BY sort_order ASC, name ASC
         "#,
@@ -86,7 +87,7 @@ pub async fn list_libraries(pool: &PgPool) -> Result<Vec<Library>, DbError> {
 pub async fn get_library(pool: &PgPool, library_id: Uuid) -> Result<Option<Library>, DbError> {
     let row = sqlx::query_as::<_, LibraryRow>(
         r#"
-        SELECT id, name, library_type, sort_order, root_paths, save_metadata_in_media_folder, created_at, subtitle, subtitle_in_nav
+        SELECT id, name, library_type, sort_order, root_paths, save_metadata_in_media_folder, created_at, subtitle, subtitle_in_nav, added_date
         FROM libraries
         WHERE id = $1
         "#,
@@ -142,12 +143,63 @@ pub fn normalize_root(path: &str) -> Option<String> {
     if !absolute {
         return None;
     }
-    let minimum = if windows_drive { 3 } else { 1 };
-    let mut out = path.to_owned();
-    while out.len() > minimum && (out.ends_with('/') || out.ends_with('\\')) {
-        out.pop();
+    // Faza 51: one folder, one spelling: `/mnt//tv/./x/../` is `/mnt/tv`.
+    // What starts a path stays: `/`, `D:\`, `\\nas\share`.
+    let backslash = !path.starts_with('/') && path.contains('\\');
+    let separator = if backslash { '\\' } else { '/' };
+    let is_separator = |c: char| c == '/' || (backslash && c == '\\');
+    let (start, rest) = if windows_drive {
+        (format!("{}{separator}", &path[..2]), &path[3..])
+    } else if let Some(share) = path.strip_prefix("\\\\") {
+        ("\\\\".to_owned(), share)
+    } else {
+        ("/".to_owned(), &path[1..])
+    };
+    let mut parts: Vec<&str> = Vec::new();
+    for part in rest.split(is_separator) {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            part => parts.push(part),
+        }
     }
-    Some(out)
+    Some(format!("{start}{}", parts.join(&separator.to_string())))
+}
+
+/// Sets how new items of a library are dated.
+pub async fn set_added_date(pool: &PgPool, library_id: Uuid, source: &str) -> Result<(), DbError> {
+    sqlx::query("UPDATE libraries SET added_date = $2 WHERE id = $1").bind(library_id).bind(source).execute(pool).await?;
+    Ok(())
+}
+
+/// Dates every item of a library again: by its file, or by when a scan first
+/// found it. Asked for by an administrator only. Returns how many changed.
+pub async fn recalculate_dates(pool: &PgPool, library_id: Uuid, by_file: bool) -> Result<u64, DbError> {
+    let mut tx = pool.begin().await?;
+    let changed = sqlx::query(
+        "UPDATE media_items m SET created_at = d.at, discovered_at = coalesce(m.discovered_at, m.created_at) FROM ( \
+            SELECT id, CASE WHEN $2 THEN least(coalesce(file_modified_at, discovered_at, created_at), now()) ELSE coalesce(discovered_at, created_at) END AS at \
+            FROM media_items WHERE library_id = $1) d \
+         WHERE d.id = m.id AND m.created_at IS DISTINCT FROM d.at",
+    )
+    .bind(library_id)
+    .bind(by_file)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected();
+    sqlx::query("UPDATE episodes e SET created_at = m.created_at FROM media_items m WHERE m.id = e.media_item_id AND m.library_id = $1 AND e.created_at IS DISTINCT FROM m.created_at")
+        .bind(library_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("SELECT lisek_refresh_series(ARRAY(SELECT id FROM series WHERE library_id = $1))").bind(library_id).execute(&mut *tx).await?;
+    sqlx::query("UPDATE series s SET created_at = x.first FROM (SELECT series_id, min(created_at) AS first FROM episodes GROUP BY series_id) x WHERE x.series_id = s.id AND s.library_id = $1")
+        .bind(library_id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(changed)
 }
 
 /// Whether `file` lies inside the folder `root` (both as stored).
@@ -193,7 +245,7 @@ pub async fn update_library(
         r#"
         UPDATE libraries SET name = $2, root_paths = $3, save_metadata_in_media_folder = $4
         WHERE id = $1
-        RETURNING id, name, library_type, sort_order, root_paths, save_metadata_in_media_folder, created_at, subtitle, subtitle_in_nav
+        RETURNING id, name, library_type, sort_order, root_paths, save_metadata_in_media_folder, created_at, subtitle, subtitle_in_nav, added_date
         "#,
     )
     .bind(library_id)
@@ -252,6 +304,14 @@ mod root_tests {
         assert_eq!(normalize_root("D:\\Filmy\\").as_deref(), Some("D:\\Filmy"));
         assert_eq!(normalize_root("D:\\").as_deref(), Some("D:\\"));
         assert_eq!(normalize_root("\\\\nas\\filmy").as_deref(), Some("\\\\nas\\filmy"));
+        // Faza 51: one spelling a folder.
+        for spelled in ["/mnt/tv", "/mnt/tv/", "/mnt//tv", "/mnt/./tv", "/mnt/x/../tv/", "//mnt/tv"] {
+            assert_eq!(normalize_root(spelled).as_deref(), Some("/mnt/tv"), "{spelled}");
+        }
+        assert_eq!(normalize_root("D:/Filmy//4K").as_deref(), Some("D:/Filmy/4K"));
+        assert_eq!(normalize_root("D:\\Filmy\\\\4K\\").as_deref(), Some("D:\\Filmy\\4K"));
+        assert_eq!(normalize_root("\\\\nas\\filmy\\\\4K").as_deref(), Some("\\\\nas\\filmy\\4K"));
+        assert_eq!(normalize_root("/mnt/Dysk z filmami ").as_deref(), Some("/mnt/Dysk z filmami"));
         assert_eq!(normalize_root("Filmy"), None);
         assert_eq!(normalize_root("  "), None);
     }

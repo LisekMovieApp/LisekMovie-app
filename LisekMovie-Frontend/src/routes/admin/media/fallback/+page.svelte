@@ -23,6 +23,7 @@
 
 	import MissingFilesSection from '$lib/files/MissingFilesSection.svelte';
 	import ReuploadsSection from '$lib/files/ReuploadsSection.svelte';
+	import LibraryHealthSection from '$lib/libraryHealth/LibraryHealthSection.svelte';
 	import { browser } from '$app/environment';
 
 	let items: FallbackItem[] = $state([]);
@@ -92,6 +93,8 @@
 			<div class="mt-6 space-y-6">
 				<MissingFilesSection token={fileToken} />
 				<ReuploadsSection token={fileToken} />
+				<!-- Faza 51: duplicates, unrecognised titles, missing pictures, unreadable files, odd names. -->
+				<LibraryHealthSection token={fileToken} />
 			</div>
 		{/if}
 		<h2 class="mt-10 text-lg font-semibold text-neutral-100">{t('admin.fallback_section')}</h2>

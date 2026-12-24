@@ -12,6 +12,12 @@ Nie trzeba kopiować: `config/cache`, `config/transcodes`, `config/trickplay`
 (serwer zrobi je ponownie) ani `config/logs`. Filmy i muzyka to osobna sprawa:
 LisekMovie ich nie kopiuje.
 
+Przed „Scal wszystkie pewne duplikaty” (Panel administratora → Ostrzeżenia)
+serwer z `pg_dump` sam zapisuje kopię bazy w `config/backups`, plik
+`lisekmovie-db-DATA-before-merge.sql.gz`, i trzyma pięć ostatnich. Odtwarza się
+ją tak samo jak kopię opisaną niżej. W Dockerze tej kopii nie ma: panel prosi
+wtedy o zrobienie jej poleceniem `docker compose exec`.
+
 Kopia zawiera skróty haseł, historię oglądania i klucz szyfrujący. Trzymaj ją
 tak samo ostrożnie jak serwer.
 

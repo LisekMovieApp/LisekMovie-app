@@ -1,32 +1,23 @@
-//! TV episode filename parsing: pulling a series title, season number, and
-//! episode number (or a multi-episode range) out of a video file, using
-//! both the filename itself and its containing folder names.
+//! TV episode filename parsing: the season, the episode (or a range of
+//! them, or a day) and the text before it, from a file's name.
 //!
-//! Priority follows the common season/episode-marker precedence used by
-//! self-hosted media servers (see the Faza 5 research notes): an explicit
-//! season/episode marker *in the
-//! filename* always wins outright — `Show Name S01E02.mkv`, `Show Name
-//! 1x02.mkv`, `Show Name Season 1 Episode 2.mkv`. Only when the filename
-//! carries no such marker do folder names get consulted at all, and then
-//! only to fill in whatever the filename couldn't supply: a season number
-//! from a "Season 01" folder, paired with a bare episode marker in the
-//! filename (`Episode Title - 02.mkv`), with the series title itself
-//! falling back to the show's root folder name in that case, since a
-//! per-season folder layout typically doesn't repeat the series name in
-//! every episode's filename.
+//! The strongest marker wins: season and episode together (`S01E02`,
+//! `1x02`, "Season 1 Episode 2" in many languages, `S2 - 05`), then a day
+//! (`2024-03-05`), then an episode alone (`E05`, "Episode 5", ` - 05`,
+//! `#5`), then a bare number (`05 - Title`), which only counts when the
+//! folders say it is one. Which series a file is of is not decided here
+//! but for the whole library at once: see [`crate::identity`].
 //!
-//! Deliberately out of scope for this pass (documented, not silently
-//! wrong): anime absolute episode numbering with no season marker at all,
-//! and multi-version/"edition" folders — both called out as known
-//! complexity in the Faza 5 research notes; a file that doesn't match any
-//! pattern here simply comes back `None` and is left for manual
-//! classification rather than guessed at.
+//! [`parse_episode`] is the older, one-file view of the same parser.
 
 use std::sync::LazyLock;
 
-use regex::Regex;
+use regex::{Captures, Regex};
 
 use super::clean::{normalize_separators, tidy_title};
+use super::ids::take_ids;
+use super::key::display_form;
+use super::season::{Folder, SEASON_WORDS, folder_kind};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParsedEpisode {
@@ -51,40 +42,201 @@ pub struct EpisodePathContext<'a> {
     pub series_dir_name: Option<&'a str>,
 }
 
-static SXXEYY: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)\bs(\d{1,2})\s?e(\d{1,4})(?:[\s-]?e(\d{1,4}))?\b").unwrap());
-static NXM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(\d{1,2})x(\d{1,4})\b").unwrap());
-static SEASON_EPISODE_WORDS: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)\bseason\s?(\d{1,2})\b.*?\bepisode\s?(\d{1,4})\b").unwrap());
-static EPISODE_ONLY: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)\be(?:p(?:isode)?)?\s?(\d{1,4})\b").unwrap());
-static SEASON_FOLDER: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^season\s?(\d{1,3})$|^s(\d{1,3})$").unwrap());
-static SPECIALS_FOLDER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^specials?$").unwrap());
-
-/// Reads a season number out of a folder name, recognizing `"Season 01"`,
-/// `"Season 1"`, `"S01"`, and `"Specials"`/`"Special"` (season 0, the common
-/// convention for extras/specials that live outside any numbered
-/// season). Returns `None` for a folder name that isn't a season marker at
-/// all (the show's own root folder, for instance).
-fn season_from_folder_name(name: &str) -> Option<i32> {
-    let normalized = normalize_separators(name);
-    if SPECIALS_FOLDER.is_match(&normalized) {
-        return Some(0);
-    }
-    SEASON_FOLDER.captures(&normalized).and_then(|caps| {
-        caps.get(1)
-            .or_else(|| caps.get(2))
-            .and_then(|m| m.as_str().parse::<i32>().ok())
-    })
+/// How sure a number is an episode's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Marker {
+    /// A number at the start or the end of the name, nothing more.
+    Number,
+    /// Said to be an episode, without a season.
+    Episode,
+    /// Season and episode, or a day.
+    Full,
 }
 
-fn resolve_series_title(prefix: &str, series_dir_name: Option<&str>) -> String {
-    let from_filename = tidy_title(prefix);
-    if !from_filename.is_empty() {
-        return from_filename;
+/// Faza 51: what a file's name says on its own.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EpisodeName {
+    /// The text before the marker, as written.
+    pub prefix: String,
+    pub season: Option<i32>,
+    pub episode: i32,
+    pub end_episode: Option<i32>,
+    /// Year, month and day of a daily show; its season is the year and its
+    /// episode the month and the day (305 for 5 March).
+    pub aired: Option<(i32, u32, u32)>,
+    pub marker: Marker,
+}
+
+/// "Episode" in the languages people name files in. Data, like
+/// [`SEASON_WORDS`].
+const EPISODE_WORDS: &str = "episodes?|episodio|episódio|épisode|ep|eps|odcinek|odc|folge|epizoda|epizód|epizod|díl|dil|rész|resz|afsnit|avsnitt|\
+    aflevering|jakso|bölüm|bolum|серия|серії|серія|эпизод|επεισόδιο|الحلقة|حلقة|פרק|ตอนที่|ตอน|tập|第|エピソード|에피소드";
+/// ... where the number comes first ("12. rész", "第12話").
+const EPISODE_AFTER: &str = "rész|resz|bölüm|bolum|jakso|серия|серія|эпизод|話|话|集|回|화|회|odcinek|odc|avsnitt|afsnit|aflevering|díl|dil";
+
+fn compile(pattern: &str) -> Regex {
+    // Longer words first where one starts another is what the lists do.
+    let seasons = format!("{SEASON_WORDS}|säsong|sæson|évad|temp\\.|σεζόν|季");
+    Regex::new(&pattern.replace("{S}", &seasons).replace("{EA}", EPISODE_AFTER).replace("{E}", EPISODE_WORDS)).expect("valid")
+}
+
+/// Around a marker: the start, the end, or anything but a letter or digit.
+/// A version of a release may follow the number (`05v2`).
+static SXXEYY: LazyLock<Regex> = LazyLock::new(|| {
+    compile(
+        r"(?i)(?:^|[^\p{L}\p{N}])(s(\d{1,4})[\s._-]*(?:x|-)?(?:e|ep)[\s._-]*(\d{1,4})((?:[\s._]*[-+&]?[\s._]*(?:e|ep)\d{1,4}|-\d{1,3})*)[a-d]?(?:v\d)?)(?:[^\p{L}\p{N}]|$)",
+    )
+});
+static NXM: LazyLock<Regex> =
+    LazyLock::new(|| compile(r"(?i)(?:^|[^\p{L}\p{N}])((\d{1,2})x(\d{1,4})((?:[\s._]*[-+&]?[\s._]*(?:\d{1,2})?x\d{1,4}|-\d{1,3})*)(?:v\d)?)(?:[^\p{L}\p{N}]|$)"));
+static WORDS: LazyLock<Regex> =
+    LazyLock::new(|| compile(r"(?i)(?:^|[^\p{L}\p{N}])((?:{S})[\s._-]*(\d{1,4})[^\p{L}\p{N}]+(?:{E}|e)[\s._#-]*(\d{1,4}))(?:[^\p{N}]|$)"));
+/// `2 сезон 5 серия`, `1. évad 2. rész`, `第1季第2集`.
+static NUMBERS_FIRST: LazyLock<Regex> =
+    LazyLock::new(|| compile(r"(?i)(?:^|[^\p{L}\p{N}])(第?\s*(\d{1,3})\s*[.]?\s*(?:{S}|期)[\s._,-]*第?\s*(\d{1,4})\s*[.]?\s*(?:{EA}))"));
+/// `Naruto S2 - 05`, `Naruto Season 2 - 05`, `Naruto 2nd Season - 05`.
+static SEASON_DASH: LazyLock<Regex> = LazyLock::new(|| {
+    compile(r"(?i)[\s._]((?:(?:s|(?:{S})[\s._]*)(\d{1,2})|(\d)(?:st|nd|rd|th)[\s._]+season)[\s._]*[-–—][\s._]*(\d{1,4})(?:v\d)?)(?:[^\p{L}\p{N}]|$)")
+});
+static DAY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|\D)(((?:19|20)\d{2})[\s._-](\d{1,2})[\s._-](\d{1,2}))(?:\D|$)").expect("valid"));
+static DAY_LAST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|\D)((\d{1,2})[._-](\d{1,2})[._-]((?:19|20)\d{2}))(?:\D|$)").expect("valid"));
+
+static SPECIAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(?:^|[^\p{L}\p{N}])((?:sp|special|ova|oad|ona)[\s._#-]*(\d{1,3})(?:v\d)?)(?:[^\p{L}\p{N}]|$)").expect("valid"));
+static EPISODE: LazyLock<Regex> =
+    LazyLock::new(|| compile(r"(?i)(?:^|[^\p{L}\p{N}])((?:(?:{E})[\s._#-]*|e|#)(\d{1,4})(?:v\d)?(?:[\s._]*[-+&][\s._]*(?:{E}|e)?[\s._]*(\d{1,4})\b)?)(?:[^\p{L}\p{N}]|話|话|集|回|$)"));
+static EPISODE_LAST: LazyLock<Regex> = LazyLock::new(|| compile(r"(?i)(?:^|[^\p{L}\p{N}])((\d{1,4})[\s.]*(?:{EA}))(?:[^\p{L}\p{N}]|$)"));
+static DASH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\s_]([-–—][\s_]+(\d{1,4})(?:v\d)?(?:[-–—](\d{1,4}))?)(?:[\s_\[(]|$)").expect("valid"));
+/// `02 - Title - 3`: a padded number in front is the episode, the one after the
+/// last dash is of the title ("86 - Eighty Six - 05" is the other way round).
+static PADDED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^((0\d{1,2})(?:v\d)?)[\s_]*[-–—.][\s_]+[^\d\s_]").expect("valid"));
+static LEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:0*)?((\d{1,4})(?:v\d)?)(?:[\s._-]+\D|[\s._-]*$)").expect("valid"));
+static TRAILING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|[\s._-])((\d{1,4})(?:v\d)?)$").expect("valid"));
+static GROUPS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\[({][^\])}]*[\])}]").expect("valid"));
+static LAST_NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(\d{1,4})\D*$").expect("valid"));
+
+fn number(found: &Captures<'_>, group: usize) -> Option<i32> {
+    found.get(group).and_then(|m| m.as_str().parse().ok())
+}
+
+/// The last number of a run like `E02E03`, when it is an end of a range.
+fn range_end(run: Option<&str>, first: i32) -> Option<i32> {
+    let last: i32 = LAST_NUMBER.captures(run?)?[1].parse().ok()?;
+    (last > first).then_some(last)
+}
+
+fn prefix(name: &str, found: &Captures<'_>, group: usize) -> String {
+    name[..found.get(group).map_or(0, |m| m.start())].trim_end_matches(['[', '(', '{']).to_owned()
+}
+
+/// A number that is most likely a year.
+fn year_like(n: i32) -> bool {
+    (1900..=2099).contains(&n)
+}
+
+/// Season and episode, or a day.
+fn full_marker(name: &str) -> Option<EpisodeName> {
+    let make = |found: &Captures<'_>, season: i32, episode: i32, end: Option<i32>| EpisodeName {
+        prefix: prefix(name, found, 1),
+        season: Some(season),
+        episode,
+        end_episode: end,
+        aired: None,
+        marker: Marker::Full,
+    };
+    if let Some(found) = SXXEYY.captures(name) {
+        let episode = number(&found, 3)?;
+        return Some(make(&found, number(&found, 2)?, episode, range_end(found.get(4).map(|m| m.as_str()), episode)));
     }
-    series_dir_name.map(tidy_title).unwrap_or_default()
+    for found in NXM.captures_iter(name) {
+        let episode = number(&found, 3)?;
+        // `DD5.1x264`: a codec after a channel count.
+        if matches!(episode, 264 | 265) {
+            continue;
+        }
+        return Some(make(&found, number(&found, 2)?, episode, range_end(found.get(4).map(|m| m.as_str()), episode)));
+    }
+    for pattern in [&*WORDS, &*NUMBERS_FIRST] {
+        if let Some(found) = pattern.captures(name) {
+            return Some(make(&found, number(&found, 2)?, number(&found, 3)?, None));
+        }
+    }
+    for (pattern, day_last) in [(&*DAY, false), (&*DAY_LAST, true)] {
+        for found in pattern.captures_iter(name) {
+            let (Some(year), Some(mut month), Some(mut day)) =
+                (number(&found, if day_last { 4 } else { 2 }), number(&found, 3), number(&found, if day_last { 2 } else { 4 }))
+            else {
+                continue;
+            };
+            if day_last && month > 12 {
+                std::mem::swap(&mut month, &mut day);
+            }
+            if (1..=12).contains(&month) && (1..=31).contains(&day) {
+                let mut name = make(&found, year, month * 100 + day, None);
+                name.aired = Some((year, month as u32, day as u32));
+                return Some(name);
+            }
+        }
+    }
+    let found = SEASON_DASH.captures(name)?;
+    let episode = number(&found, 4).filter(|n| !year_like(*n))?;
+    Some(make(&found, number(&found, 2).or_else(|| number(&found, 3))?, episode, None))
+}
+
+/// Reads a file's name (without its extension). `None`: nothing in it can
+/// be an episode's number.
+pub fn read_episode(stem: &str) -> Option<EpisodeName> {
+    let (_, name) = take_ids(&display_form(stem));
+    if let Some(found) = full_marker(&name) {
+        return Some(found);
+    }
+    // Brackets hold release tags, and numbers that are not episodes.
+    let bare = GROUPS.replace_all(&name, " ");
+    let mut bare = bare.trim().to_owned();
+    if !bare.chars().any(char::is_alphanumeric) {
+        // `[Group][Title][05][1080p]`: everything is in brackets.
+        let mut parts = GROUPS.find_iter(&name).map(|m| m.as_str().trim_matches(|c| "[](){}".contains(c)).trim().to_owned()).skip(1);
+        let title = parts.next()?;
+        let episode = parts.find(|p| !p.is_empty() && p.len() <= 4 && p.trim_end_matches("v2").bytes().all(|b| b.is_ascii_digit()))?;
+        bare = format!("{title} - {}", episode.trim_end_matches("v2"));
+    }
+    let bare = bare.as_str();
+    let make = |found: &Captures<'_>, season: Option<i32>, episode: i32, end: Option<i32>, marker: Marker| EpisodeName {
+        prefix: prefix(bare, found, 1),
+        season,
+        episode,
+        end_episode: end,
+        aired: None,
+        marker,
+    };
+    if let Some(found) = SPECIAL.captures(bare) {
+        return Some(make(&found, Some(0), number(&found, 2)?, None, Marker::Episode));
+    }
+    if let Some(found) = EPISODE.captures(bare) {
+        let episode = number(&found, 2)?;
+        return Some(make(&found, None, episode, number(&found, 3).filter(|end| *end > episode && !year_like(*end)), Marker::Episode));
+    }
+    if let Some(found) = EPISODE_LAST.captures(bare) {
+        return Some(make(&found, None, number(&found, 2)?, None, Marker::Episode));
+    }
+    if let Some(found) = PADDED.captures(bare) {
+        return Some(make(&found, None, number(&found, 2)?, None, Marker::Number));
+    }
+    for found in DASH.captures_iter(bare) {
+        if let Some(episode) = number(&found, 2).filter(|n| !year_like(*n)) {
+            return Some(make(&found, None, episode, number(&found, 3).filter(|end| *end > episode), Marker::Episode));
+        }
+    }
+    if let Some(found) = LEADING.captures(bare)
+        && let Some(episode) = number(&found, 2).filter(|n| !year_like(*n))
+    {
+        return Some(make(&found, None, episode, None, Marker::Number));
+    }
+    let words = normalize_separators(bare);
+    let words: Vec<&str> = words.split(' ').collect();
+    let untagged = super::clean::strip_release_tags(&words, true).join(" ");
+    let found = TRAILING.captures(&untagged)?;
+    let episode = number(&found, 2).filter(|n| !year_like(*n))?;
+    Some(EpisodeName { prefix: prefix(&untagged, &found, 1), season: None, episode, end_episode: None, aired: None, marker: Marker::Number })
 }
 
 /// Parses `stem` (a video file's name without its extension) as a TV
@@ -94,74 +246,22 @@ fn resolve_series_title(prefix: &str, series_dir_name: Option<&str>) -> String {
 /// all — the caller should leave such a file for manual classification
 /// rather than guess.
 pub fn parse_episode(stem: &str, ctx: EpisodePathContext<'_>) -> Option<ParsedEpisode> {
-    let normalized = normalize_separators(stem);
-
-    if let Some(caps) = SXXEYY.captures(&normalized) {
-        let season = caps[1].parse().ok()?;
-        let episode = caps[2].parse().ok()?;
-        let end_episode = caps.get(3).and_then(|m| m.as_str().parse().ok());
-        let prefix = &normalized[..caps.get(0).unwrap().start()];
-        return Some(ParsedEpisode {
-            series_title: resolve_series_title(prefix, ctx.series_dir_name),
-            season,
-            episode,
-            end_episode,
-        });
-    }
-
-    if let Some(caps) = NXM.captures(&normalized) {
-        let season = caps[1].parse().ok()?;
-        let episode = caps[2].parse().ok()?;
-        let prefix = &normalized[..caps.get(0).unwrap().start()];
-        return Some(ParsedEpisode {
-            series_title: resolve_series_title(prefix, ctx.series_dir_name),
-            season,
-            episode,
-            end_episode: None,
-        });
-    }
-
-    if let Some(caps) = SEASON_EPISODE_WORDS.captures(&normalized) {
-        let season = caps[1].parse().ok()?;
-        let episode = caps[2].parse().ok()?;
-        let prefix = &normalized[..caps.get(0).unwrap().start()];
-        return Some(ParsedEpisode {
-            series_title: resolve_series_title(prefix, ctx.series_dir_name),
-            season,
-            episode,
-            end_episode: None,
-        });
-    }
-
-    // No marker in the filename at all: fall back to a season number from
-    // the season folder, paired with a bare episode marker in the
-    // filename. Both must be present — a season folder alone with no
-    // recognizable episode number in the filename still isn't enough to
-    // place the file.
-    //
-    // In this branch, unlike the marker-in-filename branches above, the
-    // text before the episode marker is an episode title ("Episode Title -
-    // E02.mkv"), not a series name — the whole reason this convention needs
-    // a season folder to supply the season is that the series name isn't
-    // repeated in the filename at all. So the series folder name is always
-    // preferred here, with the filename's own prefix used only when no
-    // series folder was given.
-    let season = ctx.season_dir_name.and_then(season_from_folder_name)?;
-    let caps = EPISODE_ONLY.captures(&normalized)?;
-    let episode = caps[1].parse().ok()?;
-    let series_title = match ctx.series_dir_name {
-        Some(dir) => tidy_title(dir),
-        None => {
-            let prefix = &normalized[..caps.get(0).unwrap().start()];
-            resolve_series_title(prefix, None)
-        }
+    let name = read_episode(stem)?;
+    let folder = ctx.season_dir_name.and_then(|dir| match folder_kind(dir, true) {
+        Folder::Season(season) => Some(season),
+        Folder::Pack { season, .. } => season,
+        _ => None,
+    });
+    let from_name = tidy_title(&name.prefix);
+    let from_folder = ctx.series_dir_name.map(tidy_title).filter(|t| !t.is_empty());
+    let (season, series_title) = match (name.marker, name.season, folder) {
+        (Marker::Full, Some(season), _) => (season, Some(from_name).filter(|t| !t.is_empty()).or(from_folder)),
+        // "Episode Title - E02": the text before is the episode's title.
+        (_, named, Some(season)) => (named.unwrap_or(season), from_folder.or(Some(from_name))),
+        (Marker::Episode, named, None) if !from_name.is_empty() => (named.unwrap_or(1), Some(from_name)),
+        _ => return None,
     };
-    Some(ParsedEpisode {
-        series_title,
-        season,
-        episode,
-        end_episode: None,
-    })
+    Some(ParsedEpisode { series_title: series_title.unwrap_or_default(), season, episode: name.episode, end_episode: name.end_episode })
 }
 
 #[cfg(test)]

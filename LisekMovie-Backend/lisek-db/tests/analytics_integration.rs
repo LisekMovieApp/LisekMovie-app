@@ -91,9 +91,9 @@ async fn statistics_over_every_kind() {
         pool,
         films,
         &[
-            ScanResult::Movie(ScannedMovie { file_path: PathBuf::from("/m/a.mkv"), title: "Alfa".into(), year: Some(2001), file: facts(), concert: None }),
-            ScanResult::Movie(ScannedMovie { file_path: PathBuf::from("/m/b.mkv"), title: "Beta".into(), year: Some(2002), file: facts(), concert: None }),
-            ScanResult::Movie(ScannedMovie { file_path: PathBuf::from("/m/c.mkv"), title: "Nieobejrzany".into(), year: Some(2003), file: facts(), concert: None }),
+            ScanResult::Movie(ScannedMovie { ids: Default::default(), part: None, file_path: PathBuf::from("/m/a.mkv"), title: "Alfa".into(), year: Some(2001), file: facts(), concert: None }),
+            ScanResult::Movie(ScannedMovie { ids: Default::default(), part: None, file_path: PathBuf::from("/m/b.mkv"), title: "Beta".into(), year: Some(2002), file: facts(), concert: None }),
+            ScanResult::Movie(ScannedMovie { ids: Default::default(), part: None, file_path: PathBuf::from("/m/c.mkv"), title: "Nieobejrzany".into(), year: Some(2003), file: facts(), concert: None }),
         ],
     )
     .await
@@ -101,7 +101,7 @@ async fn statistics_over_every_kind() {
     lisek_db::persist_scan_results(
         pool,
         shows,
-        &[ScanResult::Episode(ScannedEpisode {
+        &[ScanResult::Episode(ScannedEpisode { identity: Default::default(), aired: None,
             file_path: PathBuf::from("/t/s/S01E01.mkv"),
             series_title: "Serial".into(),
             season: 1,
@@ -352,7 +352,7 @@ async fn timing_on_a_million_sessions() {
     let pool = &db.pool;
     let films = lisek_db::create_library(pool, "Filmy", "movies", &["/m".to_string()], false).await.unwrap().id;
     let movies: Vec<_> = (0..2000)
-        .map(|i| ScanResult::Movie(ScannedMovie { file_path: PathBuf::from(format!("/m/{i}.mkv")), title: format!("Film {i}"), year: Some(1990 + i % 30), file: facts(), concert: None }))
+        .map(|i| ScanResult::Movie(ScannedMovie { ids: Default::default(), part: None, file_path: PathBuf::from(format!("/m/{i}.mkv")), title: format!("Film {i}"), year: Some(1990 + i % 30), file: facts(), concert: None }))
         .collect();
     lisek_db::persist_scan_results(pool, films, &movies).await.unwrap();
     sqlx::query("INSERT INTO users (username, password_hash) SELECT 'u' || n, 'x' FROM generate_series(1, 200) n").execute(pool).await.unwrap();
@@ -428,7 +428,7 @@ async fn formats_are_counted_once_and_again_after_a_change() {
     for (name, films) in [("Filmy", 3), ("Dokumenty", 1)] {
         let lib = lisek_db::create_library(pool, name, "movies", &[format!("/{name}")], false).await.unwrap().id;
         let scanned: Vec<_> = (0..films)
-            .map(|n| ScanResult::Movie(ScannedMovie { file_path: PathBuf::from(format!("/{name}/{n}.mkv")), title: format!("{name} {n}"), year: None, concert: None, file: facts() }))
+            .map(|n| ScanResult::Movie(ScannedMovie { ids: Default::default(), part: None, file_path: PathBuf::from(format!("/{name}/{n}.mkv")), title: format!("{name} {n}"), year: None, concert: None, file: facts() }))
             .collect();
         lisek_db::persist_scan_results(pool, lib, &scanned).await.unwrap();
         ids.push(lib);

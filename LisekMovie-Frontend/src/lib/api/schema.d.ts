@@ -1387,6 +1387,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/libraries/{library_id}/dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Faza 51: dates the items a library has again ("Przelicz daty"). Never done
+         *     by itself: the order of "recently added" changes with it.
+         */
+        post: operations["recalculate_dates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/libraries/{library_id}/items": {
         parameters: {
             query?: never;
@@ -1469,6 +1489,195 @@ export interface paths {
          *     `scan_progress` events on `/api/notifications/socket`.
          */
         post: operations["scan_library"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/library-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The problems found, the surest first. */
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/library-health/ignore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hides problems for good ("not a duplicate", "hide this warning"). */
+        post: operations["ignore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/library-health/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merges as previewed (`plan_id` must still match). No file is touched. */
+        post: operations["merge_one"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/library-health/merge-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merges certain duplicates, each into the one its preview suggests, after
+         *     a copy of the database (or the administrator's word that none is wanted).
+         */
+        post: operations["merge_all"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/library-health/merge-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What a merge would do (reads only). */
+        post: operations["merge_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/library-health/merges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The last 100 merges. */
+        get: operations["merges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/library-health/recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Looks for problems again, in the background. */
+        post: operations["recheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/library-health/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_settings"];
+        put: operations["put_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/library-health/split/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Makes another version of a film or episode an item of its own again. */
+        post: operations["split"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/library-health/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many problems there are: for the tab's badge and the dashboard. */
+        get: operations["summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/library-health/unignore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Shows hidden problems again. */
+        post: operations["unignore"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2093,6 +2302,26 @@ export interface paths {
         get: operations["get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/scan-jobs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stops a scan: one in the queue at once, a running one between two files.
+         *     What it saved so far stays, and the next scan goes on from there.
+         */
+        post: operations["cancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5177,6 +5406,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/media/{item_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The files of a film or episode (1080p and 4K, a director's cut), the one
+         *     played by default first; empty when there is only one. Any of their ids
+         *     can be played with the usual endpoints.
+         */
+        get: operations["versions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/music/albums/{album_id}": {
         parameters: {
             query?: never;
@@ -7530,6 +7780,12 @@ export interface components {
             failed_scans_24h: number;
             /** Format: date-time */
             last_failed_login_at?: string | null;
+            /**
+             * Format: int64
+             * @description Faza 51: open problems of the libraries (duplicates, unrecognised
+             *     titles ...), without the merely informative ones.
+             */
+            library_problems?: number;
             /** Format: int64 */
             locked_keys: number;
         };
@@ -9039,6 +9295,14 @@ export interface components {
             prefix?: string | null;
             systemd: boolean;
         };
+        IssueIds: {
+            /** @description 1-500 problems. */
+            ids: string[];
+        };
+        IssuesChanged: {
+            /** Format: int64 */
+            changed: number;
+        };
         ItemDay: {
             /** Format: date */
             day: string;
@@ -9217,6 +9481,95 @@ export interface components {
              */
             without_trickplay: number;
         };
+        LibraryHealthOverview: components["schemas"]["LibraryHealthSummary"] & {
+            /** @description A copy of the database can be made before a merge. */
+            can_back_up: boolean;
+            check: components["schemas"]["LibraryHealthProgress"];
+        };
+        LibraryHealthPage: {
+            issues: components["schemas"]["LibraryIssue"][];
+            /** Format: int64 */
+            total: number;
+        };
+        LibraryHealthProgress: {
+            done: number;
+            /** Format: date-time */
+            finished_at?: string | null;
+            running: boolean;
+            total: number;
+        };
+        LibraryHealthSettings: {
+            /**
+             * @description List missing backdrops and logos too (for information, the badge does
+             *     not count them), not only posters.
+             * @default true
+             */
+            all_artwork?: boolean;
+            /**
+             * Format: int32
+             * @description This many decoder warnings in one file are worth a report.
+             * @default 500
+             */
+            decode_warnings?: number;
+            /**
+             * @description Report gaps in the numbering of episodes.
+             * @default true
+             */
+            numbering_gaps?: boolean;
+            /**
+             * @description An item found for certain takes the title of its metadata provider.
+             * @default true
+             */
+            provider_titles?: boolean;
+        };
+        LibraryHealthSummary: {
+            /**
+             * Format: int64
+             * @description Duplicates sure enough to be merged together.
+             */
+            certain_duplicates: number;
+            /**
+             * @description Open problems by group (`duplicates`, `unmatched`, `artwork`,
+             *     `read_errors`, `naming`).
+             */
+            groups: {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            ignored: number;
+            /** @description Open problems by kind. */
+            kinds: {
+                [key: string]: number;
+            };
+            /**
+             * Format: int64
+             * @description What the badge counts: open problems but for the merely informative.
+             */
+            open: number;
+        };
+        LibraryIssue: {
+            confidence?: string | null;
+            /** @description What exactly, by kind. */
+            details: Record<string, never>;
+            /** Format: date-time */
+            first_seen_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            ignored_at?: string | null;
+            ignored_by_name?: string | null;
+            /** Format: uuid */
+            item_id?: string | null;
+            /** @description `duplicate_series`, `unmatched`, `missing_artwork` ... */
+            kind: string;
+            /** Format: date-time */
+            last_seen_at: string;
+            /** Format: uuid */
+            library_id: string;
+            library_name: string;
+            status: string;
+            title: string;
+        };
         LibraryItemsResponse: {
             items: components["schemas"]["MediaItemResponse"][];
             library: components["schemas"]["PublicLibraryResponse"];
@@ -9241,7 +9594,22 @@ export interface components {
             /** @description Letters with at least one card, in list order. */
             letters: components["schemas"]["LibraryLetter"][];
         };
+        LibraryMergeRequest: {
+            /** @description All of them (the target may be among them). */
+            ids: string[];
+            /** @description Of two files of one episode these win; otherwise the better picture. */
+            keep_files?: string[];
+            kind: components["schemas"]["MergeKind"];
+            second_file?: components["schemas"]["SecondFile"];
+            /**
+             * Format: uuid
+             * @description The one that stays; `None`: the one the preview suggests.
+             */
+            target?: string | null;
+        };
         LibraryResponse: {
+            /** @description Faza 51: how new items are dated: `auto`, `file` or `scan`. */
+            added_date: string;
             /** Format: uuid */
             id: string;
             /**
@@ -9696,7 +10064,7 @@ export interface components {
              * @description `"new_series"` / `"new_season"` / `"new_episodes"` for a `"series"`
              *     row (see `lisek_db::classify_series_badge`'s doc comment), or
              *     `"new_movie"` for a `"movie"` row added within
-             *     `lisek_db::RECENT_BADGE_DAYS` (Runda 9 — see [`is_recently_added`]),
+             *     `lisek_db::RECENT_BADGE_DAYS` (Runda 9; see `lisek_db::new_items`),
              *     or `None`. Only ever set by [`to_response`], for whichever row it's
              *     given; the plain [`From`] impl below always leaves it `None`, which
              *     is what [`media_item_detail`] (the single-item Detail View endpoint)
@@ -9758,10 +10126,176 @@ export interface components {
              */
             media_token: string;
         };
+        MediaVersion: {
+            codec?: string | null;
+            /** Format: double */
+            duration_seconds?: number | null;
+            file_name: string;
+            /** Format: int32 */
+            height?: number | null;
+            /** Format: uuid */
+            id: string;
+            /** @description "Director's Cut", "Extended" ... when the file's name says so. */
+            label?: string | null;
+            /** @description The one played by default. */
+            main: boolean;
+            /** Format: int64 */
+            size?: number | null;
+        };
         Member: {
             /** Format: uuid */
             user_id: string;
             username: string;
+        };
+        MergeAllItem: {
+            /** @description Why not (`scan_running`, `items_gone` ...). */
+            error?: string | null;
+            /** Format: uuid */
+            issue_id: string;
+            ok: boolean;
+            title: string;
+        };
+        MergeAllOutcome: {
+            /** @description The copy made first (a file in `config/backups`). */
+            backup?: string | null;
+            merged: number;
+            results: components["schemas"]["MergeAllItem"][];
+        };
+        MergeAllRequest: {
+            /** @description The duplicates to merge, as listed (only certain ones are taken). */
+            ids: string[];
+            second_file?: components["schemas"]["SecondFile"];
+            /** @description Merge although no copy of the database can be made. */
+            without_backup?: boolean;
+        };
+        /** @description One film or episode both have. */
+        MergeConflict: {
+            /** Format: int32 */
+            episode?: number | null;
+            files: components["schemas"]["MergeFile"][];
+            /**
+             * Format: uuid
+             * @description The file that stays the main one.
+             */
+            keep: string;
+            /** Format: int32 */
+            season?: number | null;
+        };
+        MergeFile: {
+            /** Format: int32 */
+            bitrate_kbps?: number | null;
+            codec?: string | null;
+            /** Format: double */
+            duration_seconds?: number | null;
+            /** Format: int32 */
+            height?: number | null;
+            /** Format: uuid */
+            item_id: string;
+            /**
+             * Format: uuid
+             * @description Whose it is now (series or item).
+             */
+            owner: string;
+            path: string;
+            /** Format: int64 */
+            size?: number | null;
+        };
+        /** @enum {string} */
+        MergeKind: "series" | "movie" | "episode";
+        MergeLogEntry: {
+            backup?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            /** Format: uuid */
+            library_id?: string | null;
+            merged_by_name: string;
+            source_titles: string[];
+            summary: Record<string, never>;
+            /** Format: uuid */
+            target_id: string;
+            target_title: string;
+        };
+        MergeMember: {
+            /** Format: date-time */
+            added_at: string;
+            /** @description Edited or locked by an administrator. */
+            edited: boolean;
+            /** Format: int64 */
+            episodes: number;
+            /** Format: int64 */
+            files: number;
+            /** Format: int32 */
+            height?: number | null;
+            /**
+             * Format: uuid
+             * @description The series (`kind` series), else the item.
+             */
+            id: string;
+            ids: {
+                [key: string]: string;
+            };
+            /**
+             * Format: uuid
+             * @description The item whose page and poster show it.
+             */
+            item_id?: string | null;
+            /** @description The folder, or the file. */
+            path?: string | null;
+            seasons: number[];
+            /** Format: int64 */
+            size?: number | null;
+            title: string;
+            /** Format: int32 */
+            year?: number | null;
+        };
+        MergeOrder: {
+            /** @description Of the preview the administrator saw. */
+            plan_id: string;
+            request: components["schemas"]["LibraryMergeRequest"];
+        };
+        MergeOutcome: {
+            excluded_files: number;
+            /**
+             * Format: uuid
+             * @description The item whose page shows what the merge made.
+             */
+            item_id?: string | null;
+            moved_episodes: number;
+            /** Format: uuid */
+            target: string;
+            title: string;
+            versions: number;
+        };
+        MergePreview: {
+            /** Format: int64 */
+            conflict_count: number;
+            conflicts: components["schemas"]["MergeConflict"][];
+            kind: components["schemas"]["MergeKind"];
+            /** Format: uuid */
+            library_id: string;
+            members: components["schemas"]["MergeMember"][];
+            /**
+             * Format: int64
+             * @description Episodes and files that go over to the target.
+             */
+            moved_episodes: number;
+            /** Format: int64 */
+            moved_files: number;
+            /** @description Changes when anything the preview shows does. */
+            plan_id: string;
+            /**
+             * @description Films and files of one episode can be taken apart again; two series
+             *     cannot.
+             */
+            reversible: boolean;
+            /** Format: uuid */
+            target: string;
+            /** @description Why this one is suggested: `edited`, `episodes`, `oldest`, `chosen`. */
+            target_reason: string;
+            user_data: components["schemas"]["MergeUserData"];
         };
         MergeRequest: {
             /** @description Books of the same library whose files join this one (they are removed). */
@@ -9770,6 +10304,23 @@ export interface components {
         MergeResponse: {
             /** Format: int64 */
             moved_files: number;
+        };
+        /** @description What people have on the ones that go. */
+        MergeUserData: {
+            /** Format: int64 */
+            collections: number;
+            /** Format: int64 */
+            in_progress: number;
+            /** Format: int64 */
+            my_list: number;
+            /** Format: int64 */
+            playlists: number;
+            /** Format: int64 */
+            tv_slots: number;
+            /** Format: int64 */
+            users: number;
+            /** Format: int64 */
+            watched: number;
         };
         MetaResponse: {
             /** @description The achievements left on, with their rarity (Faza 40); texts come from the app's language files. */
@@ -10901,6 +11452,17 @@ export interface components {
             planned: number;
             warnings: string[];
         };
+        RecalculateDatesRequest: {
+            /**
+             * @description `file`: when the files were last changed; `scan`: when a scan first
+             *     found them.
+             */
+            source: string;
+        };
+        RecalculateDatesResponse: {
+            /** Format: int64 */
+            changed: number;
+        };
         RecentAchievement: components["schemas"]["RecentUnlock"] & {
             avatar_url?: string | null;
         };
@@ -10930,6 +11492,15 @@ export interface components {
             last_day: number;
             /** Format: int64 */
             last_week: number;
+        };
+        RecheckRequest: {
+            /** @description Files to read again first (at most 100). */
+            item_ids?: string[];
+            /**
+             * Format: uuid
+             * @description Only this library; `null`: every one.
+             */
+            library_id?: string | null;
         };
         Record: {
             /** Format: int32 */
@@ -11440,7 +12011,7 @@ export interface components {
          *     column itself is plain text, constrained by a CHECK).
          * @enum {string}
          */
-        ScanStatus: "queued" | "running" | "completed" | "failed";
+        ScanStatus: "queued" | "running" | "completed" | "failed" | "cancelled";
         /** @description A schedule as stored. */
         Schedule: {
             /** Format: uuid */
@@ -11614,6 +12185,11 @@ export interface components {
              */
             posters: components["schemas"]["SeasonPosterChoice"][];
         };
+        /**
+         * @description What becomes of the second file of the same film or episode.
+         * @enum {string}
+         */
+        SecondFile: "version" | "exclude";
         /**
          * @description One episode, as the "Sezony" section renders it — see
          *     `lisek_db::list_series_seasons`'s doc comment for exactly why this is
@@ -12580,6 +13156,11 @@ export interface components {
         };
         /** @description Faza 25: what the "Edytuj" modal sends. Fields left out stay as they are. */
         UpdateLibraryRequest: {
+            /**
+             * @description Faza 51: `auto`, `file` or `scan`; left out: unchanged. Items the
+             *     library has keep their dates (see `/dates`).
+             */
+            added_date?: string | null;
             name?: string | null;
             /**
              * @description Every folder the library should scan (absolute paths). Items inside
@@ -16401,6 +16982,67 @@ export interface operations {
             };
         };
     };
+    recalculate_dates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                library_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecalculateDatesRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecalculateDatesResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_library_items: {
         parameters: {
             query?: never;
@@ -16684,6 +17326,394 @@ export interface operations {
                 content?: never;
             };
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `duplicates`, `unmatched`, `artwork`, `read_errors` or `naming`. */
+                group: string | null;
+                kind: string | null;
+                /** @description `open` (default) or `ignored`. */
+                status: string | null;
+                library_id: string | null;
+                /** @description Part of the title or the path. */
+                search: string | null;
+                /** @description 1-200, default 50. */
+                limit: number | null;
+                offset: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryHealthPage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ignore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueIds"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuesChanged"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    merge_one: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeOrder"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeOutcome"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    merge_all: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeAllRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeAllOutcome"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    merge_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryMergeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergePreview"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    merges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeLogEntry"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    recheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecheckRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryHealthProgress"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryHealthSettings"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryHealthSettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryHealthSettings"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    split: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryHealthOverview"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unignore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueIds"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuesChanged"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18618,6 +19648,57 @@ export interface operations {
                 content?: never;
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanJob"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26112,6 +27193,39 @@ export interface operations {
                 content?: never;
             };
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    versions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaVersion"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

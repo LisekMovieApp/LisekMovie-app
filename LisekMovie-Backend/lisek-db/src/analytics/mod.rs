@@ -287,10 +287,14 @@ pub(crate) fn sql(text: String) -> AssertSqlSafe<String> {
 
 /// Display title of a session subject or group by kind, as a scalar SQL
 /// expression over `{kind}` and `{id}` columns.
+///
+/// Faza 51: the tables inside have aliases of their own (`sx`): `id` is often
+/// `x.id` of the query around, and `series x WHERE x.id = x.id` is every
+/// series there is ("more than one row returned by a subquery").
 pub fn title_sql(kind: &str, id: &str, group: bool) -> String {
     // Faza 46: a removed item keeps its name (`media_removed`).
     let video = if group {
-        format!("COALESCE((SELECT x.title FROM series x WHERE x.id = {id}), (SELECT m.title FROM media_items m WHERE m.id = {id}), (SELECT r.title FROM media_removed r WHERE r.id = {id}))")
+        format!("COALESCE((SELECT sx.title FROM series sx WHERE sx.id = {id}), (SELECT m.title FROM media_items m WHERE m.id = {id}), (SELECT r.title FROM media_removed r WHERE r.id = {id}))")
     } else {
         format!("COALESCE((SELECT m.title FROM media_items m WHERE m.id = {id}), (SELECT r.title FROM media_removed r WHERE r.id = {id}))")
     };
@@ -315,8 +319,8 @@ pub fn subtitle_sql(kind: &str, id: &str, group: bool) -> String {
         "NULL::text".to_owned()
     } else {
         format!(
-            "(SELECT x.title || ' · S' || lpad(COALESCE(m.season_number, 0)::text, 2, '0') || 'E' || lpad(COALESCE(m.episode_number, 0)::text, 2, '0') \
-              FROM media_items m JOIN episodes e ON e.media_item_id = m.id JOIN series x ON x.id = e.series_id WHERE m.id = {id})"
+            "(SELECT sx.title || ' · S' || lpad(COALESCE(m.season_number, 0)::text, 2, '0') || 'E' || lpad(COALESCE(m.episode_number, 0)::text, 2, '0') \
+              FROM media_items m JOIN episodes e ON e.media_item_id = m.id JOIN series sx ON sx.id = e.series_id WHERE m.id = {id})"
         )
     };
     let music = if group {
@@ -336,13 +340,13 @@ pub fn subtitle_sql(kind: &str, id: &str, group: bool) -> String {
 pub fn image_sql(kind: &str, id: &str, group: bool) -> String {
     let video = if group {
         format!(
-            "COALESCE((SELECT '/api/media/' || x.representative_item_id || '/poster' FROM series x WHERE x.id = {id} AND x.representative_item_id IS NOT NULL), \
+            "COALESCE((SELECT '/api/media/' || sx.representative_item_id || '/poster' FROM series sx WHERE sx.id = {id} AND sx.representative_item_id IS NOT NULL), \
                       '/api/media/' || {id} || '/poster')"
         )
     } else {
         format!(
-            "CASE WHEN {kind} = 'episode' THEN COALESCE((SELECT '/api/media/' || x.representative_item_id || '/poster' FROM episodes e \
-                  JOIN series x ON x.id = e.series_id WHERE e.media_item_id = {id} AND x.representative_item_id IS NOT NULL), '/api/media/' || {id} || '/poster') \
+            "CASE WHEN {kind} = 'episode' THEN COALESCE((SELECT '/api/media/' || sx.representative_item_id || '/poster' FROM episodes e \
+                  JOIN series sx ON sx.id = e.series_id WHERE e.media_item_id = {id} AND sx.representative_item_id IS NOT NULL), '/api/media/' || {id} || '/poster') \
                   ELSE '/api/media/' || {id} || '/poster' END"
         )
     };

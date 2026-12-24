@@ -119,6 +119,18 @@
 					})}
 				</li>
 			{/if}
+			<!-- Faza 51: duplicates, unrecognised titles ... in Ostrzeżenia. -->
+			{#if (data.alerts.library_problems ?? 0) > 0}
+				<li class="flex items-center gap-2 text-amber-300" data-testid="library-problems">
+					<Icon name="library" class="size-4" />{t('dashboard.errors.library_problems', {
+						n: data.alerts.library_problems ?? 0
+					})}
+					<a
+						class="ml-auto text-xs text-neutral-400 underline hover:text-gold"
+						href={resolve('/admin/media/fallback')}>{t('dashboard.errors.see')}</a
+					>
+				</li>
+			{/if}
 			{#each data.alerts.empty_channels as c (c.id)}
 				<li class="flex items-center gap-2 text-amber-300">
 					<Icon name="tv" class="size-4" />{t('dashboard.errors.empty_channel', { name: c.name })}

@@ -267,6 +267,7 @@ impl Lab {
             episodes: Vec::new(),
             target: EnrichTarget::Series {
                 title: "Rojbers".into(),
+                year: None,
             },
             pool,
         };
@@ -321,7 +322,7 @@ impl Lab {
     async fn scan(&self) {
         let found: Vec<_> = (1..=3)
             .map(|number| {
-                lisek_library::ScanResult::Episode(lisek_library::ScannedEpisode {
+                lisek_library::ScanResult::Episode(lisek_library::ScannedEpisode { identity: Default::default(), aired: None,
                     file_path: self
                         .root
                         .join(format!("Rojbers/Season {number:02}/S{number:02}E01.mkv")),

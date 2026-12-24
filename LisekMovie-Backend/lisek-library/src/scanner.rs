@@ -4,9 +4,12 @@
 //! folder names for the episode parser's folder-based fallback (see
 //! [`crate::naming::episode`]).
 
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use std::time::SystemTime;
 
+use regex::Regex;
 use walkdir::{DirEntry, WalkDir};
 
 /// Container/extension formats accepted as a "video file". Not exhaustive
@@ -32,6 +35,11 @@ const EXTRAS_DIR_NAMES: &[&str] = &[
     "shorts",
     "trailers",
     "samples",
+    "sample",
+    "featurette",
+    "trailer",
+    "deleted",
+    "bonus",
 ];
 
 /// One video file found on disk, with the immediate parent folder name
@@ -43,6 +51,10 @@ const EXTRAS_DIR_NAMES: &[&str] = &[
 #[derive(Debug, Clone)]
 pub struct ScannedFile {
     pub path: PathBuf,
+    /// Faza 51: the library folder it was found in, and the names of the
+    /// folders from there to the file, the outermost first.
+    pub root: PathBuf,
+    pub folders: Vec<String>,
     pub season_dir_name: Option<String>,
     pub series_dir_name: Option<String>,
     /// Size and modification time let a rescan skip ffprobe for files
@@ -92,27 +104,65 @@ fn is_extras_dir(entry: &DirEntry) -> bool {
             .to_str()
             .map(|name| EXTRAS_DIR_NAMES.contains(&name.to_lowercase().as_str()))
             .unwrap_or(false)
+        // Directly in the library a folder called "Extras" or "Shorts" may
+        // be a series of that name: then it has seasons in it.
+        && !(entry.depth() == 1 && has_seasons(entry.path()))
 }
 
-/// A "sample" clip bundled alongside the real file — recognized by the
-/// word "sample" appearing anywhere in the name (as its own
-/// word, not as a substring of something else) and excluded from the
-/// library on name alone (no size heuristic).
-fn is_sample_file(path: &Path) -> bool {
-    path.file_stem()
-        .and_then(|s| s.to_str())
-        .map(|stem| {
-            crate::naming::clean::normalize_separators(stem)
-                .split(' ')
-                .any(|word| word.eq_ignore_ascii_case("sample"))
+fn has_seasons(dir: &Path) -> bool {
+    std::fs::read_dir(dir).is_ok_and(|entries| {
+        entries.filter_map(Result::ok).any(|e| {
+            matches!(crate::naming::season::folder_kind(&e.file_name().to_string_lossy(), false), crate::naming::season::Folder::Season(n) if n > 0)
         })
-        .unwrap_or(false)
+    })
+}
+
+/// Clips that come along with a film or an episode, by their names: the
+/// `-trailer`, `-behindthescenes` ... endings media servers agree on, and
+/// samples. "Free Sample.mkv" and "Trailer Park Boys.mkv" are not clips.
+pub fn is_extra_file(path: &Path) -> bool {
+    static EXTRA: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+            r"(?i)[-._](?:trailer|sample|behindthescenes|deleted|deletedscene|featurette|interview|scene|short|extra|other)\d*$|^(?:sample|trailer)\d*$|^sample[-._]|^\S*[-._]sample[-._]\S*$",
+        )
+        .expect("valid")
+    });
+    path.file_stem().and_then(|s| s.to_str()).is_some_and(|stem| EXTRA.is_match(stem.trim()))
 }
 
 fn dir_name(path: Option<&Path>) -> Option<String> {
     path.and_then(|p| p.file_name())
         .and_then(|n| n.to_str())
         .map(str::to_string)
+}
+
+/// Faza 51: which files were seen already, whatever path led to them: the
+/// same folder added twice ("/mnt/tv" and "/mnt/tv/", a link to it, another
+/// letter case on Windows), one library folder inside another.
+#[derive(Default)]
+struct RealPaths {
+    folders: HashMap<PathBuf, PathBuf>,
+    seen: HashSet<PathBuf>,
+}
+
+impl RealPaths {
+    fn first_time(&mut self, path: &Path) -> bool {
+        let resolve = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        let real = match (path.parent(), path.file_name()) {
+            // Only the folder is resolved: one question per folder.
+            (Some(dir), Some(name)) => match self.folders.get(dir) {
+                Some(real) => real.join(name),
+                None => {
+                    let real = resolve(dir);
+                    let file = real.join(name);
+                    self.folders.insert(dir.to_path_buf(), real);
+                    file
+                }
+            },
+            _ => resolve(path),
+        };
+        self.seen.insert(real)
+    }
 }
 
 /// Recursively walks every path in `root_paths`, returning every video
@@ -143,6 +193,7 @@ pub fn walk_files<P: AsRef<Path>>(
     mut on_file: impl FnMut(usize),
 ) -> Vec<ScannedFile> {
     let mut results = Vec::new();
+    let mut real = RealPaths::default();
 
     for root in root_paths {
         let root = root.as_ref();
@@ -150,6 +201,9 @@ pub fn walk_files<P: AsRef<Path>>(
             continue;
         }
 
+        // Links inside the library are not followed: playback refuses a file
+        // that is really somewhere else (`checked_file`), so it would only be
+        // an item that does not play. The library's own folder may be a link.
         let walker = WalkDir::new(root).into_iter().filter_entry(|entry| {
             let is_root = entry.depth() == 0;
             is_root || (!is_hidden(entry) && !(video && is_extras_dir(entry)))
@@ -160,7 +214,11 @@ pub fn walk_files<P: AsRef<Path>>(
                 continue;
             }
             let path = entry.path();
-            if !has_extension(path, extensions) || (video && is_sample_file(path)) {
+            if !has_extension(path, extensions) || (video && is_extra_file(path)) {
+                continue;
+            }
+
+            if !real.first_time(path) {
                 continue;
             }
 
@@ -170,8 +228,15 @@ pub fn walk_files<P: AsRef<Path>>(
             // itself; elsewhere it is one stat per file.
             let metadata = entry.metadata().ok();
 
+            let folders = path
+                .parent()
+                .and_then(|dir| dir.strip_prefix(root).ok())
+                .map(|dir| dir.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect())
+                .unwrap_or_default();
             results.push(ScannedFile {
                 path: path.to_path_buf(),
+                root: root.to_path_buf(),
+                folders,
                 season_dir_name,
                 series_dir_name,
                 size_bytes: metadata.as_ref().map(|m| m.len()),
@@ -182,6 +247,44 @@ pub fn walk_files<P: AsRef<Path>>(
     }
 
     results
+}
+
+/// Faza 51: folders directly in the library that have files, none of them of
+/// a kind the library takes (a film still packed in archives, a disc
+/// image). `found`: every file the walk accepted. One look at each root and
+/// one at each such folder.
+pub fn idle_folders<P: AsRef<Path>>(root_paths: &[P], found: &[&Path]) -> Vec<PathBuf> {
+    let mut used: HashSet<PathBuf> = HashSet::new();
+    for file in found {
+        used.extend(file.ancestors().skip(1).map(Path::to_path_buf));
+    }
+    let mut out = Vec::new();
+    for root in root_paths {
+        let Ok(entries) = std::fs::read_dir(root.as_ref()) else { continue };
+        for entry in entries.filter_map(Result::ok) {
+            let (path, name) = (entry.path(), entry.file_name().to_string_lossy().to_lowercase());
+            if !path.is_dir() || used.contains(&path) || name.starts_with(['.', '$', '@', '#']) || name == "lost+found" || EXTRAS_DIR_NAMES.contains(&name.as_str()) {
+                continue;
+            }
+            // Pictures and descriptions alone are what is left of something
+            // removed on purpose; an empty folder is nobody's problem.
+            const LEFTOVERS: &[&str] = &["jpg", "jpeg", "png", "webp", "nfo", "txt", "srt", "xml", "url", "db", "ini"];
+            let packed = WalkDir::new(&path).max_depth(3).into_iter().filter_map(Result::ok).take(200).any(|e| {
+                e.file_type().is_file() && !is_hidden(&e) && !LEFTOVERS.contains(&file_extension(e.path()).as_str())
+            });
+            if packed {
+                out.push(path);
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// Why a file of a series library could not be placed.
+pub fn unplaced_reason(path: &Path, now_year: i32) -> &'static str {
+    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    if crate::naming::movie::parse_movie_name(&stem, now_year).year.is_some() { "film_among_series" } else { "no_episode_number" }
 }
 
 #[cfg(test)]
@@ -240,6 +343,22 @@ mod tests {
             results[0].path.file_name().unwrap(),
             "Main Movie (2020).mkv"
         );
+    }
+
+    #[test]
+    fn folders_with_nothing_playable_are_found() {
+        let dir = tempfile::tempdir().unwrap();
+        for file in ["Film (2010)/film.mkv", "Packed (2011)/film.part1.rar", "Left/poster.jpg", "Disc/VIDEO_TS/VTS_01_1.VOB"] {
+            let path = dir.path().join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, b"").unwrap();
+        }
+        fs::create_dir_all(dir.path().join("Empty")).unwrap();
+        let found = scan_paths(&[dir.path()]);
+        let paths: Vec<&Path> = found.iter().map(|f| f.path.as_path()).collect();
+        assert_eq!(idle_folders(&[dir.path()], &paths), [dir.path().join("Disc"), dir.path().join("Packed (2011)")]);
+        assert_eq!(unplaced_reason(Path::new("/tv/Film (2010).mkv"), 2026), "film_among_series");
+        assert_eq!(unplaced_reason(Path::new("/tv/clip.mkv"), 2026), "no_episode_number");
     }
 
     #[test]

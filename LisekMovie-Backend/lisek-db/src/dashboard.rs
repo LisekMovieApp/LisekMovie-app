@@ -387,6 +387,10 @@ pub struct DbAlerts {
     pub failed_scans_24h: i64,
     /// Enabled channels with nothing on the timeline (Faza 42).
     pub empty_channels: Vec<NamedId>,
+    /// Faza 51: open problems of the libraries (duplicates, unrecognised
+    /// titles ...), without the merely informative ones.
+    #[serde(default)]
+    pub library_problems: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, utoipa::ToSchema)]
@@ -412,7 +416,9 @@ pub async fn alerts(pool: &PgPool) -> Result<DbAlerts, DbError> {
     )
     .fetch_all(pool)
     .await?;
-    Ok(DbAlerts { failed_logins_24h: failed, last_failed_login_at: last, locked_keys: locked, failed_scans_24h: scans, empty_channels })
+    let library_problems: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM library_issues WHERE status = 'open' AND confidence IS DISTINCT FROM 'info'").fetch_one(pool).await?;
+    Ok(DbAlerts { failed_logins_24h: failed, last_failed_login_at: last, locked_keys: locked, failed_scans_24h: scans, empty_channels, library_problems })
 }
 
 // --- TV and games -----------------------------------------------------------------------------

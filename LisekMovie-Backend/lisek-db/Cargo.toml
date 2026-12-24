@@ -23,3 +23,7 @@ uuid = { version = "1.26.0", features = ["v4", "serde"] }
 tracing = "0.1.44"
 # Faza 41: sqlx takes `log` levels for its slow-query log.
 log = "0.4"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+unicode-normalization = "0.1.26"

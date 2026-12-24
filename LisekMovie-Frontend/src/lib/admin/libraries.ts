@@ -23,9 +23,16 @@ export interface Library {
 	/** Faza 28: a short line under the name, or null. */
 	subtitle?: string | null;
 	subtitle_in_nav?: boolean;
+	/** Faza 51: how new items are dated. */
+	added_date?: AddedDate;
 	/** Faza 29: items in the library's own table (the list only). */
 	item_count?: number;
 }
+
+/** Faza 51: the date a new item gets: `auto` (the file's date in the first
+ * scan, the moment of the scan later), always the `file`'s, or always the
+ * moment a `scan` found it. */
+export type AddedDate = 'auto' | 'file' | 'scan';
 
 /** A background scan (`/api/admin/scan-jobs`). Generated from the
  * backend's OpenAPI document (`npm run gen:api`), so a renamed or retyped
@@ -45,7 +52,7 @@ export type ScanSummary = Pick<
 >;
 
 export function isScanFinished(job: ScanJob): boolean {
-	return job.status === 'completed' || job.status === 'failed';
+	return job.status === 'completed' || job.status === 'failed' || job.status === 'cancelled';
 }
 
 export async function fetchLibraries(token: string): Promise<Library[]> {
@@ -87,6 +94,8 @@ export interface LibraryChanges {
 	/** Faza 28: "" clears it. */
 	subtitle?: string;
 	subtitle_in_nav?: boolean;
+	/** Faza 51: for items scans add from now on. */
+	added_date?: AddedDate;
 }
 
 export interface LibraryUpdateResult {
@@ -146,6 +155,30 @@ export async function startScan(token: string, libraryId: string): Promise<ScanJ
 	});
 	await assertOk(response);
 	return (await response.json()) as ScanJob;
+}
+
+/** Faza 51: stops a scan at its next step; what it saved stays. */
+export async function cancelScan(token: string, jobId: string): Promise<void> {
+	const response = await fetch(`/api/admin/scan-jobs/${encodeURIComponent(jobId)}/cancel`, {
+		method: 'POST',
+		headers: buildAuthHeader(token)
+	});
+	await assertOk(response);
+}
+
+/** Faza 51: dates the items a library has again; how many changed. */
+export async function recalculateDates(
+	token: string,
+	libraryId: string,
+	source: 'file' | 'scan'
+): Promise<number> {
+	const response = await fetch(`/api/admin/libraries/${encodeURIComponent(libraryId)}/dates`, {
+		method: 'POST',
+		headers: { ...buildAuthHeader(token), 'Content-Type': 'application/json' },
+		body: JSON.stringify({ source })
+	});
+	await assertOk(response);
+	return ((await response.json()) as { changed: number }).changed;
 }
 
 export async function fetchScanJob(token: string, jobId: string): Promise<ScanJob> {

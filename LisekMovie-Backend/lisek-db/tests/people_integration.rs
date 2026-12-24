@@ -42,7 +42,7 @@ async fn movie(pool: &PgPool, library_id: Uuid, title: &str, year: i32) -> Uuid 
     lisek_db::persist_scan_results(
         pool,
         library_id,
-        &[ScanResult::Movie(ScannedMovie {
+        &[ScanResult::Movie(ScannedMovie { ids: Default::default(), part: None,
             file_path: PathBuf::from(&path),
             title: title.into(),
             year: Some(year),
@@ -214,7 +214,7 @@ async fn a_person_page_respects_restrictions_and_folds_series_episodes() {
         shows,
         &(1..=3)
             .map(|n| {
-                ScanResult::Episode(ScannedEpisode {
+                ScanResult::Episode(ScannedEpisode { identity: Default::default(), aired: None,
                     file_path: PathBuf::from(format!("/media/Seriale/BB/S01E0{n}.mkv")),
                     series_title: "Breaking Bad".into(),
                     season: 1,

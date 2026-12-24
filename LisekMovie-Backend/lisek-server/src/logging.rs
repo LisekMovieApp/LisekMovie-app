@@ -57,6 +57,26 @@ fn filter(variable: &str) -> EnvFilter {
         .unwrap_or_else(|| EnvFilter::new("info"))
 }
 
+/// Runs `say` unless something was said under `key` in the last five
+/// minutes; returns whether it ran. For a cause that repeats with every file
+/// or request (a provider that is down): one line, not thousands.
+pub fn warn_rarely(key: &str, say: impl FnOnce()) -> bool {
+    const GAP: Duration = Duration::from_secs(300);
+    static LAST: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
+    {
+        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        let last = last.get_or_insert_with(HashMap::new);
+        let now = Instant::now();
+        last.retain(|_, at| now.duration_since(*at) < GAP);
+        if last.contains_key(key) {
+            return false;
+        }
+        last.insert(key.to_owned(), now);
+    }
+    say();
+    true
+}
+
 /// Console + daily files. The guard flushes the file writer and must live
 /// as long as the process. Without a writable logs folder only the console
 /// is used (with a warning there).

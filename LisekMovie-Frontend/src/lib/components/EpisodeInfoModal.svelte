@@ -9,6 +9,7 @@
 <script lang="ts">
 	import { lockScroll } from './Modal.svelte';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { getLocale, t } from '$lib/i18n';
 	import { imageUrl, sized } from '$lib/media/api';
 	import {
@@ -26,6 +27,7 @@
 	import Icon from './Icon.svelte';
 	import ScenesRow from './ScenesRow.svelte';
 	import StreamPicker from './StreamPicker.svelte';
+	import VersionPicker from '$lib/libraryHealth/VersionPicker.svelte';
 
 	interface Props {
 		episode: EpisodeRow;
@@ -43,9 +45,12 @@
 	let audio = $state<number | null>(null);
 	let subtitle = $state('');
 	let stillFailed = $state(false);
+	/** Faza 51: another file of the episode, when one was picked. */
+	let version = $state<{ episode: string; id: string } | null>(null);
+	const playId = $derived(version?.episode === episode.id ? version.id : episode.id);
 
 	$effect(() => {
-		const id = episode.id;
+		const id = playId;
 		let alive = true;
 		details = null;
 		failed = false;
@@ -80,7 +85,7 @@
 		return end ? formatClock(end, getLocale()) : null;
 	});
 	const playHref = $derived(
-		resolve('/watch/[id]', { id: episode.id }) + (details ? watchQuery({ audio, subtitle }) : '')
+		resolve('/watch/[id]', { id: playId }) + (details ? watchQuery({ audio, subtitle }) : '')
 	);
 
 	// Faza 29: the page behind does not scroll while this is open.
@@ -146,6 +151,12 @@
 				</div>
 			</div>
 
+			<VersionPicker
+				itemId={episode.id}
+				{token}
+				admin={!!page.data.user?.is_admin}
+				onpick={(id) => (version = { episode: episode.id, id })}
+			/>
 			{#if details}
 				<StreamPicker {details} bind:audio bind:subtitle idPrefix="episode-pick" />
 			{:else if failed}
@@ -185,7 +196,7 @@
 						chapters={details.chapters}
 						{token}
 						hrefFor={(seconds) =>
-							resolve('/watch/[id]', { id: episode.id }) +
+							resolve('/watch/[id]', { id: playId }) +
 							watchQuery({ audio, subtitle, start: seconds })}
 					/>
 				</div>

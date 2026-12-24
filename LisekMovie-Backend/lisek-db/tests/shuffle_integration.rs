@@ -25,9 +25,9 @@ async fn shuffle_picks() {
     let films = lisek_db::create_library(pool, "Filmy", "movies", &["/m".to_string()], false).await.unwrap().id;
     let shows = lisek_db::create_library(pool, "Seriale", "tv_shows", &["/t".to_string()], false).await.unwrap().id;
     let empty = lisek_db::create_library(pool, "Puste", "movies", &["/e".to_string()], false).await.unwrap().id;
-    let movie = |name: &str| ScanResult::Movie(ScannedMovie { file_path: PathBuf::from(format!("/m/{name}.mkv")), title: name.into(), year: Some(2001), file: facts(), concert: None });
+    let movie = |name: &str| ScanResult::Movie(ScannedMovie { ids: Default::default(), part: None, file_path: PathBuf::from(format!("/m/{name}.mkv")), title: name.into(), year: Some(2001), file: facts(), concert: None });
     lisek_db::persist_scan_results(pool, films, &[movie("Alfa"), movie("Beta")]).await.unwrap();
-    let episode = |n: i32| ScanResult::Episode(ScannedEpisode { file_path: PathBuf::from(format!("/t/s/S01E0{n}.mkv")), series_title: "Serial".into(), season: 1, episode: n, end_episode: None, file: facts() });
+    let episode = |n: i32| ScanResult::Episode(ScannedEpisode { identity: Default::default(), aired: None, file_path: PathBuf::from(format!("/t/s/S01E0{n}.mkv")), series_title: "Serial".into(), season: 1, episode: n, end_episode: None, file: facts() });
     lisek_db::persist_scan_results(pool, shows, &[episode(1), episode(2)]).await.unwrap();
     let user: Uuid = sqlx::query_scalar("INSERT INTO users (username, password_hash) VALUES ('ola', 'x') RETURNING id").fetch_one(pool).await.unwrap();
     let alfa: Uuid = sqlx::query_scalar("SELECT id FROM media_items WHERE title = 'Alfa'").fetch_one(pool).await.unwrap();

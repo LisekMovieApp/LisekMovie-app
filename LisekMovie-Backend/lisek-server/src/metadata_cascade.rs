@@ -116,7 +116,7 @@ pub fn needs_language(matched: &ProviderMatch) -> bool {
         || matched.seasons.iter().any(|s| blank_str(s.name.as_deref()))
 }
 
-fn year_of(fields: &Value) -> Option<i64> {
+pub fn year_of(fields: &Value) -> Option<i64> {
     match fields.get("year")? {
         Value::Number(n) => n.as_i64(),
         Value::String(s) => s.get(..4)?.parse().ok(),
@@ -148,6 +148,12 @@ pub fn consistent(primary: &Value, other: &Value) -> bool {
         (Some(a), Some(b)) => (a - b).abs() <= 1,
         _ => true,
     }
+}
+
+/// Faza 51: whether a match can be the production the ids in a file's name
+/// are of: no shared kind of id with another value.
+pub fn agrees_with_ids(fields: &Value, ids: &std::collections::BTreeMap<String, String>) -> bool {
+    ids.iter().all(|(kind, id)| own_id_in(fields, kind).is_none_or(|found| found == *id))
 }
 
 /// `value` as an object; anything else a plugin sent becomes an empty one.

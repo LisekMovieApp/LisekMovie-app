@@ -31,7 +31,6 @@ use crate::json::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -69,7 +68,7 @@ pub struct MediaItemResponse {
     /// `"new_series"` / `"new_season"` / `"new_episodes"` for a `"series"`
     /// row (see `lisek_db::classify_series_badge`'s doc comment), or
     /// `"new_movie"` for a `"movie"` row added within
-    /// `lisek_db::RECENT_BADGE_DAYS` (Runda 9 — see [`is_recently_added`]),
+    /// `lisek_db::RECENT_BADGE_DAYS` (Runda 9; see `lisek_db::new_items`),
     /// or `None`. Only ever set by [`to_response`], for whichever row it's
     /// given; the plain [`From`] impl below always leaves it `None`, which
     /// is what [`media_item_detail`] (the single-item Detail View endpoint)
@@ -118,21 +117,18 @@ impl From<lisek_core::MediaItem> for MediaItemResponse {
     }
 }
 
-/// [`MediaItemResponse::from`] plus this item's "new" badge, if any. A
-/// movie's badge comes from data in hand ([`is_recently_added`]); a
-/// series' badge is looked up from `series_badges`, which
-/// [`to_responses`] fills with one query for the whole list (previously
-/// one query per card). Used for every item the home feed and the
+/// [`MediaItemResponse::from`] plus this item's "new" badge, if any, from
+/// what [`to_responses`] asked with one query for the whole list. Used for every item the home feed and the
 /// `/library/[id]` grid hand back; [`media_item_detail`] deliberately skips
 /// it (see [`MediaItemResponse::badge`]'s own doc comment for why).
 fn to_response(
     item: lisek_core::MediaItem,
     series_badges: &HashMap<Uuid, lisek_db::SeriesBadge>,
-    now: DateTime<Utc>,
+    new_films: &std::collections::HashSet<Uuid>,
 ) -> MediaItemResponse {
     let badge = match item.item_type.as_str() {
         "series" => series_badges.get(&item.id).map(|badge| badge.as_str().to_string()),
-        "movie" if is_recently_added(item.created_at, now) => Some("new_movie".to_string()),
+        "movie" if new_films.contains(&item.id) => Some("new_movie".to_string()),
         _ => None,
     };
 
@@ -141,34 +137,20 @@ fn to_response(
     response
 }
 
-/// Whether `created_at` falls within the shared "just added" badge window
-/// (`lisek_db::RECENT_BADGE_DAYS`) as of `now` — a movie's own "Nowość"
-/// badge (Runda 9), the plain-data counterpart to a series' database-backed
-/// `classify_series_badge`. A pure function taking `now` as a parameter
-/// rather than calling `Utc::now()` internally, so it's unit-testable
-/// without depending on the wall clock — same reasoning as
-/// `lisek_db::classify_badge_from_flags`.
-fn is_recently_added(created_at: DateTime<Utc>, now: DateTime<Utc>) -> bool {
-    now - created_at <= Duration::days(lisek_db::RECENT_BADGE_DAYS)
-}
-
 pub(crate) async fn to_responses(
     pool: &lisek_db::PgPool,
     items: Vec<lisek_core::MediaItem>,
 ) -> Vec<MediaItemResponse> {
-    let series: Vec<Uuid> = items
-        .iter()
-        .filter(|item| item.item_type == "series")
-        .map(|item| item.id)
-        .collect();
+    let of_type = |kind: &str| -> Vec<Uuid> { items.iter().filter(|item| item.item_type == kind).map(|item| item.id).collect() };
+    let (series, films) = (of_type("series"), of_type("movie"));
     // A badge is decoration: on a database error the cards still render.
     let badges = lisek_db::classify_series_badges(pool, &series)
         .await
         .unwrap_or_default();
-    let now = Utc::now();
+    let new = lisek_db::new_items(pool, &films).await.unwrap_or_default();
     items
         .into_iter()
-        .map(|item| to_response(item, &badges, now))
+        .map(|item| to_response(item, &badges, &new))
         .collect()
 }
 
@@ -913,53 +895,12 @@ pub(crate) async fn serve_item_image(
         // has no provider match yet, or no provider is configured at all.
         // A 404 is exactly right here: the frontend's `<img>` `onerror`
         // handler swaps in a placeholder, same as any other missing image.
-        // Logged at `warn!` (not silently) with both paths this request
-        // actually tried — a 404 on an item the admin knows was enriched
-        // (`ScanSummaryResponse::images_saved` counted it) is exactly the
-        // situation this line exists to make debuggable without adding
-        // print statements: the reported path is byte-for-byte what
-        // `lisek_metadata::image_cache::save_image` was given at scan
-        // time, so a mismatch here (missing file, wrong drive, stale
-        // `media_items.file_path`) is visible immediately instead of only
-        // as an opaque 404 in the browser's network tab.
-        // Faza 42: many items simply have no backdrop or logo, and every page
-        // view asked again: the warning is written once per picture in
-        // `MISSING_IMAGE_REPEAT`, repeats go to `debug`.
+        // Faza 51: a detail here. Which films and series have no poster is
+        // found by the check after every scan and shown in the panel
+        // ("Problems with the library"), once, not once per page view.
         None => {
-            if first_miss(&cache_path, std::time::Instant::now()) {
-                tracing::warn!(
-                    %item_id,
-                    cache_path = %cache_path.display(),
-                    "no image at the media-folder location or the local cache — see this item's \
-                     media_items.file_path and metadata_fallback if this is unexpected (repeats of this \
-                     picture are logged at debug for 6 hours)"
-                );
-            } else {
-                tracing::debug!(%item_id, cache_path = %cache_path.display(), "no image (again)");
-            }
+            tracing::debug!(%item_id, cache_path = %cache_path.display(), "no image at the media-folder location or the local cache");
             StatusCode::NOT_FOUND.into_response()
-        }
-    }
-}
-
-/// How long a missing picture is not warned about again.
-const MISSING_IMAGE_REPEAT: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
-
-/// Pictures already reported missing, by path, with when.
-static MISSING_IMAGES: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<PathBuf, std::time::Instant>>> =
-    std::sync::LazyLock::new(Default::default);
-
-/// True the first time `path` is missing in `MISSING_IMAGE_REPEAT` (warn), false for repeats.
-fn first_miss(path: &FsPath, now: std::time::Instant) -> bool {
-    let Ok(mut seen) = MISSING_IMAGES.lock() else { return true };
-    if seen.len() > 20_000 {
-        seen.retain(|_, at| now.duration_since(*at) < MISSING_IMAGE_REPEAT);
-    }
-    match seen.get(path) {
-        Some(at) if now.duration_since(*at) < MISSING_IMAGE_REPEAT => false,
-        _ => {
-            seen.insert(path.to_path_buf(), now);
-            true
         }
     }
 }
@@ -1101,44 +1042,6 @@ impl IntoResponse for MediaError {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_missing_picture_is_warned_about_once_in_a_while() {
-        let now = std::time::Instant::now();
-        let path = PathBuf::from(format!("/nowhere/{}.jpg", Uuid::new_v4()));
-        let other = PathBuf::from(format!("/nowhere/{}.png", Uuid::new_v4()));
-        assert!(first_miss(&path, now), "the first miss is a warning");
-        assert!(!first_miss(&path, now + std::time::Duration::from_secs(60)), "repeats are not");
-        assert!(first_miss(&other, now), "another picture is");
-        assert!(first_miss(&path, now + MISSING_IMAGE_REPEAT + std::time::Duration::from_secs(1)), "again after the window");
-    }
-
-    #[test]
-    fn a_movie_added_this_instant_is_recent() {
-        let now = Utc::now();
-        assert!(is_recently_added(now, now));
-    }
-
-    #[test]
-    fn a_movie_added_exactly_at_the_window_boundary_is_still_recent() {
-        let now = Utc::now();
-        let created_at = now - Duration::days(lisek_db::RECENT_BADGE_DAYS);
-        assert!(is_recently_added(created_at, now));
-    }
-
-    #[test]
-    fn a_movie_added_one_second_past_the_window_is_no_longer_recent() {
-        let now = Utc::now();
-        let created_at = now - Duration::days(lisek_db::RECENT_BADGE_DAYS) - Duration::seconds(1);
-        assert!(!is_recently_added(created_at, now));
-    }
-
-    #[test]
-    fn a_movie_added_long_ago_is_not_recent() {
-        let now = Utc::now();
-        let created_at = now - Duration::days(365);
-        assert!(!is_recently_added(created_at, now));
-    }
 
     #[test]
     fn library_sort_defaults_to_title_asc_for_missing_or_unknown_values() {

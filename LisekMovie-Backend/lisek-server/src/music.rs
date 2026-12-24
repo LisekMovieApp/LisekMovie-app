@@ -264,6 +264,8 @@ pub(crate) async fn scan(progress: &mut Progress<'_>, library: &lisek_core::Libr
             .and_then(|s| serde_json::from_value::<AudioMeta>(s.tags.clone()).ok())
     })
     .await;
+    // Saving replaces the whole library: a scan stopped before it changes nothing.
+    progress.go_on()?;
     progress.phase("saving", probed.len()).await;
     let grouped = group(probed);
     let covers = tokio::task::block_in_place(|| covers(&grouped));
@@ -285,6 +287,9 @@ pub(crate) async fn probe_all(
     let mut pending = tokio::task::JoinSet::new();
     let mut done = 0;
     for file in files {
+        if progress.stopped() {
+            break;
+        }
         let (size, mtime) = audio_meta::stamp(file);
         let path_text = file.path.to_string_lossy();
         if let Some(meta) = reuse(&path_text, size, mtime) {

@@ -55,14 +55,15 @@ pub struct MediaState {
     pub favorite: bool,
 }
 
+/// Faza 51: every file of a film or episode shares one state, the main one's.
 pub async fn media_state(pool: &PgPool, user_id: Uuid, item_id: Uuid) -> Result<MediaState, DbError> {
-    Ok(sqlx::query_as("SELECT position_seconds, duration_seconds, watched, favorite FROM user_media_state WHERE user_id = $1 AND item_id = $2")
+    Ok(sqlx::query_as("SELECT position_seconds, duration_seconds, watched, favorite FROM user_media_state WHERE user_id = $1 AND item_id = coalesce((SELECT version_of FROM media_items WHERE id = $2), $2)")
         .bind(user_id).bind(item_id).fetch_optional(pool).await?
         .unwrap_or(MediaState { position_seconds: 0.0, duration_seconds: 0.0, watched: false, favorite: false }))
 }
 
 pub async fn set_flags(pool: &PgPool, user_id: Uuid, item_id: Uuid, watched: Option<bool>, favorite: Option<bool>) -> Result<(), DbError> {
-    sqlx::query("INSERT INTO user_media_state (user_id, item_id, watched, favorite) VALUES ($1,$2,COALESCE($3,false),COALESCE($4,false)) ON CONFLICT (user_id,item_id) DO UPDATE SET watched=COALESCE($3,user_media_state.watched), position_seconds=CASE WHEN $3 IS NOT NULL THEN 0 ELSE user_media_state.position_seconds END, favorite=COALESCE($4,user_media_state.favorite), updated_at=now()")
+    sqlx::query("INSERT INTO user_media_state (user_id, item_id, watched, favorite) VALUES ($1,coalesce((SELECT version_of FROM media_items WHERE id = $2), $2),COALESCE($3,false),COALESCE($4,false)) ON CONFLICT (user_id,item_id) DO UPDATE SET watched=COALESCE($3,user_media_state.watched), position_seconds=CASE WHEN $3 IS NOT NULL THEN 0 ELSE user_media_state.position_seconds END, favorite=COALESCE($4,user_media_state.favorite), updated_at=now()")
         .bind(user_id).bind(item_id).bind(watched).bind(favorite).execute(pool).await?;
     Ok(())
 }
@@ -141,7 +142,7 @@ pub async fn record_progress(pool: &PgPool, user_id: Uuid, id: Uuid, update: &Pr
         .bind(update.duration).bind(watched_now)
         .fetch_optional(&mut *tx).await?;
     let Some((item_id,)) = row else { return Ok(None); };
-    let (watched,): (bool,) = sqlx::query_as("INSERT INTO user_media_state (user_id,item_id,position_seconds,duration_seconds,watched) VALUES ($1,$2,$3,$4,$5) ON CONFLICT(user_id,item_id) DO UPDATE SET position_seconds=$3,duration_seconds=$4,watched=user_media_state.watched OR $5,updated_at=now() RETURNING watched")
+    let (watched,): (bool,) = sqlx::query_as("INSERT INTO user_media_state (user_id,item_id,position_seconds,duration_seconds,watched) VALUES ($1,coalesce((SELECT version_of FROM media_items WHERE id = $2), $2),$3,$4,$5) ON CONFLICT(user_id,item_id) DO UPDATE SET position_seconds=$3,duration_seconds=$4,watched=user_media_state.watched OR $5,updated_at=now() RETURNING watched")
         .bind(user_id).bind(item_id).bind(resume).bind(update.duration).bind(watched_now)
         .fetch_one(&mut *tx).await?;
     tx.commit().await?;

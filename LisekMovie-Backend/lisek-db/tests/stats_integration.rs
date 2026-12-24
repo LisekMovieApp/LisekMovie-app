@@ -81,7 +81,7 @@ async fn statistics_over_known_sessions() {
         .unwrap()
         .id;
     let movie = |i: i32, title: &str| {
-        ScanResult::Movie(ScannedMovie {
+        ScanResult::Movie(ScannedMovie { ids: Default::default(), part: None,
             file_path: PathBuf::from(format!("/m/{i}.mkv")),
             title: title.into(),
             year: Some(2000 + i),
@@ -93,7 +93,7 @@ async fn statistics_over_known_sessions() {
         .unwrap();
     let episodes: Vec<_> = (1..=2)
         .map(|n| {
-            ScanResult::Episode(ScannedEpisode {
+            ScanResult::Episode(ScannedEpisode { identity: Default::default(), aired: None,
                 file_path: PathBuf::from(format!("/t/got/S01E0{n}.mkv")),
                 series_title: "Gra o tron".into(),
                 season: 1,

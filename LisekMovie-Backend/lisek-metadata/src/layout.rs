@@ -15,42 +15,13 @@
 use std::path::{Path, PathBuf};
 
 /// The season number a folder name stands for: `Season 01`, `Sezon 2`,
-/// `Staffel 3`, `Saison 4`, `Temporada 5`, `Series 6`, `S07`, and
-/// `Specials` / `Odcinki specjalne` (0). `None` for anything else.
+/// `Staffel 3`, `S07`, `第1季`, and `Specials` (0). `None` for anything
+/// else. Faza 51: the scanner's own reading, so both agree on every language.
 pub fn season_folder_number(name: &str) -> Option<i32> {
-    let lower = name.trim().to_lowercase();
-    if matches!(
-        lower.as_str(),
-        "specials" | "special" | "odcinki specjalne" | "extras specials"
-    ) {
-        return Some(0);
+    match lisek_library::naming::season::folder_kind(name, false) {
+        lisek_library::naming::season::Folder::Season(number) => Some(number),
+        _ => None,
     }
-    let rest = [
-        "season",
-        "sezon",
-        "staffel",
-        "saison",
-        "temporada",
-        "stagione",
-        "series",
-        "seizoen",
-        "serie",
-    ]
-    .iter()
-    .find_map(|word| lower.strip_prefix(word))
-    .or_else(|| {
-        let after = lower.strip_prefix('s')?;
-        after
-            .chars()
-            .next()
-            .filter(char::is_ascii_digit)
-            .map(|_| after)
-    })?;
-    let digits = rest.trim_start_matches([' ', '.', '_', '-']).trim();
-    if digits.is_empty() || digits.len() > 4 || !digits.chars().all(|c| c.is_ascii_digit()) {
-        return None;
-    }
-    digits.parse().ok()
 }
 
 /// The series folder of an episode file: the parent of its season folder,

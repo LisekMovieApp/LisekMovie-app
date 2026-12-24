@@ -58,7 +58,7 @@ async fn search_finds_every_kind_and_respects_restrictions() {
     ]
     .into_iter()
     .map(|(title, year)| {
-        ScanResult::Movie(ScannedMovie {
+        ScanResult::Movie(ScannedMovie { ids: Default::default(), part: None,
             file_path: PathBuf::from(format!("/m/{title}.mkv")),
             title: title.into(),
             year: Some(year),
@@ -74,7 +74,7 @@ async fn search_finds_every_kind_and_respects_restrictions() {
     provider_data(pool, fast, serde_json::json!({"original_title": "2 Fast 2 Furious", "genres": ["Akcja"], "tags": ["street race"]})).await;
     let episodes: Vec<ScanResult> = (1..=2)
         .map(|n| {
-            ScanResult::Episode(ScannedEpisode {
+            ScanResult::Episode(ScannedEpisode { identity: Default::default(), aired: None,
                 file_path: PathBuf::from(format!("/s/13 Posterunek/Season 01/S01E0{n}.mkv")),
                 series_title: "13 Posterunek".into(),
                 season: 1,

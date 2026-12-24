@@ -157,12 +157,79 @@ fn is_language_tag(word: &str) -> bool {
 /// wherever it appears — see [`LANGUAGE_TAG_TOKENS`] for why these can't
 /// share [`strip_trailing_junk`]'s "cut at the first hit" handling of
 /// [`TRAILING_JUNK_TOKENS`].
-fn strip_language_tags<'a>(words: &[&'a str]) -> Vec<&'a str> {
+pub(crate) fn strip_language_tags<'a>(words: &[&'a str]) -> Vec<&'a str> {
     words
         .iter()
         .copied()
         .filter(|w| !is_language_tag(w))
         .collect()
+}
+
+/// Tags that never are a word of a title: a name is cut at the first one.
+/// The rest of [`TRAILING_JUNK_TOKENS`] ("web", "dvd", "limited", "multi"
+/// ...) are also ordinary words ("Charlotte's Web"), so [`strip_release_tags`]
+/// only takes them together with one of these or out of a dotted name.
+fn is_certain_tag(word: &str) -> bool {
+    static RESOLUTION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^\d{3,4}[pi](?:\d{2,3})?$|^\d{3,4}x\d{3,4}$").unwrap());
+    const ORDINARY: &[&str] = &[
+        "web", "cam", "dvd", "proper", "repack", "extended", "unrated", "uncut", "remastered", "imax", "limited", "internal", "retail", "multi",
+        "dubbed", "subbed", "remux", "telesync", "atmos",
+    ];
+    const MORE: &[&str] = &["webdl", "h", "10bit", "8bit", "hi10p", "hdrip", "av1", "vp9", "opus", "dv", "hdr10+", "ddp", "dd+", "bd", "bdmv"];
+    let word = word.to_lowercase();
+    let certain = |w: &str| (TRAILING_JUNK_TOKENS.contains(&w) && !ORDINARY.contains(&w)) || RESOLUTION.is_match(w) || (w.len() > 1 && MORE.contains(&w));
+    // `x265-GRP`, `WEB-DL`, `DTS-HD`: the parts count too.
+    certain(&word) || word.split('-').next().is_some_and(certain)
+}
+
+fn is_possible_tag(word: &str) -> bool {
+    const LANGUAGES: &[&str] = &[
+        "german", "french", "truefrench", "vostfr", "vff", "italian", "ita", "spanish", "castellano", "latino", "dublado", "legendado", "russian",
+        "rus", "english", "eng", "polish", "czech", "hungarian", "nordic", "swedish", "danish", "norwegian", "finnish", "dutch", "flemish", "turkish",
+        "japanese", "korean", "chinese", "hindi", "complete", "multisubs", "dual", "audio", "dl",
+    ];
+    let lower = word.to_lowercase();
+    is_trailing_junk_word(word) || LANGUAGES.contains(&lower.as_str()) || is_language_tag(word)
+}
+
+/// Faza 51: the words of a title without the tags of a release. `dotted`:
+/// the name was written without spaces, as releases are.
+pub fn strip_release_tags<'a>(words: &[&'a str], dotted: bool) -> Vec<&'a str> {
+    let cut = words.iter().position(|w| is_certain_tag(w));
+    let mut end = cut.unwrap_or(words.len());
+    if cut.is_some() {
+        while end > 1 && is_possible_tag(words[end - 1]) {
+            end -= 1;
+        }
+    } else if dotted {
+        while end > 1 && is_trailing_junk_word(words[end - 1]) {
+            end -= 1;
+        }
+    }
+    words[..end].to_vec()
+}
+
+/// Whether a folder name is nothing but tags ("1080p", "BluRay x264").
+pub fn only_release_tags(name: &str) -> bool {
+    let normalized = normalize_separators(name);
+    !normalized.is_empty() && normalized.split(' ').all(|w| is_certain_tag(w) || is_trailing_junk_word(w))
+}
+
+/// Separators to spaces, leaving the name's own punctuation alone: `_`
+/// always parts words, `.` only in a name written without spaces, and a
+/// hyphen inside a word stays ("Spider-Man", "S.W.A.T.").
+pub fn words_of(name: &str) -> (String, bool) {
+    let name = super::key::display_form(name);
+    let dotted = !name.contains(char::is_whitespace);
+    let initials = name.split('.').filter(|p| !p.is_empty()).all(|p| p.chars().count() == 1);
+    let spaced: String = name.chars().map(|c| if c == '_' || (c == '.' && dotted && !initials) { ' ' } else { c }).collect();
+    (spaced.split_whitespace().collect::<Vec<_>>().join(" "), dotted)
+}
+
+/// Faza 51: stray punctuation a cut left at the ends of a title. A closing
+/// dot after an initial ("S.W.A.T.") and "!" or "?" belong to the title.
+pub fn trim_title(title: &str) -> String {
+    title.trim_matches(|c: char| c.is_whitespace() || matches!(c, '-' | '–' | '—' | ':' | ',' | '_' | '[' | '(' | '{')).trim_start_matches(['.', ')', ']', '}']).trim().to_string()
 }
 
 /// Normalizes `.`/`_`/`-` separators to plain spaces and collapses runs of

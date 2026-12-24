@@ -50,7 +50,7 @@ async fn presence_comes_from_recent_requests_and_playback() {
         .await
         .unwrap()
         .id;
-    let film = ScanResult::Movie(ScannedMovie {
+    let film = ScanResult::Movie(ScannedMovie { ids: Default::default(), part: None,
         file_path: PathBuf::from("/media/Film (2020).mkv"),
         title: "Film".into(),
         year: Some(2020),
