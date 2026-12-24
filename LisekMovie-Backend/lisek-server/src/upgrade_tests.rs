@@ -332,11 +332,20 @@ async fn every_get_endpoint_survives_an_upgrade_from_older_data() {
     ] {
         assert_eq!(settings(bad.clone()).await.0, StatusCode::BAD_REQUEST, "{bad}");
     }
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    let audit: Vec<serde_json::Value> = sqlx::query_scalar("SELECT detail FROM admin_audit WHERE action = 'update_settings' ORDER BY id").fetch_all(&pool).await.unwrap();
+    // Written in the background, each entry by a task of its own: on a busy
+    // machine they come late and in any order.
+    let mut audit: Vec<serde_json::Value> = Vec::new();
+    for _ in 0..100 {
+        audit = sqlx::query_scalar("SELECT detail FROM admin_audit WHERE action = 'update_settings'").fetch_all(&pool).await.unwrap();
+        if audit.len() >= 3 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
     assert_eq!(audit.len(), 3);
-    assert_eq!(audit[0]["token"], "set");
-    assert_eq!(audit[2]["token"], "removed");
+    for change in ["set", "removed"] {
+        assert_eq!(audit.iter().filter(|a| a["token"] == change).count(), 1, "{change}: {audit:?}");
+    }
     assert!(!serde_json::to_string(&audit).unwrap().contains(secret), "never in the audit");
 
     // 8. Faza 46: after removal. Items used by TV, a collection, "Moja lista",

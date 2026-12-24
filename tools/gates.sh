@@ -6,8 +6,8 @@
 #
 #   audit      the scripts of the Faza 48 audit (tools/audit)
 #   migration  the newest migrations over 100 000 films
-#   browser    Chromium: headers, CSP, sign-in, /iptv, readers with real
-#              files (needs LisekMovie-Frontend/build and Playwright)
+#   browser    Chromium: headers, CSP, sign-in, /iptv, metadata plugins,
+#              readers with real files (needs LisekMovie-Frontend/build and Playwright)
 #   smoke      the whole API end to end (about 10 minutes)
 #   scale      every list with 100 000 items (needs a superuser account)
 # Without a name: audit, migration and browser.
@@ -48,6 +48,7 @@ for group in "$@"; do
       ;;
     browser)
       gate phase49_ui python3 -B tools/phase49_ui_check.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg"
+      gate phase50_ui python3 -B tools/phase50_ui_check.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg"
       gate readers python3 -B tools/phase33_reader_check.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg"
       gate ebook_navigation python3 -B tools/phase31_browser_probe.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg" --ffprobe "$ffprobe" --scenario ebook
       ;;
