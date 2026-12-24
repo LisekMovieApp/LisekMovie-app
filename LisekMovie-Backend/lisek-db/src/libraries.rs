@@ -293,39 +293,6 @@ pub async fn update_library(
     }))
 }
 
-#[cfg(test)]
-mod root_tests {
-    use super::*;
-
-    #[test]
-    fn folders_are_absolute_and_lose_their_trailing_separator() {
-        assert_eq!(normalize_root(" /mnt/dysk2/Filmy/ ").as_deref(), Some("/mnt/dysk2/Filmy"));
-        assert_eq!(normalize_root("/").as_deref(), Some("/"));
-        assert_eq!(normalize_root("D:\\Filmy\\").as_deref(), Some("D:\\Filmy"));
-        assert_eq!(normalize_root("D:\\").as_deref(), Some("D:\\"));
-        assert_eq!(normalize_root("\\\\nas\\filmy").as_deref(), Some("\\\\nas\\filmy"));
-        // Faza 51: one spelling a folder.
-        for spelled in ["/mnt/tv", "/mnt/tv/", "/mnt//tv", "/mnt/./tv", "/mnt/x/../tv/", "//mnt/tv"] {
-            assert_eq!(normalize_root(spelled).as_deref(), Some("/mnt/tv"), "{spelled}");
-        }
-        assert_eq!(normalize_root("D:/Filmy//4K").as_deref(), Some("D:/Filmy/4K"));
-        assert_eq!(normalize_root("D:\\Filmy\\\\4K\\").as_deref(), Some("D:\\Filmy\\4K"));
-        assert_eq!(normalize_root("\\\\nas\\filmy\\\\4K").as_deref(), Some("\\\\nas\\filmy\\4K"));
-        assert_eq!(normalize_root("/mnt/Dysk z filmami ").as_deref(), Some("/mnt/Dysk z filmami"));
-        assert_eq!(normalize_root("Filmy"), None);
-        assert_eq!(normalize_root("  "), None);
-    }
-
-    #[test]
-    fn a_file_is_inside_a_folder_only_at_a_separator() {
-        assert!(path_under("/mnt/a/Film.mkv", "/mnt/a"));
-        assert!(path_under("/mnt/a/x/y.mkv", "/mnt/a"));
-        assert!(!path_under("/mnt/ab/Film.mkv", "/mnt/a"));
-        assert!(path_under("/Film.mkv", "/"));
-        assert!(path_under("D:\\Filmy\\a.mkv", "D:\\Filmy"));
-    }
-}
-
 /// Which way to nudge a library in the admin's shared display order — see
 /// [`move_library`]. A plain swap with the immediate neighbor (not a full
 /// reorder-to-index) is all the Admin Panel's "W górę"/"W dół" button pair
@@ -415,4 +382,37 @@ pub async fn library_item_counts(pool: &PgPool) -> Result<std::collections::Hash
     .fetch_all(pool)
     .await?;
     Ok(rows.into_iter().collect())
+}
+
+#[cfg(test)]
+mod root_tests {
+    use super::*;
+
+    #[test]
+    fn folders_are_absolute_and_lose_their_trailing_separator() {
+        assert_eq!(normalize_root(" /mnt/dysk2/Filmy/ ").as_deref(), Some("/mnt/dysk2/Filmy"));
+        assert_eq!(normalize_root("/").as_deref(), Some("/"));
+        assert_eq!(normalize_root("D:\\Filmy\\").as_deref(), Some("D:\\Filmy"));
+        assert_eq!(normalize_root("D:\\").as_deref(), Some("D:\\"));
+        assert_eq!(normalize_root("\\\\nas\\filmy").as_deref(), Some("\\\\nas\\filmy"));
+        // Faza 51: one spelling a folder.
+        for spelled in ["/mnt/tv", "/mnt/tv/", "/mnt//tv", "/mnt/./tv", "/mnt/x/../tv/", "//mnt/tv"] {
+            assert_eq!(normalize_root(spelled).as_deref(), Some("/mnt/tv"), "{spelled}");
+        }
+        assert_eq!(normalize_root("D:/Filmy//4K").as_deref(), Some("D:/Filmy/4K"));
+        assert_eq!(normalize_root("D:\\Filmy\\\\4K\\").as_deref(), Some("D:\\Filmy\\4K"));
+        assert_eq!(normalize_root("\\\\nas\\filmy\\\\4K").as_deref(), Some("\\\\nas\\filmy\\4K"));
+        assert_eq!(normalize_root("/mnt/Dysk z filmami ").as_deref(), Some("/mnt/Dysk z filmami"));
+        assert_eq!(normalize_root("Filmy"), None);
+        assert_eq!(normalize_root("  "), None);
+    }
+
+    #[test]
+    fn a_file_is_inside_a_folder_only_at_a_separator() {
+        assert!(path_under("/mnt/a/Film.mkv", "/mnt/a"));
+        assert!(path_under("/mnt/a/x/y.mkv", "/mnt/a"));
+        assert!(!path_under("/mnt/ab/Film.mkv", "/mnt/a"));
+        assert!(path_under("/Film.mkv", "/"));
+        assert!(path_under("D:\\Filmy\\a.mkv", "D:\\Filmy"));
+    }
 }

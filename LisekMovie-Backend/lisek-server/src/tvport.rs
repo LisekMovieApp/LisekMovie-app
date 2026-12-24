@@ -295,7 +295,7 @@ pub async fn import_channel(_admin: AdminUser, State(state): State<SharedState>,
         ident_preset_id: preset(&c.ident_preset),
         ident_every_minutes: c.ident_every_minutes,
         ident_rules: db::Json(
-            c.ident_rules.iter().enumerate().map(|(i, r)| lisek_tv::FillerRule { preset: c.ident_rule_presets.get(i).and_then(&preset), ..r.clone() }).collect(),
+            c.ident_rules.iter().enumerate().map(|(i, r)| lisek_tv::FillerRule { preset: c.ident_rule_presets.get(i).and_then(preset), ..r.clone() }).collect(),
         ),
     };
     match clean_bumpers(bumpers) {
@@ -351,7 +351,7 @@ pub async fn import_channel(_admin: AdminUser, State(state): State<SharedState>,
             slot.post_filler_id = preset(&e.post_preset);
             slot.tail_filler_id = preset(&e.tail_preset);
             for (i, rule) in slot.filler_rules.iter_mut().enumerate() {
-                rule.preset = e.rule_presets.get(i).and_then(&preset);
+                rule.preset = e.rule_presets.get(i).and_then(preset);
             }
             slots.push(slot);
         }
