@@ -8,8 +8,10 @@
 //! itself at the next check ([`store`]).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::path::Path;
 
 use chrono::{DateTime, Utc};
+use lisek_library::naming::claim::{Claim, Fit};
 use lisek_library::naming::episode::{Marker, read_episode};
 use lisek_library::naming::title::read_title;
 use lisek_library::{compact_key, similarity};
@@ -64,10 +66,10 @@ pub async fn set_settings(pool: &PgPool, settings: &Settings) -> Result<(), DbEr
 /// The groups the panel shows, in its order.
 pub const GROUPS: &[(&str, &[&str])] = &[
     ("duplicates", &["duplicate_series", "duplicate_movie", "duplicate_episode", "same_file"]),
-    ("unmatched", &["unmatched"]),
+    ("unmatched", &["unmatched", "doubtful_match"]),
     ("artwork", &["missing_artwork"]),
     ("read_errors", &["unreadable", "pictures_failed", "decode_warnings"]),
-    ("naming", &["no_episode_number", "film_among_series", "series_among_films", "extra_as_item", "empty_folder", "numbering_gap"]),
+    ("naming", &["wrong_name_id", "no_episode_number", "film_among_series", "series_among_films", "extra_as_item", "empty_folder", "numbering_gap"]),
 ];
 
 pub fn group_of(kind: &str) -> &'static str {
@@ -114,6 +116,8 @@ struct Entry {
     size: Option<i64>,
     height: Option<i32>,
     keys: Vec<String>,
+    /// The ids somebody wrote into the name.
+    name_ids: Option<serde_json::Value>,
 }
 
 /// Union of what belongs together.
@@ -161,18 +165,27 @@ async fn exceptions(pool: &PgPool, library_id: Uuid) -> Result<Exceptions, DbErr
 /// Series or films that are one production: why, and how sure.
 fn duplicates(entries: &[Entry], kind: &'static str, library_id: Uuid, except: &Exceptions) -> Vec<Found> {
     let ids: Vec<BTreeMap<String, String>> = entries.iter().map(|e| e.provider_data.as_ref().map(crate::identity::ids_of).unwrap_or_default()).collect();
+    // A year somebody wrote in a name tells two productions of one title
+    // apart, whatever a provider made of them.
+    let written: Vec<Option<i32>> =
+        entries.iter().map(|e| read_title(&e.title).year.or_else(|| e.folders.iter().find_map(|f| read_title(file_name(f)).year)).or(e.key_year)).collect();
     let read: Vec<(String, Option<i32>)> = entries
         .iter()
-        .map(|e| {
+        .zip(&written)
+        .map(|(e, written)| {
             let title = read_title(&e.title);
-            // A year somebody wrote in a name tells two productions of one
-            // title apart, whatever a provider made of them.
-            let written = title.year.or_else(|| e.folders.iter().find_map(|f| read_title(file_name(f)).year)).or(e.key_year);
             (compact_key(if title.title.is_empty() { &e.title } else { &title.title }), written.or(e.year))
         })
         .collect();
+    let named: Vec<lisek_library::Ids> = entries.iter().map(|e| e.name_ids.as_ref().map(crate::identity::ids_of).unwrap_or_default()).collect();
     let differ = |a: usize, b: usize| ids[a].iter().any(|(k, id)| ids[b].get(k).is_some_and(|other| other != id));
     let same_id = |a: usize, b: usize| ids[a].iter().any(|(k, id)| ids[b].get(k) == Some(id));
+    // The names say one title and one year (and no two ids of one service):
+    // different matches mean that one of them is wrong.
+    let namesakes = |a: usize, b: usize| {
+        read[a].0 == read[b].0 && !read[a].0.is_empty() && written[a].is_some() && written[a] == written[b] && !lisek_library::naming::ids::conflict(&named[a], &named[b])
+    };
+    let one_folder = |a: usize, b: usize| !entries[a].folders.is_empty() && entries[a].folders == entries[b].folders;
     let mut edges: Vec<(usize, usize, &'static str, &'static str)> = Vec::new();
     let mut by: HashMap<String, Vec<usize>> = HashMap::new();
     for (n, entry) in entries.iter().enumerate() {
@@ -198,13 +211,17 @@ fn duplicates(entries: &[Entry], kind: &'static str, library_id: Uuid, except: &
                 if a == b {
                     continue;
                 }
+                // One of them may be matched to something else: for the
+                // administrator to look at.
+                let sure = if differ(*a, *b) { "medium" } else { "high" };
                 match reason {
-                    "id" => edges.push((*a, *b, "same_id", "high")),
+                    "id" => edges.push((*a, *b, "same_id", sure)),
                     // A series of several folders may hold several
                     // productions: sharing one of them proves little.
-                    "folder" if entries[*a].folders == entries[*b].folders => edges.push((*a, *b, "same_folder", "high")),
+                    "folder" if one_folder(*a, *b) => edges.push((*a, *b, "same_folder", sure)),
                     "folder" => edges.push((*a, *b, "same_folder", "medium")),
                     _ => match (read[*a].1, read[*b].1) {
+                        _ if differ(*a, *b) && namesakes(*a, *b) => edges.push((*a, *b, "same_title", "medium")),
                         _ if differ(*a, *b) => {}
                         (Some(x), Some(y)) if x != y => {
                             if (x - y).abs() == 1 {
@@ -247,7 +264,12 @@ fn duplicates(entries: &[Entry], kind: &'static str, library_id: Uuid, except: &
     // "Alfa (2001)" or "Alfa (2019)", never both.
     edges.sort_by_key(|(a, b, _, confidence)| (*confidence != "high", *a, *b));
     let mut joined: HashMap<usize, Vec<usize>> = HashMap::new();
-    let apart = |a: usize, b: usize| differ(a, b) || matches!((read[a].1, read[b].1), (Some(x), Some(y)) if (x - y).abs() > 1 && !same_id(a, b));
+    // Files of one folder are one production, whatever each was matched to,
+    // and so are two folders of one title and year.
+    let apart = |a: usize, b: usize| {
+        let years = matches!((read[a].1, read[b].1), (Some(x), Some(y)) if (x - y).abs() > 1);
+        !one_folder(a, b) && !same_id(a, b) && (years || (differ(a, b) && !namesakes(a, b)))
+    };
     edges.retain(|(a, b, ..)| {
         let (x, y) = (groups.root(*a), groups.root(*b));
         if x == y {
@@ -305,7 +327,7 @@ async fn series_duplicates(pool: &PgPool, library_id: Uuid, except: &Exceptions)
                 s.representative_item_id AS item_id, s.episode_count::bigint AS files, \
                 f.path, f.folders, (SELECT max(k.year) FROM series_keys k WHERE k.series_id = s.id AND NOT k.merged) AS key_year, NULL::text AS part, NULL::bigint AS size, NULL::int AS height, \
                 coalesce((SELECT jsonb_object_agg(k, v) FROM jsonb_each(CASE WHEN jsonb_typeof(r.metadata->'provider_data') = 'object' THEN r.metadata->'provider_data' ELSE '{}'::jsonb END) AS x(k, v) WHERE k LIKE '%\\_id'), '{}'::jsonb) AS provider_data, \
-                '{}'::text[] AS keys \
+                '{}'::text[] AS keys, r.metadata->'name_ids' AS name_ids \
          FROM series s LEFT JOIN media_items r ON r.id = s.representative_item_id \
          JOIN LATERAL (SELECT min(coalesce(m.series_folder, m.file_path)) AS path, coalesce(array_agg(DISTINCT m.series_folder) FILTER (WHERE m.series_folder IS NOT NULL), '{}') AS folders \
                        FROM episodes e JOIN media_items m ON m.id = e.media_item_id WHERE e.series_id = s.id) f ON true \
@@ -322,7 +344,7 @@ async fn movie_duplicates(pool: &PgPool, library_id: Uuid, except: &Exceptions) 
         "SELECT m.id, m.title, m.year, m.id AS item_id, 1::bigint AS files, m.file_path AS path, '{}'::text[] AS folders, NULL::int AS key_year, m.metadata->>'part' AS part, m.file_size AS size, \
                 (SELECT s.height FROM media_streams s WHERE s.media_item_id = m.id AND s.stream_type = 'video' ORDER BY s.stream_index LIMIT 1) AS height, \
                 coalesce((SELECT jsonb_object_agg(k, v) FROM jsonb_each(CASE WHEN jsonb_typeof(m.metadata->'provider_data') = 'object' THEN m.metadata->'provider_data' ELSE '{}'::jsonb END) AS x(k, v) WHERE k LIKE '%\\_id'), '{}'::jsonb) AS provider_data, \
-                '{}'::text[] AS keys \
+                '{}'::text[] AS keys, m.metadata->'name_ids' AS name_ids \
          FROM media_items m WHERE m.library_id = $1 AND m.item_type = 'movie' ORDER BY m.id",
     )
     .bind(library_id)
@@ -437,6 +459,98 @@ async fn unmatched(pool: &PgPool, library_id: Uuid) -> Result<Vec<Found>, DbErro
             }
         })
         .collect())
+}
+
+/// Ids written into names that are another production's: TheTVDB's number as
+/// TMDB's, most of the time. The server does without them (`refuse_name_ids`);
+/// other programs reading the names do not. Once a folder, or a file.
+async fn wrong_name_ids(pool: &PgPool, library_id: Uuid) -> Result<Vec<Found>, DbError> {
+    type Row = (Uuid, String, String, serde_json::Value, serde_json::Value, Option<serde_json::Value>);
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT DISTINCT ON (2) m.id, coalesce(m.series_folder, m.file_path), coalesce(s.title, m.title), m.metadata->'name_ids', m.metadata->'name_ids_refused', m.metadata->'provider_data' \
+         FROM media_items m LEFT JOIN episodes e ON e.media_item_id = m.id LEFT JOIN series s ON s.id = e.series_id \
+         WHERE m.library_id = $1 AND m.item_type IN ('movie', 'episode') AND m.metadata ? 'name_ids' AND m.metadata ? 'name_ids_refused' \
+           AND m.file_state IS NULL AND NOT m.metadata_locked AND NOT ($2 = ANY(m.locked_fields)) \
+         ORDER BY 2, m.season_number, m.episode_number, m.id",
+    )
+    .bind(library_id)
+    .bind(crate::identity::PROVIDER_IDS_LOCK)
+    .fetch_all(pool)
+    .await?;
+    let mut out = Vec::new();
+    for (item, path, title, named, refused, data) in rows {
+        let (named, ids) = (crate::identity::ids_of(&named), data.as_ref().map(crate::identity::ids_of).unwrap_or_default());
+        for wrong in crate::identity::refused_ids(&refused).into_iter().filter(|r| named.get(&r.kind) == Some(&r.id)) {
+            out.push(Found {
+                fingerprint: fingerprint("wrong_name_id", &[&path, &wrong.kind, &wrong.id]),
+                kind: "wrong_name_id",
+                library_id,
+                item_id: Some(item),
+                confidence: "medium",
+                title: title.clone(),
+                details: serde_json::json!({
+                    "path": path, "wrong_ids": { wrong.kind.as_str(): wrong.id }, "matched_title": wrong.title, "matched_year": wrong.year, "ids": ids,
+                }),
+            });
+        }
+    }
+    Ok(out)
+}
+
+#[derive(sqlx::FromRow)]
+struct MatchedRow {
+    /// The series, or the film.
+    id: Uuid,
+    item_id: Uuid,
+    title: String,
+    series: bool,
+    year: Option<i32>,
+    path: String,
+    folder: Option<String>,
+    /// Of the match: its titles, its year and its ids only.
+    matched: serde_json::Value,
+}
+
+/// Matches of another title and another year than the names say. What an
+/// administrator edited or matched by hand is not doubted.
+async fn doubtful(pool: &PgPool, library_id: Uuid) -> Result<Vec<Found>, DbError> {
+    let rows: Vec<MatchedRow> = sqlx::query_as(
+        "SELECT coalesce(s.id, m.id) AS id, m.id AS item_id, coalesce(s.title, m.title) AS title, s.id IS NOT NULL AS series, \
+                CASE WHEN s.id IS NULL THEN m.year ELSE (SELECT max(k.year) FROM series_keys k WHERE k.series_id = s.id AND NOT k.merged) END AS year, \
+                m.file_path AS path, m.series_folder AS folder, \
+                (SELECT coalesce(jsonb_object_agg(k, v), '{}'::jsonb) FROM jsonb_each(CASE WHEN jsonb_typeof(m.metadata->'provider_data') = 'object' THEN m.metadata->'provider_data' ELSE '{}'::jsonb END) AS x(k, v) WHERE k IN ('title', 'original_title', 'year') OR k LIKE '%\\_id') AS matched \
+         FROM media_items m LEFT JOIN series s ON s.representative_item_id = m.id \
+         WHERE m.library_id = $1 AND (m.item_type = 'movie' OR s.id IS NOT NULL) AND m.metadata ? 'provider' AND NOT (m.metadata ? 'concert') \
+           AND NOT m.metadata_locked AND cardinality(m.locked_fields) = 0 \
+         ORDER BY 3, 1",
+    )
+    .bind(library_id)
+    .fetch_all(pool)
+    .await?;
+    let now_year = chrono::Datelike::year(&Utc::now());
+    let found = rows.into_iter().filter_map(|row| {
+        let text = |field: &str| row.matched.get(field).and_then(serde_json::Value::as_str).map(str::trim).filter(|t| !t.is_empty());
+        let titles: Vec<&str> = ["title", "original_title"].iter().filter_map(|f| text(f)).collect();
+        let year = row.matched.get("year").and_then(|y| y.as_i64().or_else(|| y.as_str()?.get(..4)?.parse().ok())).and_then(|y| i32::try_from(y).ok());
+        let claim = if row.series {
+            Claim::of_series(row.folder.as_deref().map(Path::new), &row.title, row.year)
+        } else {
+            Claim::of_film(Path::new(&row.path), row.year, now_year)
+        };
+        (claim.fit(&titles, year) == Fit::Other).then(|| Found {
+            fingerprint: fingerprint("doubtful_match", &[&row.id.to_string()]),
+            kind: "doubtful_match",
+            library_id,
+            item_id: Some(row.item_id),
+            confidence: "medium",
+            details: serde_json::json!({
+                "asked_title": claim.titles.first(), "year": claim.year, "path": row.folder.as_deref().unwrap_or(&row.path), "series": row.series,
+                "matched_title": titles.first(), "matched_year": year, "ids": crate::identity::ids_of(&row.matched),
+            }),
+            title: row.title.clone(),
+        })
+    });
+    Ok(found.collect())
 }
 
 async fn read_errors(pool: &PgPool, library_id: Uuid, settings: &Settings) -> Result<Vec<Found>, DbError> {
@@ -611,6 +725,8 @@ pub async fn detect(pool: &PgPool, library_id: Uuid, library_type: &str, provide
     // a problem of every title.
     if providers && library_type != "concerts" {
         found.extend(unmatched(pool, library_id).await?);
+        found.extend(doubtful(pool, library_id).await?);
+        found.extend(wrong_name_ids(pool, library_id).await?);
     }
     found.extend(read_errors(pool, library_id, &settings).await?);
     if library_type != "concerts" {
@@ -974,6 +1090,7 @@ mod tests {
             size: None,
             height: None,
             keys: vec![],
+            name_ids: None,
         }
     }
 
@@ -1010,6 +1127,26 @@ mod tests {
         let mut parts = [entry(1, "Film", Some(2000), none(), None), entry(2, "Film", Some(2000), none(), None)];
         (parts[0].part, parts[1].part) = (Some("1".into()), Some("2".into()));
         assert!(found(&parts, "duplicate_movie").is_empty(), "two discs of one film");
+    }
+
+    #[test]
+    fn one_folder_or_one_name_with_two_matches_is_worth_a_look() {
+        let ids = |id: i64, imdb: &str| serde_json::json!({"tmdb_id": id, "imdb_id": imdb});
+        let (right, wrong) = (ids(88437, "tt12325168"), ids(319295, "tt1887233"));
+        // One folder, one of the two series matched to something else.
+        let folder = Some("/tv/Złomowisko PL (2015)");
+        let one = found(&[entry(1, "Złomowisko PL", Some(1994), wrong.clone(), folder), entry(2, "złomowiskopl", Some(2015), right.clone(), folder)], "duplicate_series");
+        assert_eq!(one, [(2, "medium", vec!["same_folder".to_string(), "same_title".to_string()])]);
+        // The same name on two drives.
+        let mut two = [entry(1, "Złomowisko PL", Some(1994), wrong.clone(), Some("/a/Złomowisko PL (2015)")), entry(2, "złomowiskopl", Some(2015), right.clone(), Some("/b/Złomowisko_PL (2015)"))];
+        assert_eq!(found(&two, "duplicate_series"), [(2, "medium", vec!["same_title".to_string()])]);
+        // Two ids in the names say that they are two.
+        two[0].name_ids = Some(serde_json::json!({"tmdb_id": 1}));
+        two[1].name_ids = Some(serde_json::json!({"tmdb_id": 2}));
+        assert!(found(&two, "duplicate_series").is_empty());
+        // One id in common, another one not: something is wrong with one.
+        let half = [entry(1, "Alfa", None, ids(7, "tt0000001"), None), entry(2, "Beta", None, ids(7, "tt0000002"), None)];
+        assert_eq!(found(&half, "duplicate_series"), [(2, "medium", vec!["same_id".to_string()])]);
     }
 
     #[test]

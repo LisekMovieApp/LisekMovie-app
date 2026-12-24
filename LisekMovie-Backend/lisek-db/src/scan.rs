@@ -336,7 +336,9 @@ async fn upsert_batch(
                             THEN EXCLUDED.metadata - 'year' ELSE EXCLUDED.metadata END
                     || CASE WHEN jsonb_typeof(media_items.metadata->'provider_data') = 'object'
                             THEN jsonb_build_object('provider_data',
-                                 coalesce(EXCLUDED.metadata->'name_ids', '{}'::jsonb) || (media_items.metadata->'provider_data'))
+                                 (SELECT coalesce(jsonb_object_agg(n.k, n.v), '{}'::jsonb) FROM jsonb_each(coalesce(EXCLUDED.metadata->'name_ids', '{}'::jsonb)) n(k, v)
+                                  WHERE n.v IS DISTINCT FROM media_items.metadata->'name_ids_refused'->n.k->'id')
+                                 || (media_items.metadata->'provider_data'))
                             ELSE '{}'::jsonb END
                     || CASE WHEN 'year' = ANY(media_items.locked_fields) AND media_items.metadata ? 'year'
                             THEN jsonb_build_object('year', media_items.metadata->'year')
@@ -407,8 +409,10 @@ pub async fn attach_provider_metadata(
         SET metadata = metadata || jsonb_build_object(
                 'provider', $2::text,
                 'provider_data',
-                -- Faza 51: an id in the file's name stays, whatever was found.
-                coalesce(metadata->'name_ids', '{}'::jsonb) || ($3::jsonb) || CASE
+                -- Faza 51: an id in the file's name stays, whatever was found,
+                -- unless it is known to be another production's.
+                (SELECT coalesce(jsonb_object_agg(n.k, n.v), '{}'::jsonb) FROM jsonb_each(coalesce(metadata->'name_ids', '{}'::jsonb)) n(k, v)
+                 WHERE n.v IS DISTINCT FROM metadata->'name_ids_refused'->n.k->'id') || ($3::jsonb) || CASE
                     WHEN 'overview' = ANY(locked_fields) AND metadata->'provider_data' ? 'overview'
                     THEN jsonb_build_object('overview', metadata->'provider_data'->'overview')
                     ELSE '{}'::jsonb

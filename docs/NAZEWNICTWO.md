@@ -60,6 +60,13 @@ też wtedy, gdy żaden dostawca niczego nie znalazł. Identyfikator serialu dzia
 w nazwie jego folderu; ten sam identyfikator we wszystkich plikach folderu
 działa tak samo. IMDb w nazwie jednego odcinka dotyczy tylko tego odcinka.
 
+TMDB i TheTVDB numerują osobno: 319295 to w TheTVDB „Złomowisko PL”, a w TMDB
+holenderski serial z 1994 roku. Jeśli numer w nazwie prowadzi do produkcji
+o innym tytule i z innego roku, Lisek szuka tej, którą nazwa opisuje: pod tym
+samym numerem w drugiej usłudze, pod innym identyfikatorem z nazwy, a na końcu
+po tytule i roku. Gdy ją znajdzie, pomija błędny numer i pokazuje go w panelu
+„Problemy z biblioteką”. Gdy nie znajdzie, zostaje przy numerze.
+
 ### Skąd Lisek wie, że to jeden serial
 
 Kolejność jest zawsze ta sama:
@@ -126,10 +133,10 @@ Ukryte zostają ukryte, dopóki nie klikniesz „Pokaż znowu”.
 | Grupa | Co zawiera | Co można zrobić |
 |---|---|---|
 | Podejrzane duplikaty | ten sam identyfikator, folder lub tytuł; kilka plików jednego odcinka | scalić, oznaczyć „To nie duplikat” |
-| Nierozpoznane tytuły | żaden dostawca ich nie zna; widać, o co Lisek pytał | dopasować ręcznie, zmienić tytuł |
+| Nierozpoznane tytuły | żaden dostawca ich nie zna (widać, o co Lisek pytał) albo dopasowanie ma inny tytuł i rok niż nazwa | dopasować ręcznie, zmienić tytuł |
 | Brak grafiki | brak plakatu; tło i logo tylko informacyjnie | dodać grafikę |
 | Błędy odczytu plików | plik ucięty, uszkodzony, bez prawa odczytu, nieobsługiwany kodek | sprawdzić ponownie |
-| Podejrzane nazewnictwo | plik bez numeru odcinka, film wśród seriali, odcinek wśród filmów, zwiastun jako pozycja, folder z archiwami zamiast wideo, luki w numeracji (informacyjnie) | poprawić nazwę i przeskanować |
+| Podejrzane nazewnictwo | plik bez numeru odcinka, film wśród seriali, odcinek wśród filmów, zwiastun jako pozycja, identyfikator innej produkcji w nazwie, folder z archiwami zamiast wideo, luki w numeracji (informacyjnie) | poprawić nazwę i przeskanować |
 
 **Scalanie** zaczyna się od podglądu: która pozycja zostaje, ile odcinków
 przejdzie, co mają na nich widzowie i które odcinki są w obu. Zostaje pozycja
@@ -221,6 +228,13 @@ Lisek asks for this id first and for the title only then. The id is kept even
 when no provider found anything. The id of a series belongs in the name of its
 folder; the same id in every file of the folder works too. An IMDb id in the name
 of one episode is that episode's only.
+
+TMDB and TheTVDB number on their own: 319295 is "Złomowisko PL" at TheTVDB and
+a Dutch series of 1994 at TMDB. When the number in a name leads to a production
+of another title and another year, Lisek looks for the one the name describes:
+under the same number at the other service, under another id in the name, and
+last by title and year. When it finds that one, it does without the wrong number
+and shows it under "Library problems". When it does not, it keeps to the number.
 
 ### How Lisek knows that it is one series
 

@@ -613,6 +613,12 @@ Wszystkie pod `/api/admin/library-health…`, tylko dla kont administratora
 | `GET /merges` | Sto ostatnich scaleń |
 | `GET`, `PUT /settings` | `{provider_titles, all_artwork, numbering_gaps, decode_warnings}` |
 
+Dopasowania sprzeczne z nazwą: `doubtful_match` (grupa `unmatched`: inny tytuł
+i inny rok, niż mówi nazwa) ma w `details` pola `asked_title`, `year`,
+`matched_title`, `matched_year`; `wrong_name_id` (grupa `naming`: identyfikator
+w nazwie należy do innej produkcji i serwer go pomija) ma `wrong_ids`,
+`matched_title`, `matched_year` i właściwe `ids`.
+
 Pozostałe nowe: `POST /api/admin/scan-jobs/{id}/cancel` (skan kończy ze stanem
 `cancelled`, zapisane pozycje zostają), `POST /api/admin/libraries/{id}/dates`
 (`{source: file|scan}`) i pole `added_date` (`auto`, `file`, `scan`) w bibliotece.

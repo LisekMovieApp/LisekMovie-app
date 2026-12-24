@@ -270,7 +270,7 @@
 								>
 									{t('library_health.action.merge')}
 								</button>
-							{:else if issue.kind === 'unmatched'}
+							{:else if issue.kind === 'unmatched' || issue.kind === 'doubtful_match'}
 								<button
 									type="button"
 									class={button}

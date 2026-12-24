@@ -7,7 +7,9 @@
 //! language or in the original), the provider spells it better.
 
 use lisek_db::EnrichTarget;
+use lisek_db::identity::RefusedId;
 use lisek_library::compact_key;
+use lisek_library::naming::claim::Claim;
 use lisek_library::naming::title::read_title;
 use lisek_plugin_api::ProviderMatch;
 use serde_json::Value;
@@ -57,6 +59,17 @@ pub fn provider_title(target: &EnrichTarget, matched: &ProviderMatch, language: 
         EnrichTarget::Movie { .. } => title.to_owned(),
     };
     (title != *current).then_some(title)
+}
+
+/// The title goes back to what the name says when it is the one of a match by
+/// an id that was another production's.
+pub fn title_of_name(target: &EnrichTarget, claim: &Claim, refused: &[RefusedId]) -> Option<String> {
+    let current = match target {
+        EnrichTarget::Movie { title, .. } | EnrichTarget::Series { title, .. } => title,
+    };
+    let key = compact_key(&read_title(current).title);
+    let title = claim.titles.first()?;
+    (key != compact_key(title) && refused.iter().any(|r| compact_key(&r.title) == key)).then(|| title.clone())
 }
 
 #[cfg(test)]

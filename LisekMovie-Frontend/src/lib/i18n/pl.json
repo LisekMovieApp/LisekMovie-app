@@ -4353,6 +4353,7 @@
 		"ignored_by": "ukryte przez: {name}",
 		"raw": "Komunikat narzędzia",
 		"ids": "Identyfikatory z nazwy: {list}.",
+		"right_ids": "Właściwe: {list}.",
 		"close": "Zamknij",
 		"group": {
 			"duplicates": "Podejrzane duplikaty",
@@ -4363,7 +4364,7 @@
 		},
 		"group_hint": {
 			"duplicates": "Ta sama produkcja jako kilka pozycji.",
-			"unmatched": "Żaden dostawca metadanych nie znalazł tych tytułów.",
+			"unmatched": "Bez metadanych albo dopasowane do czegoś innego, niż mówi nazwa.",
 			"artwork": "Rozpoznane pozycje bez plakatu, tła lub logo.",
 			"read_errors": "Pliki uszkodzone, niedostępne lub nieobsługiwane.",
 			"naming": "Pliki i foldery, których nazwy nie pasują do biblioteki."
@@ -4381,6 +4382,8 @@
 		},
 		"kind": {
 			"unmatched": "Szukano: {title}.",
+			"doubtful_match": "Dopasowano do „{found}”, a nazwa mówi „{title}”. Sprawdź, czy to na pewno to.",
+			"wrong_name_id": "Identyfikator w nazwie ({ids}) należy do innej produkcji: „{found}”. Lisek go pomija, ale popraw nazwę folderu lub pliku.",
 			"missing_artwork": "Brakuje: {list}.",
 			"numbering_gap": "Sezon {season}: brakuje odcinków {list}. To tylko informacja.",
 			"decode_warnings": {

@@ -4,6 +4,7 @@
 //! different marker patterns even though they share the same separator
 //! normalization and title-tidying groundwork.
 
+pub mod claim;
 pub mod clean;
 pub mod concert;
 pub mod episode;

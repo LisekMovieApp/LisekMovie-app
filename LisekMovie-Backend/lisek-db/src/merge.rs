@@ -726,7 +726,7 @@ async fn absorb_edits(conn: &mut PgConnection, keep: Uuid, gone: Uuid, done: &mu
         // A film: its whole entry, as the administrator left it, but for what
         // the scanner reads from the other file's name.
         let kept: serde_json::Map<String, serde_json::Value> =
-            ["part", "name_ids", "artwork_reset_at"].iter().filter_map(|k| new.metadata.get(k).map(|v| ((*k).to_owned(), v.clone()))).collect();
+            ["part", "name_ids", "name_ids_refused", "artwork_reset_at"].iter().filter_map(|k| new.metadata.get(k).map(|v| ((*k).to_owned(), v.clone()))).collect();
         new.metadata = old.metadata.clone();
         if let Some(object) = new.metadata.as_object_mut() {
             object.extend(kept);

@@ -4295,6 +4295,7 @@
 		"ignored_by": "hidden by {name}",
 		"raw": "The tool's message",
 		"ids": "Ids in the name: {list}.",
+		"right_ids": "The right ones: {list}.",
 		"close": "Close",
 		"group": {
 			"duplicates": "Possible duplicates",
@@ -4305,7 +4306,7 @@
 		},
 		"group_hint": {
 			"duplicates": "One production shown as several items.",
-			"unmatched": "No metadata provider found these titles.",
+			"unmatched": "Without metadata, or matched to something else than the name says.",
 			"artwork": "Recognised items without a poster, backdrop or logo.",
 			"read_errors": "Damaged, unavailable or unsupported files.",
 			"naming": "Files and folders whose names do not fit the library."
@@ -4323,6 +4324,8 @@
 		},
 		"kind": {
 			"unmatched": "Searched for: {title}.",
+			"doubtful_match": "Matched to “{found}”, but the name says “{title}”. Check whether it is the right one.",
+			"wrong_name_id": "The id in the name ({ids}) belongs to another production: “{found}”. Lisek does without it, but correct the name of the folder or file.",
 			"missing_artwork": "Missing: {list}.",
 			"numbering_gap": "Season {season}: episodes {list} are missing. For information only.",
 			"decode_warnings": {

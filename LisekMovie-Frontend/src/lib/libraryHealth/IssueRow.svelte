@@ -27,12 +27,13 @@
 		d.season != null && d.episode != null ? episodeCode(d.season, d.episode) : ''
 	);
 	/** Provider ids as people write them: "IMDb tt1337032". */
-	const ids = $derived(
-		Object.entries(d.ids ?? {}).map(
+	const written = (list: Record<string, string> | undefined) =>
+		Object.entries(list ?? {}).map(
 			([kind, id]) =>
 				`${{ imdb: 'IMDb', tmdb: 'TMDB', tvdb: 'TheTVDB', tvmaze: 'TVmaze' }[kind] ?? kind} ${id}`
-		)
-	);
+		);
+	const ids = $derived(written(d.ids));
+	const dated = (title: string, year?: number | null) => (year ? `${title} (${year})` : title);
 	const paths = $derived(d.path ? [d.path] : (d.paths ?? []));
 	const missingPictures = $derived(
 		issue.kind === 'missing_artwork'
@@ -76,10 +77,23 @@
 		<p class="mt-0.5 text-xs text-neutral-300">
 			{#if issue.kind === 'unmatched'}
 				{t('library_health.kind.unmatched', {
-					title: `${d.asked_title ?? issue.title}${d.year ? ` (${d.year})` : ''}`
+					title: dated(d.asked_title ?? issue.title, d.year)
 				})}
 				{#if ids.length}<span class="text-neutral-400">
 						{t('library_health.ids', { list: ids.join(', ') })}
+					</span>{/if}
+			{:else if issue.kind === 'doubtful_match'}
+				{t('library_health.kind.doubtful_match', {
+					found: dated(d.matched_title ?? '?', d.matched_year),
+					title: dated(d.asked_title ?? issue.title, d.year)
+				})}
+			{:else if issue.kind === 'wrong_name_id'}
+				{t('library_health.kind.wrong_name_id', {
+					ids: written(d.wrong_ids).join(', '),
+					found: dated(d.matched_title || '?', d.matched_year)
+				})}
+				{#if ids.length}<span class="text-neutral-400">
+						{t('library_health.right_ids', { list: ids.join(', ') })}
 					</span>{/if}
 			{:else if issue.kind === 'missing_artwork'}
 				{t('library_health.kind.missing_artwork', { list: missingPictures })}

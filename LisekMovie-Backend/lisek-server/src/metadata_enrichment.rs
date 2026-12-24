@@ -34,7 +34,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use lisek_db::identity::RefusedId;
 use lisek_db::{EnrichTarget, PgPool};
+use lisek_library::naming::claim::{Claim, Fit};
 use lisek_metadata::image_cache::{
     backdrop_cache_path, download_image, fetch_image, logo_cache_path, poster_cache_path,
     store_image,
@@ -403,6 +405,122 @@ async fn find_by_ids(
         metadata_cascade::enforce_ids(&mut merged, stored);
     }
     Some((primary_key, merged))
+}
+
+/// The services whose numbers get mixed up in names: `[tmdbid-319295]` where
+/// 319295 is TheTVDB's number of the series.
+const MIXED_UP: [(&str, &str); 2] = [("tmdb", "tvdb"), ("tvdb", "tmdb")];
+
+fn fit_of(claim: &Claim, matched: &ProviderMatch) -> Fit {
+    let titles: Vec<&str> = ["title", "original_title"].iter().filter_map(|f| matched.fields.get(*f)?.as_str()).collect();
+    claim.fit(&titles, metadata_cascade::year_of(&matched.fields).and_then(|y| i32::try_from(y).ok()))
+}
+
+fn refused_id(kind: &str, id: &str, matched: &ProviderMatch) -> RefusedId {
+    let text = |field: &str| matched.fields.get(field).and_then(|t| t.as_str()).filter(|t| !t.trim().is_empty());
+    RefusedId {
+        kind: kind.to_owned(),
+        id: id.to_owned(),
+        title: text("title").or_else(|| text("original_title")).unwrap_or_default().to_owned(),
+        year: metadata_cascade::year_of(&matched.fields).and_then(|y| i32::try_from(y).ok()),
+    }
+}
+
+/// Faza 51: holds the ids in a name against the rest of that name. The id
+/// wins, whatever its production is called, unless something else is the
+/// title the name says: the same number at the other service (TheTVDB's
+/// written as TMDB's), another id of the name, or the exact title and year.
+/// Then the id is another production's and is refused from now on.
+#[allow(clippy::too_many_arguments)]
+async fn settle_name_ids(
+    providers: &[(String, String)],
+    target: &EnrichTarget,
+    claim: &Claim,
+    identity: &lisek_db::identity::StoredIdentity,
+    found: Option<Found>,
+    chain: &[String],
+    first_language: &str,
+    cascade: bool,
+) -> Answer {
+    let Some((provider_key, matched)) = found else { return Answer::default() };
+    let kind = kind_of(target);
+    let api_of = |key: &str| providers.iter().find(|(k, _)| k == key).map(|(_, api)| api.as_str());
+    let named = &identity.named;
+    let fit = fit_of(claim, &matched);
+
+    if fit == Fit::Same {
+        // The match is right; an id of the name it does not have may not be.
+        let mut refused = Vec::new();
+        for (id_kind, id) in named {
+            let Some(api_key) = api_of(id_kind).filter(|_| metadata_cascade::own_id(&matched, id_kind).as_ref() != Some(id)) else { continue };
+            let ids = BTreeMap::from([(id_kind.clone(), id.clone())]);
+            if let Some(other) = lookup_known(id_kind, api_key, kind, &ids, None, first_language).await
+                && matches!(fit_of(claim, &other), Fit::Unlike | Fit::Other)
+                && !metadata_cascade::consistent(&matched.fields, &other.fields)
+            {
+                refused.push(refused_id(id_kind, id, &other));
+            }
+        }
+        if refused.is_empty() {
+            return Answer { found: Some((provider_key, matched)), refused };
+        }
+        told_apart(target, &refused, &provider_key);
+        let matched = if cascade {
+            // Without the wrong id the other plugins find their own entry.
+            let ids = identity.ids.iter().filter(|(k, v)| !refused.iter().any(|r| (&r.kind, &r.id) == (*k, *v))).map(|(k, v)| (k.clone(), v.clone())).collect();
+            complete_by_ids(providers, target, &provider_key, matched, &ids, chain, first_language).await
+        } else {
+            matched
+        };
+        return Answer { found: Some((provider_key, matched)), refused };
+    }
+
+    let wrong: Vec<(&String, &String)> = named.iter().filter(|(k, id)| metadata_cascade::own_id(&matched, k).as_ref() == Some(*id)).collect();
+    if fit == Fit::Unsure || wrong.is_empty() {
+        return Answer { found: Some((provider_key, matched)), refused: Vec::new() };
+    }
+    let rest: BTreeMap<String, String> = named.iter().filter(|(k, _)| !wrong.iter().any(|(w, _)| w == k)).map(|(k, v)| (k.clone(), v.clone())).collect();
+    let mut tries: Vec<(&str, BTreeMap<String, String>)> = Vec::new();
+    for (written, meant) in MIXED_UP {
+        if !rest.is_empty() {
+            tries.push((written, rest.clone()));
+        }
+        if let Some(id) = named.get(written).filter(|_| !named.contains_key(meant)) {
+            tries.push((meant, BTreeMap::from([(meant.to_owned(), id.clone())])));
+        }
+    }
+    let mut better = None;
+    for (key, ids) in tries {
+        let Some(api_key) = api_of(key) else { continue };
+        if let Some(other) = lookup_known(key, api_key, kind, &ids, None, first_language).await
+            && fit_of(claim, &other) == Fit::Same
+        {
+            let mut other = localize(key, api_key, kind, other, first_language, chain).await;
+            if cascade {
+                other = complete_by_ids(providers, target, key, other, &ids, chain, first_language).await;
+            }
+            better = Some((key.to_owned(), other));
+            break;
+        }
+    }
+    if better.is_none() && fit == Fit::Other {
+        let year = claim.year.map(i64::from);
+        better = find_complete(providers, target, chain, first_language, cascade).await.filter(|(_, other)| {
+            fit_of(claim, other) == Fit::Same && year.is_some() && metadata_cascade::year_of(&other.fields).is_some()
+        });
+    }
+    match better {
+        Some(better) => {
+            let refused: Vec<RefusedId> = wrong.iter().map(|(k, id)| refused_id(k, id, &matched)).collect();
+            told_apart(target, &refused, &better.0);
+            Answer { found: Some(better), refused }
+        }
+        None => Answer { found: Some((provider_key, matched)), refused: Vec::new() },
+    }
+}
+
+fn told_apart(target: &EnrichTarget, refused: &[RefusedId], provider: &str) {
+    tracing::info!(?target, ?refused, provider, "an id in the name is another production's — the one the name says is used");
 }
 
 /// The cascade of a match found by id ([`find_by_ids`], Fix match): the
@@ -794,15 +912,23 @@ async fn remove_legacy_season_artwork(series_dir: &Path, episode_files: &[String
 /// callers pass targets grouped by series (`persist_scan_results` and
 /// `list_unlocked_items_for_refresh` both sort that way) — so memory stays
 /// bounded by one show's artwork.
-/// `(target, forced_provider, stored ids)` — a forced provider or other ids
-/// change the answer.
-type LookupKey = (EnrichTarget, Option<String>, Vec<(String, String)>);
+/// `(target, forced_provider, stored ids, what the name says)` — a forced
+/// provider, other ids or another folder change the answer.
+type LookupKey = (EnrichTarget, Option<String>, Vec<(String, String)>, Claim);
 /// `(provider_key, match)`.
 type Found = (String, ProviderMatch);
 
+/// What a lookup came to: the match, and the ids in the name that turned out
+/// to be another production's (Faza 51).
+#[derive(Debug, Clone, Default)]
+struct Answer {
+    found: Option<Found>,
+    refused: Vec<RefusedId>,
+}
+
 #[derive(Default)]
 pub struct EnrichCache {
-    lookups: HashMap<LookupKey, Option<Found>>,
+    lookups: HashMap<LookupKey, Answer>,
     images_for: Option<EnrichTarget>,
     images: HashMap<String, Arc<Vec<u8>>>,
     /// Media-folder files written this pass. Episodes in one season folder
@@ -978,13 +1104,19 @@ pub async fn enrich_item_cached(
         return EnrichOutcome::default();
     }
 
+    // Faza 51: what the name says, to hold an id written into it against.
+    let claim = match target {
+        EnrichTarget::Series { title, year } => Claim::of_series(identity.folder.as_deref().map(Path::new), title, *year),
+        EnrichTarget::Movie { year, .. } => Claim::of_film(file_path, *year, chrono::Datelike::year(&chrono::Utc::now())),
+    };
     let memo_key = (
         target.clone(),
         forced_provider.map(str::to_owned),
         identity.ids.iter().map(|(k, v)| (k.clone(), v.clone())).collect::<Vec<_>>(),
+        claim.clone(),
     );
-    let found = match cache.lookups.get(&memo_key) {
-        Some(found) => found.clone(),
+    let Answer { found, refused } = match cache.lookups.get(&memo_key) {
+        Some(answer) => answer.clone(),
         None => {
             let found = if pinned.is_empty() {
                 find_complete(providers, target, &chain, &first_language, forced_provider.is_none()).await
@@ -1021,19 +1153,29 @@ pub async fn enrich_item_cached(
             if found.is_none() {
                 tracing::info!(%item_id, ?target, providers = providers.len(), "no metadata provider knows this title");
             }
+            let answer = if identity.ids_locked || identity.named.is_empty() {
+                Answer { found, refused: Vec::new() }
+            } else {
+                settle_name_ids(providers, target, &claim, &identity, found, &chain, &first_language, forced_provider.is_none()).await
+            };
             if matches!(target, EnrichTarget::Series { .. }) {
-                cache.lookups.insert(memo_key, found.clone());
+                cache.lookups.insert(memo_key, answer.clone());
             }
-            found
+            answer
         }
     };
+    if !refused.is_empty()
+        && let Err(err) = lisek_db::identity::refuse_name_ids(pool, item_id, &refused).await
+    {
+        tracing::warn!(%item_id, %err, "cannot note that an id in the name is another production's");
+    }
     let Some((provider_key, matched)) = found else {
         return EnrichOutcome::default();
     };
     let sure = !pinned.is_empty() || crate::titles::same_title(target, &matched);
     if sure
         && cache.provider_titles(pool).await
-        && let Some(title) = crate::titles::provider_title(target, &matched, &first_language)
+        && let Some(title) = crate::titles::provider_title(target, &matched, &first_language).or_else(|| crate::titles::title_of_name(target, &claim, &refused))
         && let Err(err) = lisek_db::titles::apply_provider_title(pool, item_id, &title).await
     {
         tracing::warn!(%item_id, %err, "cannot save the provider's title");
@@ -1625,7 +1767,7 @@ mod tests {
             ids: BTreeMap::from([("tmdb".into(), "936".into()), ("imdb".into(), "tt0057413".into())]),
             edited: true,
             ids_locked: true,
-            from_name: false,
+            ..StoredIdentity::default()
         };
         // The last match first, then the order; OMDb answers for IMDb ids.
         assert_eq!(pinned_providers(&providers, &identity), vec!["tmdb", "imdb", "omdb"]);

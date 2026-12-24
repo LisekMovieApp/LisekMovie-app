@@ -266,6 +266,100 @@ async fn an_id_in_the_name_is_looked_up_before_any_title() {
     lab.end().await;
 }
 
+/// "Złomowisko PL" is TheTVDB's 319295; TMDB's 319295 is a Dutch series of
+/// 1994, and the folder has that number as TMDB's.
+#[tokio::test]
+async fn a_number_of_another_service_in_the_name_is_found_out() {
+    let Some(lab) = Lab::new().await else { return };
+    let entry = |id, imdb, title, original, searches, year| Entry { id, imdb: Some(imdb), title, original, searches, year };
+    let folder = "a/Złomowisko_PL (2015) [tmdbid-319295]";
+    lab.write(&[&format!("{folder}/Season 01/zlomowiskopl s01e01.mkv"), &format!("{folder}/Season 01/zlomowiskopl s01e02.mkv"), "a/Inny (2015) [tmdbid-7]/S01E01.mkv", "a/Trzeci (2015) [tmdbid-8]/S01E01.mkv"]);
+    let library = lab.library("tv_shows", &["a"]).await;
+    let tmdb = lab
+        .plugin(
+            "tmdb",
+            vec![
+                entry("319295", "tt1887233", "Madelief: Throwing with dolls", "Madelief: Met de poppen gooien", &[], 1994),
+                entry("88437", "tt12325168", "Złomowisko PL", "Złomowisko PL", &[], 2015),
+                // An id is believed when nothing better is known, whatever the title.
+                entry("7", "tt0000007", "Something Else", "Something Else", &[], 1990),
+                entry("8", "tt0000008", "Zupełnie co innego", "Else", &[], 1990),
+                entry("88", "tt0000088", "Trzeci", "Third", &["trzeci"], 2015),
+            ],
+        )
+        .await;
+    // With TMDB alone the wrong series is all there is: the panel says so.
+    lab.scan(library).await;
+    let doubtful = lab.issues("doubtful_match").await;
+    assert_eq!(doubtful.len(), 2, "{doubtful:?}");
+    let wrong = doubtful.iter().find(|i| i.details["matched_year"] == 1994).unwrap();
+    assert_eq!((&wrong.details["asked_title"], &wrong.details["year"]), (&json!("Złomowisko PL"), &json!(2015)));
+    // The exact title and year are a better answer than an id of neither.
+    assert_eq!(lab.issues("wrong_name_id").await.iter().map(|i| i.details["wrong_ids"].clone()).collect::<Vec<_>>(), [json!({"tmdb": "8"})]);
+
+    // TheTVDB knows the number.
+    lab.plugin("tvdb", vec![entry("319295", "tt12325168", "Złomowisko PL", "Złomowisko PL", &["złomowisko pl"], 2015)]).await;
+    lab.scan(library).await;
+    type Row = (String, Option<String>, Option<String>, Option<String>, Option<String>);
+    let rows = || async {
+        sqlx::query_as::<_, Row>(
+            "SELECT title, metadata->'provider_data'->>'original_title', metadata->'provider_data'->>'tvdb_id', metadata->'provider_data'->>'tmdb_id', metadata->'provider_data'->>'imdb_id' \
+             FROM media_items WHERE series_folder LIKE '%319295%' ORDER BY file_path",
+        )
+        .fetch_all(&lab.pool)
+        .await
+        .unwrap()
+    };
+    let right = |t: &str| (t.to_string(), Some(t.to_string()), Some("319295".to_string()), Some("88437".to_string()), Some("tt12325168".to_string()));
+    assert_eq!(rows().await, [right("Złomowisko PL"), right("Złomowisko PL")]);
+    let named = lab.issues("wrong_name_id").await;
+    let named = named.iter().find(|i| i.title == "Złomowisko PL").unwrap();
+    assert_eq!(named.details["matched_title"], "Madelief: Throwing with dolls");
+    assert_eq!((&named.details["ids"]["tmdb"], &named.details["matched_year"]), (&json!("88437"), &json!(1994)));
+    assert!(named.details["path"].as_str().unwrap().ends_with("[tmdbid-319295]"));
+    assert_eq!(lab.issues("doubtful_match").await.iter().map(|i| i.title.as_str()).collect::<Vec<_>>(), ["Inny"]);
+
+    // Settled: the wrong number is not asked for again and stays away.
+    tmdb.lock().unwrap().clear();
+    lab.write(&[&format!("{folder}/Season 01/zlomowiskopl s01e03.mkv")]);
+    lab.scan(library).await;
+    lab.scan(library).await;
+    assert_eq!(rows().await, vec![right("Złomowisko PL"); 3]);
+    let asked = tmdb.lock().unwrap().iter().filter(|a| *a == "lookup 319295").count();
+    assert!(asked <= 1, "only for the new file: {asked}");
+
+    // The folder is put right: nothing is left to say.
+    std::fs::rename(lab.root.join(folder), lab.root.join("a/Złomowisko_PL (2015) [tmdbid-88437]")).unwrap();
+    lab.scan(library).await;
+    assert!(lab.issues("wrong_name_id").await.iter().all(|i| i.title != "Złomowisko PL"));
+    lab.end().await;
+}
+
+/// A match an older version made by title keeps its ids; the wrong number
+/// from the name does not join them.
+#[tokio::test]
+async fn a_wrong_id_in_the_name_does_not_spoil_a_right_match() {
+    let Some(lab) = Lab::new().await else { return };
+    let entry = |id, imdb, title, year| Entry { id, imdb: Some(imdb), title, original: title, searches: &["złomowiskopl"], year };
+    lab.write(&["a/złomowiskopl (2015) [tmdbid-319295]/S01E01.mkv"]);
+    let library = lab.library("tv_shows", &["a"]).await;
+    lab.plugin("tvdb", vec![entry("319295", "tt12325168", "Złomowisko PL", 2015)]).await;
+    lab.scan(library).await;
+    let ids = || async {
+        sqlx::query_as::<_, (String, Option<String>, Option<String>)>("SELECT metadata->>'provider', metadata->'provider_data'->>'tvdb_id', metadata->'provider_data'->>'tmdb_id' FROM media_items")
+            .fetch_one(&lab.pool)
+            .await
+            .unwrap()
+    };
+    assert_eq!(ids().await, ("tvdb".to_string(), Some("319295".to_string()), Some("319295".to_string())));
+    lab.plugin("tmdb", vec![entry("319295", "tt1887233", "Madelief", 1994), entry("88437", "tt12325168", "Złomowisko PL", 2015)]).await;
+    lab.scan(library).await;
+    assert_eq!(ids().await, ("tvdb".to_string(), Some("319295".to_string()), Some("88437".to_string())));
+    assert_eq!(lab.issues("wrong_name_id").await.len(), 1);
+    assert!(lab.issues("doubtful_match").await.is_empty());
+    lab.end().await;
+}
+
 /// Every kind of library stops when asked, keeps what it had, and the next
 /// scan does the whole work.
 #[tokio::test(flavor = "multi_thread")]

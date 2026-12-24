@@ -39,6 +39,11 @@ pub struct StoredIdentity {
     /// Faza 51: the ids are only what the file's name says; no plugin has
     /// matched the item by them yet.
     pub from_name: bool,
+    /// Faza 51: the ids in the name, but for those found to be another
+    /// production's ([`refuse_name_ids`]).
+    pub named: BTreeMap<String, String>,
+    /// Faza 51: the folder of the series an episode's file is in.
+    pub folder: Option<String>,
 }
 
 /// The ids in a `provider_data` object, by kind.
@@ -81,26 +86,85 @@ pub fn valid_id(kind: &str, id: &str) -> bool {
     }
 }
 
-type IdentityRow = (Option<String>, Option<serde_json::Value>, Vec<String>, Option<serde_json::Value>);
+type IdentityRow = (Option<String>, Option<serde_json::Value>, Vec<String>, Option<serde_json::Value>, Option<serde_json::Value>, Option<String>);
 
 pub async fn stored_identity(pool: &PgPool, item_id: Uuid) -> Result<StoredIdentity, DbError> {
     let row: Option<IdentityRow> = sqlx::query_as(
-        "SELECT metadata->>'provider', metadata->'provider_data', locked_fields, metadata->'name_ids' FROM media_items WHERE id = $1",
+        "SELECT metadata->>'provider', metadata->'provider_data', locked_fields, metadata->'name_ids', metadata->'name_ids_refused', series_folder FROM media_items WHERE id = $1",
     )
     .bind(item_id)
     .fetch_optional(pool)
     .await?;
-    Ok(row.map(|(provider, data, locked, named)| identity(provider, data.as_ref(), &locked, named.as_ref())).unwrap_or_default())
+    Ok(row
+        .map(|(provider, data, locked, named, refused, folder)| StoredIdentity { folder, ..identity(provider, data.as_ref(), &locked, named.as_ref(), refused.as_ref()) })
+        .unwrap_or_default())
+}
+
+/// An id in a name that is another production's, and what it is of.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct RefusedId {
+    pub kind: String,
+    pub id: String,
+    pub title: String,
+    pub year: Option<i32>,
+}
+
+/// `metadata.name_ids_refused`: `{"tmdb_id": {"id": 319295, "title": ..., "year": ...}}`.
+/// It holds for that id only: a name put right is read again.
+pub fn refused_ids(stored: &serde_json::Value) -> Vec<RefusedId> {
+    let Some(stored) = stored.as_object() else { return Vec::new() };
+    stored
+        .iter()
+        .filter_map(|(key, value)| {
+            let kind = key.strip_suffix("_id")?;
+            let id = ids_of(&serde_json::json!({ key: value.get("id")? })).remove(kind)?;
+            Some(RefusedId {
+                kind: kind.to_owned(),
+                id,
+                title: value.get("title").and_then(|t| t.as_str()).unwrap_or_default().to_owned(),
+                year: value.get("year").and_then(serde_json::Value::as_i64).and_then(|y| i32::try_from(y).ok()),
+            })
+        })
+        .collect()
+}
+
+/// Notes that ids in the item's name are another production's: they are no
+/// longer looked up nor shown as the item's.
+pub async fn refuse_name_ids(pool: &PgPool, item_id: Uuid, refused: &[RefusedId]) -> Result<(), DbError> {
+    let refused: serde_json::Map<String, serde_json::Value> = refused
+        .iter()
+        .map(|r| (format!("{}_id", r.kind), serde_json::json!({ "id": id_value(&r.kind, &r.id), "title": r.title, "year": r.year })))
+        .collect();
+    sqlx::query(
+        "UPDATE media_items SET metadata = metadata || jsonb_build_object('name_ids_refused', COALESCE(metadata->'name_ids_refused', '{}'::jsonb) || $2::jsonb) WHERE id = $1",
+    )
+    .bind(item_id)
+    .bind(serde_json::Value::Object(refused))
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 /// Faza 51: an id in the file's name is the strongest there is, short of the
 /// administrator's own. Where a match by title found something with another
 /// id of the same kind, that match was wrong and its other ids go too.
-fn identity(provider: Option<String>, data: Option<&serde_json::Value>, locked: &[String], named: Option<&serde_json::Value>) -> StoredIdentity {
+fn identity(
+    provider: Option<String>,
+    data: Option<&serde_json::Value>,
+    locked: &[String],
+    named: Option<&serde_json::Value>,
+    refused: Option<&serde_json::Value>,
+) -> StoredIdentity {
     let mut ids = data.map(ids_of).unwrap_or_default();
     let mut provider = provider.filter(|p| !p.is_empty());
     let ids_locked = locked.iter().any(|l| l == PROVIDER_IDS_LOCK);
-    let named = named.map(ids_of).unwrap_or_default();
+    let mut named = named.map(ids_of).unwrap_or_default();
+    if !ids_locked {
+        for refused in refused.map(refused_ids).unwrap_or_default() {
+            named.retain(|kind, id| (kind, &*id) != (&refused.kind, &refused.id));
+            ids.retain(|kind, id| (kind, &*id) != (&refused.kind, &refused.id));
+        }
+    }
     if !ids_locked && !named.is_empty() {
         if named.iter().any(|(kind, id)| ids.get(kind).is_some_and(|stored| stored != id)) {
             ids.clear();
@@ -111,7 +175,7 @@ fn identity(provider: Option<String>, data: Option<&serde_json::Value>, locked: 
         }
     }
     let from_name = !ids_locked && provider.is_none() && !ids.is_empty() && ids == named;
-    StoredIdentity { provider, ids, edited: !locked.is_empty(), ids_locked, from_name }
+    StoredIdentity { provider, ids, edited: !locked.is_empty(), ids_locked, from_name, named, folder: None }
 }
 
 /// Replaces the ids of `items` (every known kind is rewritten: a kind not
@@ -213,16 +277,34 @@ mod tests {
     #[test]
     fn an_id_in_the_name_wins_over_a_match_by_title() {
         let (named, wrong) = (serde_json::json!({"imdb_id": "tt1337032"}), serde_json::json!({"imdb_id": "tt0000001", "tmdb_id": 9}));
-        let found = identity(Some("tmdb".into()), Some(&wrong), &[], Some(&named));
+        let found = identity(Some("tmdb".into()), Some(&wrong), &[], Some(&named), None);
         assert_eq!((found.provider, found.from_name), (None, true));
         assert_eq!(found.ids, BTreeMap::from([("imdb".to_string(), "tt1337032".to_string())]));
         // The right match stays, with everything it knows.
         let right = serde_json::json!({"imdb_id": "tt1337032", "tmdb_id": 9});
-        let found = identity(Some("tmdb".into()), Some(&right), &[], Some(&named));
+        let found = identity(Some("tmdb".into()), Some(&right), &[], Some(&named), None);
         assert_eq!((found.provider.as_deref(), found.from_name, found.ids.len()), (Some("tmdb"), false, 2));
         // The administrator's ids stay whatever the name says.
-        let found = identity(Some("tmdb".into()), Some(&wrong), &[PROVIDER_IDS_LOCK.to_string()], Some(&named));
+        let found = identity(Some("tmdb".into()), Some(&wrong), &[PROVIDER_IDS_LOCK.to_string()], Some(&named), None);
         assert_eq!(found.ids["imdb"], "tt0000001");
+    }
+
+    #[test]
+    fn an_id_of_another_production_is_forgotten_until_the_name_changes() {
+        let named = serde_json::json!({"tmdb_id": 319295});
+        let refused = serde_json::json!({"tmdb_id": {"id": 319295, "title": "Madelief", "year": 1994}});
+        assert_eq!(refused_ids(&refused), [RefusedId { kind: "tmdb".into(), id: "319295".into(), title: "Madelief".into(), year: Some(1994) }]);
+        let data = serde_json::json!({"tmdb_id": 319295, "tvdb_id": "319295"});
+        let found = identity(Some("tvdb".into()), Some(&data), &[], Some(&named), Some(&refused));
+        assert!(found.named.is_empty());
+        assert_eq!((found.provider.as_deref(), found.ids), (Some("tvdb"), BTreeMap::from([("tvdb".to_string(), "319295".to_string())])));
+        // The folder was given the right id.
+        let right = serde_json::json!({"tmdb_id": 88437});
+        let found = identity(None, Some(&right), &[], Some(&right), Some(&refused));
+        assert_eq!((found.from_name, found.named["tmdb"].as_str()), (true, "88437"));
+        // An administrator's own ids are never questioned.
+        let found = identity(None, Some(&data), &[PROVIDER_IDS_LOCK.to_string()], Some(&named), Some(&refused));
+        assert_eq!(found.ids.len(), 2);
     }
 
     #[test]

@@ -47,6 +47,11 @@ export interface IssueDetails {
 	asked_title?: string;
 	year?: number | null;
 	ids?: Record<string, string>;
+	/** Ids in the name that are another production's (`wrong_name_id`). */
+	wrong_ids?: Record<string, string>;
+	/** What was found (`doubtful_match`), or what a wrong id is of. */
+	matched_title?: string | null;
+	matched_year?: number | null;
 	series?: boolean;
 	missing?: (string | number)[];
 	reason?: string | null;

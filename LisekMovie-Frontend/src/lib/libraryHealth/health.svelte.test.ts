@@ -204,6 +204,8 @@ describe('words and helpers', () => {
 			// The kinds and codes of `lisek_db::health` and `lisek_db::merge`.
 			for (const kind of [
 				'unmatched',
+				'doubtful_match',
+				'wrong_name_id',
 				'missing_artwork',
 				'unreadable',
 				'pictures_failed',
@@ -270,6 +272,38 @@ describe('LibraryHealthSection', () => {
 		expect(screen.getByTestId('health-open').textContent).toBe('1');
 		expect(within(list).getByText('/tv/Na Ratunek 112')).toBeTruthy();
 		expect(calls.some((c) => c.path.includes('group=naming'))).toBe(false);
+	});
+
+	it('says what a doubtful match and a wrong id in a name are of', async () => {
+		const found = { matched_title: 'Madelief', matched_year: 1994, ids: { tvdb: '319295' } };
+		issues = [
+			{
+				...duplicate,
+				id: 'd1',
+				kind: 'doubtful_match',
+				confidence: 'medium',
+				title: 'Złomowisko PL',
+				details: { ...found, asked_title: 'Złomowisko PL', year: 2015, series: true, path: '/tv/a' }
+			},
+			{
+				...duplicate,
+				id: 'd2',
+				kind: 'wrong_name_id',
+				confidence: 'medium',
+				title: 'Złomowisko PL',
+				details: { ...found, wrong_ids: { tmdb: '319295' }, path: '/tv/b' }
+			}
+		];
+		render(LibraryHealthSection, { props: { token: 't' } });
+		const list = await screen.findByTestId('health-list-duplicates');
+		const [doubtful, wrong] = within(list).getAllByRole('listitem');
+		expect(doubtful.textContent).toContain('Madelief (1994)');
+		expect(doubtful.textContent).toContain('Złomowisko PL (2015)');
+		expect(within(doubtful).getAllByRole('button')).toHaveLength(3);
+		expect(wrong.textContent).toContain('TMDB 319295');
+		expect(wrong.textContent).toContain('TheTVDB 319295');
+		// Nothing to match by hand: the name on the disk is wrong.
+		expect(within(wrong).getAllByRole('button')).toHaveLength(1);
 	});
 
 	it('merges exactly what was previewed, into the one chosen', async () => {
