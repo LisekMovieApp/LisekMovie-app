@@ -268,7 +268,7 @@ pub fn cgroup_limits(root: &Path) -> Option<CgroupLimits> {
     let cpus = read("cpu.max").and_then(|t| parse_cpu_max(&t)).or_else(|| {
         let quota: i64 = read("cpu/cpu.cfs_quota_us")?.trim().parse().ok()?;
         let period: i64 = read("cpu/cpu.cfs_period_us")?.trim().parse().ok()?;
-        (quota > 0 && period > 0).then(|| quota as f64 / period as f64)
+        (quota > 0 && period > 0).then_some(quota as f64 / period as f64)
     });
     let memory_limit = read("memory.max").and_then(|t| parse_memory_max(&t)).or_else(|| read("memory/memory.limit_in_bytes").and_then(|t| parse_memory_max(&t)));
     (cpus.is_some() || memory_limit.is_some()).then_some(CgroupLimits { cpus, memory_limit })

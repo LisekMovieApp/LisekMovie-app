@@ -579,7 +579,7 @@ pub fn source_info(probe: &MediaProbe) -> Result<SourceInfo, String> {
 fn parse_rational(value: &str) -> Option<f64> {
     let (num, den) = value.split_once('/').unwrap_or((value, "1"));
     let (num, den) = (num.parse::<f64>().ok()?, den.parse::<f64>().ok()?);
-    (den != 0.0 && num > 0.0).then(|| num / den)
+    (den != 0.0 && num > 0.0).then_some(num / den)
 }
 
 fn kbps(bits_per_second: &str) -> Option<i32> {
