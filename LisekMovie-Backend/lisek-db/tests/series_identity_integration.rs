@@ -105,6 +105,55 @@ async fn scans_at_the_same_time_found_a_series_once() {
     db.drop().await;
 }
 
+/// Two transactions add an episode to one series, and both have before
+/// either counts: the second must not write a count without the first's.
+#[tokio::test]
+async fn episodes_added_at_the_same_time_are_all_counted() {
+    let Some(db) = TestDb::create().await else { return };
+    let library = library(&db.pool, &[Path::new("/tv")]).await;
+    // The steps of the trigger one by one, to hold them apart.
+    sqlx::query("ALTER TABLE media_items DISABLE TRIGGER media_items_series_insert").execute(&db.pool).await.unwrap();
+    let mut items: Vec<Uuid> = Vec::new();
+    for n in 1..=3 {
+        let id = sqlx::query_scalar("INSERT INTO media_items (library_id, item_type, title, file_path, metadata) VALUES ($1, 'episode', 'Lost', $2, jsonb_build_object('season', $3::int, 'episode', $3::int)) RETURNING id")
+            .bind(library)
+            .bind(format!("/tv/Lost/{n}.mkv"))
+            .bind(n)
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+        items.push(id);
+    }
+    let link = |item: Uuid| sqlx::query_scalar::<_, Vec<Uuid>>("SELECT lisek_link_episodes(ARRAY[$1])").bind(item);
+    let count = |series: Vec<Uuid>| sqlx::query("SELECT lisek_refresh_series($1)").bind(series);
+    let lost = link(items[0]).fetch_one(&db.pool).await.unwrap();
+    count(lost.clone()).execute(&db.pool).await.unwrap();
+
+    let (mut first, mut second) = (db.pool.begin().await.unwrap(), db.pool.begin().await.unwrap());
+    link(items[1]).fetch_one(&mut *first).await.unwrap();
+    link(items[2]).fetch_one(&mut *second).await.unwrap();
+    count(lost.clone()).execute(&mut *first).await.unwrap();
+    let later = count(lost);
+    let second = tokio::spawn(async move {
+        later.execute(&mut *second).await.unwrap();
+        second.commit().await.unwrap();
+    });
+    let mut waiting = false;
+    for _ in 0..500 {
+        waiting = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')").fetch_one(&db.pool).await.unwrap();
+        if waiting {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    assert!(waiting, "the second waits for the first");
+    first.commit().await.unwrap();
+    second.await.unwrap();
+    let counted: (i32, i32) = sqlx::query_as("SELECT episode_count, season_count FROM series").fetch_one(&db.pool).await.unwrap();
+    assert_eq!(counted, (3, 3));
+    db.drop().await;
+}
+
 #[tokio::test]
 async fn a_scan_does_not_touch_duplicates_the_library_has_but_adds_none() {
     let Some(db) = TestDb::create().await else { return };
