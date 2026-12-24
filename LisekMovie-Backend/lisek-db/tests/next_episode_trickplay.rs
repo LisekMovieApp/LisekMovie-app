@@ -12,7 +12,7 @@ mod common;
 use common::TestDb;
 
 fn episode(file: &str, season: i32, episode: i32, end_episode: Option<i32>) -> ScanResult {
-    ScanResult::Episode(ScannedEpisode {
+    ScanResult::Episode(ScannedEpisode { identity: Default::default(), aired: None,
         file_path: PathBuf::from(format!("/tv/Lisek/{file}")),
         series_title: "Lisek".into(),
         season,
@@ -46,7 +46,7 @@ async fn continue_watching_resumes_or_offers_the_next_episode() {
     let tv = lisek_db::create_library(pool, "Seriale", "tv_shows", &["/tv".to_string()], false).await.unwrap().id;
     lisek_db::persist_scan_results(pool, tv, &[episode("S01E01.mkv", 1, 1, None), episode("S01E02.mkv", 1, 2, None), episode("S02E01.mkv", 2, 1, None)]).await.unwrap();
     let films = lisek_db::create_library(pool, "Filmy", "movies", &["/films".to_string()], false).await.unwrap().id;
-    let film = |n: &str| ScanResult::Movie(ScannedMovie { file_path: PathBuf::from(format!("/films/{n}.mkv")), title: n.into(), year: None, concert: None, file: FileFacts { size_bytes: Some(1), modified: None } });
+    let film = |n: &str| ScanResult::Movie(ScannedMovie { ids: Default::default(), part: None, file_path: PathBuf::from(format!("/films/{n}.mkv")), title: n.into(), year: None, concert: None, file: FileFacts { size_bytes: Some(1), modified: None } });
     lisek_db::persist_scan_results(pool, films, &[film("A"), film("B")]).await.unwrap();
     let state = async |file: &str, position: f64, watched: bool, minutes_ago: i32| {
         sqlx::query("INSERT INTO user_media_state (user_id, item_id, position_seconds, watched, updated_at) VALUES ($1, $2, $3, $4, now() - make_interval(mins => $5)) \
@@ -101,7 +101,7 @@ async fn next_episode_follows_season_and_episode_order() {
         .await
         .unwrap()
         .id;
-    let movie = ScanResult::Movie(ScannedMovie {
+    let movie = ScanResult::Movie(ScannedMovie { ids: Default::default(), part: None,
         file_path: PathBuf::from("/films/Film (2020).mkv"),
         title: "Film".into(),
         year: Some(2020),
@@ -161,7 +161,7 @@ async fn trickplay_candidates_follow_file_changes_and_failures() {
         .await
         .unwrap()
         .id;
-    let movie = ScanResult::Movie(ScannedMovie {
+    let movie = ScanResult::Movie(ScannedMovie { ids: Default::default(), part: None,
         file_path: PathBuf::from("/films/Film (2020).mkv"),
         title: "Film".into(),
         year: Some(2020),

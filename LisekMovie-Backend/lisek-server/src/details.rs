@@ -543,6 +543,11 @@ pub async fn chapter_image(
         return Ok(response);
     }
 
+    // Faza 51: where no picture could be made a moment ago, none can now;
+    // every view of the page would start FFmpeg for nothing.
+    if failed_lately(&path) {
+        return Err(unavailable());
+    }
     let _permit = GENERATING.acquire().await.map_err(|_| unavailable())?;
     // Another request may have made it while this one waited.
     if let Some(response) = jpeg(&path).await {
@@ -563,22 +568,77 @@ pub async fn chapter_image(
     let tools = transcode::tools(&settings).await;
     let at = thumbnails::thumbnail_time(chapter.start_seconds, chapter.end_seconds);
     let started = std::time::Instant::now();
-    if let Err(err) = thumbnails::generate(
-        &settings,
-        &tools,
-        &input,
-        video.index,
-        at,
-        video.color_transfer.as_deref(),
-        &path,
-    )
-    .await
-    {
-        tracing::warn!(%item_id, index, %err, "chapter thumbnail failed");
+    let length = probe.as_ref().and_then(|p| p.duration_seconds);
+    let moments = thumbnails::moments(at, chapter.start_seconds, length);
+    let shot = thumbnails::Shot { input: &input, video_index: video.index, at: &moments, hdr_transfer: video.color_transfer.as_deref() };
+    let made = thumbnails::generate(&settings, &tools, shot, &path).await;
+    if let Err(err) = made.result {
+        remember_failure(&path);
+        picture_failed(&pool, item_id, &source.file_path, "chapter thumbnail", &err, made.warnings).await;
         return Err(unavailable());
     }
+    note_pictures(&pool, item_id, made.warnings, None).await;
     tracing::debug!(%item_id, index, at, elapsed_ms = started.elapsed().as_millis() as u64, "chapter thumbnail made");
     jpeg(&path).await.ok_or_else(unavailable)
+}
+
+/// How long a picture that could not be made is not tried again.
+const RETRY_AFTER: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
+static FAILED: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<PathBuf, std::time::Instant>>> = std::sync::LazyLock::new(Default::default);
+
+fn failed_lately(path: &FsPath) -> bool {
+    FAILED.lock().is_ok_and(|f| f.get(path).is_some_and(|at| at.elapsed() < RETRY_AFTER))
+}
+
+fn remember_failure(path: &FsPath) {
+    if let Ok(mut failed) = FAILED.lock() {
+        if failed.len() > 20_000 {
+            failed.retain(|_, at| at.elapsed() < RETRY_AFTER);
+        }
+        failed.insert(path.to_path_buf(), std::time::Instant::now());
+    }
+}
+
+/// "Check again" in the panel: the item's pictures may be tried at once.
+pub(crate) fn forget_failures(item_id: Uuid) {
+    let dir = image_dir(item_id);
+    if let Ok(mut failed) = FAILED.lock() {
+        failed.retain(|path, _| !path.starts_with(&dir));
+    }
+}
+
+/// Faza 51: a file no picture can be made of is told once (the panel's
+/// "Problems with the library" lists it); its other chapters say it at debug.
+pub(crate) async fn picture_failed(
+    pool: &lisek_db::PgPool,
+    item_id: Uuid,
+    file: &str,
+    task: &str,
+    err: &lisek_playback::trickplay::TrickplayError,
+    warnings: u32,
+) {
+    use lisek_playback::trickplay::TrickplayError;
+    // FFmpeg missing or slow is not the file's fault.
+    if let TrickplayError::Spawn(_) = err {
+        crate::logging::warn_rarely("pictures-ffmpeg", || tracing::warn!(%err, task, "pictures cannot be made"));
+        return;
+    }
+    if note_pictures(pool, item_id, warnings, Some(&err.to_string())).await {
+        tracing::warn!(target: "ffmpeg", %item_id, task, context = file, %err, "[FFMPEG] {task}: no picture could be made of this file");
+    } else {
+        tracing::debug!(%item_id, task, file, %err, "no picture (again)");
+    }
+}
+
+/// Keeps what making pictures of a file came to; `true`: this is news.
+async fn note_pictures(pool: &lisek_db::PgPool, item_id: Uuid, warnings: u32, error: Option<&str>) -> bool {
+    match lisek_db::health::set_picture_state(pool, item_id, warnings, error).await {
+        Ok(news) => news,
+        Err(err) => {
+            tracing::warn!(%item_id, %err, "cannot save the state of the file's pictures");
+            true
+        }
+    }
 }
 
 /// Removes chapter thumbnails and episode stills of items that no longer

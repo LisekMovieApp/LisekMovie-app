@@ -22,6 +22,7 @@
 	import type { Poll } from './poll.svelte';
 	import { errorKey, refreshMetadata, type Overview } from './api';
 	import { fetchProviders, type ProviderConfig } from '$lib/admin/providers';
+	import { cancelScan } from '$lib/admin/libraries';
 	import { sparkline } from './format';
 
 	let {
@@ -48,6 +49,18 @@
 			.catch((e) => (providersError = errorKey(e)));
 	}
 	onMount(loadProviders);
+
+	/** Faza 51: scans asked to stop; they do at their next step. */
+	let stopping = $state<string[]>([]);
+	async function stopScan(id: string) {
+		stopping = [...stopping, id];
+		try {
+			await cancelScan(token, id);
+		} catch {
+			// It ended meanwhile, or can be asked again.
+			stopping = stopping.filter((s) => s !== id);
+		}
+	}
 
 	async function refresh() {
 		try {
@@ -139,8 +152,17 @@
 							style:width="{s.phase_total > 0 ? (s.phase_done / s.phase_total) * 100 : 5}%"
 						></div>
 					</div>
-					<p class="text-xs text-neutral-500">
-						{t(`dashboard.tasks.phase.${s.phase}`)} · {s.phase_done}/{s.phase_total}
+					<p class="flex items-center gap-2 text-xs text-neutral-500">
+						<span>{t(`dashboard.tasks.phase.${s.phase}`)} · {s.phase_done}/{s.phase_total}</span>
+						<!-- Faza 51: a scan can be stopped here too; what it saved stays. -->
+						<button
+							type="button"
+							class="ml-auto underline hover:text-gold disabled:no-underline disabled:opacity-60"
+							disabled={stopping.includes(s.id)}
+							onclick={() => stopScan(s.id)}
+							data-testid="cancel-scan"
+							>{t(stopping.includes(s.id) ? 'admin.scan_cancelling' : 'admin.scan_cancel')}</button
+						>
 					</p>
 				{/each}
 			</li>

@@ -330,20 +330,13 @@ async fn cut_frame(pool: &lisek_db::PgPool, item_id: Uuid, out: &FsPath) -> Opti
     let settings = lisek_db::playback::settings(pool).await.ok()?;
     let tools = transcode::tools(&settings).await;
     let at = frame_time(probe.duration_seconds);
-    match thumbnails::generate(
-        &settings,
-        &tools,
-        &input,
-        video.index,
-        at,
-        video.color_transfer.as_deref(),
-        out,
-    )
-    .await
-    {
+    let moments = thumbnails::moments(at, at / 2.0, probe.duration_seconds);
+    let shot = thumbnails::Shot { input: &input, video_index: video.index, at: &moments, hdr_transfer: video.color_transfer.as_deref() };
+    let made = thumbnails::generate(&settings, &tools, shot, out).await;
+    match made.result {
         Ok(()) => tokio::fs::read(out).await.ok(),
         Err(err) => {
-            tracing::debug!(%item_id, %err, "episode frame failed");
+            crate::details::picture_failed(pool, item_id, &source.file_path, "episode frame", &err, made.warnings).await;
             None
         }
     }

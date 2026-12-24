@@ -98,6 +98,8 @@ pub fn filter_chain(plan: &Plan, hdr_transfer: Option<&str>, tools: &FfmpegTools
     ];
     filters.extend(tone_map_filters(hdr_transfer, tools));
     filters.push(format!("tile={}x{}", plan.columns, plan.rows));
+    // What a JPEG is made of, whatever the source is (Faza 51).
+    filters.push("format=yuvj420p".to_owned());
     filters.join(",")
 }
 
@@ -166,6 +168,8 @@ pub fn ffmpeg_args(
             "1",
             "-vf",
             filter,
+            "-threads",
+            "2",
             "-q:v",
             "5",
             "-f",
@@ -212,8 +216,9 @@ fn time_limit(plan: &Plan) -> Duration {
 }
 
 /// Generates the sheets for `input` into `out_dir` (created if missing).
-/// Returns how many sheets were written. The caller swaps the directory
-/// into place, so a failed run never replaces working thumbnails.
+/// Returns how many sheets were written and how many remarks the decoder
+/// made about the file. The caller swaps the directory into place, so a
+/// failed run never replaces working thumbnails.
 pub async fn generate(
     settings: &PlaybackSettings,
     tools: &FfmpegTools,
@@ -221,7 +226,7 @@ pub async fn generate(
     out_dir: &Path,
     plan: &Plan,
     hdr_transfer: Option<&str>,
-) -> Result<u32, TrickplayError> {
+) -> Result<(u32, u32), TrickplayError> {
     tokio::fs::create_dir_all(out_dir)
         .await
         .map_err(|e| TrickplayError::Io(format!("cannot create {}: {e}", out_dir.display())))?;
@@ -243,7 +248,7 @@ async fn run(
     filter: &str,
     plan: &Plan,
     keyframes_only: bool,
-) -> Result<u32, TrickplayError> {
+) -> Result<(u32, u32), TrickplayError> {
     let mut child = command("ffmpeg", settings)
         .args(ffmpeg_args(input, out_dir, filter, keyframes_only))
         .stdin(Stdio::null())
@@ -266,19 +271,23 @@ async fn run(
     let (status, errors) = tokio::time::timeout(time_limit(plan), run)
         .await
         .map_err(|_| TrickplayError::Timeout)?;
-    crate::tool_log::stderr(crate::tool_log::Tool::Ffmpeg, &input.display().to_string(), errors.as_bytes());
     let status = status.map_err(|e| TrickplayError::Failed(e.to_string()))?;
-    if !status.success() {
-        let tail: Vec<&str> = errors.lines().rev().take(4).collect();
-        return Err(TrickplayError::Failed(
-            tail.into_iter().rev().collect::<Vec<_>>().join(" | "),
-        ));
-    }
     let written = count_sheets(out_dir).await;
+    // FFmpeg 7 ends with an error when there was no frame to encode, older
+    // ones quietly: decoding everything may still find some.
+    let nothing = written == 0 && keyframes_only && (status.success() || errors.contains("received no packets"));
+    let end = if nothing { crate::tool_log::End::Expected } else { crate::tool_log::end_of(status) };
+    let said = crate::tool_log::finished(crate::tool_log::Tool::Ffmpeg, "trickplay", &input.display().to_string(), errors.as_bytes(), end);
+    if nothing {
+        return Err(TrickplayError::NoOutput);
+    }
+    if !status.success() {
+        return Err(TrickplayError::Failed(said.tail));
+    }
     if written == 0 {
         return Err(TrickplayError::NoOutput);
     }
-    Ok(written)
+    Ok((written, said.warnings))
 }
 
 /// Consecutive sheets present from `sheet-000.jpg` on.
@@ -345,13 +354,13 @@ mod tests {
         let plain = filter_chain(&plan, Some("smpte2084"), &tools);
         assert_eq!(
             plain,
-            "fps=1/3,scale=320:180:flags=bilinear,setsar=1,tile=10x10"
+            "fps=1/3,scale=320:180:flags=bilinear,setsar=1,tile=10x10,format=yuvj420p"
         );
         tools.filters.insert("zscale".into());
         tools.filters.insert("tonemap".into());
         let hdr = filter_chain(&plan, Some("smpte2084"), &tools);
         assert!(
-            hdr.contains("tonemap=tonemap=hable") && hdr.ends_with("tile=10x10"),
+            hdr.contains("tonemap=tonemap=hable") && hdr.ends_with("tile=10x10,format=yuvj420p"),
             "{hdr}"
         );
         assert!(!filter_chain(&plan, Some("bt709"), &tools).contains("tonemap"));

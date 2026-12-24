@@ -5626,6 +5626,71 @@
         ]
       }
     },
+    "/api/admin/libraries/{library_id}/dates": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Faza 51: dates the items a library has again (\"Przelicz daty\"). Never done\nby itself: the order of \"recently added\" changes with it.",
+        "operationId": "recalculate_dates",
+        "parameters": [
+          {
+            "name": "library_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecalculateDatesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecalculateDatesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "500": {
+            "description": ""
+          },
+          "503": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/libraries/{library_id}/items": {
       "get": {
         "tags": [
@@ -5921,6 +5986,537 @@
             "description": ""
           },
           "503": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/library-health": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The problems found, the surest first.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "description": "`duplicates`, `unmatched`, `artwork`, `read_errors` or `naming`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "path",
+            "description": "`open` (default) or `ignored`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "library_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "search",
+            "in": "path",
+            "description": "Part of the title or the path.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "1-200, default 50.",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryHealthPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/library-health/ignore": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Hides problems for good (\"not a duplicate\", \"hide this warning\").",
+        "operationId": "ignore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueIds"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuesChanged"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/library-health/merge": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Merges as previewed (`plan_id` must still match). No file is touched.",
+        "operationId": "merge_one",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeOutcome"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/library-health/merge-all": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Merges certain duplicates, each into the one its preview suggests, after\na copy of the database (or the administrator's word that none is wanted).",
+        "operationId": "merge_all",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeAllRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeAllOutcome"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": ""
+          },
+          "409": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/library-health/merge-preview": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "What a merge would do (reads only).",
+        "operationId": "merge_preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryMergeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/library-health/merges": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The last 100 merges.",
+        "operationId": "merges",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MergeLogEntry"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/library-health/recheck": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Looks for problems again, in the background.",
+        "operationId": "recheck",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryHealthProgress"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": ""
+          },
+          "409": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/library-health/settings": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "get_settings",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryHealthSettings"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "put_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryHealthSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryHealthSettings"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/library-health/split/{item_id}": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Makes another version of a film or episode an item of its own again.",
+        "operationId": "split",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/library-health/summary": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "How many problems there are: for the tab's badge and the dashboard.",
+        "operationId": "summary",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryHealthOverview"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/library-health/unignore": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Shows hidden problems again.",
+        "operationId": "unignore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueIds"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuesChanged"
+                }
+              }
+            }
+          },
+          "403": {
             "description": ""
           }
         },
@@ -8120,6 +8716,58 @@
             "description": ""
           },
           "404": {
+            "description": ""
+          },
+          "503": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/scan-jobs/{job_id}/cancel": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Stops a scan: one in the queue at once, a running one between two files.\nWhat it saved so far stays, and the next scan goes on from there.",
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "409": {
             "description": ""
           },
           "503": {
@@ -17193,6 +17841,52 @@
         ]
       }
     },
+    "/api/media/{item_id}/versions": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "The files of a film or episode (1080p and 4K, a director's cut), the one\nplayed by default first; empty when there is only one. Any of their ids\ncan be played with the usual endpoints.",
+        "operationId": "versions",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MediaVersion"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/music/albums/{album_id}": {
       "get": {
         "tags": [
@@ -24726,6 +25420,11 @@
             ],
             "format": "date-time"
           },
+          "library_problems": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Faza 51: open problems of the libraries (duplicates, unrecognised\ntitles ...), without the merely informative ones."
+          },
           "locked_keys": {
             "type": "integer",
             "format": "int64"
@@ -29249,6 +29948,35 @@
           }
         }
       },
+      "IssueIds": {
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "1-500 problems."
+          }
+        }
+      },
+      "IssuesChanged": {
+        "type": "object",
+        "required": [
+          "changed"
+        ],
+        "properties": {
+          "changed": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "ItemDay": {
         "type": "object",
         "required": [
@@ -29800,6 +30528,226 @@
           }
         }
       },
+      "LibraryHealthOverview": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LibraryHealthSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "check",
+              "can_back_up"
+            ],
+            "properties": {
+              "can_back_up": {
+                "type": "boolean",
+                "description": "A copy of the database can be made before a merge."
+              },
+              "check": {
+                "$ref": "#/components/schemas/LibraryHealthProgress"
+              }
+            }
+          }
+        ]
+      },
+      "LibraryHealthPage": {
+        "type": "object",
+        "required": [
+          "issues",
+          "total"
+        ],
+        "properties": {
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryIssue"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LibraryHealthProgress": {
+        "type": "object",
+        "required": [
+          "running",
+          "done",
+          "total"
+        ],
+        "properties": {
+          "done": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "LibraryHealthSettings": {
+        "type": "object",
+        "properties": {
+          "all_artwork": {
+            "type": "boolean",
+            "description": "List missing backdrops and logos too (for information, the badge does\nnot count them), not only posters.",
+            "default": true
+          },
+          "decode_warnings": {
+            "type": "integer",
+            "format": "int32",
+            "description": "This many decoder warnings in one file are worth a report.",
+            "default": 500,
+            "minimum": 0
+          },
+          "numbering_gaps": {
+            "type": "boolean",
+            "description": "Report gaps in the numbering of episodes.",
+            "default": true
+          },
+          "provider_titles": {
+            "type": "boolean",
+            "description": "An item found for certain takes the title of its metadata provider.",
+            "default": true
+          }
+        }
+      },
+      "LibraryHealthSummary": {
+        "type": "object",
+        "required": [
+          "groups",
+          "kinds",
+          "open",
+          "ignored",
+          "certain_duplicates"
+        ],
+        "properties": {
+          "certain_duplicates": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Duplicates sure enough to be merged together."
+          },
+          "groups": {
+            "type": "object",
+            "description": "Open problems by group (`duplicates`, `unmatched`, `artwork`,\n`read_errors`, `naming`).",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "ignored": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kinds": {
+            "type": "object",
+            "description": "Open problems by kind.",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "open": {
+            "type": "integer",
+            "format": "int64",
+            "description": "What the badge counts: open problems but for the merely informative."
+          }
+        }
+      },
+      "LibraryIssue": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "library_id",
+          "library_name",
+          "title",
+          "details",
+          "status",
+          "first_seen_at",
+          "last_seen_at"
+        ],
+        "properties": {
+          "confidence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "details": {
+            "type": "object",
+            "description": "What exactly, by kind."
+          },
+          "first_seen_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ignored_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "ignored_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`duplicate_series`, `unmatched`, `missing_artwork` ..."
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "library_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "library_name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "LibraryItemsResponse": {
         "type": "object",
         "required": [
@@ -29866,6 +30814,45 @@
           }
         }
       },
+      "LibraryMergeRequest": {
+        "type": "object",
+        "required": [
+          "kind",
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "All of them (the target may be among them)."
+          },
+          "keep_files": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Of two files of one episode these win; otherwise the better picture."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MergeKind"
+          },
+          "second_file": {
+            "$ref": "#/components/schemas/SecondFile"
+          },
+          "target": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The one that stays; `None`: the one the preview suggests."
+          }
+        }
+      },
       "LibraryResponse": {
         "type": "object",
         "required": [
@@ -29875,9 +30862,14 @@
           "sort_order",
           "root_paths",
           "save_metadata_in_media_folder",
-          "subtitle_in_nav"
+          "subtitle_in_nav",
+          "added_date"
         ],
         "properties": {
+          "added_date": {
+            "type": "string",
+            "description": "Faza 51: how new items are dated: `auto`, `file` or `scan`."
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -31190,7 +32182,7 @@
               "string",
               "null"
             ],
-            "description": "`\"new_series\"` / `\"new_season\"` / `\"new_episodes\"` for a `\"series\"`\nrow (see `lisek_db::classify_series_badge`'s doc comment), or\n`\"new_movie\"` for a `\"movie\"` row added within\n`lisek_db::RECENT_BADGE_DAYS` (Runda 9 — see [`is_recently_added`]),\nor `None`. Only ever set by [`to_response`], for whichever row it's\ngiven; the plain [`From`] impl below always leaves it `None`, which\nis what [`media_item_detail`] (the single-item Detail View endpoint)\nreturns as-is — the badge is a browse-card affordance (home feed,\nand as of Runda 9 the `/library/[id]` grid too — both go through\n[`to_response`]/[`to_responses`]), not something the Detail View\nitself was ever asked to show."
+            "description": "`\"new_series\"` / `\"new_season\"` / `\"new_episodes\"` for a `\"series\"`\nrow (see `lisek_db::classify_series_badge`'s doc comment), or\n`\"new_movie\"` for a `\"movie\"` row added within\n`lisek_db::RECENT_BADGE_DAYS` (Runda 9; see `lisek_db::new_items`),\nor `None`. Only ever set by [`to_response`], for whichever row it's\ngiven; the plain [`From`] impl below always leaves it `None`, which\nis what [`media_item_detail`] (the single-item Detail View endpoint)\nreturns as-is — the badge is a browse-card affordance (home feed,\nand as of Runda 9 the `/library/[id]` grid too — both go through\n[`to_response`]/[`to_responses`]), not something the Detail View\nitself was ever asked to show."
           },
           "certification": {
             "type": [
@@ -31319,6 +32311,61 @@
           }
         }
       },
+      "MediaVersion": {
+        "type": "object",
+        "required": [
+          "id",
+          "file_name",
+          "main"
+        ],
+        "properties": {
+          "codec": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duration_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "\"Director's Cut\", \"Extended\" ... when the file's name says so."
+          },
+          "main": {
+            "type": "boolean",
+            "description": "The one played by default."
+          },
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
       "Member": {
         "type": "object",
         "required": [
@@ -31332,6 +32379,455 @@
           },
           "username": {
             "type": "string"
+          }
+        }
+      },
+      "MergeAllItem": {
+        "type": "object",
+        "required": [
+          "issue_id",
+          "title",
+          "ok"
+        ],
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why not (`scan_running`, `items_gone` ...)."
+          },
+          "issue_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "MergeAllOutcome": {
+        "type": "object",
+        "required": [
+          "merged",
+          "results"
+        ],
+        "properties": {
+          "backup": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The copy made first (a file in `config/backups`)."
+          },
+          "merged": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MergeAllItem"
+            }
+          }
+        }
+      },
+      "MergeAllRequest": {
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The duplicates to merge, as listed (only certain ones are taken)."
+          },
+          "second_file": {
+            "$ref": "#/components/schemas/SecondFile"
+          },
+          "without_backup": {
+            "type": "boolean",
+            "description": "Merge although no copy of the database can be made."
+          }
+        }
+      },
+      "MergeConflict": {
+        "type": "object",
+        "description": "One film or episode both have.",
+        "required": [
+          "keep",
+          "files"
+        ],
+        "properties": {
+          "episode": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MergeFile"
+            }
+          },
+          "keep": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The file that stays the main one."
+          },
+          "season": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "MergeFile": {
+        "type": "object",
+        "required": [
+          "item_id",
+          "owner",
+          "path"
+        ],
+        "properties": {
+          "bitrate_kbps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "codec": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "duration_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "owner": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Whose it is now (series or item)."
+          },
+          "path": {
+            "type": "string"
+          },
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "MergeKind": {
+        "type": "string",
+        "enum": [
+          "series",
+          "movie",
+          "episode"
+        ]
+      },
+      "MergeLogEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "target_id",
+          "target_title",
+          "source_titles",
+          "summary",
+          "merged_by_name",
+          "created_at"
+        ],
+        "properties": {
+          "backup": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "library_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "merged_by_name": {
+            "type": "string"
+          },
+          "source_titles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "object"
+          },
+          "target_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target_title": {
+            "type": "string"
+          }
+        }
+      },
+      "MergeMember": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "episodes",
+          "files",
+          "seasons",
+          "edited",
+          "added_at",
+          "ids"
+        ],
+        "properties": {
+          "added_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "edited": {
+            "type": "boolean",
+            "description": "Edited or locked by an administrator."
+          },
+          "episodes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The series (`kind` series), else the item."
+          },
+          "ids": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The item whose page and poster show it."
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The folder, or the file."
+          },
+          "seasons": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "MergeOrder": {
+        "type": "object",
+        "required": [
+          "request",
+          "plan_id"
+        ],
+        "properties": {
+          "plan_id": {
+            "type": "string",
+            "description": "Of the preview the administrator saw."
+          },
+          "request": {
+            "$ref": "#/components/schemas/LibraryMergeRequest"
+          }
+        }
+      },
+      "MergeOutcome": {
+        "type": "object",
+        "required": [
+          "target",
+          "title",
+          "moved_episodes",
+          "versions",
+          "excluded_files"
+        ],
+        "properties": {
+          "excluded_files": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The item whose page shows what the merge made."
+          },
+          "moved_episodes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "target": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "versions": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "MergePreview": {
+        "type": "object",
+        "required": [
+          "kind",
+          "library_id",
+          "target",
+          "target_reason",
+          "members",
+          "moved_episodes",
+          "moved_files",
+          "conflicts",
+          "conflict_count",
+          "user_data",
+          "reversible",
+          "plan_id"
+        ],
+        "properties": {
+          "conflict_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MergeConflict"
+            }
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MergeKind"
+          },
+          "library_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MergeMember"
+            }
+          },
+          "moved_episodes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Episodes and files that go over to the target."
+          },
+          "moved_files": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "plan_id": {
+            "type": "string",
+            "description": "Changes when anything the preview shows does."
+          },
+          "reversible": {
+            "type": "boolean",
+            "description": "Films and files of one episode can be taken apart again; two series\ncannot."
+          },
+          "target": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target_reason": {
+            "type": "string",
+            "description": "Why this one is suggested: `edited`, `episodes`, `oldest`, `chosen`."
+          },
+          "user_data": {
+            "$ref": "#/components/schemas/MergeUserData"
           }
         }
       },
@@ -31361,6 +32857,49 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          }
+        }
+      },
+      "MergeUserData": {
+        "type": "object",
+        "description": "What people have on the ones that go.",
+        "required": [
+          "users",
+          "watched",
+          "in_progress",
+          "my_list",
+          "collections",
+          "playlists",
+          "tv_slots"
+        ],
+        "properties": {
+          "collections": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "in_progress": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "my_list": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "playlists": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tv_slots": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "users": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "watched": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -34283,6 +35822,31 @@
           }
         }
       },
+      "RecalculateDatesRequest": {
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "`file`: when the files were last changed; `scan`: when a scan first\nfound them."
+          }
+        }
+      },
+      "RecalculateDatesResponse": {
+        "type": "object",
+        "required": [
+          "changed"
+        ],
+        "properties": {
+          "changed": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "RecentAchievement": {
         "allOf": [
           {
@@ -34389,6 +35953,27 @@
           "last_week": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "RecheckRequest": {
+        "type": "object",
+        "properties": {
+          "item_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Files to read again first (at most 100)."
+          },
+          "library_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Only this library; `null`: every one."
           }
         }
       },
@@ -35992,7 +37577,8 @@
           "queued",
           "running",
           "completed",
-          "failed"
+          "failed",
+          "cancelled"
         ]
       },
       "Schedule": {
@@ -36571,6 +38157,14 @@
             "description": "In each provider's order: the metadata language, English, no text,\nthe rest; the best scored first."
           }
         }
+      },
+      "SecondFile": {
+        "type": "string",
+        "description": "What becomes of the second file of the same film or episode.",
+        "enum": [
+          "version",
+          "exclude"
+        ]
       },
       "SeriesEpisodeResponse": {
         "type": "object",
@@ -39324,6 +40918,13 @@
         "type": "object",
         "description": "Faza 25: what the \"Edytuj\" modal sends. Fields left out stay as they are.",
         "properties": {
+          "added_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Faza 51: `auto`, `file` or `scan`; left out: unchanged. Items the\nlibrary has keep their dates (see `/dates`)."
+          },
           "name": {
             "type": [
               "string",

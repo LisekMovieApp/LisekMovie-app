@@ -26,7 +26,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use super::clean::{normalize_separators, strip_bracketed_groups, strip_trailing_junk, tidy_title};
+use super::clean::{strip_bracketed_groups, strip_language_tags, strip_release_tags, trim_title, words_of};
 
 /// A year parsed out of a movie's filename or containing folder name.
 /// Bounded to a plausible release-year range so a stray 4-digit number
@@ -77,10 +77,15 @@ fn plausible_year(year: i32, now_year: i32) -> bool {
 /// calling `strip_trailing_junk`. This helper brings that same junk-cutting
 /// behavior to the year-found branches too, so a pre-year language tag gets
 /// stripped exactly like a post-year quality tag already was.
-fn tidy_and_strip_junk(raw: &str) -> String {
-    let normalized = normalize_separators(raw);
-    let words: Vec<&str> = normalized.split(' ').filter(|w| !w.is_empty()).collect();
-    tidy_title(&strip_trailing_junk(&words))
+///
+/// Faza 51: the title keeps its own punctuation ("Spider-Man", "Mr. Nobody"),
+/// and an ordinary word that is also a release tag ("Charlotte's Web") is
+/// only cut out of a release-style name; `dotted` says whether it is one.
+fn tidy_and_strip_junk(raw: &str, dotted: bool) -> String {
+    let (spaced, _) = words_of(&if dotted { raw.replace('.', " ").trim().to_owned() } else { raw.trim().to_owned() });
+    let words: Vec<&str> = spaced.split(' ').filter(|w| !w.is_empty()).collect();
+    let words = strip_language_tags(&words);
+    trim_title(&strip_release_tags(&words, dotted).join(" "))
 }
 
 /// Parses a movie's title and release year out of `stem` (the filename
@@ -89,7 +94,9 @@ fn tidy_and_strip_junk(raw: &str) -> String {
 /// tests pin it so results don't shift as time passes.
 pub fn parse_movie_name(stem: &str, now_year: i32) -> ParsedMovie {
     // Search the raw stem first: parens/brackets matter for this pass.
-    let normalized = normalize_separators(&strip_bracketed_groups(stem));
+    let dotted = !stem.trim().contains(char::is_whitespace);
+    let bare = strip_bracketed_groups(stem);
+    let (normalized, _) = words_of(&if dotted { bare.replace('.', " ") } else { bare });
 
     for pattern in [&*PAREN_YEAR, &*BRACKET_YEAR] {
         let plausible = pattern.captures(stem).and_then(|caps| {
@@ -97,9 +104,14 @@ pub fn parse_movie_name(stem: &str, now_year: i32) -> ParsedMovie {
                 .parse::<i32>()
                 .ok()
                 .filter(|&y| plausible_year(y, now_year))?;
-            let before = &stem[..caps.get(0).unwrap().start()];
+            let found = caps.get(0).unwrap();
+            let mut title = tidy_and_strip_junk(&strip_bracketed_groups(&stem[..found.start()]), dotted);
+            if title.is_empty() {
+                // "(2010) Movie Title".
+                title = tidy_and_strip_junk(&strip_bracketed_groups(&stem[found.end()..]), dotted);
+            }
             Some(ParsedMovie {
-                title: tidy_and_strip_junk(before),
+                title,
                 year: Some(year),
             })
         });
@@ -126,7 +138,7 @@ pub fn parse_movie_name(stem: &str, now_year: i32) -> ParsedMovie {
     }
 
     if let Some((start, _end, year)) = last_match {
-        let title = tidy_and_strip_junk(&normalized[..start]);
+        let title = tidy_and_strip_junk(&normalized[..start], dotted);
         return ParsedMovie {
             title,
             year: Some(year),
@@ -136,11 +148,33 @@ pub fn parse_movie_name(stem: &str, now_year: i32) -> ParsedMovie {
     // No year found at all: the whole (cleaned) name is the title, minus
     // any trailing quality/codec junk that survived without a year to
     // anchor the split.
-    let words: Vec<&str> = normalized.split(' ').filter(|w| !w.is_empty()).collect();
     ParsedMovie {
-        title: strip_trailing_junk(&words),
+        title: tidy_and_strip_junk(&normalized, dotted),
         year: None,
     }
+}
+
+/// Which cut of a film a file is, from its name: Plex's `{edition-…}`, or
+/// one of the names cuts are released under. For telling versions apart on
+/// screen only; a title is never read from it.
+pub fn edition(file_name: &str) -> Option<String> {
+    static TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)[\{\[]edition[-_ ]([^\}\]]{1,60})[\}\]]").expect("valid"));
+    static NAMED: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+            r"(?i)(?:^|[^\p{L}])((?:director'?s|theatrical|final|extended|ultimate|collector'?s|special|anniversary|unrated|international)[ ._-]?(?:cut|edition|version)|extended|unrated|uncut|theatrical|remastered|imax)(?:[^\p{L}]|$)",
+        )
+        .expect("valid")
+    });
+    let found = TAG.captures(file_name).or_else(|| NAMED.captures_iter(file_name).last())?;
+    let words: Vec<String> = found[1]
+        .split([' ', '.', '_', '-'])
+        .filter(|w| !w.is_empty())
+        .map(|w| {
+            let mut letters = w.chars();
+            letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
+        })
+        .collect();
+    (!words.is_empty()).then(|| words.join(" "))
 }
 
 #[cfg(test)]
@@ -316,5 +350,20 @@ mod tests {
                 year: Some(2012)
             }
         );
+    }
+
+    #[test]
+    fn the_cut_of_a_file_is_read_from_its_name() {
+        for (name, cut) in [
+            ("Blade Runner (1982) {edition-Final Cut}.mkv", Some("Final Cut")),
+            ("Blade Runner (1982) - Director's Cut.mkv", Some("Director's Cut")),
+            ("Blade.Runner.1982.directors.cut.1080p.mkv", Some("Directors Cut")),
+            ("Aliens.1986.EXTENDED.1080p.mkv", Some("EXTENDED")),
+            ("Alien (1979) [imax].mkv", Some("Imax")),
+            ("The Uncutting (2001).mkv", None),
+            ("Film (2010) - 4K.mkv", None),
+        ] {
+            assert_eq!(edition(name).as_deref(), cut, "{name}");
+        }
     }
 }

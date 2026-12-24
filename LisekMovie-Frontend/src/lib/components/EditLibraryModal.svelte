@@ -13,8 +13,10 @@
 	import { AdminApiError } from '$lib/admin/api';
 	import {
 		normalizeRoot,
+		recalculateDates,
 		removedRoots,
 		updateLibrary,
+		type AddedDate,
 		type Library,
 		type LibraryUpdateResult
 	} from '$lib/admin/libraries';
@@ -31,11 +33,17 @@
 	let { library, onClose, onSaved }: Props = $props();
 
 	const liveTv = $derived(library.library_type === 'live_tv');
+	/** Faza 51: films, series and concerts have a choice of the date added. */
+	const video = $derived(['movies', 'tv_shows', 'concerts'].includes(library.library_type));
 	let name = $state('');
 	let rootPaths = $state<string[]>(['']);
 	let saveInMediaFolder = $state(true);
 	let subtitle = $state('');
 	let subtitleInNav = $state(true);
+	let addedDate = $state<AddedDate>('auto');
+	let datesFrom = $state<'file' | 'scan'>('file');
+	let askingDates = $state(false);
+	let datesMessage = $state('');
 	let saving = $state(false);
 	let errorKey = $state<string | null>(null);
 
@@ -45,6 +53,7 @@
 		saveInMediaFolder = library.save_metadata_in_media_folder;
 		subtitle = library.subtitle ?? '';
 		subtitleInNav = library.subtitle_in_nav ?? true;
+		addedDate = library.added_date ?? 'auto';
 	});
 
 	const typed = $derived(rootPaths.map((path) => path.trim()).filter((path) => path !== ''));
@@ -56,6 +65,7 @@
 			subtitle !== (library.subtitle ?? '') ||
 			subtitleInNav !== (library.subtitle_in_nav ?? true) ||
 			saveInMediaFolder !== library.save_metadata_in_media_folder ||
+			addedDate !== (library.added_date ?? 'auto') ||
 			typed.join('\n') !== library.root_paths.join('\n')
 	);
 
@@ -102,7 +112,8 @@
 							name: trimmedName,
 							...subtitleChange,
 							root_paths: typed,
-							save_metadata_in_media_folder: saveInMediaFolder
+							save_metadata_in_media_folder: saveInMediaFolder,
+							...(video ? { added_date: addedDate } : {})
 						}
 			);
 			onSaved(result);
@@ -114,6 +125,22 @@
 					: 'admin.edit_library.failed';
 		} finally {
 			saving = false;
+		}
+	}
+
+	async function changeDates() {
+		const token = getSessionCookieClientSide();
+		if (!token) return;
+		saving = true;
+		errorKey = null;
+		try {
+			const changed = await recalculateDates(token, library.id, datesFrom);
+			datesMessage = t('admin.edit_library.recalculated', { count: changed });
+		} catch {
+			errorKey = 'admin.edit_library.failed';
+		} finally {
+			saving = false;
+			askingDates = false;
 		}
 	}
 
@@ -138,7 +165,40 @@
 				{t('admin.subtitle_in_nav')}
 			</label>
 			<p class="text-xs text-neutral-500">{t('admin.edit_library.type_fixed', { type: t(`admin.library_type_${library.library_type}`) })}</p>
-
+			{#if video}
+				<!-- Faza 51: the date added: for new items by itself, for the others only when asked. -->
+				<label class="flex flex-col gap-1 text-sm text-neutral-300">
+					{t('admin.edit_library.added_date')}
+					<select bind:value={addedDate} class={input} data-testid="added-date">
+						<option value="auto">{t('admin.edit_library.added_date_auto')}</option>
+						<option value="file">{t('admin.edit_library.added_date_file')}</option>
+						<option value="scan">{t('admin.edit_library.added_date_scan')}</option>
+					</select>
+					<span class="text-xs text-neutral-500">{t('admin.edit_library.added_date_hint')}</span>
+				</label>
+				<details class="text-sm text-neutral-300">
+					<summary class="cursor-pointer hover:text-gold">{t('admin.edit_library.recalculate')}</summary>
+					<p class="mt-2 text-xs text-neutral-500">{t('admin.edit_library.recalculate_hint')}</p>
+					<div class="mt-2 flex flex-wrap items-center gap-2">
+						<select
+							bind:value={datesFrom}
+							aria-label={t('admin.edit_library.recalculate')}
+							class="{input} py-1.5"
+						>
+							<option value="file">{t('admin.edit_library.recalculate_file')}</option>
+							<option value="scan">{t('admin.edit_library.recalculate_scan')}</option>
+						</select>
+						<button
+							type="button"
+							disabled={saving}
+							onclick={() => (askingDates = true)}
+							class="rounded-md border border-neutral-700 px-3 py-1.5 transition-colors hover:border-gold-dim disabled:opacity-50"
+							data-testid="recalculate-dates">{t('admin.edit_library.recalculate_run')}</button
+						>
+					</div>
+					{#if datesMessage}<p role="status" class="mt-2 text-gold">{datesMessage}</p>{/if}
+				</details>
+			{/if}
 		</div>
 		<div class="flex flex-col gap-4">
 			{#if !liveTv}
@@ -230,3 +290,31 @@
 			</div>
 	{/snippet}
 </Modal>
+
+{#if askingDates}
+	<Modal title={t('admin.edit_library.recalculate')} size="sm" busy={saving} onclose={() => (askingDates = false)}>
+		<p class="text-sm text-neutral-200">{t('admin.edit_library.recalculate_confirm', { name: library.name })}</p>
+		<p class="mt-2 text-xs text-neutral-400">{t('admin.edit_library.recalculate_hint')}</p>
+		{#snippet footer()}
+			<div class="flex justify-end gap-2">
+				<button
+					type="button"
+					disabled={saving}
+					onclick={() => (askingDates = false)}
+					class="rounded-md border border-neutral-700 px-3 py-1.5 text-sm text-neutral-200 transition-colors hover:border-gold-dim disabled:opacity-50"
+				>
+					{t('admin.cancel')}
+				</button>
+				<button
+					type="button"
+					disabled={saving}
+					onclick={changeDates}
+					class="rounded-md bg-gold px-3 py-1.5 text-sm font-medium text-black transition-colors hover:bg-gold-dim disabled:opacity-50"
+					data-testid="recalculate-confirm"
+				>
+					{t('admin.edit_library.recalculate_run')}
+				</button>
+			</div>
+		{/snippet}
+	</Modal>
+{/if}

@@ -252,6 +252,8 @@ pub struct LibraryResponse {
     /// Faza 28: a short line under the name, or none.
     pub subtitle: Option<String>,
     pub subtitle_in_nav: bool,
+    /// Faza 51: how new items are dated: `auto`, `file` or `scan`.
+    pub added_date: String,
     /// Faza 29: what the library holds, counted in its own table (films
     /// and episodes, tracks, audiobooks, e-books, channels). Only the list
     /// fills it in.
@@ -270,6 +272,7 @@ impl From<lisek_core::Library> for LibraryResponse {
             save_metadata_in_media_folder: library.save_metadata_in_media_folder,
             subtitle: library.subtitle,
             subtitle_in_nav: library.subtitle_in_nav,
+            added_date: library.added_date,
             item_count: None,
         }
     }
@@ -424,6 +427,9 @@ pub struct UpdateLibraryRequest {
     /// Faza 28: `""` clears it; left out: unchanged.
     pub subtitle: Option<String>,
     pub subtitle_in_nav: Option<bool>,
+    /// Faza 51: `auto`, `file` or `scan`; left out: unchanged. Items the
+    /// library has keep their dates (see `/dates`).
+    pub added_date: Option<String>,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -487,7 +493,12 @@ pub async fn update_library(
         (Some(_), true) => {
             return Err(AdminError::InvalidInput("a live TV library has no folders".to_string()));
         }
-        (Some(paths), false) => clean_roots(paths)?,
+        // A folder the library has keeps the spelling its items were saved
+        // under: another one would take them for a removed folder's.
+        (Some(paths), false) => clean_roots(paths)?
+            .into_iter()
+            .map(|root| current.root_paths.iter().find(|old| lisek_db::normalize_root(old).as_ref() == Some(&root)).cloned().unwrap_or(root))
+            .collect(),
         (None, _) => current.root_paths.clone(),
     };
     if !live_tv && roots.is_empty() {
@@ -501,6 +512,12 @@ pub async fn update_library(
         None => current.subtitle.clone(),
     };
     let in_nav = req.subtitle_in_nav.unwrap_or(current.subtitle_in_nav);
+    if let Some(source) = &req.added_date {
+        if !["auto", "file", "scan"].contains(&source.as_str()) {
+            return Err(AdminError::InvalidInput("added_date is auto, file or scan".to_string()));
+        }
+        lisek_db::set_added_date(&pool, library_id, source).await.map_err(map_db_error)?;
+    }
     lisek_db::set_library_subtitle(&pool, library_id, subtitle.as_deref(), in_nav).await.map_err(map_db_error)?;
     let mut updated = lisek_db::update_library(&pool, library_id, &name, &roots, save)
         .await
@@ -540,6 +557,37 @@ pub async fn update_library(
         removed_items: updated.removed_items,
         missing_paths,
     }))
+}
+
+#[derive(Deserialize, utoipa::ToSchema)]
+pub struct RecalculateDatesRequest {
+    /// `file`: when the files were last changed; `scan`: when a scan first
+    /// found them.
+    pub source: String,
+}
+
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct RecalculateDatesResponse {
+    pub changed: u64,
+}
+
+/// Faza 51: dates the items a library has again ("Przelicz daty"). Never done
+/// by itself: the order of "recently added" changes with it.
+#[utoipa::path(post,path="/api/admin/libraries/{library_id}/dates",tag="admin",params(("library_id"=uuid::Uuid,Path)),request_body=RecalculateDatesRequest,responses((status=200,body=RecalculateDatesResponse),(status=400),(status=401),(status=403),(status=404),(status=500),(status=503)),security(("lisek_auth"=[])))]
+pub async fn recalculate_dates(
+    AdminUser(auth): AdminUser,
+    State(state): State<SharedState>,
+    Path(library_id): Path<Uuid>,
+    Json(req): Json<RecalculateDatesRequest>,
+) -> Result<Json<RecalculateDatesResponse>, AdminError> {
+    let pool = state.pool().ok_or(AdminError::ServerNotReady)?;
+    if !["file", "scan"].contains(&req.source.as_str()) {
+        return Err(AdminError::InvalidInput("source is file or scan".to_string()));
+    }
+    lisek_db::get_library(&pool, library_id).await.map_err(map_db_error)?.ok_or(AdminError::LibraryNotFound)?;
+    let changed = lisek_db::recalculate_dates(&pool, library_id, req.source == "file").await.map_err(map_db_error)?;
+    tracing::info!(%library_id, source = %req.source, changed, admin = %auth.user.username, "library items dated again");
+    Ok(Json(RecalculateDatesResponse { changed }))
 }
 
 #[utoipa::path(delete,path="/api/admin/libraries/{library_id}",tag="admin",params(("library_id"=uuid::Uuid,Path)),responses((status=200,body=Value),(status=400),(status=401),(status=403),(status=404),(status=500),(status=503)),security(("lisek_auth"=[])))]

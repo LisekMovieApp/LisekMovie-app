@@ -7,7 +7,11 @@
 pub mod clean;
 pub mod concert;
 pub mod episode;
+pub mod ids;
+pub mod key;
 pub mod movie;
+pub mod season;
+pub mod title;
 
 pub use concert::{ParsedConcert, apply_nfo, parse_concert};
 pub use episode::{EpisodePathContext, ParsedEpisode, parse_episode};

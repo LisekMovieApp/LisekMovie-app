@@ -5,6 +5,9 @@ import {
 	deleteLibrary,
 	scanLibrary,
 	startScan,
+	cancelScan,
+	recalculateDates,
+	isScanFinished,
 	watchScanJob,
 	moveLibrary,
 	type ScanJob
@@ -280,5 +283,26 @@ describe('moveLibrary', () => {
 		stubFetch({ ok: false, status: 404 });
 
 		await expect(moveLibrary('tok123', 'lib-1', 'up')).rejects.toBeInstanceOf(AdminApiError);
+	});
+});
+
+describe('Faza 51: stopping a scan, dates of a library', () => {
+	it('asks the job to stop; a stopped one is finished', async () => {
+		const fetchMock = stubFetch({ ok: true, json: () => Promise.resolve({}) });
+		await cancelScan('tok', 'job 1');
+		expect(fetchMock).toHaveBeenCalledWith(
+			'/api/admin/scan-jobs/job%201/cancel',
+			expect.objectContaining({ method: 'POST' })
+		);
+		expect(isScanFinished({ status: 'cancelled' } as ScanJob)).toBe(true);
+		expect(isScanFinished({ status: 'running' } as ScanJob)).toBe(false);
+	});
+
+	it('dates items again only from the source named', async () => {
+		const fetchMock = stubFetch({ ok: true, json: () => Promise.resolve({ changed: 7 }) });
+		expect(await recalculateDates('tok', 'lib-1', 'file')).toBe(7);
+		const [url, init] = fetchMock.mock.calls[0];
+		expect(url).toBe('/api/admin/libraries/lib-1/dates');
+		expect(JSON.parse(init.body)).toEqual({ source: 'file' });
 	});
 });

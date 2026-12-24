@@ -339,6 +339,7 @@ pub async fn identify(
         },
         MediaKind::Series => EnrichTarget::Series {
             title: title.clone(),
+            year,
         },
     };
     // Faza 24: the other plugins fill the gaps by ids only — TMDB's cast

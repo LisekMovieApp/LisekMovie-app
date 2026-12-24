@@ -36,6 +36,9 @@ pub struct StoredIdentity {
     pub edited: bool,
     /// `provider_ids` is locked.
     pub ids_locked: bool,
+    /// Faza 51: the ids are only what the file's name says; no plugin has
+    /// matched the item by them yet.
+    pub from_name: bool,
 }
 
 /// The ids in a `provider_data` object, by kind.
@@ -78,21 +81,37 @@ pub fn valid_id(kind: &str, id: &str) -> bool {
     }
 }
 
+type IdentityRow = (Option<String>, Option<serde_json::Value>, Vec<String>, Option<serde_json::Value>);
+
 pub async fn stored_identity(pool: &PgPool, item_id: Uuid) -> Result<StoredIdentity, DbError> {
-    let row: Option<(Option<String>, Option<serde_json::Value>, Vec<String>)> = sqlx::query_as(
-        "SELECT metadata->>'provider', metadata->'provider_data', locked_fields FROM media_items WHERE id = $1",
+    let row: Option<IdentityRow> = sqlx::query_as(
+        "SELECT metadata->>'provider', metadata->'provider_data', locked_fields, metadata->'name_ids' FROM media_items WHERE id = $1",
     )
     .bind(item_id)
     .fetch_optional(pool)
     .await?;
-    Ok(row
-        .map(|(provider, data, locked)| StoredIdentity {
-            provider: provider.filter(|p| !p.is_empty()),
-            ids: data.as_ref().map(ids_of).unwrap_or_default(),
-            edited: !locked.is_empty(),
-            ids_locked: locked.iter().any(|l| l == PROVIDER_IDS_LOCK),
-        })
-        .unwrap_or_default())
+    Ok(row.map(|(provider, data, locked, named)| identity(provider, data.as_ref(), &locked, named.as_ref())).unwrap_or_default())
+}
+
+/// Faza 51: an id in the file's name is the strongest there is, short of the
+/// administrator's own. Where a match by title found something with another
+/// id of the same kind, that match was wrong and its other ids go too.
+fn identity(provider: Option<String>, data: Option<&serde_json::Value>, locked: &[String], named: Option<&serde_json::Value>) -> StoredIdentity {
+    let mut ids = data.map(ids_of).unwrap_or_default();
+    let mut provider = provider.filter(|p| !p.is_empty());
+    let ids_locked = locked.iter().any(|l| l == PROVIDER_IDS_LOCK);
+    let named = named.map(ids_of).unwrap_or_default();
+    if !ids_locked && !named.is_empty() {
+        if named.iter().any(|(kind, id)| ids.get(kind).is_some_and(|stored| stored != id)) {
+            ids.clear();
+            provider = None;
+        }
+        for (kind, id) in &named {
+            ids.insert(kind.clone(), id.clone());
+        }
+    }
+    let from_name = !ids_locked && provider.is_none() && !ids.is_empty() && ids == named;
+    StoredIdentity { provider, ids, edited: !locked.is_empty(), ids_locked, from_name }
 }
 
 /// Replaces the ids of `items` (every known kind is rewritten: a kind not
@@ -152,9 +171,10 @@ pub async fn items_for_refresh(
     pool: &PgPool,
     items: &[Uuid],
 ) -> Result<Vec<(Uuid, Uuid, EnrichTarget, PathBuf, Option<String>)>, DbError> {
-    type Row = (Uuid, Uuid, String, String, Option<i32>, String, Option<String>);
+    type Row = (Uuid, Uuid, String, String, Option<i32>, String, Option<String>, Option<i32>);
     let rows: Vec<Row> = sqlx::query_as(
-        "SELECT id, library_id, item_type, title, (metadata->>'year')::int, file_path, forced_provider \
+        "SELECT id, library_id, item_type, title, (metadata->>'year')::int, file_path, forced_provider, \
+                (SELECT min(k.year) FROM episodes e JOIN series_keys k ON k.series_id = e.series_id WHERE e.media_item_id = media_items.id) \
          FROM media_items WHERE id = ANY($1) AND NOT metadata_locked \
          ORDER BY item_type, library_id, title, id",
     )
@@ -163,11 +183,11 @@ pub async fn items_for_refresh(
     .await?;
     Ok(rows
         .into_iter()
-        .map(|(id, library_id, item_type, title, year, file_path, forced)| {
+        .map(|(id, library_id, item_type, title, year, file_path, forced, series_year)| {
             let target = if item_type == "movie" {
                 EnrichTarget::Movie { title, year }
             } else {
-                EnrichTarget::Series { title }
+                EnrichTarget::Series { title, year: series_year }
             };
             (id, library_id, target, PathBuf::from(file_path), forced)
         })
@@ -188,6 +208,21 @@ mod tests {
         assert!(!ids.contains_key("tvdb"));
         assert_eq!(id_value("tmdb", "603"), serde_json::json!(603));
         assert_eq!(id_value("imdb", "tt1"), serde_json::json!("tt1"));
+    }
+
+    #[test]
+    fn an_id_in_the_name_wins_over_a_match_by_title() {
+        let (named, wrong) = (serde_json::json!({"imdb_id": "tt1337032"}), serde_json::json!({"imdb_id": "tt0000001", "tmdb_id": 9}));
+        let found = identity(Some("tmdb".into()), Some(&wrong), &[], Some(&named));
+        assert_eq!((found.provider, found.from_name), (None, true));
+        assert_eq!(found.ids, BTreeMap::from([("imdb".to_string(), "tt1337032".to_string())]));
+        // The right match stays, with everything it knows.
+        let right = serde_json::json!({"imdb_id": "tt1337032", "tmdb_id": 9});
+        let found = identity(Some("tmdb".into()), Some(&right), &[], Some(&named));
+        assert_eq!((found.provider.as_deref(), found.from_name, found.ids.len()), (Some("tmdb"), false, 2));
+        // The administrator's ids stay whatever the name says.
+        let found = identity(Some("tmdb".into()), Some(&wrong), &[PROVIDER_IDS_LOCK.to_string()], Some(&named));
+        assert_eq!(found.ids["imdb"], "tt0000001");
     }
 
     #[test]

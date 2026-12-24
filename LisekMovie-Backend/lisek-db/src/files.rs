@@ -378,6 +378,8 @@ pub async fn remove(pool: &PgPool, r: &Removal<'_>) -> Result<Vec<(Uuid, Option<
         }
     }
     let series: Vec<Uuid> = r.items.iter().filter_map(|i| i.series_id).collect();
+    // Faza 51: another file of the same film or episode takes over.
+    crate::merge::promote_versions(&mut tx, &ids).await?;
     sqlx::query("DELETE FROM media_items WHERE id = ANY($1)").bind(&ids).execute(&mut *tx).await?;
     // The series triggers refresh counts; make sure even when they did not run.
     if !series.is_empty() {
@@ -625,7 +627,7 @@ pub struct StoredState {
 
 pub async fn stored_states(pool: &PgPool, library_id: Uuid) -> Result<Vec<StoredState>, DbError> {
     Ok(sqlx::query_as(
-        "SELECT id, file_path, file_state, missing_since, missing_checked_at FROM media_items WHERE library_id = $1 AND item_type IN ('movie', 'episode')",
+        "SELECT id, file_path, file_state, missing_since, missing_checked_at FROM media_items WHERE library_id = $1 AND item_type IN ('movie', 'episode', 'version')",
     )
     .bind(library_id)
     .fetch_all(pool)

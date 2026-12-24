@@ -43,6 +43,8 @@ pub enum ScanStatus {
     Running,
     Completed,
     Failed,
+    /// Faza 51: stopped by an administrator; what was saved stays.
+    Cancelled,
 }
 
 /// Documents the values of [`ScanJob::phase`] in the API schema.
@@ -60,7 +62,7 @@ pub enum ScanPhase {
 
 impl ScanJob {
     pub fn is_finished(&self) -> bool {
-        matches!(self.status.as_str(), "completed" | "failed")
+        matches!(self.status.as_str(), "completed" | "failed" | "cancelled")
     }
 }
 
@@ -179,6 +181,32 @@ pub async fn save(pool: &PgPool, job: &ScanJob) -> Result<(), DbError> {
     Ok(())
 }
 
+/// Asks a scan to stop: one that waits in the queue is over at once, a
+/// running one stops between two files. `false`: nothing to stop.
+pub async fn cancel(pool: &PgPool, id: Uuid) -> Result<bool, DbError> {
+    Ok(sqlx::query(
+        "UPDATE scan_jobs SET cancel_requested = true, \
+            status = CASE WHEN status = 'queued' THEN 'cancelled' ELSE status END, \
+            finished_at = CASE WHEN status = 'queued' THEN now() END \
+         WHERE id = $1 AND status IN ('queued', 'running')",
+    )
+    .bind(id)
+    .execute(pool)
+    .await?
+    .rows_affected()
+        > 0)
+}
+
+pub async fn cancel_requested(pool: &PgPool, id: Uuid) -> Result<bool, DbError> {
+    Ok(sqlx::query_scalar("SELECT cancel_requested FROM scan_jobs WHERE id = $1").bind(id).fetch_optional(pool).await?.unwrap_or(true))
+}
+
+/// The library was scanned to the end once: from now on what comes in is new.
+pub async fn first_scan_done(pool: &PgPool, library_id: Uuid) -> Result<(), DbError> {
+    sqlx::query("UPDATE libraries SET first_scan_at = now() WHERE id = $1 AND first_scan_at IS NULL").bind(library_id).execute(pool).await?;
+    Ok(())
+}
+
 /// UI language of the admin who queued the job; providers use it to pick
 /// image and text language. `None` when the account no longer exists.
 pub async fn requester_language(pool: &PgPool, job_id: Uuid) -> Result<Option<String>, DbError> {
@@ -194,7 +222,7 @@ pub async fn requester_language(pool: &PgPool, job_id: Uuid) -> Result<Option<St
 /// table stays small without a separate maintenance task.
 pub async fn prune_finished(pool: &PgPool, days: i32) -> Result<u64, DbError> {
     Ok(sqlx::query(
-        "DELETE FROM scan_jobs WHERE status IN ('completed', 'failed') \
+        "DELETE FROM scan_jobs WHERE status IN ('completed', 'failed', 'cancelled') \
          AND finished_at < now() - make_interval(days => $1)",
     )
     .bind(days)

@@ -541,7 +541,22 @@
 			"saved": "Library “{name}” saved.",
 			"removed_items": "{count} item(s) left the library with the removed folders.",
 			"missing_paths": "The server cannot see these folders right now (saved anyway): {paths}",
-			"type_fixed": "Library type: {type}. It cannot be changed; for another type create a new library."
+			"type_fixed": "Library type: {type}. It cannot be changed; for another type create a new library.",
+			"added_date": "Date added of new items",
+			"added_date_auto": "Automatic: from the file in the first scan, the moment it is found later",
+			"added_date_file": "Always the file's modification date",
+			"added_date_scan": "Always the moment a scan finds it",
+			"added_date_hint": "The order of \"Recently added\" and the \"New\" badge follow this date. The change is for new items only.",
+			"recalculate": "Recalculate the dates of existing items",
+			"recalculate_hint": "Changes the date added of every item of this library. This cannot be undone.",
+			"recalculate_file": "From the files' dates",
+			"recalculate_scan": "From the moment a scan found them",
+			"recalculate_confirm": "Change the date added of every item in the library \"{name}\"?",
+			"recalculate_run": "Change dates",
+			"recalculated": {
+				"one": "The date of {count} item changed.",
+				"other": "The dates of {count} items changed."
+			}
 		},
 		"subtitle_label": "Subtitle (optional)",
 		"subtitle_placeholder": "e.g. Anime",
@@ -579,7 +594,10 @@
 			"games": "Games"
 		},
 		"plugins_attribution": "Metadata comes from third-party services; their names and logos belong to their owners.",
-		"fallback_section": "Fallback images"
+		"fallback_section": "Fallback images",
+		"scan_cancel": "Stop the scan",
+		"scan_cancelling": "Stopping…",
+		"scan_cancelled": "The scan was stopped. What it found so far stays; the next scan does the rest."
 	},
 	"errors": {
 		"setup_code_required": "Enter the setup code the server printed when it started.",
@@ -3113,7 +3131,8 @@
 			"queued": "queued",
 			"running": "running",
 			"completed": "finished",
-			"failed": "failed"
+			"failed": "failed",
+			"cancelled": "cancelled"
 		},
 		"server": {
 			"cpu": "CPU",
@@ -3669,7 +3688,8 @@
 			},
 			"code_help": {
 				"stale_client": "Someone had an old version of the app open; the page refreshed itself. This is not an error."
-			}
+			},
+			"library_problems": "Library problems: {n}"
 		},
 		"resources": {
 			"title": "Server resources",
@@ -3866,6 +3886,7 @@
 				"running": "running",
 				"completed": "completed",
 				"failed": "failed",
+				"cancelled": "cancelled",
 				"unknown": "?"
 			},
 			"use": {
@@ -4255,6 +4276,237 @@
 			"internal_error": "Server error. Details are in the logs.",
 			"server_not_ready": "The server is still starting.",
 			"forbidden": "Not allowed.",
+			"failed": "That did not work. Try again."
+		}
+	},
+	"library_health": {
+		"title": "Library problems",
+		"hint": "Lisek looks for them after every scan. Repaired ones disappear by themselves; nothing is removed or merged without you.",
+		"checked_at": "Last check: {time}.",
+		"recheck": "Check again",
+		"checking": "Checking: {done} of {total} libraries…",
+		"none": "No problems found.",
+		"none_here": "Everything is fine here.",
+		"none_filtered": "Nothing matches the filters.",
+		"search": "Title or path",
+		"more": "Show more ({n} left)",
+		"since": "Found {time}",
+		"ignored": "Hidden warnings",
+		"ignored_by": "hidden by {name}",
+		"raw": "The tool's message",
+		"ids": "Ids in the name: {list}.",
+		"close": "Close",
+		"group": {
+			"duplicates": "Possible duplicates",
+			"unmatched": "Unrecognised titles",
+			"artwork": "Missing pictures",
+			"read_errors": "Files that cannot be read",
+			"naming": "Odd names"
+		},
+		"group_hint": {
+			"duplicates": "One production shown as several items.",
+			"unmatched": "No metadata provider found these titles.",
+			"artwork": "Recognised items without a poster, backdrop or logo.",
+			"read_errors": "Damaged, unavailable or unsupported files.",
+			"naming": "Files and folders whose names do not fit the library."
+		},
+		"confidence": {
+			"high": "certain",
+			"medium": "possible"
+		},
+		"why": {
+			"same_id": "The same id at the metadata provider.",
+			"same_folder": "The same folder on the disk.",
+			"same_title": "The same title, spelt differently.",
+			"similar_title": "A very similar title of the same year.",
+			"same_episode": "Several files of one episode."
+		},
+		"kind": {
+			"unmatched": "Searched for: {title}.",
+			"missing_artwork": "Missing: {list}.",
+			"numbering_gap": "Season {season}: episodes {list} are missing. For information only.",
+			"decode_warnings": {
+				"one": "{count} decoder warning. The file may be damaged but plays.",
+				"other": "{count} decoder warnings. The file may be damaged but plays."
+			},
+			"unreadable": "The file could not be read.",
+			"pictures_failed": "Thumbnails could not be made.",
+			"same_file": "The same file (name and size) is in the library several times.",
+			"no_episode_number": "There is no season or episode number in the name, so the file is not in the library.",
+			"film_among_series": "Looks like a film in a TV library.",
+			"series_among_films": "Looks like an episode in a film library.",
+			"extra_as_item": "Looks like a trailer, sample or extra, but is an item of its own.",
+			"empty_folder": "There are no supported video files in the folder."
+		},
+		"reason": {
+			"truncated": "The file is incomplete or cut off.",
+			"file_not_found": "The file is not on the disk.",
+			"permission_denied": "The server may not read it.",
+			"timeout": "Reading took too long.",
+			"no_video": "The file has no picture.",
+			"disk_error": "The disk reported a read error.",
+			"unsupported_codec": "This codec is not supported.",
+			"damaged": "The file contains invalid data.",
+			"unreadable": "The tool's message has the details."
+		},
+		"artwork": {
+			"poster": "poster",
+			"backdrop": "backdrop",
+			"logo": "logo"
+		},
+		"action": {
+			"merge": "Merge…",
+			"not_duplicate": "Not a duplicate",
+			"match": "Match by hand",
+			"edit_title": "Edit title",
+			"artwork": "Add pictures",
+			"read_again": "Check again",
+			"hide": "Hide warning",
+			"show": "Show again"
+		},
+		"done": {
+			"hidden": {
+				"one": "{count} warning hidden.",
+				"other": "{count} warnings hidden."
+			},
+			"shown": {
+				"one": "{count} warning shown again.",
+				"other": "{count} warnings shown again."
+			},
+			"merged": "Merged: {title}.",
+			"settings": "Settings saved."
+		},
+		"merge": {
+			"title_series": "Merge series",
+			"title_movie": "Merge films",
+			"title_episode": "Merge files of an episode",
+			"target": "Which one stays",
+			"reason_edited": "The one edited by hand is suggested. You can choose another.",
+			"reason_episodes": "The one with the most episodes is suggested. You can choose another.",
+			"reason_oldest": "The one added first is suggested. You can choose another.",
+			"reason_chosen": "The one you chose stays, with its title, description and pictures.",
+			"episodes": {
+				"one": "{count} episode",
+				"other": "{count} episodes"
+			},
+			"seasons": "seasons: {list}",
+			"added": "added {date}",
+			"edited": "edited by hand",
+			"what": "What happens",
+			"moved": {
+				"one": "{count} episode goes over to the one that stays.",
+				"other": "{count} episodes go over to the one that stays."
+			},
+			"conflicts": {
+				"one": "{count} episode is in both.",
+				"other": "{count} episodes are in both."
+			},
+			"data_users": {
+				"one": "What {count} person has on them is kept.",
+				"other": "What {count} people have on them is kept."
+			},
+			"data_watched": {
+				"one": "Watched: {count} entry goes over.",
+				"other": "Watched: {count} entries go over."
+			},
+			"data_in_progress": {
+				"one": "In progress: {count} entry goes over with its position.",
+				"other": "In progress: {count} entries go over with their positions."
+			},
+			"data_my_list": {
+				"one": "My list: {count} entry goes over.",
+				"other": "My list: {count} entries go over."
+			},
+			"data_collections": {
+				"one": "Collections: {count} entry goes over.",
+				"other": "Collections: {count} entries go over."
+			},
+			"data_playlists": {
+				"one": "Playlists: {count} entry goes over.",
+				"other": "Playlists: {count} entries go over."
+			},
+			"data_tv_slots": {
+				"one": "TV schedules: {count} entry goes over.",
+				"other": "TV schedules: {count} entries go over."
+			},
+			"files_stay": "No file on the disk is changed or deleted.",
+			"second_file": "When a film or episode has two files",
+			"rule_version": "Keep both as versions",
+			"rule_version_hint": "One item is shown; the other file can be chosen on its page.",
+			"rule_exclude": "Keep only the chosen file",
+			"rule_exclude_hint": "The other file leaves Lisek and scans do not bring it back. It stays on the disk.",
+			"choose_files": {
+				"one": "Choose the main file ({count} episode)",
+				"other": "Choose the main file ({count} episodes)"
+			},
+			"reversible": "Joined files can be taken apart later on the item's page.",
+			"irreversible": "Merged series cannot be taken apart with one click. Before larger changes make a copy of the database.",
+			"confirm": "Merge",
+			"running": "Merging…",
+			"skip": "Leave this one out",
+			"unskip": "Merge it after all"
+		},
+		"merge_all": {
+			"banner": "Lisek found certain duplicates. You can merge them together after a look at the list.",
+			"button": {
+				"one": "Merge the certain duplicate ({count})",
+				"other": "Merge all certain duplicates ({count})"
+			},
+			"title": "Merge all certain duplicates",
+			"hint": "The one edited by hand stays, then the one with more episodes, then the older one. Progress, lists, collections and schedules go over. Clear what you do not want merged.",
+			"backup_made": "Before merging Lisek writes a copy of the database to the configuration folder (backups).",
+			"no_backup": "Lisek cannot make a copy of the database here by itself (with Docker the database runs in another container). Make one first, in the folder with docker-compose.yml:",
+			"without_backup": "I have a copy or do not need one",
+			"confirm": {
+				"one": "Merge {count} duplicate",
+				"other": "Merge {count} duplicates"
+			},
+			"done": {
+				"one": "{count} duplicate merged.",
+				"other": "{count} duplicates merged."
+			},
+			"backup_file": "Copy of the database: {file}"
+		},
+		"log": {
+			"title": "Merge history",
+			"empty": "Nothing has been merged yet."
+		},
+		"settings": {
+			"title": "Check settings",
+			"save": "Save",
+			"provider_titles": "Use the titles of the metadata provider",
+			"provider_titles_hint": "When a match is certain, the title from the file name gives way to the title in the metadata language. Titles edited by hand stay.",
+			"all_artwork": "Show missing backdrops and logos too",
+			"all_artwork_hint": "For information; the counter on the tab leaves them out.",
+			"numbering_gaps": "Show gaps in episode numbers",
+			"numbering_gaps_hint": "For information only.",
+			"decode_warnings": "Report a file from this many decoder warnings:"
+		},
+		"versions": {
+			"title": "Versions",
+			"play": "Play: {name}",
+			"main": "default",
+			"split": "Separate",
+			"split_done": "This version is an item of its own now.",
+			"split_hint": "Make this version an item of its own",
+			"choose": "File version"
+		},
+		"error": {
+			"server_not_ready": "The server is not ready yet.",
+			"check_running": "A check is already running.",
+			"plan_stale": "Something changed since the preview. Look at it again.",
+			"operation_running": "Another operation in this library is running. Try again in a moment.",
+			"scan_running": "This library is being scanned. Try again when the scan ends.",
+			"items_gone": "One of the items no longer exists or was merged already.",
+			"items_mixed": "These items do not belong together.",
+			"wrong_count": "Choose from 2 to 20 items.",
+			"no_backup": "No copy of the database can be made here. Confirm that you want to merge without one.",
+			"backup_failed": "The copy of the database failed, so nothing was merged.",
+			"not_certain": "This duplicate is not certain any more. Merge it on its own.",
+			"rate_limited": "Too many operations. Wait a moment.",
+			"invalid_request": "Invalid request.",
+			"not_found": "Not found.",
+			"internal_error": "The server could not do that.",
 			"failed": "That did not work. Try again."
 		}
 	},

@@ -695,7 +695,7 @@ async fn run(
         if session.try_software_fallback(seq, &tail).await {
             return;
         }
-        tracing::warn!(session = %session.spec.id, %failure, ffmpeg = %tail, "ffmpeg run failed");
+        tracing::error!(target: "ffmpeg", session = %session.spec.id, task = "playback", %failure, stderr = %tail, "[FFMPEG] playback failed: {failure}");
     }
     session
         .update_run(seq, |run, _| {
@@ -711,15 +711,14 @@ async fn forward_stderr(stderr: tokio::process::ChildStderr, file: std::fs::File
     use tokio::io::{AsyncBufReadExt, BufReader};
     let mut file = std::io::BufWriter::new(file);
     let mut lines = BufReader::new(stderr).lines();
-    let mut logged = 0usize;
+    let mut run = crate::tool_log::Run::new(crate::tool_log::Tool::Ffmpeg, "playback", &session);
     while let Ok(Some(line)) = lines.next_line().await {
         let _ = writeln!(file, "{line}");
         let _ = file.flush();
-        if logged < crate::tool_log::MAX_LINES {
-            crate::tool_log::line(crate::tool_log::Tool::Ffmpeg, &session, &line);
-            logged += 1;
-        }
+        run.line(&line);
     }
+    // Whether the run failed is known, and told, where it is waited for.
+    run.finish(crate::tool_log::End::Done);
 }
 
 async fn log_tail(path: &Path) -> String {
@@ -926,10 +925,12 @@ pub async fn convert_external(
     .await
     .map_err(|_| "subtitle_conversion_timed_out")?
     .map_err(|_| "ffmpeg_unavailable")?;
-    crate::tool_log::stderr(
+    crate::tool_log::finished(
         crate::tool_log::Tool::Ffmpeg,
+        "subtitle conversion",
         &external.path.display().to_string(),
         &output.stderr,
+        crate::tool_log::end_of(output.status),
     );
     if !output.status.success() {
         return Err("subtitle_conversion_failed".into());

@@ -110,7 +110,7 @@ async fn whole_seasons_and_series_come_in_watching_order() {
     let scanned: Vec<_> = [("S01E02.mkv", 1, 2), ("S01E01.mkv", 1, 1), ("S01E01.1080p.mkv", 1, 1), ("S02E01.mkv", 2, 1), ("S00E01.mkv", 0, 1)]
         .into_iter()
         .map(|(file, season, episode)| {
-            lisek_library::ScanResult::Episode(lisek_library::ScannedEpisode {
+            lisek_library::ScanResult::Episode(lisek_library::ScannedEpisode { identity: Default::default(), aired: None,
                 file_path: format!("/tv/Lisek/{file}").into(),
                 series_title: "Lisek".into(),
                 season,

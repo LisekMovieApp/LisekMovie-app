@@ -169,7 +169,7 @@ pub async fn attention(pool: &PgPool, libraries: &[Uuid]) -> Result<Vec<Attentio
          rows AS ( \
            SELECT 'no_metadata' AS issue, 'video' AS kind, m.title FROM media_items m \
              WHERE m.library_id IN (SELECT id FROM scope) AND m.item_type IN ('movie', 'episode') \
-               AND (m.metadata_fallback OR NOT (m.metadata ? 'provider_data')) \
+               AND (m.metadata_fallback OR NOT (m.metadata ? 'provider_data') OR m.metadata->'provider_data' = m.metadata->'name_ids') \
            UNION ALL SELECT 'probe_failed', 'video', m.title FROM media_items m \
              WHERE m.library_id IN (SELECT id FROM scope) AND m.probe_error IS NOT NULL \
            UNION ALL SELECT 'no_cover', 'music', a.title FROM music_albums a \

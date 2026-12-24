@@ -25,7 +25,7 @@ fn facts() -> FileFacts {
 }
 
 fn movie(i: usize, title: &str) -> ScanResult {
-    ScanResult::Movie(ScannedMovie {
+    ScanResult::Movie(ScannedMovie { ids: Default::default(), part: None,
         file_path: PathBuf::from(format!("/media/m{i}.mkv")),
         title: title.into(),
         year: Some(2000 + i as i32),
@@ -121,7 +121,7 @@ async fn letter_index_matches_the_paged_list() {
     lisek_db::persist_scan_results(
         pool,
         films,
-        &[ScanResult::Episode(ScannedEpisode {
+        &[ScanResult::Episode(ScannedEpisode { identity: Default::default(), aired: None,
             file_path: PathBuf::from("/media/show/S01E01.mkv"),
             series_title: "Mandalorian".into(),
             season: 1,

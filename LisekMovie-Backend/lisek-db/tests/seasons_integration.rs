@@ -63,7 +63,7 @@ async fn seasons_cards_pages_and_flags() {
     let files: Vec<ScanResult> = [(1, 1), (1, 2), (1, 3), (2, 1), (0, 1)]
         .into_iter()
         .map(|(season, episode)| {
-            ScanResult::Episode(ScannedEpisode {
+            ScanResult::Episode(ScannedEpisode { identity: Default::default(), aired: None,
                 file_path: PathBuf::from(path(season, episode)),
                 series_title: "Breaking Bad".into(),
                 season,

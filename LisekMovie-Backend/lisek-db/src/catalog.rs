@@ -411,13 +411,26 @@ async fn random_sample(
 /// One item by id, in the public [`MediaItem`] shape — backs the
 /// Movie/Series Detail View. An episode id resolves to its show's series
 /// card (the same representative id the feed hands out), so an old link to
-/// a single episode lands on the show's page. `None` when no such item
-/// exists.
+/// a single episode lands on the show's page. Faza 51: another file of a
+/// film or episode resolves to that film or show the same way. `None` when no
+/// such item exists.
 pub async fn get_media_item(
     pool: &PgPool,
     item_id: Uuid,
     access: &Restrictions,
 ) -> Result<Option<MediaItem>, DbError> {
+    let found = item_card(pool, item_id, access).await?;
+    if found.as_ref().is_some_and(|item| item.item_type == "version") {
+        let main: Option<Uuid> = sqlx::query_scalar("SELECT version_of FROM media_items WHERE id = $1").bind(item_id).fetch_optional(pool).await?.flatten();
+        return match main {
+            Some(main) => item_card(pool, main, access).await,
+            None => Ok(None),
+        };
+    }
+    Ok(found)
+}
+
+async fn item_card(pool: &PgPool, item_id: Uuid, access: &Restrictions) -> Result<Option<MediaItem>, DbError> {
     let (libraries, max_age, block_unrated) = access.binds();
     let row = sqlx::query_as!(
         CatalogRow,
@@ -529,12 +542,28 @@ impl SeriesBadge {
     }
 }
 
-/// A fixed 7-day "just added" window — arbitrary but documented. There's
-/// no scan-batch id anywhere in this schema to say precisely which episodes
-/// arrived together, so recency by `created_at` is the honest proxy for it.
-/// `lisek-server::media::is_recently_added` reuses this window for a
-/// movie's own "Nowość" badge, so both badge kinds agree.
+/// A fixed 7-day "just added" window, for series and films alike (counted
+/// from when a scan found the file, see [`IS_NEW`]).
 pub const RECENT_BADGE_DAYS: i64 = 7;
+
+/// Faza 51: an item (`m`) is new when a scan found it in the last `$2` days,
+/// and after the first scan of its library (`l`) had ended: a collection
+/// that was just connected is not a thousand novelties.
+const IS_NEW: &str = "coalesce(l.first_scan_at IS NOT NULL AND coalesce(m.discovered_at, m.created_at) > l.first_scan_at \
+     AND coalesce(m.discovered_at, m.created_at) >= now() - make_interval(days => $2), false)";
+
+/// Which of `items` (films, concerts) are new.
+pub async fn new_items(pool: &PgPool, items: &[Uuid]) -> Result<HashSet<Uuid>, DbError> {
+    if items.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let rows: Vec<Uuid> = sqlx::query_scalar(AssertSqlSafe(format!("SELECT m.id FROM media_items m JOIN libraries l ON l.id = m.library_id WHERE m.id = ANY($1) AND {IS_NEW}")))
+        .bind(items)
+        .bind(RECENT_BADGE_DAYS as i32)
+        .fetch_all(pool)
+        .await?;
+    Ok(rows.into_iter().collect())
+}
 
 /// Badges for many series cards in one query, keyed by the card id
 /// (the series' representative item id). Cards without a badge are absent
@@ -546,27 +575,22 @@ pub async fn classify_series_badges(
     if card_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let rows = sqlx::query!(
-        r#"
-        SELECT s.representative_item_id AS "card_id!",
-               (e.created_at >= now() - make_interval(days => $2)) AS "is_recent!",
-               e.season_number
-        FROM series s
-        JOIN episodes e ON e.series_id = s.id
-        WHERE s.representative_item_id = ANY($1)
-        "#,
-        card_ids,
-        RECENT_BADGE_DAYS as i32
-    )
+    let rows: Vec<(Uuid, bool, i32)> = sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT s.representative_item_id, {IS_NEW}, e.season_number \
+         FROM series s \
+         JOIN episodes e ON e.series_id = s.id \
+         JOIN media_items m ON m.id = e.media_item_id \
+         JOIN libraries l ON l.id = s.library_id \
+         WHERE s.representative_item_id = ANY($1)"
+    )))
+    .bind(card_ids)
+    .bind(RECENT_BADGE_DAYS as i32)
     .fetch_all(pool)
     .await?;
 
     let mut flags: HashMap<Uuid, Vec<(bool, Option<i32>)>> = HashMap::new();
-    for row in rows {
-        flags
-            .entry(row.card_id)
-            .or_default()
-            .push((row.is_recent, Some(row.season_number)));
+    for (card, new, season) in rows {
+        flags.entry(card).or_default().push((new, Some(season)));
     }
     Ok(flags
         .into_iter()
@@ -938,6 +962,64 @@ pub async fn library_letter_index(
         .await?)
 }
 
+/// Faza 36: what the library's "Shuffle" button plays.
+#[derive(Debug, Clone, serde::Serialize, sqlx::FromRow, utoipa::ToSchema)]
+pub struct RandomPick {
+    /// A film (or concert) or an episode: `/watch/{item_id}`.
+    pub item_id: Uuid,
+    /// `movie` or `episode`.
+    pub item_type: String,
+    /// The film's title, or the series' title for an episode.
+    pub title: String,
+    pub series_id: Option<Uuid>,
+}
+
+/// A random film of the library, or — in a library of series — a random
+/// series and one of its episodes (so long series are not favoured).
+/// With `prefer_unwatched`, titles the account has not watched come first
+/// (a series counts as unwatched while any episode is); when everything
+/// has been watched, anything goes. Respects the account's restrictions.
+pub async fn random_pick(
+    pool: &PgPool,
+    library_id: Uuid,
+    user_id: Uuid,
+    prefer_unwatched: bool,
+    access: &Restrictions,
+) -> Result<Option<RandomPick>, DbError> {
+    let (libraries, max_age, block_unrated) = access.binds();
+    Ok(sqlx::query_as::<_, RandomPick>(
+        "WITH films AS ( \
+             SELECT m.id, m.title, COALESCE(st.watched, false) AS watched \
+             FROM media_items m LEFT JOIN user_media_state st ON st.item_id = m.id AND st.user_id = $5 \
+             WHERE m.library_id = $1 AND m.item_type = 'movie' AND m.file_state IS DISTINCT FROM 'missing' AND lisek_visible(m.library_id, m.age_rating, $2, $3, $4)), \
+         episodes AS ( \
+             SELECT m.id, x.id AS series_id, x.title, COALESCE(st.watched, false) AS watched \
+             FROM media_items m JOIN episodes e ON e.media_item_id = m.id JOIN series x ON x.id = e.series_id \
+             JOIN media_items r ON r.id = x.representative_item_id \
+             LEFT JOIN user_media_state st ON st.item_id = m.id AND st.user_id = $5 \
+             WHERE m.library_id = $1 AND m.item_type = 'episode' AND m.file_state IS DISTINCT FROM 'missing' AND lisek_visible(x.library_id, r.age_rating, $2, $3, $4)), \
+         one_series AS ( \
+             SELECT series_id FROM episodes GROUP BY series_id \
+             ORDER BY CASE WHEN $6 AND bool_and(watched) THEN 1 ELSE 0 END, random() LIMIT 1) \
+         SELECT * FROM ( \
+         SELECT id AS item_id, 'movie' AS item_type, title, NULL::uuid AS series_id FROM ( \
+             SELECT * FROM films ORDER BY CASE WHEN $6 AND watched THEN 1 ELSE 0 END, random() LIMIT 1) f \
+         UNION ALL \
+         SELECT id, 'episode', title, series_id FROM ( \
+             SELECT * FROM episodes WHERE series_id = (SELECT series_id FROM one_series) \
+             ORDER BY CASE WHEN $6 AND watched THEN 1 ELSE 0 END, random() LIMIT 1) e) u \
+         ORDER BY random() LIMIT 1",
+    )
+    .bind(library_id)
+    .bind(libraries)
+    .bind(max_age)
+    .bind(block_unrated)
+    .bind(user_id)
+    .bind(prefer_unwatched)
+    .fetch_optional(pool)
+    .await?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1029,62 +1111,4 @@ mod tests {
             Some(SeriesBadge::NewSeries)
         );
     }
-}
-
-/// Faza 36: what the library's "Shuffle" button plays.
-#[derive(Debug, Clone, serde::Serialize, sqlx::FromRow, utoipa::ToSchema)]
-pub struct RandomPick {
-    /// A film (or concert) or an episode: `/watch/{item_id}`.
-    pub item_id: Uuid,
-    /// `movie` or `episode`.
-    pub item_type: String,
-    /// The film's title, or the series' title for an episode.
-    pub title: String,
-    pub series_id: Option<Uuid>,
-}
-
-/// A random film of the library, or — in a library of series — a random
-/// series and one of its episodes (so long series are not favoured).
-/// With `prefer_unwatched`, titles the account has not watched come first
-/// (a series counts as unwatched while any episode is); when everything
-/// has been watched, anything goes. Respects the account's restrictions.
-pub async fn random_pick(
-    pool: &PgPool,
-    library_id: Uuid,
-    user_id: Uuid,
-    prefer_unwatched: bool,
-    access: &Restrictions,
-) -> Result<Option<RandomPick>, DbError> {
-    let (libraries, max_age, block_unrated) = access.binds();
-    Ok(sqlx::query_as::<_, RandomPick>(
-        "WITH films AS ( \
-             SELECT m.id, m.title, COALESCE(st.watched, false) AS watched \
-             FROM media_items m LEFT JOIN user_media_state st ON st.item_id = m.id AND st.user_id = $5 \
-             WHERE m.library_id = $1 AND m.item_type = 'movie' AND m.file_state IS DISTINCT FROM 'missing' AND lisek_visible(m.library_id, m.age_rating, $2, $3, $4)), \
-         episodes AS ( \
-             SELECT m.id, x.id AS series_id, x.title, COALESCE(st.watched, false) AS watched \
-             FROM media_items m JOIN episodes e ON e.media_item_id = m.id JOIN series x ON x.id = e.series_id \
-             JOIN media_items r ON r.id = x.representative_item_id \
-             LEFT JOIN user_media_state st ON st.item_id = m.id AND st.user_id = $5 \
-             WHERE m.library_id = $1 AND m.item_type = 'episode' AND m.file_state IS DISTINCT FROM 'missing' AND lisek_visible(x.library_id, r.age_rating, $2, $3, $4)), \
-         one_series AS ( \
-             SELECT series_id FROM episodes GROUP BY series_id \
-             ORDER BY CASE WHEN $6 AND bool_and(watched) THEN 1 ELSE 0 END, random() LIMIT 1) \
-         SELECT * FROM ( \
-         SELECT id AS item_id, 'movie' AS item_type, title, NULL::uuid AS series_id FROM ( \
-             SELECT * FROM films ORDER BY CASE WHEN $6 AND watched THEN 1 ELSE 0 END, random() LIMIT 1) f \
-         UNION ALL \
-         SELECT id, 'episode', title, series_id FROM ( \
-             SELECT * FROM episodes WHERE series_id = (SELECT series_id FROM one_series) \
-             ORDER BY CASE WHEN $6 AND watched THEN 1 ELSE 0 END, random() LIMIT 1) e) u \
-         ORDER BY random() LIMIT 1",
-    )
-    .bind(library_id)
-    .bind(libraries)
-    .bind(max_age)
-    .bind(block_unrated)
-    .bind(user_id)
-    .bind(prefer_unwatched)
-    .fetch_optional(pool)
-    .await?)
 }

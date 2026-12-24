@@ -30,7 +30,7 @@ async fn progress_reports_store_resume_viewing_time_and_quality() {
         .await
         .unwrap()
         .id;
-    let film = ScanResult::Movie(ScannedMovie {
+    let film = ScanResult::Movie(ScannedMovie { ids: Default::default(), part: None,
         file_path: PathBuf::from("/media/Film (2020).mkv"),
         title: "Film".into(),
         year: Some(2020),

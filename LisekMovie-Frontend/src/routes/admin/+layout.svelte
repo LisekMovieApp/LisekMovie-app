@@ -15,6 +15,7 @@
 	import { countReports } from '$lib/admin/reports';
 	import { fetchErrorBadge } from '$lib/admin/dashboard/api';
 	import { fetchFilesBadge } from '$lib/files/api';
+	import { fetchHealth } from '$lib/libraryHealth/api';
 	import TabLabel from '$lib/components/TabLabel.svelte';
 	import { ADMIN_TABS, badgesOf } from '$lib/admin/tabs';
 
@@ -44,9 +45,14 @@
 		fetchFilesBadge(token)
 			.then((b) => (fileIssues = b.missing + b.alerts))
 			.catch(() => {});
+		// Faza 51: problems of the libraries (the same tab).
+		fetchHealth(token)
+			.then((h) => (libraryIssues = h.open))
+			.catch(() => {});
 	});
 	let newErrors = $state(0);
 	let fileIssues = $state(0);
+	let libraryIssues = $state(0);
 </script>
 
 <!--
@@ -60,7 +66,11 @@
 <div class="pt-24">
 	<nav class="border-b border-white/10 bg-surface/40 px-4 md:px-8">
 		<div class="mx-auto max-w-5xl">
-			<ScrollTabs class="admin-tabs gap-1" current={page.url.pathname}>
+			<!-- Faza 51: a counter that comes in makes its tab wider: the current one is brought into view again. -->
+			<ScrollTabs
+				class="admin-tabs gap-1"
+				current="{page.url.pathname} {newErrors} {fileIssues + libraryIssues} {newReports}"
+			>
 				{#each tabs as tab (tab.href)}
 					{@const active = page.url.pathname.startsWith(tab.href)}
 					{@const badges = badgesOf(tab)}
@@ -78,8 +88,8 @@
 							{#if badges.includes('errors') && newErrors > 0}
 								<span class="rounded-full bg-red-500 px-1.5 text-xs font-semibold text-white" data-testid="errors-badge">{newErrors}</span>
 							{/if}
-							{#if badges.includes('files') && fileIssues > 0}
-								<span class="rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-black" data-testid="files-badge">{fileIssues}</span>
+							{#if badges.includes('files') && fileIssues + libraryIssues > 0}
+								<span class="rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-black" data-testid="files-badge">{fileIssues + libraryIssues}</span>
 							{/if}
 							{#if badges.includes('reports') && newReports > 0}
 								<span class="rounded-full bg-gold px-1.5 text-xs font-semibold text-black">{newReports}</span>

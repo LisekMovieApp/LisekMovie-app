@@ -47,6 +47,7 @@ mod games;
 mod hardware;
 mod json;
 mod live_events;
+mod library_health;
 mod livetv;
 mod livetv_parse;
 mod iptv;
@@ -93,12 +94,15 @@ mod supervise;
 mod syncplay;
 mod sysmon;
 mod telemetry;
+mod titles;
 mod trickplay;
 mod updates;
 #[cfg(test)]
 mod hostile_input_tests;
 #[cfg(test)]
 mod faza50_tests;
+#[cfg(test)]
+mod faza51_tests;
 #[cfg(test)]
 mod upgrade_tests;
 

@@ -261,7 +261,7 @@ async fn ffmpeg_output(config: &PlaybackSettings, args: &[&str]) -> Option<Strin
     .ok()?
     .ok()?;
     if !output.status.success() {
-        crate::tool_log::stderr(crate::tool_log::Tool::Ffmpeg, &args.join(" "), &output.stderr);
+        crate::tool_log::finished(crate::tool_log::Tool::Ffmpeg, "capabilities", &args.join(" "), &output.stderr, crate::tool_log::end_of(output.status));
     }
     output
         .status
@@ -413,9 +413,20 @@ pub async fn probe_media(path: &Path, config: &PlaybackSettings) -> Result<Media
         .await
         .map_err(|_| "probe_timed_out")?
         .map_err(|_| "ffprobe_unavailable")?;
-    crate::tool_log::stderr(crate::tool_log::Tool::Ffprobe, &path.display().to_string(), &output.stderr);
+    // Stored with the item and shown in the panel ("Problems with the
+    // library"): an unreadable file is not an error of the server.
+    let said = crate::tool_log::finished(
+        crate::tool_log::Tool::Ffprobe,
+        "probe",
+        &path.display().to_string(),
+        &output.stderr,
+        if output.status.success() { crate::tool_log::End::Done } else { crate::tool_log::End::Expected },
+    );
     if !output.status.success() {
-        return Err("probe_failed".into());
+        tracing::warn!(target: "ffprobe", context = %path.display(), code = output.status.code(), "[FFPROBE] the file cannot be read: {}", said.tail);
+        // The path is in front of the reason; the reason is what is kept.
+        let reason = said.tail.rsplit(": ").next().unwrap_or_default().trim();
+        return Err(if reason.is_empty() { "probe_failed".into() } else { format!("probe_failed: {}", reason.chars().take(200).collect::<String>()) });
     }
     parse_probe(&output.stdout)
 }
@@ -568,7 +579,7 @@ pub fn source_info(probe: &MediaProbe) -> Result<SourceInfo, String> {
 fn parse_rational(value: &str) -> Option<f64> {
     let (num, den) = value.split_once('/').unwrap_or((value, "1"));
     let (num, den) = (num.parse::<f64>().ok()?, den.parse::<f64>().ok()?);
-    (den != 0.0 && num > 0.0).then(|| num / den)
+    (den != 0.0 && num > 0.0).then_some(num / den)
 }
 
 fn kbps(bits_per_second: &str) -> Option<i32> {

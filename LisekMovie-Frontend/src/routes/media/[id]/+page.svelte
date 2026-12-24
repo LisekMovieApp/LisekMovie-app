@@ -20,6 +20,7 @@
 	import type { IdentifyResult } from '$lib/media/identify';
 	import ScenesRow from '$lib/components/ScenesRow.svelte';
 	import StreamPicker from '$lib/components/StreamPicker.svelte';
+	import VersionPicker from '$lib/libraryHealth/VersionPicker.svelte';
 	import SeasonGrid from '$lib/components/SeasonGrid.svelte';
 	import { fetchSeasonCards, type SeasonCard } from '$lib/media/series';
 	import ItemMoreMenu from '$lib/files/ItemMoreMenu.svelte';
@@ -237,6 +238,7 @@
 		credits = [];
 		seasonCards = [];
 		details = null;
+		versionId = '';
 		audioChoice = null;
 		subtitleChoice = '';
 		mediaState = null;
@@ -265,11 +267,39 @@
 	});
 
 	const isMovie = $derived(item?.item_type === 'movie');
+	/** Faza 51: another file of the film, when one was picked. */
+	let versionId = $state('');
+	/** The tracks to choose from are those of the picked file. */
+	async function pickVersion(id: string) {
+		const film = item?.id;
+		versionId = id === film ? '' : id;
+		try {
+			const loaded = await fetchItemDetails(token, id);
+			if (!details || item?.id !== film || (versionId || film) !== id) return;
+			details = {
+				...details,
+				video: loaded.video,
+				audio_tracks: loaded.audio_tracks,
+				subtitle_tracks: loaded.subtitle_tracks,
+				chapters: loaded.chapters,
+				runtime_minutes: loaded.runtime_minutes ?? details.runtime_minutes
+			};
+			audioChoice = loaded.default_audio_index ?? null;
+			subtitleChoice = preferredSubtitle(
+				loaded.subtitle_tracks,
+				loadPreferences().subtitleLanguage
+			);
+		} catch {
+			// The player chooses the tracks itself.
+			audioChoice = null;
+			subtitleChoice = '';
+		}
+	}
 	/** What "Play" opens: a film itself; for a series the first episode not
 	 * watched yet (regular seasons before specials), else the first one. */
 	const playId = $derived.by(() => {
 		if (!item) return '';
-		if (item.item_type !== 'series') return item.id;
+		if (item.item_type !== 'series') return versionId || item.id;
 		const next = seasonCards.find((c) => c.unwatched_count > 0) ?? seasonCards[0];
 		return next?.play_id ?? seasons[0]?.episodes[0]?.id ?? item.id;
 	});
@@ -490,6 +520,12 @@
 
 					{#if isMovie && details}
 						<div class="mt-5">
+							<VersionPicker
+								itemId={item.id}
+								{token}
+								admin={!!page.data.user?.is_admin}
+								onpick={pickVersion}
+							/>
 							<StreamPicker {details} bind:audio={audioChoice} bind:subtitle={subtitleChoice} />
 						</div>
 					{/if}

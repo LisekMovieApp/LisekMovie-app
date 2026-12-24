@@ -24,11 +24,11 @@ fn facts(size: u64, secs: u64) -> FileFacts {
 }
 
 fn movie(path: &str, title: &str, year: i32, f: FileFacts) -> ScanResult {
-    ScanResult::Movie(ScannedMovie { file_path: PathBuf::from(path), title: title.into(), year: Some(year), file: f, concert: None })
+    ScanResult::Movie(ScannedMovie { ids: Default::default(), part: None, file_path: PathBuf::from(path), title: title.into(), year: Some(year), file: f, concert: None })
 }
 
 fn episode(path: &str, show: &str, season: i32, number: i32, f: FileFacts) -> ScanResult {
-    ScanResult::Episode(ScannedEpisode {
+    ScanResult::Episode(ScannedEpisode { identity: Default::default(), aired: None,
         file_path: PathBuf::from(path),
         series_title: show.into(),
         season,
@@ -39,7 +39,10 @@ fn episode(path: &str, show: &str, season: i32, number: i32, f: FileFacts) -> Sc
 }
 
 async fn library(pool: &PgPool, kind: &str) -> Uuid {
-    lisek_db::create_library(pool, kind, kind, &["/media".to_string()], false).await.unwrap().id
+    let id = lisek_db::create_library(pool, kind, kind, &["/media".to_string()], false).await.unwrap().id;
+    // Past its first scan (Faza 51): what comes in is new and dated today.
+    sqlx::query("UPDATE libraries SET first_scan_at = now() - interval '1 day' WHERE id = $1").bind(id).execute(pool).await.unwrap();
+    id
 }
 
 #[tokio::test]

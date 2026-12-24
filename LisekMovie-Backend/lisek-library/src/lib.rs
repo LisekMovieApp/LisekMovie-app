@@ -7,12 +7,17 @@
 //! result into something ready to persist — lives at this crate's root so
 //! `lisek-db` and `lisek-server` have one place to import from.
 
+pub mod identity;
 pub mod naming;
 pub mod scanner;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::SystemTime;
 
+pub use identity::{MovieName, SeriesIdentity};
+pub use naming::ids::{Ids, take_ids};
+pub use naming::key::{canonical_key, compact_key, display_form, similarity};
 pub use naming::{EpisodePathContext, ParsedConcert, ParsedEpisode, ParsedMovie, apply_nfo, parse_concert, parse_episode, parse_movie_name};
 pub use scanner::{AUDIO_EXTENSIONS, BOOK_EXTENSIONS, ScannedFile, file_extension, scan_paths, scan_paths_with_progress, walk_files};
 
@@ -94,6 +99,10 @@ pub struct ScannedMovie {
     pub file: FileFacts,
     /// Faza 28: a concert library's parsed name and NFO.
     pub concert: Option<ParsedConcert>,
+    /// Faza 51: ids of metadata services in the names of the file and its
+    /// folder, and which piece of a film cut into several files it is.
+    pub ids: Ids,
+    pub part: Option<i32>,
 }
 
 /// On-disk facts about a scanned file, carried through to `media_items`
@@ -113,6 +122,11 @@ pub struct ScannedEpisode {
     pub episode: i32,
     pub end_episode: Option<i32>,
     pub file: FileFacts,
+    /// Faza 51: which series it is of, as decided for the whole library.
+    /// With an empty key only `series_title` is known.
+    pub identity: Arc<SeriesIdentity>,
+    /// The day in the name of a daily show's episode (year, month, day).
+    pub aired: Option<(i32, u32, u32)>,
 }
 
 /// The outcome of scanning and parsing one video file. `Unrecognized`
@@ -150,38 +164,57 @@ pub fn scan_library_with_progress<P: AsRef<Path>>(
     now_year: i32,
     on_file: impl FnMut(usize),
 ) -> Vec<ScanResult> {
-    scan_paths_with_progress(root_paths, on_file)
-        .into_iter()
-        .map(|file| classify(file, library_type, now_year))
-        .collect()
+    read_files(scan_paths_with_progress(root_paths, on_file), library_type, now_year)
 }
 
-fn classify(file: ScannedFile, library_type: LibraryType, now_year: i32) -> ScanResult {
-    let stem = file
-        .path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or_default();
-    let facts = FileFacts {
-        size_bytes: file.size_bytes,
-        modified: file.modified,
-    };
-
+/// Faza 51: names every file found, looking at all of them together: a
+/// series is recognised by its folder, not by one file (see [`identity`]).
+pub fn read_files(files: Vec<ScannedFile>, library_type: LibraryType, now_year: i32) -> Vec<ScanResult> {
+    let facts = |file: &ScannedFile| FileFacts { size_bytes: file.size_bytes, modified: file.modified };
     match library_type {
         LibraryType::Movies => {
-            let parsed = parse_movie_name(stem, now_year);
-            if parsed.title.is_empty() {
-                ScanResult::Unrecognized(file.path)
-            } else {
-                ScanResult::Movie(ScannedMovie {
-                    file_path: file.path,
-                    title: parsed.title,
-                    year: parsed.year,
-                    file: facts,
-                    concert: None,
+            let names = identity::read_movies(&files, now_year);
+            files
+                .into_iter()
+                .zip(names)
+                .map(|(file, name)| {
+                    if name.title.is_empty() {
+                        return ScanResult::Unrecognized(file.path);
+                    }
+                    let facts = facts(&file);
+                    ScanResult::Movie(ScannedMovie { file_path: file.path, title: name.title, year: name.year, file: facts, concert: None, ids: name.ids, part: name.part })
                 })
-            }
+                .collect()
         }
+        LibraryType::TvShows => {
+            let placed = identity::place_files(&files);
+            files
+                .into_iter()
+                .zip(placed)
+                .map(|(file, placed)| match placed {
+                    identity::Placed::Episode { series, season, name } => ScanResult::Episode(ScannedEpisode {
+                        series_title: series.title.clone(),
+                        season,
+                        episode: name.episode,
+                        end_episode: name.end_episode,
+                        file: facts(&file),
+                        identity: series,
+                        aired: name.aired,
+                        file_path: file.path,
+                    }),
+                    identity::Placed::Unplaced => ScanResult::Unrecognized(file.path),
+                })
+                .collect()
+        }
+        _ => files.into_iter().map(|file| classify(file, library_type)).collect(),
+    }
+}
+
+fn classify(file: ScannedFile, library_type: LibraryType) -> ScanResult {
+    let stem = file.path.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+    let facts = FileFacts { size_bytes: file.size_bytes, modified: file.modified };
+
+    match library_type {
         LibraryType::Concerts => {
             let mut concert = parse_concert(stem, file.season_dir_name.as_deref());
             // `Name.nfo` next to the file, or `concert.nfo` in its folder.
@@ -195,29 +228,10 @@ fn classify(file: ScannedFile, library_type: LibraryType, now_year: i32) -> Scan
                 Some(artist) => format!("{artist} – {}", concert.title),
                 None => concert.title.clone(),
             };
-            ScanResult::Movie(ScannedMovie { file_path: file.path, title, year: concert.year, file: facts, concert: Some(concert) })
+            ScanResult::Movie(ScannedMovie { file_path: file.path, title, year: concert.year, file: facts, concert: Some(concert), ids: Ids::new(), part: None })
         }
         // Not video: these types have their own scanners (lisek-server).
-        LibraryType::Music | LibraryType::Audiobooks | LibraryType::Ebooks => ScanResult::Unrecognized(file.path),
-        LibraryType::TvShows => {
-            let ctx = EpisodePathContext {
-                season_dir_name: file.season_dir_name.as_deref(),
-                series_dir_name: file.series_dir_name.as_deref(),
-            };
-            match parse_episode(stem, ctx) {
-                Some(parsed) if !parsed.series_title.is_empty() => {
-                    ScanResult::Episode(ScannedEpisode {
-                        file_path: file.path,
-                        series_title: parsed.series_title,
-                        season: parsed.season,
-                        episode: parsed.episode,
-                        end_episode: parsed.end_episode,
-                        file: facts,
-                    })
-                }
-                _ => ScanResult::Unrecognized(file.path),
-            }
-        }
+        _ => ScanResult::Unrecognized(file.path),
     }
 }
 

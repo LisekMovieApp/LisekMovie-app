@@ -236,7 +236,7 @@ async fn process(
     )
     .await
     {
-        Ok(sheets) => {
+        Ok((sheets, warnings)) => {
             let _ = tokio::fs::remove_dir_all(&target).await;
             if let Err(err) = tokio::fs::rename(&building, &target).await {
                 let _ = tokio::fs::remove_dir_all(&building).await;
@@ -259,6 +259,9 @@ async fn process(
             if let Err(err) = db::save_trickplay_ready(pool, &ready).await {
                 tracing::warn!(item_id = %item.id, %err, "cannot save trickplay");
             }
+            if let Err(err) = lisek_db::health::set_picture_state(pool, item.id, warnings, None).await {
+                tracing::warn!(item_id = %item.id, %err, "cannot save the file's decoder warnings");
+            }
             tracing::info!(
                 item_id = %item.id,
                 sheets,
@@ -276,7 +279,11 @@ async fn process(
         }
         Err(err) => {
             let _ = tokio::fs::remove_dir_all(&building).await;
-            tracing::warn!(item_id = %item.id, file = %item.file_path, %err, "trickplay generation failed");
+            // FFmpeg's own words are in the log already, as one entry.
+            tracing::debug!(item_id = %item.id, file = %item.file_path, %err, "trickplay generation failed");
+            if let Err(err) = lisek_db::health::set_picture_state(pool, item.id, 0, Some(&err.to_string())).await {
+                tracing::warn!(item_id = %item.id, %err, "cannot save the state of the file's pictures");
+            }
             failed(pool, &item, &err.to_string()).await;
             Outcome::Failed
         }

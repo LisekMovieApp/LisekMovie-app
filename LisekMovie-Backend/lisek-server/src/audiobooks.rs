@@ -195,6 +195,7 @@ pub(crate) async fn scan(progress: &mut Progress<'_>, library: &lisek_core::Libr
             .and_then(|s| serde_json::from_value::<AudioMeta>(s.tags.clone()).ok())
     })
     .await;
+    progress.go_on()?;
     progress.phase("saving", probed.len()).await;
     let books = tokio::task::block_in_place(|| assemble(probed));
     db::persist(&pool, library.id, &books).await.map_err(|e| e.to_string())?;

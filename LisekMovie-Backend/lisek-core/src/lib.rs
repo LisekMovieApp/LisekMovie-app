@@ -57,6 +57,10 @@ pub struct Library {
     pub subtitle: Option<String>,
     /// Whether the side navigation shows the subtitle too.
     pub subtitle_in_nav: bool,
+    /// Faza 51: the date a new item gets: `scan` (when a scan found it),
+    /// `file` (the file's own) or `auto` (the file's in the library's first
+    /// scan, the scan's from then on).
+    pub added_date: String,
 }
 
 /// One playable item: a movie, or a single TV episode. `lisek-db`'s write

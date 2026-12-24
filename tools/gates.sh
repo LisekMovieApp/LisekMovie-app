@@ -7,8 +7,9 @@
 #   audit      the scripts of the Faza 48 audit (tools/audit)
 #   migration  the newest migrations over 100 000 films
 #   browser    Chromium: headers, CSP, sign-in, /iptv, metadata plugins,
-#              readers with real files (needs LisekMovie-Frontend/build and Playwright)
-#   smoke      the whole API end to end (about 10 minutes)
+#              library problems, readers with real files (needs LisekMovie-Frontend/build and Playwright)
+#   smoke      the whole API end to end (about 10 minutes), a scan of 5000 files
+#              in many naming conventions, the log lines of damaged files
 #   scale      every list with 100 000 items (needs a superuser account)
 # Without a name: audit, migration and browser.
 set -uo pipefail
@@ -49,11 +50,13 @@ for group in "$@"; do
     browser)
       gate phase49_ui python3 -B tools/phase49_ui_check.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg"
       gate phase50_ui python3 -B tools/phase50_ui_check.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg"
+      gate phase51_ui python3 -B tools/phase51_ui_check.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg"
       gate readers python3 -B tools/phase33_reader_check.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg"
       gate ebook_navigation python3 -B tools/phase31_browser_probe.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg" --ffprobe "$ffprobe" --scenario ebook
       ;;
     smoke)
       gate smoke python3 -B tools/smoke_test.py "${common[@]}" --ffmpeg "$ffmpeg" --ffprobe "$ffprobe" --node "$(command -v node)"
+      gate phase51_scan python3 -B tools/phase51_scan_check.py "${common[@]}" --ffmpeg "$ffmpeg" --ffprobe "$ffprobe"
       ;;
     scale)
       gate scale_100k python3 -B tools/audit/scale_check.py "${common[@]}" --out "$logs/scale"

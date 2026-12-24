@@ -545,7 +545,24 @@
 			"saved": "Zapisano bibliotekę „{name}”.",
 			"removed_items": "Z biblioteki zniknęło pozycji z usuniętych folderów: {count}.",
 			"missing_paths": "Serwer nie widzi teraz tych folderów (zapisano mimo to): {paths}",
-			"type_fixed": "Typ biblioteki: {type}. Nie da się go zmienić; do innego typu załóż nową bibliotekę."
+			"type_fixed": "Typ biblioteki: {type}. Nie da się go zmienić; do innego typu załóż nową bibliotekę.",
+			"added_date": "Data dodania nowych pozycji",
+			"added_date_auto": "Automatycznie: przy pierwszym skanie z pliku, później chwila znalezienia",
+			"added_date_file": "Zawsze data modyfikacji pliku",
+			"added_date_scan": "Zawsze chwila znalezienia przez skan",
+			"added_date_hint": "Od tej daty zależy kolejność „Ostatnio dodane” i plakietka „Nowy”. Zmiana dotyczy tylko nowych pozycji.",
+			"recalculate": "Przelicz daty istniejących pozycji",
+			"recalculate_hint": "Zmienia daty dodania wszystkich pozycji tej biblioteki. Tego nie da się cofnąć.",
+			"recalculate_file": "Z dat plików",
+			"recalculate_scan": "Z chwili znalezienia przez skan",
+			"recalculate_confirm": "Zmienić daty dodania wszystkich pozycji w bibliotece „{name}”?",
+			"recalculate_run": "Zmień daty",
+			"recalculated": {
+				"one": "Zmieniono datę {count} pozycji.",
+				"few": "Zmieniono daty {count} pozycji.",
+				"many": "Zmieniono daty {count} pozycji.",
+				"other": "Zmieniono daty {count} pozycji."
+			}
 		},
 		"subtitle_label": "Podtytuł (opcjonalny)",
 		"subtitle_placeholder": "np. Anime",
@@ -583,7 +600,10 @@
 			"games": "Gry"
 		},
 		"plugins_attribution": "Metadane pochodzą z serwisów zewnętrznych; ich nazwy i loga należą do właścicieli.",
-		"fallback_section": "Obrazy zastępcze"
+		"fallback_section": "Obrazy zastępcze",
+		"scan_cancel": "Przerwij skanowanie",
+		"scan_cancelling": "Przerywanie…",
+		"scan_cancelled": "Skanowanie przerwane. Znalezione dotąd pozycje zostały; następny skan dokończy resztę."
 	},
 	"errors": {
 		"setup_code_required": "Podaj kod pierwszej konfiguracji, który serwer wypisał przy starcie.",
@@ -3117,7 +3137,8 @@
 			"queued": "w kolejce",
 			"running": "trwa",
 			"completed": "zakończony",
-			"failed": "błąd"
+			"failed": "błąd",
+			"cancelled": "przerwany"
 		},
 		"server": {
 			"cpu": "Procesor",
@@ -3677,7 +3698,8 @@
 			},
 			"code_help": {
 				"stale_client": "Ktoś miał otwartą starą wersję aplikacji; strona odświeżyła się sama. To nie jest błąd."
-			}
+			},
+			"library_problems": "Problemy z biblioteką: {n}"
 		},
 		"resources": {
 			"title": "Zasoby serwera",
@@ -3876,6 +3898,7 @@
 				"running": "trwa",
 				"completed": "ukończony",
 				"failed": "nieudany",
+				"cancelled": "przerwany",
 				"unknown": "?"
 			},
 			"use": {
@@ -4311,6 +4334,271 @@
 			"internal_error": "Błąd serwera. Szczegóły są w logach.",
 			"server_not_ready": "Serwer jeszcze się uruchamia.",
 			"forbidden": "Brak uprawnień.",
+			"failed": "Nie udało się. Spróbuj ponownie."
+		}
+	},
+	"library_health": {
+		"title": "Problemy z biblioteką",
+		"hint": "Lisek szuka ich po każdym skanowaniu. Naprawione znikają same, nic nie jest usuwane ani scalane bez Twojej zgody.",
+		"checked_at": "Ostatnie sprawdzenie: {time}.",
+		"recheck": "Sprawdź ponownie",
+		"checking": "Sprawdzanie: {done} z {total} bibliotek…",
+		"none": "Nie znaleziono problemów.",
+		"none_here": "Tu wszystko w porządku.",
+		"none_filtered": "Nic nie pasuje do filtrów.",
+		"search": "Tytuł lub ścieżka",
+		"more": "Pokaż więcej (jeszcze {n})",
+		"since": "Wykryto {time}",
+		"ignored": "Ukryte ostrzeżenia",
+		"ignored_by": "ukryte przez: {name}",
+		"raw": "Komunikat narzędzia",
+		"ids": "Identyfikatory z nazwy: {list}.",
+		"close": "Zamknij",
+		"group": {
+			"duplicates": "Podejrzane duplikaty",
+			"unmatched": "Nierozpoznane tytuły",
+			"artwork": "Brak grafiki",
+			"read_errors": "Błędy odczytu plików",
+			"naming": "Podejrzane nazewnictwo"
+		},
+		"group_hint": {
+			"duplicates": "Ta sama produkcja jako kilka pozycji.",
+			"unmatched": "Żaden dostawca metadanych nie znalazł tych tytułów.",
+			"artwork": "Rozpoznane pozycje bez plakatu, tła lub logo.",
+			"read_errors": "Pliki uszkodzone, niedostępne lub nieobsługiwane.",
+			"naming": "Pliki i foldery, których nazwy nie pasują do biblioteki."
+		},
+		"confidence": {
+			"high": "pewny",
+			"medium": "możliwy"
+		},
+		"why": {
+			"same_id": "Ten sam identyfikator u dostawcy metadanych.",
+			"same_folder": "Ten sam folder na dysku.",
+			"same_title": "Ten sam tytuł, inaczej zapisany.",
+			"similar_title": "Bardzo podobny tytuł z tego samego roku.",
+			"same_episode": "Kilka plików jednego odcinka."
+		},
+		"kind": {
+			"unmatched": "Szukano: {title}.",
+			"missing_artwork": "Brakuje: {list}.",
+			"numbering_gap": "Sezon {season}: brakuje odcinków {list}. To tylko informacja.",
+			"decode_warnings": {
+				"one": "{count} ostrzeżenie dekodera. Plik może być uszkodzony, ale da się odtworzyć.",
+				"few": "{count} ostrzeżenia dekodera. Plik może być uszkodzony, ale da się odtworzyć.",
+				"many": "{count} ostrzeżeń dekodera. Plik może być uszkodzony, ale da się odtworzyć.",
+				"other": "{count} ostrzeżeń dekodera. Plik może być uszkodzony, ale da się odtworzyć."
+			},
+			"unreadable": "Nie udało się odczytać pliku.",
+			"pictures_failed": "Nie udało się zrobić miniatur.",
+			"same_file": "Ten sam plik (nazwa i rozmiar) jest w bibliotece kilka razy.",
+			"no_episode_number": "W nazwie nie ma numeru sezonu ani odcinka, więc plik nie trafił do biblioteki.",
+			"film_among_series": "Wygląda na film w bibliotece seriali.",
+			"series_among_films": "Wygląda na odcinek serialu w bibliotece filmów.",
+			"extra_as_item": "Wygląda na zwiastun, próbkę lub dodatek, a jest osobną pozycją.",
+			"empty_folder": "W folderze nie ma obsługiwanych plików wideo."
+		},
+		"reason": {
+			"truncated": "Plik jest niekompletny lub ucięty.",
+			"file_not_found": "Pliku nie ma na dysku.",
+			"permission_denied": "Serwer nie ma prawa odczytu.",
+			"timeout": "Odczyt trwał zbyt długo.",
+			"no_video": "Plik nie zawiera obrazu.",
+			"disk_error": "Dysk zgłosił błąd odczytu.",
+			"unsupported_codec": "Ten kodek nie jest obsługiwany.",
+			"damaged": "Plik zawiera błędne dane.",
+			"unreadable": "Szczegóły są w komunikacie narzędzia."
+		},
+		"artwork": {
+			"poster": "plakat",
+			"backdrop": "tło",
+			"logo": "logo"
+		},
+		"action": {
+			"merge": "Scal…",
+			"not_duplicate": "To nie duplikat",
+			"match": "Dopasuj ręcznie",
+			"edit_title": "Edytuj tytuł",
+			"artwork": "Dodaj grafikę",
+			"read_again": "Sprawdź ponownie",
+			"hide": "Ukryj ostrzeżenie",
+			"show": "Pokaż znowu"
+		},
+		"done": {
+			"hidden": {
+				"one": "Ukryto {count} ostrzeżenie.",
+				"few": "Ukryto {count} ostrzeżenia.",
+				"many": "Ukryto {count} ostrzeżeń.",
+				"other": "Ukryto {count} ostrzeżeń."
+			},
+			"shown": {
+				"one": "Przywrócono {count} ostrzeżenie.",
+				"few": "Przywrócono {count} ostrzeżenia.",
+				"many": "Przywrócono {count} ostrzeżeń.",
+				"other": "Przywrócono {count} ostrzeżeń."
+			},
+			"merged": "Scalono: {title}.",
+			"settings": "Zapisano ustawienia."
+		},
+		"merge": {
+			"title_series": "Scal seriale",
+			"title_movie": "Scal filmy",
+			"title_episode": "Scal pliki odcinka",
+			"target": "Która pozycja zostaje",
+			"reason_edited": "Wybrano pozycję edytowaną ręcznie. Możesz wskazać inną.",
+			"reason_episodes": "Wybrano pozycję z największą liczbą odcinków. Możesz wskazać inną.",
+			"reason_oldest": "Wybrano pozycję dodaną najwcześniej. Możesz wskazać inną.",
+			"reason_chosen": "Zostaje pozycja wskazana przez Ciebie, z jej tytułem, opisem i grafiką.",
+			"episodes": {
+				"one": "{count} odcinek",
+				"few": "{count} odcinki",
+				"many": "{count} odcinków",
+				"other": "{count} odcinków"
+			},
+			"seasons": "sezony: {list}",
+			"added": "dodano {date}",
+			"edited": "edytowany ręcznie",
+			"what": "Co się stanie",
+			"moved": {
+				"one": "{count} odcinek przejdzie do głównej pozycji.",
+				"few": "{count} odcinki przejdą do głównej pozycji.",
+				"many": "{count} odcinków przejdzie do głównej pozycji.",
+				"other": "{count} odcinków przejdzie do głównej pozycji."
+			},
+			"conflicts": {
+				"one": "{count} odcinek jest w obu pozycjach.",
+				"few": "{count} odcinki są w obu pozycjach.",
+				"many": "{count} odcinków jest w obu pozycjach.",
+				"other": "{count} odcinków jest w obu pozycjach."
+			},
+			"data_users": {
+				"one": "Zachowane zostaną dane {count} osoby.",
+				"few": "Zachowane zostaną dane {count} osób.",
+				"many": "Zachowane zostaną dane {count} osób.",
+				"other": "Zachowane zostaną dane {count} osób."
+			},
+			"data_watched": {
+				"one": "Obejrzane: {count} wpis przejdzie.",
+				"few": "Obejrzane: {count} wpisy przejdą.",
+				"many": "Obejrzane: {count} wpisów przejdzie.",
+				"other": "Obejrzane: {count} wpisów przejdzie."
+			},
+			"data_in_progress": {
+				"one": "Rozpoczęte: {count} wpis przejdzie z postępem.",
+				"few": "Rozpoczęte: {count} wpisy przejdą z postępem.",
+				"many": "Rozpoczęte: {count} wpisów przejdzie z postępem.",
+				"other": "Rozpoczęte: {count} wpisów przejdzie z postępem."
+			},
+			"data_my_list": {
+				"one": "Moja lista: {count} wpis przejdzie.",
+				"few": "Moja lista: {count} wpisy przejdą.",
+				"many": "Moja lista: {count} wpisów przejdzie.",
+				"other": "Moja lista: {count} wpisów przejdzie."
+			},
+			"data_collections": {
+				"one": "Kolekcje: {count} wpis przejdzie.",
+				"few": "Kolekcje: {count} wpisy przejdą.",
+				"many": "Kolekcje: {count} wpisów przejdzie.",
+				"other": "Kolekcje: {count} wpisów przejdzie."
+			},
+			"data_playlists": {
+				"one": "Playlisty: {count} wpis przejdzie.",
+				"few": "Playlisty: {count} wpisy przejdą.",
+				"many": "Playlisty: {count} wpisów przejdzie.",
+				"other": "Playlisty: {count} wpisów przejdzie."
+			},
+			"data_tv_slots": {
+				"one": "Ramówki TV: {count} wpis przejdzie.",
+				"few": "Ramówki TV: {count} wpisy przejdą.",
+				"many": "Ramówki TV: {count} wpisów przejdzie.",
+				"other": "Ramówki TV: {count} wpisów przejdzie."
+			},
+			"files_stay": "Żaden plik na dysku nie zostanie zmieniony ani usunięty.",
+			"second_file": "Gdy odcinek lub film ma dwa pliki",
+			"rule_version": "Zachowaj oba jako wersje",
+			"rule_version_hint": "Widoczna jest jedna pozycja, a drugi plik można wybrać na jej stronie.",
+			"rule_exclude": "Zostaw tylko wybrany plik",
+			"rule_exclude_hint": "Drugi plik znika z Liska i nie wróci przy skanowaniu. Na dysku zostaje.",
+			"choose_files": {
+				"one": "Wybierz główny plik ({count} odcinek)",
+				"few": "Wybierz główny plik ({count} odcinki)",
+				"many": "Wybierz główny plik ({count} odcinków)",
+				"other": "Wybierz główny plik ({count} odcinków)"
+			},
+			"reversible": "Połączone pliki można później rozdzielić na stronie pozycji.",
+			"irreversible": "Scalenia seriali nie da się cofnąć jednym kliknięciem. Przed większymi zmianami zrób kopię bazy danych.",
+			"confirm": "Scal",
+			"running": "Scalanie…",
+			"skip": "Nie scalaj tej pozycji",
+			"unskip": "Scal ją jednak"
+		},
+		"merge_all": {
+			"banner": "Lisek znalazł pewne duplikaty. Możesz je scalić razem, po obejrzeniu listy.",
+			"button": {
+				"one": "Scal pewny duplikat ({count})",
+				"few": "Scal wszystkie pewne duplikaty ({count})",
+				"many": "Scal wszystkie pewne duplikaty ({count})",
+				"other": "Scal wszystkie pewne duplikaty ({count})"
+			},
+			"title": "Scal wszystkie pewne duplikaty",
+			"hint": "Zostaje pozycja edytowana ręcznie, potem ta z większą liczbą odcinków, potem starsza. Postęp, listy, kolekcje i ramówki przechodzą. Odznacz to, czego nie chcesz scalać.",
+			"backup_made": "Przed scaleniem Lisek zapisze kopię bazy danych w folderze konfiguracji (backups).",
+			"no_backup": "Lisek nie może tu sam zrobić kopii bazy danych (w Dockerze baza działa w osobnym kontenerze). Zrób ją najpierw w folderze z docker-compose.yml:",
+			"without_backup": "Mam kopię albo jej nie potrzebuję",
+			"confirm": {
+				"one": "Scal {count} duplikat",
+				"few": "Scal {count} duplikaty",
+				"many": "Scal {count} duplikatów",
+				"other": "Scal {count} duplikatów"
+			},
+			"done": {
+				"one": "Scalono {count} duplikat.",
+				"few": "Scalono {count} duplikaty.",
+				"many": "Scalono {count} duplikatów.",
+				"other": "Scalono {count} duplikatów."
+			},
+			"backup_file": "Kopia bazy danych: {file}"
+		},
+		"log": {
+			"title": "Historia scaleń",
+			"empty": "Nic jeszcze nie scalono."
+		},
+		"settings": {
+			"title": "Ustawienia sprawdzania",
+			"save": "Zapisz",
+			"provider_titles": "Używaj tytułów od dostawcy metadanych",
+			"provider_titles_hint": "Gdy dopasowanie jest pewne, tytuł z nazwy pliku zastępuje tytuł w języku metadanych (ze znakami diakrytycznymi). Tytuły edytowane ręcznie zostają.",
+			"all_artwork": "Pokazuj też brak tła i logo",
+			"all_artwork_hint": "Tylko informacyjnie, licznik przy zakładce ich nie obejmuje.",
+			"numbering_gaps": "Pokazuj luki w numeracji odcinków",
+			"numbering_gaps_hint": "Tylko informacyjnie.",
+			"decode_warnings": "Zgłaszaj plik od tylu ostrzeżeń dekodera:"
+		},
+		"versions": {
+			"title": "Wersje",
+			"play": "Odtwórz: {name}",
+			"main": "domyślna",
+			"split": "Rozdziel",
+			"split_done": "Ta wersja jest teraz osobną pozycją.",
+			"split_hint": "Zrób z tej wersji osobną pozycję",
+			"choose": "Wersja pliku"
+		},
+		"error": {
+			"server_not_ready": "Serwer jeszcze nie jest gotowy.",
+			"check_running": "Sprawdzanie już trwa.",
+			"plan_stale": "Od podglądu coś się zmieniło. Sprawdź go jeszcze raz.",
+			"operation_running": "W tej bibliotece trwa już inna operacja. Spróbuj za chwilę.",
+			"scan_running": "Ta biblioteka jest właśnie skanowana. Spróbuj po zakończeniu skanu.",
+			"items_gone": "Jedna z pozycji już nie istnieje albo została już scalona.",
+			"items_mixed": "Te pozycje do siebie nie pasują.",
+			"wrong_count": "Wybierz od 2 do 20 pozycji.",
+			"no_backup": "Nie da się tu zrobić kopii bazy danych. Potwierdź, że chcesz scalić bez niej.",
+			"backup_failed": "Kopia bazy danych się nie udała, więc nic nie zostało scalone.",
+			"not_certain": "Ten duplikat nie jest już pewny. Scal go osobno.",
+			"rate_limited": "Za dużo operacji. Odczekaj chwilę.",
+			"invalid_request": "Nieprawidłowe żądanie.",
+			"not_found": "Nie znaleziono.",
+			"internal_error": "Serwer nie mógł tego zrobić.",
 			"failed": "Nie udało się. Spróbuj ponownie."
 		}
 	},

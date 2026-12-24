@@ -33,7 +33,9 @@ pub struct ScanSummary {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum EnrichTarget {
     Movie { title: String, year: Option<i32> },
-    Series { title: String },
+    /// `year`: the one in the name of the series' folder, which tells two
+    /// series of one title apart.
+    Series { title: String, year: Option<i32> },
 }
 
 /// The result of persisting one scan: the admin-facing summary, plus the
@@ -60,6 +62,8 @@ pub struct PersistedScan {
     /// modification time changed since it was taken. Locked items are
     /// included: the lock protects metadata, not technical facts.
     pub probe_targets: Vec<(Uuid, PathBuf)>,
+    /// Faza 51: the series this scan created.
+    pub new_series: Vec<Uuid>,
 }
 
 /// Rows per `INSERT ... SELECT FROM UNNEST(...)` statement. Large enough
@@ -87,8 +91,11 @@ pub async fn persist_scan_results(
 ///   facts (size, mtime) are refreshed.
 /// - an individual field in `locked_fields` keeps its old value: `title`
 ///   when `'title'` is locked, `year` when `'year'` is locked.
-/// - `original_title`, `provider_data` and the editor's `manual_directors`
-///   are carried forward, since the scanner has no fresh value for them.
+/// - everything the scanner does not read from names (`original_title`,
+///   `provider_data`, the editor's `manual_directors` ...) is carried forward.
+/// - an episode stays in the series it is in (Faza 51), whatever its name says
+///   today: joining and parting series is the administrator's to do.
+/// - a film titled by its metadata provider keeps that title.
 /// - `probed_at` is cleared when the file's size or mtime changed, which
 ///   puts the item back on the probe list.
 pub async fn persist_scan_results_with_progress(
@@ -97,13 +104,32 @@ pub async fn persist_scan_results_with_progress(
     results: &[ScanResult],
     mut on_batch: impl FnMut(usize),
 ) -> Result<PersistedScan, DbError> {
+    let paths: HashSet<String> = results
+        .iter()
+        .map(|r| match r {
+            ScanResult::Movie(m) => m.file_path.to_string_lossy().into_owned(),
+            ScanResult::Episode(e) => e.file_path.to_string_lossy().into_owned(),
+            ScanResult::Unrecognized(p) => p.to_string_lossy().into_owned(),
+        })
+        .collect();
+    let moved = crate::series_identity::follow_spelling(pool, library_id, &paths).await?;
+    if moved > 0 {
+        tracing::info!(%library_id, files = moved, "files known under another spelling of their path");
+    }
+    drop(paths);
+    let series = crate::series_identity::resolve_scan(pool, library_id, results).await?;
+    let new_series: HashSet<Uuid> = series.iter().flatten().filter(|s| s.created).map(|s| s.id).collect();
+    let dates: Option<(String, Option<DateTime<Utc>>)> =
+        sqlx::query_as("SELECT added_date, first_scan_at FROM libraries WHERE id = $1").bind(library_id).fetch_optional(pool).await?;
+    let file_dates = dates.is_some_and(|(source, first)| source == "file" || (source == "auto" && first.is_none()));
+
     let mut summary = ScanSummary::default();
     let mut rows: Vec<ScanRow> = Vec::with_capacity(results.len());
     // Overlapping root paths can report one file twice; a duplicate inside
     // one INSERT ... ON CONFLICT statement is a hard error in Postgres.
     let mut seen: HashSet<&Path> = HashSet::with_capacity(results.len());
 
-    for result in results {
+    for (result, series) in results.iter().zip(&series) {
         match result {
             ScanResult::Movie(movie) => {
                 if !seen.insert(&movie.file_path) {
@@ -112,15 +138,23 @@ pub async fn persist_scan_results_with_progress(
                 summary.movies_found += 1;
                 rows.push(ScanRow {
                     item_type: "movie",
-                    title: movie.title.clone(),
+                    title: match movie.part {
+                        Some(part) => format!("{} \u{2013} CD {part}", movie.title),
+                        None => movie.title.clone(),
+                    },
                     file_path: movie.file_path.clone(),
+                    series_folder: None,
+                    name_ids: id_fields(&movie.ids),
                     metadata: match &movie.concert {
                         // Faza 28: a concert keeps what its name and NFO say.
                         Some(concert) => match &concert.description {
                             Some(text) => serde_json::json!({ "year": movie.year, "concert": concert, "provider_data": { "overview": text } }),
                             None => serde_json::json!({ "year": movie.year, "concert": concert }),
                         },
-                        None => serde_json::json!({ "year": movie.year }),
+                        None => match movie.part {
+                            Some(part) => serde_json::json!({ "year": movie.year, "part": part }),
+                            None => serde_json::json!({ "year": movie.year }),
+                        },
                     },
                     file: movie.file,
                     target: EnrichTarget::Movie {
@@ -134,19 +168,24 @@ pub async fn persist_scan_results_with_progress(
                     continue;
                 }
                 summary.episodes_found += 1;
+                let title = series.as_ref().map_or_else(|| episode.series_title.clone(), |s| s.title.clone());
+                let mut metadata = serde_json::json!({
+                    "season": episode.season,
+                    "episode": episode.episode,
+                    "end_episode": episode.end_episode,
+                });
+                if let Some((year, month, day)) = episode.aired {
+                    metadata["aired"] = format!("{year:04}-{month:02}-{day:02}").into();
+                }
                 rows.push(ScanRow {
                     item_type: "episode",
-                    title: episode.series_title.clone(),
+                    title: title.clone(),
                     file_path: episode.file_path.clone(),
-                    metadata: serde_json::json!({
-                        "season": episode.season,
-                        "episode": episode.episode,
-                        "end_episode": episode.end_episode,
-                    }),
+                    series_folder: episode.identity.folder.as_ref().map(|f| f.to_string_lossy().into_owned()),
+                    name_ids: id_fields(&episode.identity.ids),
+                    metadata,
                     file: episode.file,
-                    target: EnrichTarget::Series {
-                        title: episode.series_title.clone(),
-                    },
+                    target: EnrichTarget::Series { title, year: series.as_ref().and_then(|s| s.year) },
                 });
             }
             ScanResult::Unrecognized(_) => summary.unrecognized += 1,
@@ -157,7 +196,7 @@ pub async fn persist_scan_results_with_progress(
     let mut probe_targets = Vec::new();
     let mut written = 0;
     for chunk in rows.chunks(PERSIST_BATCH) {
-        let returned = upsert_batch(pool, library_id, chunk).await?;
+        let returned = upsert_batch(pool, library_id, chunk, file_dates).await?;
         let by_path: HashMap<String, &ScanRow> = chunk
             .iter()
             .map(|row| (row.file_path.to_string_lossy().into_owned(), row))
@@ -169,10 +208,14 @@ pub async fn persist_scan_results_with_progress(
             if r.needs_probe {
                 probe_targets.push((r.id, row.file_path.clone()));
             }
-            if !r.metadata_locked {
+            // Another file of a film or episode has its main item's metadata.
+            if !r.metadata_locked && r.item_type != "version" {
                 enrich_targets.push((
                     r.id,
-                    row.target.clone(),
+                    match &row.target {
+                        EnrichTarget::Series { year, .. } => EnrichTarget::Series { title: r.title, year: *year },
+                        film => film.clone(),
+                    },
                     row.file_path.clone(),
                     r.forced_provider,
                 ));
@@ -188,13 +231,14 @@ pub async fn persist_scan_results_with_progress(
         summary,
         enrich_targets,
         probe_targets,
+        new_series: new_series.into_iter().collect(),
     })
 }
 
 /// Episodes of one series first, grouped; movies after, in title order.
 fn enrich_sort_key(target: &EnrichTarget) -> (u8, &str) {
     match target {
-        EnrichTarget::Series { title } => (0, title.as_str()),
+        EnrichTarget::Series { title, .. } => (0, title.as_str()),
         EnrichTarget::Movie { title, .. } => (1, title.as_str()),
     }
 }
@@ -206,12 +250,22 @@ struct ScanRow {
     metadata: serde_json::Value,
     file: FileFacts,
     target: EnrichTarget,
+    series_folder: Option<String>,
+    /// Ids in the names, as `provider_data` has them (`{"tmdb_id": 603}`).
+    name_ids: serde_json::Value,
+}
+
+/// Ids by kind in the form `provider_data` keeps them in.
+fn id_fields(ids: &lisek_library::Ids) -> serde_json::Value {
+    ids.iter().map(|(kind, id)| (format!("{kind}_id"), crate::identity::id_value(kind, id))).collect::<serde_json::Map<_, _>>().into()
 }
 
 #[derive(sqlx::FromRow)]
 struct UpsertedRow {
     id: Uuid,
     file_path: String,
+    item_type: String,
+    title: String,
     forced_provider: Option<String>,
     metadata_locked: bool,
     needs_probe: bool,
@@ -230,6 +284,7 @@ async fn upsert_batch(
     pool: &PgPool,
     library_id: Uuid,
     rows: &[ScanRow],
+    file_dates: bool,
 ) -> Result<Vec<UpsertedRow>, DbError> {
     let item_types: Vec<&str> = rows.iter().map(|r| r.item_type).collect();
     let titles: Vec<&str> = rows.iter().map(|r| r.title.as_str()).collect();
@@ -246,28 +301,42 @@ async fn upsert_batch(
         .collect();
     let modified: Vec<Option<DateTime<Utc>>> = rows.iter().map(|r| file_timestamp(&r.file)).collect();
 
+    let folders: Vec<Option<&str>> = rows.iter().map(|r| r.series_folder.as_deref()).collect();
+    let name_ids: Vec<&serde_json::Value> = rows.iter().map(|r| &r.name_ids).collect();
+
     let returned = sqlx::query_as::<_, UpsertedRow>(
         r#"
         INSERT INTO media_items (library_id, item_type, title, file_path, metadata,
-                                 file_size, file_modified_at)
-        SELECT $1, t.item_type, t.title, t.file_path, t.metadata, t.file_size, t.file_modified_at
-        FROM UNNEST($2::text[], $3::text[], $4::text[], $5::jsonb[], $6::bigint[], $7::timestamptz[])
-             AS t(item_type, title, file_path, metadata, file_size, file_modified_at)
+                                 file_size, file_modified_at, series_folder, created_at)
+        SELECT $1, t.item_type, t.title, t.file_path,
+               CASE WHEN t.name_ids = '{}'::jsonb THEN t.metadata
+                    ELSE jsonb_build_object('name_ids', t.name_ids, 'provider_data', t.name_ids)
+                         || t.metadata
+                         || jsonb_build_object('provider_data', t.name_ids || coalesce(t.metadata->'provider_data', '{}'::jsonb)) END,
+               t.file_size, t.file_modified_at, t.series_folder,
+               CASE WHEN $10 THEN least(now(), coalesce(t.file_modified_at, now())) ELSE now() END
+        FROM UNNEST($2::text[], $3::text[], $4::text[], $5::jsonb[], $6::bigint[], $7::timestamptz[], $8::text[], $9::jsonb[])
+             AS t(item_type, title, file_path, metadata, file_size, file_modified_at, series_folder, name_ids)
         ON CONFLICT (library_id, file_path)
         DO UPDATE SET
             title = CASE
                 WHEN media_items.metadata_locked OR 'title' = ANY(media_items.locked_fields)
+                     OR media_items.item_type = 'version'
+                     OR media_items.metadata ? 'title_from'
+                     OR EXISTS (SELECT 1 FROM episodes e WHERE e.media_item_id = media_items.id)
                     THEN media_items.title
                 ELSE EXCLUDED.title
             END,
+            series_folder = EXCLUDED.series_folder,
             metadata = CASE
-                WHEN media_items.metadata_locked THEN media_items.metadata
-                ELSE EXCLUDED.metadata
-                    || CASE WHEN media_items.metadata ? 'original_title'
-                            THEN jsonb_build_object('original_title', media_items.metadata->'original_title')
-                            ELSE '{}'::jsonb END
-                    || CASE WHEN media_items.metadata ? 'provider_data'
-                            THEN jsonb_build_object('provider_data', media_items.metadata->'provider_data')
+                WHEN media_items.metadata_locked OR media_items.item_type = 'version' THEN media_items.metadata
+                -- What the scanner reads from names is replaced, the rest stays.
+                ELSE (media_items.metadata - ARRAY['season', 'episode', 'end_episode', 'aired', 'part', 'concert', 'name_ids'])
+                    || CASE WHEN EXCLUDED.metadata->'year' = 'null'::jsonb AND media_items.metadata ? 'year'
+                            THEN EXCLUDED.metadata - 'year' ELSE EXCLUDED.metadata END
+                    || CASE WHEN jsonb_typeof(media_items.metadata->'provider_data') = 'object'
+                            THEN jsonb_build_object('provider_data',
+                                 coalesce(EXCLUDED.metadata->'name_ids', '{}'::jsonb) || (media_items.metadata->'provider_data'))
                             ELSE '{}'::jsonb END
                     || CASE WHEN 'year' = ANY(media_items.locked_fields) AND media_items.metadata ? 'year'
                             THEN jsonb_build_object('year', media_items.metadata->'year')
@@ -275,10 +344,6 @@ async fn upsert_batch(
                     -- Faza 28: a concert edited by hand keeps its fields.
                     || CASE WHEN 'concert' = ANY(media_items.locked_fields) AND media_items.metadata ? 'concert'
                             THEN jsonb_build_object('concert', media_items.metadata->'concert')
-                            ELSE '{}'::jsonb END
-                    -- Faza 21: directors typed in the metadata editor.
-                    || CASE WHEN media_items.metadata ? 'manual_directors'
-                            THEN jsonb_build_object('manual_directors', media_items.metadata->'manual_directors')
                             ELSE '{}'::jsonb END
             END,
             file_size = EXCLUDED.file_size,
@@ -289,7 +354,7 @@ async fn upsert_batch(
                 THEN media_items.probed_at
             END,
             updated_at = CASE WHEN media_items.metadata_locked THEN media_items.updated_at ELSE now() END
-        RETURNING id, file_path, forced_provider, metadata_locked,
+        RETURNING id, file_path, item_type, title, forced_provider, metadata_locked,
                   (probed_at IS NULL OR NOT chapters_probed) AS needs_probe
         "#,
     )
@@ -300,6 +365,9 @@ async fn upsert_batch(
     .bind(&metadata)
     .bind(&sizes)
     .bind(&modified)
+    .bind(&folders)
+    .bind(&name_ids)
+    .bind(file_dates)
     .fetch_all(pool)
     .await?;
 
@@ -339,7 +407,8 @@ pub async fn attach_provider_metadata(
         SET metadata = metadata || jsonb_build_object(
                 'provider', $2::text,
                 'provider_data',
-                ($3::jsonb) || CASE
+                -- Faza 51: an id in the file's name stays, whatever was found.
+                coalesce(metadata->'name_ids', '{}'::jsonb) || ($3::jsonb) || CASE
                     WHEN 'overview' = ANY(locked_fields) AND metadata->'provider_data' ? 'overview'
                     THEN jsonb_build_object('overview', metadata->'provider_data'->'overview')
                     ELSE '{}'::jsonb
@@ -426,6 +495,7 @@ type UnlockedItemRow = (
     Option<i32>,
     String,
     Option<String>,
+    Option<i32>,
 );
 
 /// Every item eligible for the background metadata-refresh job: not
@@ -454,9 +524,10 @@ pub async fn list_unlocked_items_for_refresh(
 ) -> Result<Vec<(Uuid, Uuid, EnrichTarget, PathBuf, Option<String>)>, DbError> {
     let rows: Vec<UnlockedItemRow> = sqlx::query_as(
         r#"
-        SELECT id, library_id, item_type, title, year, file_path, forced_provider
+        SELECT id, library_id, item_type, title, year, file_path, forced_provider,
+               (SELECT min(k.year) FROM episodes e JOIN series_keys k ON k.series_id = e.series_id WHERE e.media_item_id = media_items.id)
         FROM media_items
-        WHERE NOT metadata_locked
+        WHERE NOT metadata_locked AND item_type <> 'version'
           AND (
               NOT $1
               OR metadata->>'provider' IS NULL
@@ -475,11 +546,11 @@ pub async fn list_unlocked_items_for_refresh(
     Ok(rows
         .into_iter()
         .map(
-            |(id, library_id, item_type, title, year, file_path, forced_provider)| {
+            |(id, library_id, item_type, title, year, file_path, forced_provider, series_year)| {
                 let target = if item_type == "movie" {
                     EnrichTarget::Movie { title, year }
                 } else {
-                    EnrichTarget::Series { title }
+                    EnrichTarget::Series { title, year: series_year }
                 };
                 (
                     id,
@@ -512,11 +583,11 @@ mod tests {
     fn enrich_targets_group_series_before_movies() {
         let mut targets = [
             EnrichTarget::Movie { title: "A".into(), year: None },
-            EnrichTarget::Series { title: "Z".into() },
-            EnrichTarget::Series { title: "B".into() },
+            EnrichTarget::Series { title: "Z".into(), year: None },
+            EnrichTarget::Series { title: "B".into(), year: None },
         ];
         targets.sort_by(|a, b| enrich_sort_key(a).cmp(&enrich_sort_key(b)));
-        assert_eq!(targets[0], EnrichTarget::Series { title: "B".into() });
+        assert_eq!(targets[0], EnrichTarget::Series { title: "B".into(), year: None });
         assert_eq!(targets[2], EnrichTarget::Movie { title: "A".into(), year: None });
     }
 }

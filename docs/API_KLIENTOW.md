@@ -555,3 +555,68 @@ dla operacji zmieniających (`429 rate_limited`).
   `confirmation_required` (400), `read_only_storage` (409),
   `nothing_to_remove` (400), `already_waiting` (409), `items_gone` (404),
   `check_running` (409), `rate_limited` (429), `invalid_request` (400).
+
+## 11. Wersje pliku i problemy z biblioteką (Faza 51)
+
+Wersja API zostaje `1`. Aplikacja, która nic nie zmieni, działa dalej: domyślny
+plik filmu lub odcinka jest odtwarzany jak dotąd.
+
+### Wersje
+
+`GET /api/media/{id}/versions` zwraca pliki jednego filmu lub odcinka, domyślny
+pierwszy, albo pustą listę, gdy plik jest jeden:
+
+```json
+[
+  {"id": "…", "main": true, "height": 1080, "codec": "h264", "size": 8123456789, "duration_seconds": 7265.0, "file_name": "Film (2010).mkv", "label": null},
+  {"id": "…", "main": false, "height": 2160, "codec": "hevc", "size": 51234567890, "duration_seconds": 7265.0, "file_name": "Film (2010) - 4K.mkv", "label": null}
+]
+```
+
+- `id` wersji działa w tych samych endpointach co `id` pozycji:
+  `/api/media/{id}/details`, odtwarzanie, napisy, miniatury.
+- Postęp i „obejrzane” są wspólne: serwer zapisuje je przy pozycji głównej.
+- `label` to nazwa wersji odczytana z nazwy pliku („Director's Cut”, „Extended”)
+  albo `null`. Bez niej pokaż rozdzielczość.
+- `GET /api/media/{id}` z `id` wersji zwraca pozycję główną, tak jak `id`
+  odcinka zwraca serial.
+- Wersje nie pojawiają się na listach, w wyszukiwarce ani w następnym odcinku.
+
+### Po scaleniu przez administratora
+
+- Odcinki zachowują swoje `id`. Drugi plik tego samego odcinka lub filmu staje
+  się wersją (jego `id` dalej działa) albo znika (`404`, jak po usunięciu).
+- `id` serialu to `id` jednej z jego pozycji, więc karta usuniętego duplikatu
+  prowadzi do serialu, z którym go scalono.
+
+### Data i plakietka „Nowy”
+
+`badge` „nowy film”, „nowy serial” i „nowy sezon” dotyczy pozycji znalezionych
+po pierwszym skanie biblioteki. Kształt pola się nie zmienił.
+
+### Dla administratora
+
+Wszystkie pod `/api/admin/library-health…`, tylko dla kont administratora
+(zwykłe konto: `403`, klucz API: `401`). Limit zmian: 60 na minutę na administratora
+(`429 rate_limited`).
+
+| Zapytanie | Co robi |
+|---|---|
+| `GET /` | Lista: `group` (`duplicates`, `unmatched`, `artwork`, `read_errors`, `naming`) albo `kind`, `status` (`open`, `ignored`), `library_id`, `search`, `limit` (1–200), `offset` |
+| `GET /summary` | Liczniki, postęp sprawdzania, `can_back_up` |
+| `POST /recheck` | `{library_id?, item_ids?}`: sprawdza w tle, podane pliki odczytuje od nowa |
+| `POST /ignore`, `POST /unignore` | `{ids}` (1–500) |
+| `POST /merge-preview` | `{kind: series\|movie\|episode, ids, target?, second_file: version\|exclude, keep_files?}`: tylko odczyt, zwraca `plan_id` |
+| `POST /merge` | `{request, plan_id}` |
+| `POST /merge-all` | `{ids, second_file, without_backup}`: tylko pewne duplikaty, po kopii bazy |
+| `POST /split/{item_id}` | Wersja staje się osobną pozycją |
+| `GET /merges` | Sto ostatnich scaleń |
+| `GET`, `PUT /settings` | `{provider_titles, all_artwork, numbering_gaps, decode_warnings}` |
+
+Pozostałe nowe: `POST /api/admin/scan-jobs/{id}/cancel` (skan kończy ze stanem
+`cancelled`, zapisane pozycje zostają), `POST /api/admin/libraries/{id}/dates`
+(`{source: file|scan}`) i pole `added_date` (`auto`, `file`, `scan`) w bibliotece.
+
+Kody błędów: `plan_stale` (409, pobierz podgląd ponownie), `operation_running`,
+`scan_running`, `check_running`, `no_backup`, `backup_failed` (409),
+`items_gone` (404), `items_mixed`, `wrong_count`, `invalid_request` (400).

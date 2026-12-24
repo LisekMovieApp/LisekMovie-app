@@ -39,6 +39,7 @@
 		fetchLibraries,
 		deleteLibrary,
 		startScan,
+		cancelScan,
 		fetchScanJobs,
 		watchScanJob,
 		isScanFinished,
@@ -144,6 +145,20 @@
 	function isScanning(libraryId: string): boolean {
 		const job = scanJobs[libraryId];
 		return job !== undefined && !isScanFinished(job);
+	}
+
+	/** Faza 51: scans asked to stop; they do at their next step. */
+	let cancelling = $state<string[]>([]);
+	async function handleCancelScan(job: ScanJob) {
+		const token = getSessionCookieClientSide();
+		if (!token) return;
+		cancelling = [...cancelling, job.id];
+		try {
+			await cancelScan(token, job.id);
+		} catch {
+			// It ended meanwhile, or can be asked again.
+			cancelling = cancelling.filter((id) => id !== job.id);
+		}
 	}
 
 	function scanProgressText(job: ScanJob): string {
@@ -352,9 +367,20 @@
 						{/if}
 						{#if scanJobs[library.id] && !isScanFinished(scanJobs[library.id])}
 							{@const job = scanJobs[library.id]}
-							<p class="mt-2 text-sm text-neutral-400" aria-live="polite">
-								{scanProgressText(job)}
-							</p>
+							<div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+								<p class="text-sm text-neutral-400" aria-live="polite">
+									{scanProgressText(job)}
+								</p>
+								<button
+									type="button"
+									disabled={cancelling.includes(job.id)}
+									onclick={() => handleCancelScan(job)}
+									class="text-sm text-neutral-400 underline transition-colors hover:text-gold disabled:no-underline disabled:opacity-60"
+									data-testid="cancel-scan"
+								>
+									{t(cancelling.includes(job.id) ? 'admin.scan_cancelling' : 'admin.scan_cancel')}
+								</button>
+							</div>
 							{#if job.phase_total > 0}
 								<div class="mt-1 h-1 w-full overflow-hidden rounded bg-white/10">
 									<div
@@ -363,6 +389,8 @@
 									></div>
 								</div>
 							{/if}
+						{:else if scanJobs[library.id]?.status === 'cancelled'}
+							<p class="mt-2 text-sm text-neutral-400" role="status">{t('admin.scan_cancelled')}</p>
 						{:else if scanJobs[library.id]?.status === 'completed'}
 							{@const result = scanJobs[library.id]}
 							{@const totalItems = result.movies_found + result.episodes_found}

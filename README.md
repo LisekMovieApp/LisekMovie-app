@@ -141,7 +141,8 @@ Options: `--yes` (no questions — for cron), `--force` (reinstall the same vers
 
 ### Library and metadata
 
-- **Library scanner** with live progress, queued scan jobs and stored FFprobe results.
+- **Library scanner** with live progress, queued scan jobs that can be stopped, and stored FFprobe results. It reads the names Jellyfin, Plex, Kodi, Sonarr, Radarr and scene releases use, in any language and script; one folder is one series however its files are spelt. See [naming files and folders](docs/NAZEWNICTWO.md#english) (Polish and English).
+- **Library problems** (Admin → Warnings) — possible duplicates with a previewed merge that keeps everybody's progress and lists, unrecognised titles, missing pictures, unreadable files and odd names; repaired ones disappear by themselves. Two files of one film (1080p and 4K) can be kept as versions of one item.
 - **Metadata plugins** — [TMDB](https://www.themoviedb.org/), [TheTVDB](https://thetvdb.com/), [IMDb](https://www.imdb.com/), [OMDb](https://www.omdbapi.com/), [AniList](https://anilist.co/), [aniDB](https://anidb.net/) and [IMVDb](https://imvdb.com/) providers behind one plugin API (aniSearch, VGMdb and TheAudioDB registered for the coming anime and audio work); Admin → Plugins shows what each covers and whether it needs a key, and every library can order them its own way (anime sources first in an anime library). Provider API keys are stored encrypted (`LISEK_SECRET_KEY`).
 - **Fix Match** — search the providers by title and year, or type an id straight away (`tt0425622` for IMDb, `tvdb:60620`, `anilist:21`, a number with one provider picked, or a provider page link), and pin an item (or a whole series) to the right entry; old artwork is replaced and the item is locked against automatic re-matching.
 - **Rich details** — original title, tagline, TMDB rating, runtime, genres, tags (keywords), studios, directors, writers and IMDb/TheTVDB/TMDB links.
@@ -295,6 +296,7 @@ All settings live in `.env` next to `docker-compose.yml`; [`.env.example`](.env.
 | `LISEK_TRUST_PROXY` | `1` behind another reverse proxy with TLS. |
 | `TZ` | Time zone of the containers. |
 | `LISEK_LOG_LEVEL` | Level of the log files (`info` by default; `debug` for more detail). |
+| `LISEK_FFMPEG_NOISE` | More decoder remarks to count instead of logging, separated by `\|`. |
 | `LISEK_PROVIDER_URL_<KEY>` | Another base URL for one metadata provider (`LISEK_PROVIDER_URL_IMDB=...`): a mirror, a proxy or a test server. |
 
 Everything else — transcoding, hardware acceleration, tone mapping, throttling, bitrate limits, resume thresholds — is set in the web app under **Admin → Playback**.
@@ -306,7 +308,7 @@ The server writes one log file a day to `<config>/logs/lisekmovie.YYYY-MM-DD.log
 Every entry is tagged with its source:
 
 - **Backend** — `lisek-server`, the scanner, metadata providers, the database;
-- **FFmpeg / FFprobe** — the tools' warnings and errors (`[FFMPEG]`, `[FFPROBE]`), e.g. a file that cannot be read or a GPU that fails to open;
+- **FFmpeg / FFprobe** — one entry per run that failed or had something to say (`[FFMPEG]`, `[FFPROBE]`), e.g. a file that cannot be read or a GPU that fails to open; every line is at the `debug` level;
 - **Frontend** — errors in viewers' browsers (`[FRONTEND]`), sent by the web app to `POST /api/logs/client`.
 
 **Admin → Logs** shows them as a console: pick a day, show or hide sources and levels (ERROR, WARN, INFO, DEBUG), search, follow today's file live and download the raw file.
