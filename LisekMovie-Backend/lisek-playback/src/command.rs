@@ -270,6 +270,12 @@ pub fn hls_run_args(a: &RunArgs) -> Vec<OsString> {
 
     if a.start > 0.0 {
         args.extend(os(&["-ss", &format!("{:.3}", a.start)]));
+        if encode.is_none() && header_waits_for_audio(plan) {
+            // The copied picture starts a keyframe early. Encoded sound cut
+            // at the exact time would come a fragment later, and the header
+            // with it: both start together instead.
+            args.extend(os(&["-noaccurate_seek"]));
+        }
     }
     args.extend(os(&crate::transcode::LIBRARY_INPUT));
     args.push("-i".into());
@@ -340,7 +346,11 @@ pub fn hls_run_args(a: &RunArgs) -> Vec<OsString> {
         "-avoid_negative_ts", "disabled",
         "-output_ts_offset", &format!("{OUTPUT_TS_OFFSET}"),
         "-use_editlist", "0",
-        "-movflags", "+frag_keyframe+empty_moov+default_base_moof+frag_discont",
+        "-movflags", if header_waits_for_audio(plan) {
+            "+frag_keyframe+empty_moov+default_base_moof+frag_discont+delay_moov"
+        } else {
+            "+frag_keyframe+empty_moov+default_base_moof+frag_discont"
+        },
         "-f", "mp4", "pipe:1",
     ]));
 
@@ -351,6 +361,18 @@ pub fn hls_run_args(a: &RunArgs) -> Vec<OsString> {
         args.push(path.into());
     }
     args
+}
+
+/// AC-3 and E-AC-3, copied or encoded, are described in the MP4 header by
+/// their first packet. FFmpeg writes the header of `empty_moov` before any
+/// packet and gives up ("Cannot write moov atom before EAC3 packets
+/// parsed"), so for them the header waits. Only for them: a header that
+/// waits is as late as the first sound is.
+fn header_waits_for_audio(plan: &PlaybackPlan) -> bool {
+    plan.audio.as_ref().is_some_and(|audio| match &audio.action {
+        AudioAction::Copy => matches!(audio.source_codec.as_str(), "ac3" | "eac3"),
+        AudioAction::Encode { codec, .. } => *codec == AudioCodecOut::Eac3,
+    })
 }
 
 fn video_encoder_args(e: &VideoEncode, settings: &PlaybackSettings, segment_seconds: f64) -> Vec<OsString> {
@@ -464,6 +486,31 @@ mod tests {
         assert_eq!(args[args.len() - 1], "/tmp/s4.vtt");
         assert_eq!(value(&args, "-f"), "mp4");
         assert!(!args.contains(&"-filter_complex".to_owned()));
+    }
+
+    #[test]
+    fn the_header_waits_for_dolby_sound_only() {
+        const AT_ONCE: &str = "+frag_keyframe+empty_moov+default_base_moof+frag_discont";
+        let flags = |source: &str, client: &[&str], channels: u32, transcode: bool| {
+            let mut f = Fixture::new(bluray_rip(), ClientFamily::Chrome);
+            for stream in f.probe.streams.iter_mut().filter(|s| s.is_default && s.channels.is_some()) {
+                stream.codec = Some(source.into());
+            }
+            f.client.audio_codecs = client.iter().map(|c| (*c).to_owned()).collect();
+            f.client.max_audio_channels = channels;
+            f.request.force_transcode = transcode;
+            let args = args_of(&f, 60.0, &[]);
+            (value(&args, "-c:a"), value(&args, "-movflags"))
+        };
+        for transcode in [false, true] {
+            for codec in ["ac3", "eac3"] {
+                assert_eq!(flags(codec, &["aac", codec], 6, transcode), ("copy".into(), format!("{AT_ONCE}+delay_moov")), "{codec}");
+            }
+            // DTS becomes E-AC-3 for a client with surround sound.
+            assert_eq!(flags("dts", &["aac", "eac3"], 6, transcode), ("eac3".into(), format!("{AT_ONCE}+delay_moov")));
+            assert_eq!(flags("eac3", &["aac"], 2, transcode), ("aac".into(), AT_ONCE.to_owned()));
+            assert_eq!(flags("aac", &["aac", "eac3"], 6, transcode), ("copy".into(), AT_ONCE.to_owned()));
+        }
     }
 
     #[test]

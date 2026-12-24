@@ -148,7 +148,7 @@ pub fn verdict(settings: &ClientSettings, id: &Identity) -> VersionVerdict {
 const LIBRARY_TYPES: [&str; 7] = ["movies", "tv_shows", "concerts", "music", "audiobooks", "ebooks", "live_tv"];
 
 /// Feature flags (strings, so a client ignores the ones it does not know).
-const FEATURES: [&str; 30] = [
+const FEATURES: [&str; 31] = [
     "password_login",
     "device_code",
     "refresh_tokens",
@@ -190,6 +190,8 @@ const FEATURES: [&str; 30] = [
     // administrators, removal and re-upload (`/api/admin/files/*`).
     "file_status",
     "item_removal",
+    // `?convert=true` on music and audiobook streams: MP3 whatever the file is.
+    "audio_convert",
 ];
 
 #[derive(Serialize, utoipa::ToSchema)]

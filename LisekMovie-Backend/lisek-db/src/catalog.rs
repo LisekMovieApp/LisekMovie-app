@@ -211,6 +211,52 @@ pub async fn list_recently_added(
     Ok(into_items(rows))
 }
 
+/// The home page's "recently added" row: [`list_recently_added`] over every
+/// library, except that a library connected in the last
+/// [`RECENT_BADGE_DAYS`] days gets places of its own. What its first scan
+/// finds is dated by the files, so next to a library in use a collection
+/// that was just added would not be seen here at all. Such libraries and the
+/// rest (as one) take turns; within a turn the newest comes first.
+pub async fn list_home_recent(pool: &PgPool, limit: i64, access: &Restrictions) -> Result<Vec<MediaItem>, DbError> {
+    let libraries: Vec<(Uuid, bool)> = sqlx::query_as(
+        "SELECT id, first_scan_at IS NULL OR first_scan_at >= now() - make_interval(days => $1) FROM libraries \
+         WHERE library_type IN ('movies', 'tv_shows', 'concerts') ORDER BY first_scan_at DESC NULLS FIRST, id",
+    )
+    .bind(RECENT_BADGE_DAYS as i32)
+    .fetch_all(pool)
+    .await?;
+    let (connected, settled): (Vec<_>, Vec<_>) = libraries.into_iter().filter(|(id, _)| access.allows_library(*id)).partition(|(_, new)| *new);
+    if connected.is_empty() {
+        return list_recently_added(pool, None, limit, access).await;
+    }
+    let mut rows = Vec::new();
+    if !settled.is_empty() {
+        let settled = Restrictions { libraries: Some(settled.into_iter().map(|(id, _)| id).collect()), ..access.clone() };
+        rows.push(list_recently_added(pool, None, limit, &settled).await?);
+    }
+    for (id, _) in connected {
+        rows.push(list_recently_added(pool, Some(id), limit, access).await?);
+    }
+    Ok(in_turns(rows, usize::try_from(limit).unwrap_or_default()))
+}
+
+/// The first of every list (the newest of them first), then the second of
+/// every list, and so on.
+fn in_turns(lists: Vec<Vec<MediaItem>>, limit: usize) -> Vec<MediaItem> {
+    let mut lists: Vec<_> = lists.into_iter().map(Vec::into_iter).collect();
+    let mut out = Vec::with_capacity(limit);
+    while out.len() < limit {
+        let mut turn: Vec<MediaItem> = lists.iter_mut().filter_map(Iterator::next).collect();
+        if turn.is_empty() {
+            break;
+        }
+        turn.sort_by_key(|item| std::cmp::Reverse(item.created_at));
+        out.extend(turn);
+    }
+    out.truncate(limit);
+    out
+}
+
 /// "Top 10 Today"'s backing query. There's no watch-count or trending
 /// signal anywhere in this schema yet — rather than fake a ranking, this
 /// orders by release year (then scan recency), which reads honestly as

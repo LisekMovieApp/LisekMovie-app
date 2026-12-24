@@ -345,3 +345,42 @@ async fn a_library_gets_a_second_folder_and_loses_one() {
     assert!(lisek_db::update_library(pool, Uuid::new_v4(), "X", &[], false).await.unwrap().is_none());
     db.drop().await;
 }
+
+/// A collection of old files connected to a server in use: its first scan
+/// dates it by the files, and the home page shows it all the same.
+#[tokio::test]
+async fn a_library_just_connected_has_its_place_on_the_home_page() {
+    let Some(db) = TestDb::create().await else { return };
+    let pool = &db.pool;
+    let titles = |access: Restrictions| async move {
+        lisek_db::list_home_recent(pool, 6, &access).await.unwrap().into_iter().map(|i| i.title).collect::<Vec<_>>()
+    };
+    let films = library(pool, "movies").await;
+    let since = |days: i32| async move {
+        sqlx::query("UPDATE libraries SET first_scan_at = now() - make_interval(days => $1)").bind(days).execute(pool).await.unwrap();
+    };
+    since(30).await;
+    // Found one after another: the last one is the newest.
+    for n in 1..=8 {
+        lisek_db::persist_scan_results(pool, films, &[movie(&format!("/media/m{n}.mkv"), &format!("Film {n}"), 2000, facts(1, 1))]).await.unwrap();
+    }
+    assert_eq!(titles(Restrictions::NONE).await, ["Film 8", "Film 7", "Film 6", "Film 5", "Film 4", "Film 3"]);
+
+    // The first scan of a new library is running, then done: files of 2001.
+    let shows = lisek_db::create_library(pool, "Shows", "tv_shows", &["/shows".to_string()], false).await.unwrap().id;
+    let found: Vec<ScanResult> = (1..=4).map(|n| episode(&format!("/shows/{n}/e1.mkv"), &format!("Serial {n}"), 1, 1, facts(1, 1_000_000_000 + n * 86_400))).collect();
+    lisek_db::persist_scan_results(pool, shows, &found).await.unwrap();
+    let mixed = ["Film 8", "Serial 4", "Film 7", "Serial 3", "Film 6", "Serial 2"];
+    assert_eq!(titles(Restrictions::NONE).await, mixed);
+    lisek_db::scan_jobs::first_scan_done(pool, shows).await.unwrap();
+    assert_eq!(titles(Restrictions::NONE).await, mixed);
+    // Not a novelty: no badge. And only for those who may see it.
+    let cards: Vec<Uuid> = lisek_db::list_home_recent(pool, 6, &Restrictions::NONE).await.unwrap().iter().filter(|i| i.item_type == "series").map(|i| i.id).collect();
+    assert!(lisek_db::classify_series_badges(pool, &cards).await.unwrap().is_empty());
+    assert!(titles(Restrictions { libraries: Some(vec![films]), ..Restrictions::NONE }).await.iter().all(|t| t.starts_with("Film")));
+
+    // A week later the dates decide alone.
+    since(8).await;
+    assert_eq!(titles(Restrictions::NONE).await, ["Film 8", "Film 7", "Film 6", "Film 5", "Film 4", "Film 3"]);
+    db.drop().await;
+}

@@ -13205,6 +13205,7 @@
           {
             "name": "start",
             "in": "path",
+            "description": "Seconds to start from (converted streams only).",
             "required": true,
             "schema": {
               "type": [
@@ -13212,6 +13213,15 @@
                 "null"
               ],
               "format": "double"
+            }
+          },
+          {
+            "name": "convert",
+            "in": "path",
+            "description": "`true`: converted to MP3 also when the file is `native`, for a\nclient that does not play its format (Ogg on an iPhone).",
+            "required": true,
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -15723,7 +15733,7 @@
         "tags": [
           "media"
         ],
-        "summary": "Everything the home page needs in one round trip — see `lisek-db`'s\n`get_hero_item`/`list_recently_added`/`list_top_today`/\n`list_recommended`/`list_popular` doc comments for exactly what each row\nmeans and, for `top10`/`recommended`/`popular`, the honest placeholder\nranking each uses in the absence of any real watch-history/popularity\ntracking (not yet built — see the roadmap).",
+        "summary": "Everything the home page needs in one round trip — see `lisek-db`'s\n`get_hero_item`/`list_home_recent`/`list_top_today`/\n`list_recommended`/`list_popular` doc comments for exactly what each row\nmeans and, for `top10`/`recommended`/`popular`, the honest placeholder\nranking each uses in the absence of any real watch-history/popularity\ntracking (not yet built — see the roadmap).",
         "operationId": "home_feed",
         "responses": {
           "200": {
@@ -18429,6 +18439,15 @@
                 "null"
               ],
               "format": "double"
+            }
+          },
+          {
+            "name": "convert",
+            "in": "path",
+            "description": "`true`: converted to MP3 also when the track is `native`, for a\nclient that does not play its format (Ogg on an iPhone).",
+            "required": true,
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -34602,7 +34621,7 @@
             "properties": {
               "native": {
                 "type": "boolean",
-                "description": "`false`: converted by ffmpeg; seeking asks again with `?start=`."
+                "description": "Browsers play the file as it is. `false`: converted by ffmpeg; seeking\nasks again with `?start=`. `?convert=true` asks for that where the\nclient does not play a native one."
               }
             }
           }
@@ -40140,7 +40159,7 @@
             "properties": {
               "native": {
                 "type": "boolean",
-                "description": "`false`: the stream is converted by ffmpeg and seeking asks again\nwith `?start=`."
+                "description": "Browsers play the file as it is. `false`: the stream is converted by\nffmpeg and seeking asks again with `?start=`; `?convert=true` asks for\nthat where the client does not play a native one."
               }
             }
           }

@@ -4562,7 +4562,7 @@ export interface paths {
         };
         /**
          * Everything the home page needs in one round trip — see `lisek-db`'s
-         *     `get_hero_item`/`list_recently_added`/`list_top_today`/
+         *     `get_hero_item`/`list_home_recent`/`list_top_today`/
          *     `list_recommended`/`list_popular` doc comments for exactly what each row
          *     means and, for `top10`/`recommended`/`popular`, the honest placeholder
          *     ranking each uses in the absence of any real watch-history/popularity
@@ -10973,7 +10973,11 @@ export interface components {
             username: string;
         };
         PlayerFile: components["schemas"]["AudiobookFileRow"] & {
-            /** @description `false`: converted by ffmpeg; seeking asks again with `?start=`. */
+            /**
+             * @description Browsers play the file as it is. `false`: converted by ffmpeg; seeking
+             *     asks again with `?start=`. `?convert=true` asks for that where the
+             *     client does not play a native one.
+             */
             native: boolean;
         };
         PlayerNow: {
@@ -12899,8 +12903,9 @@ export interface components {
         /** @description A track as the player and lists need it. */
         Track: components["schemas"]["TrackRow"] & {
             /**
-             * @description `false`: the stream is converted by ffmpeg and seeking asks again
-             *     with `?start=`.
+             * @description Browsers play the file as it is. `false`: the stream is converted by
+             *     ffmpeg and seeking asks again with `?start=`; `?convert=true` asks for
+             *     that where the client does not play a native one.
              */
             native: boolean;
         };
@@ -23320,7 +23325,13 @@ export interface operations {
             header?: never;
             path: {
                 file_id: string;
+                /** @description Seconds to start from (converted streams only). */
                 start: number | null;
+                /**
+                 * @description `true`: converted to MP3 also when the file is `native`, for a
+                 *     client that does not play its format (Ogg on an iPhone).
+                 */
+                convert: boolean;
             };
             cookie?: never;
         };
@@ -27661,6 +27672,11 @@ export interface operations {
                 track_id: string;
                 /** @description Seconds to start from (converted streams only). */
                 start: number | null;
+                /**
+                 * @description `true`: converted to MP3 also when the track is `native`, for a
+                 *     client that does not play its format (Ogg on an iPhone).
+                 */
+                convert: boolean;
             };
             cookie?: never;
         };

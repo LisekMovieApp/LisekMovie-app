@@ -149,6 +149,11 @@ def check_music_audiobooks_ebooks(request, ok_json, sql, token, other_token, roo
         assert status == 206 and len(body) == 100 and headers["Content-Type"] == "audio/wav", (status, headers)
         status, body, headers = request(f"/api/music/tracks/{names['Jolka']['id']}/stream?token={token}&start=1")
         assert status == 200 and headers["Content-Type"] == "audio/mpeg" and len(body) > 1000, (status, len(body))
+        # A client that does not play Ogg or WAV asks for MP3.
+        for query in ("convert=true", "convert=true&start=0.5"):
+            status, body, headers = request(f"/api/music/tracks/{wav}/stream?token={token}&{query}")
+            assert status == 200 and headers["Content-Type"] == "audio/mpeg" and len(body) > 1000, (status, len(body))
+        assert request(f"/api/music/tracks/{wav}/stream?token={token}&convert=false")[2]["Content-Type"] == "audio/wav"
         assert request(f"/api/music/tracks/{wav}/stream")[0] == 401
         artists = ok_json(f"/api/music/{lib['id']}/artists?q=lady", token=token)
         assert [a["name"] for a in artists] == ["Lady Pank"]
@@ -232,6 +237,8 @@ def check_music_audiobooks_ebooks(request, ok_json, sql, token, other_token, roo
         f0 = solaris["files"][0]["id"]
         status, body, headers = request(f"/api/audiobooks/files/{f0}/stream?token={token}", headers={"Range": "bytes=0-9"})
         assert status == 206 and headers["Content-Type"] == "audio/mp4"
+        status, body, headers = request(f"/api/audiobooks/files/{f0}/stream?token={token}&convert=true&start=1")
+        assert status == 200 and headers["Content-Type"] == "audio/mpeg" and len(body) > 1000, (status, len(body))
         bid = listed["Solaris"]["id"]
         assert request(f"/api/audiobooks/books/{bid}/progress", "PUT", {"position_seconds": 3.5, "speed": 4}, token)[0] == 400
         assert request(f"/api/audiobooks/books/{bid}/progress", "PUT", {"position_seconds": 3.5, "speed": 1.5}, token)[0] == 204

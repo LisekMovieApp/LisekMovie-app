@@ -113,6 +113,10 @@ zostają osobno.
 Plakietkę „Nowy” mają pozycje znalezione po zakończeniu pierwszego skanu
 biblioteki, przez 7 dni. Świeżo podłączona kolekcja nie jest tysiącem nowości.
 
+W „Ostatnio dodane” na stronie głównej nowo podłączona biblioteka ma jednak
+swoje miejsce: przez 7 dni od pierwszego skanu jej najnowsze pozycje przeplatają
+się z resztą. Potem decyduje już tylko data dodania.
+
 Datę dodania nowych pozycji wybiera się w **Biblioteki → Edytuj**:
 
 | Ustawienie | Data |
@@ -278,6 +282,10 @@ item of its own again. `CD1` and `CD2` are parts, not versions, and stay apart.
 
 The "New" badge is for items found after the first scan of a library had ended,
 for 7 days. A collection that was just connected is not a thousand novelties.
+
+Even so, a library that was just connected has a place of its own in "Recently
+added" on the home page: for 7 days after its first scan its newest items take
+turns with the rest. After that only the date added counts.
 
 The date added of new items is chosen in **Libraries → Edit**:
 

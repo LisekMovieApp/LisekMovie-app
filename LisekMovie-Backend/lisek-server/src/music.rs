@@ -408,8 +408,9 @@ pub async fn albums(auth: AuthUser, State(state): State<SharedState>, UrlPath(li
 pub struct Track {
     #[serde(flatten)]
     pub row: db::TrackRow,
-    /// `false`: the stream is converted by ffmpeg and seeking asks again
-    /// with `?start=`.
+    /// Browsers play the file as it is. `false`: the stream is converted by
+    /// ffmpeg and seeking asks again with `?start=`; `?convert=true` asks for
+    /// that where the client does not play a native one.
     pub native: bool,
 }
 
@@ -511,6 +512,10 @@ pub async fn artist(auth: AuthUser, State(state): State<SharedState>, UrlPath(ar
 pub struct StreamQuery {
     /// Seconds to start from (converted streams only).
     pub start: Option<f64>,
+    /// `true`: converted to MP3 also when the track is `native`, for a
+    /// client that does not play its format (Ogg on an iPhone).
+    #[serde(default)]
+    pub convert: bool,
 }
 
 #[utoipa::path(get,path="/api/music/tracks/{track_id}/stream",tag="music",params(("track_id"=Uuid,Path),StreamQuery),responses((status=200,description="Audio"),(status=206,description="Partial audio"),(status=401),(status=404)),security(("lisek_auth"=[])))]
@@ -519,7 +524,7 @@ pub async fn stream(auth: AuthUser, State(state): State<SharedState>, UrlPath(tr
     let (library_id, path, codec, _, _) = db::track_file(&pool, track_id).await?.ok_or_else(not_found)?;
     allowed(&auth, library_id)?;
     let path = PathBuf::from(path);
-    if audio_meta::browser_native(&path, codec.as_deref()) {
+    if !q.convert && audio_meta::browser_native(&path, codec.as_deref()) {
         return Ok(audio_meta::serve_file(&path, &headers, audio_meta::content_type(&path), audio_meta::Disposition::Unset).await);
     }
     let settings = lisek_db::playback::settings(&pool).await?;

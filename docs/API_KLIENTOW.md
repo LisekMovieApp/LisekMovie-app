@@ -67,7 +67,8 @@ dodawaniu serwera i przy starcie. Zwraca:
   `audiobooks`, `ebooks`, `concerts`, `livetv`, `tv_channels`,
   `notifications_socket`, `image_variants` i `http_compression` (Faza 41,
   rozdział 7), `bug_reports` (Faza 42, rozdział 8), `video_playlists` i
-  `continue_watching` (Faza 49, `ZMIANY_DLA_KLIENTOW_FAZA49.md`).
+  `continue_watching` (Faza 49, `ZMIANY_DLA_KLIENTOW_FAZA49.md`),
+  `audio_convert` (rozdział 12).
 - `image_variants`: szerokości kopii obrazów, np. `[342, 500, 780, 1280]`
   (Faza 41; starsze serwery nie mają tego pola).
 - `library_types`, `setup_required`, `https`, `discovery`.
@@ -626,3 +627,29 @@ Pozostałe nowe: `POST /api/admin/scan-jobs/{id}/cancel` (skan kończy ze stanem
 Kody błędów: `plan_stale` (409, pobierz podgląd ponownie), `operation_running`,
 `scan_running`, `check_running`, `no_backup`, `backup_failed` (409),
 `items_gone` (404), `items_mixed`, `wrong_count`, `invalid_request` (400).
+
+## 12. Dźwięk
+
+### Dolby w HLS
+
+Od 2026-12-24 strumień HLS działa także z dźwiękiem AC-3 i E-AC-3: skopiowanym
+z pliku i zrobionym przez serwer (dźwięk wielokanałowy dla klienta, który podał
+`eac3` i co najmniej 6 kanałów). Wcześniej `master.m3u8` odpowiadał
+`503`. Obejście „przy błędzie graj oryginał” może zostać dla starszych serwerów.
+
+Pierwszy segment po przewinięciu może mieć trochę dźwięku, a przy przerwie
+w ścieżce dźwiękowej także obrazu, sprzed swojego początku. Znaczniki czasu są
+prawdziwe, odtwarzacz pomija to sam.
+
+### Muzyka i audiobooki w formacie, którego klient nie gra
+
+`native: true` znaczy, że plik grają przeglądarki, także Ogg Vorbis i Opus.
+Klient, który tego formatu nie gra (iPhone i Ogg), prosi o MP3:
+
+- `GET /api/music/tracks/{id}/stream?convert=true`
+- `GET /api/audiobooks/files/{id}/stream?convert=true`
+
+Odpowiedź jest taka jak dla `native: false`: `audio/mpeg` 256 kb/s bez `Range`,
+przewijanie to nowe zapytanie ze `start` w sekundach. Format pliku mówi pole
+`codec`. Serwer umie to, gdy `features` zawiera `audio_convert`; starszy pomija
+parametr i wysyła oryginał.

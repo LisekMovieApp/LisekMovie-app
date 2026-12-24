@@ -171,7 +171,7 @@ pub struct HomeFeedResponse {
 }
 
 /// Everything the home page needs in one round trip — see `lisek-db`'s
-/// `get_hero_item`/`list_recently_added`/`list_top_today`/
+/// `get_hero_item`/`list_home_recent`/`list_top_today`/
 /// `list_recommended`/`list_popular` doc comments for exactly what each row
 /// means and, for `top10`/`recommended`/`popular`, the honest placeholder
 /// ranking each uses in the absence of any real watch-history/popularity
@@ -188,7 +188,7 @@ pub async fn home_feed(
     // separate pool connections instead of back to back.
     let (hero, recently_added, top10, recommended, popular) = tokio::try_join!(
         lisek_db::get_hero_item(&pool, access),
-        lisek_db::list_recently_added(&pool, None, ROW_LIMIT, access),
+        lisek_db::list_home_recent(&pool, ROW_LIMIT, access),
         lisek_db::list_top_today(&pool, TOP10_LIMIT, access),
         lisek_db::list_recommended(&pool, None, ROW_LIMIT, access),
         lisek_db::list_popular(&pool, None, ROW_LIMIT, access),

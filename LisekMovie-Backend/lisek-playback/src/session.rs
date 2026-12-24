@@ -799,9 +799,17 @@ async fn segment_stream(
             (None, Some(c)) => c.0,
             (None, None) => last_done.map_or(start, |d| d + 1),
         };
-        if segment < start {
-            continue; // FFmpeg seeked to an earlier keyframe
-        }
+        let segment = if segment < start {
+            // FFmpeg seeked to an earlier keyframe. A header that waits for
+            // sound keeps the pictures until it comes: that first fragment
+            // may reach into the segment asked for.
+            if !timing.is_some_and(|(time, duration)| time + duration > map.start(start) + 0.25) {
+                continue;
+            }
+            start
+        } else {
+            segment
+        };
         if current.as_ref().is_some_and(|c| c.0 != segment) {
             // A segment that ended short of its listed end (rounding).
             let done = current.take().expect("checked above");
