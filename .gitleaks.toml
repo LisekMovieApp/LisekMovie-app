@@ -1,11 +1,11 @@
 # gitleaks (CI, "Secrets in the whole history"): the default rules, minus
-# values made up for tests. Exact values only, so a real secret in the same
+# values made up for tests and examples. Exact values only, so a real secret in the same
 # file is still found.
 [extend]
 useDefault = true
 
 [allowlist]
-description = "Made-up values in tests"
+description = "Made-up values in tests and examples"
 regexTarget = "secret"
 regexes = [
     # client_addr.rs: a wrong proxy secret.
@@ -14,4 +14,6 @@ regexes = [
     '''^9f8e7d6c5b4a$''',
     # tools/audit: the WebSocket handshake key from RFC 6455.
     '''^dGhlIHNhbXBsZSBub25jZQ==$''',
+    # examples/discord_bot.py: the number of a channel, in the instructions.
+    '''\b123456789012345678\b''',
 ]
