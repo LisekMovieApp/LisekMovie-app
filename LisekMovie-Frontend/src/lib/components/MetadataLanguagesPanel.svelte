@@ -139,7 +139,7 @@
 				<select
 					bind:value={picked}
 					aria-label={t('admin.metadata_languages.add_label')}
-					class="min-w-0 flex-1 rounded-md border border-neutral-700 bg-black px-2 py-1.5 text-sm text-neutral-100 focus:border-gold"
+					class="min-w-0 flex-1 rounded-md border border-neutral-700 bg-black py-1.5 pr-8 pl-2 text-sm text-neutral-100 focus:border-gold"
 				>
 					<option value="">{t('admin.metadata_languages.add_placeholder')}</option>
 					{#each choices as code (code)}

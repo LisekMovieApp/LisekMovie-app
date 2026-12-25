@@ -71,7 +71,8 @@ fn id_for(previous: &str, name: &str) -> String {
         ("runs", _) => "49000000-0000-4000-8000-000000000011",
         ("reports", _) => "49000000-0000-4000-8000-000000000014",
         ("views", _) => "49000000-0000-4000-8000-000000000015",
-        ("webhooks", _) => "49000000-0000-4000-8000-000000000016",
+        // The old webhook of the seed, a target after the start of the server.
+        ("targets", _) => "49000000-0000-4000-8000-000000000016",
         ("collections", _) => "49000000-0000-4000-8000-000000000001",
         (_, "season") | (_, "season_number") | (_, "number") => "1",
         _ => return Uuid::new_v4().to_string(),
@@ -252,6 +253,25 @@ async fn every_get_endpoint_survives_an_upgrade_from_older_data() {
         }
     }
     assert!(failures.is_empty(), "{} failures:\n{}", failures.len(), failures.join("\n"));
+
+    // Faza 52: a key of the older server keeps its scope and has no limits; a
+    // new key with every scope reads the older data without a 5xx.
+    let old = lisek_db::api_keys::list(&pool).await.unwrap().into_iter().find(|k| k.name == "stary klucz").expect("the old key is still there");
+    assert_eq!(old.scopes, ["stats"]);
+    assert_eq!((&old.limits.libraries, old.limits.max_age_rating, &old.limits.allowed_ips, old.limits.expires_at, old.limits.rate_limit), (&None, None, &None, None, None));
+    let bot_key = "lsk_upgrade_test";
+    let scopes: Vec<String> = lisek_db::api_keys::SCOPES.iter().map(|s| s.to_string()).collect();
+    let limits = lisek_db::api_keys::KeyLimits { rate_limit: None, ..Default::default() };
+    lisek_db::api_keys::create(&pool, "bot", &lisek_auth::hash_session_token(bot_key), "lsk_upgr", None, &scopes, &limits).await.unwrap();
+    let mut bots = 0;
+    for path in paths.iter().filter(|p| p.starts_with("/api/bot/") || p.starts_with("/iptv/") || *p == "/api/stats/summary") {
+        let mut request = Request::builder().uri(path).header("x-lisek-api-key", bot_key).body(Body::empty()).unwrap();
+        request.extensions_mut().insert(ConnectInfo(std::net::SocketAddr::from(([127, 0, 0, 1], 9))));
+        let response = tokio::time::timeout(Duration::from_secs(20), app.clone().oneshot(request)).await.expect("an answer within 20 s").unwrap();
+        assert!(!response.status().is_server_error(), "{path} with a key: {}", response.status());
+        bots += usize::from(response.status().is_success());
+    }
+    assert!(bots >= 9, "{bots} addresses answered a key with 2xx");
 
     // 6. Faza 43: the main panel. Every one of its endpoints (any method)
     // answers 403 to a non-administrator, checked by the server.
@@ -644,6 +664,17 @@ async fn every_endpoint_and_write_survives_data_of_schema_0049() {
 
     let key = lisek_auth::secrets::SecretBox::generate_encoded_key();
     let state: SharedState = Arc::new(AppState::new(ServerMode::Ready(pool.clone()), lisek_auth::secrets::SecretBox::from_encoded_key(&key).unwrap()));
+    // Faza 52: what was in the library before the upgrade is not news, and the
+    // webhook of the older version is a target now, its address sealed.
+    let waiting: i64 = sqlx::query_scalar("SELECT count(*) FROM event_queue").fetch_one(&pool).await.unwrap();
+    assert_eq!(waiting, 0, "an upgrade announces nothing");
+    crate::notify::adopt_old_webhooks(&state, &pool).await;
+    let targets = lisek_db::notify::targets(&pool).await.unwrap();
+    let old = targets.iter().find(|t| t.id.to_string() == "49000000-0000-4000-8000-000000000016").expect("the old webhook");
+    assert_eq!((old.name.as_str(), old.service.as_str(), old.address_hint.as_str()), ("Stary", "webhook", "https://example.invalid/•••"));
+    assert!(old.secret_sealed.starts_with("v1:"));
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM webhook_endpoints").fetch_one(&pool).await.unwrap();
+    assert_eq!(left, 0, "no address in plain text stays behind");
     let (router, api) = crate::routes::build(&state);
     let app: Router = router.with_state(state.clone());
     let spec = serde_json::to_value(&api).unwrap();

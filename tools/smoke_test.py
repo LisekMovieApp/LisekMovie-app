@@ -166,11 +166,11 @@ def main():
             else:
                 movie_path.write_bytes(content)
             class WebhookTarget(BaseHTTPRequestHandler):
-                attempts=0
+                got=[]
                 def do_POST(self):
-                    self.rfile.read(int(self.headers.get('Content-Length','0')))
-                    WebhookTarget.attempts+=1
-                    self.send_response(503 if WebhookTarget.attempts==1 else 200)
+                    body=self.rfile.read(int(self.headers.get('Content-Length','0')))
+                    WebhookTarget.got.append((self.headers,body))
+                    self.send_response(503 if len(WebhookTarget.got)==1 else 200)
                     self.end_headers()
                 def log_message(self,*args): pass
             target=ThreadingHTTPServer(('127.0.0.1',0),WebhookTarget)
@@ -289,7 +289,11 @@ def main():
                 threading.Thread(target=collect,daemon=True).start()
                 assert notification_queue.get(timeout=15)['type']=='ready'
             sql("UPDATE provider_config SET enabled=false")
-            ok_json('/api/admin/webhooks','POST',{'name':'Local test','url':f'http://127.0.0.1:{target.server_port}/notify','destination_type':'generic_json','enabled':True,'subscribed_events':['item_added']},token)
+            # Faza 52: a target of messages; the first scan is announced too, without waiting.
+            integration=ok_json('/api/admin/notify/settings',token=token)
+            integration['events'].update({'window_seconds':0,'skip_first_scan':False})
+            ok_json('/api/admin/notify/settings','PUT',integration,token)
+            notify_target=ok_json('/api/admin/notify/targets','POST',{'name':'Local test','service':'webhook','language':'pl','events':['media.added'],'secret':{'url':f'http://127.0.0.1:{target.server_port}/notify'}},token)
             library = ok_json("/api/admin/libraries", "POST", {"name":"Smoke","library_type":"movies",
                 "root_paths":[str(media)],"save_metadata_in_media_folder":False},token)
             library_id = library["id"]
@@ -431,15 +435,22 @@ def main():
                 ok_json('/api/admin/playback/safety','PUT',{'enabled':True,'max_width':100,'max_height':100,'max_bitrate_kbps':None},token)
                 assert request(f'/api/media/{item_id}/playback?transcode=true','POST',{},token)[0]==403
                 assert sql('SELECT count(*) FROM transcode_kills')=='1'
-            for _ in range(100):
-                if WebhookTarget.attempts>=2: break
+            # Tried again about half a minute after the 503, as the same delivery.
+            for _ in range(600):
+                if len(WebhookTarget.got)>=2: break
                 time.sleep(.1)
-            assert WebhookTarget.attempts==2,WebhookTarget.attempts
+            assert len(WebhookTarget.got)==2,len(WebhookTarget.got)
+            (first_headers,_),(headers,body)=WebhookTarget.got
+            assert first_headers['X-Lisek-Delivery']==headers['X-Lisek-Delivery'] and headers['X-Lisek-Event']=='media.added',headers
+            import hashlib,hmac
+            signed=hmac.new(notify_target['signing_key'].encode(),headers['X-Lisek-Timestamp'].encode()+b'.'+body,hashlib.sha256).hexdigest()
+            assert hmac.compare_digest(headers['X-Lisek-Signature'],'sha256='+signed)
+            assert json.loads(body)['events'][0]['payload']['change']=='summary',body[:300]
             for _ in range(30):
-                if sql("SELECT count(*) FROM webhook_deliveries WHERE status='delivered'")=='1':break
+                if sql("SELECT string_agg(status||attempts,',') FROM notify_deliveries")=='sent2':break
                 time.sleep(.1)
-            assert sql("SELECT count(*) FROM webhook_delivery_attempts")=='2'
-            assert sql("SELECT status FROM webhook_deliveries LIMIT 1")=='delivered'
+            assert sql("SELECT string_agg(status||attempts,',') FROM notify_deliveries")=='sent2'
+            ok_json('/api/admin/notify/targets/'+notify_target['target']['id'],'DELETE',token=token)
             from accounts_smoke import check_accounts
             check_accounts(request,ok_json,sql,token,config['admin_username'],item_id)
             # A second account cannot mutate another account's playback or reach admin APIs.
@@ -564,7 +575,7 @@ def main():
             server.wait(timeout=10)
             log.close()
             server = None
-            print("PASS: migrations, concurrent setup, auth, sealed provider keys, closed CORS, login rate limit, queued scan + progress + stored probe, ranges, resume, ownership, stats, games, ticket revocation, webhook retry, playback settings, remote limits, optional FFmpeg/HLS/NVENC, remux/subtitles/seek/burn-in, browser notifications, collections, parental controls, fix match, downloads, cast and crew, details and chapters, series pages, global search, alpha picker, watch statistics, hardware diagnostics, fix match by IMDb id after a reload, central logs, avatars and online status, metadata editor and artwork, quality presets, watch together, live TV, GPU software fallback, season editor, metadata language order and cascade, identity kept by ids, ids in the editor, cast replaced by fix match, library folders edited, named API keys, own TV channels with a shared HLS stream, fillers and the IPTV export, schedules by weekday and the logo on screen, library subtitles, concerts, music, audiobooks and e-books, the channel studio, streams that do not starve the lists, film and series idents apart, the book editor")
+            print("PASS: migrations, concurrent setup, auth, sealed provider keys, closed CORS, login rate limit, queued scan + progress + stored probe, ranges, resume, ownership, stats, games, ticket revocation, a signed message sent again after a 503, playback settings, remote limits, optional FFmpeg/HLS/NVENC, remux/subtitles/seek/burn-in, browser notifications, collections, parental controls, fix match, downloads, cast and crew, details and chapters, series pages, global search, alpha picker, watch statistics, hardware diagnostics, fix match by IMDb id after a reload, central logs, avatars and online status, metadata editor and artwork, quality presets, watch together, live TV, GPU software fallback, season editor, metadata language order and cascade, identity kept by ids, ids in the editor, cast replaced by fix match, library folders edited, named API keys, own TV channels with a shared HLS stream, fillers and the IPTV export, schedules by weekday and the logo on screen, library subtitles, concerts, music, audiobooks and e-books, the channel studio, streams that do not starve the lists, film and series idents apart, the book editor")
     finally:
         if server:
             server.terminate()

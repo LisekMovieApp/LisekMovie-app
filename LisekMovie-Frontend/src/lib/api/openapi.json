@@ -2908,7 +2908,7 @@
             }
           },
           "400": {
-            "description": "invalid_key_name"
+            "description": "invalid_key_name / invalid_key_scopes / invalid_key_age / invalid_key_rate / invalid_key_addresses / invalid_key_libraries / iptv_key_cannot_be_limited / stats_key_cannot_have_age_limit"
           },
           "401": {
             "description": ""
@@ -2929,6 +2929,7 @@
         "tags": [
           "admin"
         ],
+        "summary": "Changes a key's name, scopes and limits. The key itself stays the same\nand is not shown again.",
         "operationId": "rename",
         "parameters": [
           {
@@ -2993,6 +2994,68 @@
         "responses": {
           "204": {
             "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/api-keys/{key_id}/usage": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Requests of one key per day.",
+        "operationId": "usage_days",
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "days",
+            "in": "path",
+            "description": "Days back, 1–90 (default 14).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UsageDay"
+                  }
+                }
+              }
+            }
           },
           "401": {
             "description": ""
@@ -7943,6 +8006,576 @@
         ]
       }
     },
+    "/api/admin/notify/deliveries": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "deliveries",
+        "parameters": [
+          {
+            "name": "target",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "path",
+            "description": "`waiting`, `sending`, `sent`, `failed`, `skipped`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "path",
+            "description": "`next_cursor` of the previous page.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "1-200 (default 50).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deliveries"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/notify/deliveries/{delivery_id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Removes a line of the log; what still waits is not sent.",
+        "operationId": "delete_delivery",
+        "parameters": [
+          {
+            "name": "delivery_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/notify/deliveries/{delivery_id}/retry": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Sends a delivery again.",
+        "operationId": "retry_delivery",
+        "parameters": [
+          {
+            "name": "delivery_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/notify/numbers": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Numbers for the tile of the main panel.",
+        "operationId": "numbers",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationNumbers"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/notify/preview": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/notify/settings": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "settings",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "save_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntegrationSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/notify/targets": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TargetView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TargetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedTarget"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/notify/targets/{target_id}": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "change",
+        "parameters": [
+          {
+            "name": "target_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TargetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedTarget"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "target_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/notify/targets/{target_id}/resume": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Starts a paused target again.",
+        "operationId": "resume",
+        "parameters": [
+          {
+            "name": "target_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/admin/notify/targets/{target_id}/test": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Sends a test message now and says how it went.",
+        "operationId": "send_test",
+        "parameters": [
+          {
+            "name": "target_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "404": {
+            "description": ""
+          },
+          "429": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/playback/capabilities": {
       "post": {
         "operationId": "capabilities",
@@ -12464,126 +13097,6 @@
         ]
       }
     },
-    "/api/admin/webhooks": {
-      "get": {
-        "operationId": "list",
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Endpoint"
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "lisek_auth": []
-          }
-        ]
-      },
-      "post": {
-        "operationId": "create",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EndpointInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string",
-                  "format": "uuid"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": ""
-          },
-          "403": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "lisek_auth": []
-          }
-        ]
-      }
-    },
-    "/api/admin/webhooks/deliveries": {
-      "get": {
-        "operationId": "deliveries",
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "lisek_auth": []
-          }
-        ]
-      }
-    },
-    "/api/admin/webhooks/{id}": {
-      "delete": {
-        "operationId": "delete",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": ""
-          },
-          "403": {
-            "description": ""
-          },
-          "404": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "lisek_auth": []
-          }
-        ]
-      }
-    },
     "/api/admin/{kind}/books/{book_id}/cover": {
       "put": {
         "tags": [
@@ -13899,6 +14412,1096 @@
         "security": [
           {
             "lisek_auth": []
+          }
+        ]
+      }
+    },
+    "/api/bot/events": {
+      "get": {
+        "tags": [
+          "Bot API"
+        ],
+        "summary": "Events in order, from a cursor on. Every event is delivered at least\nonce; the cursor is good for as long as events are kept (30 days unless\nchanged), after that the answer is `410 cursor_expired`.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "path",
+            "description": "`next_cursor` of the previous answer. Missing: no events, only the\ncurrent cursor to start from.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "since_time",
+            "in": "path",
+            "description": "Instead of `since`: everything from this moment on (RFC 3339), as far\nback as events are kept.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "types",
+            "in": "path",
+            "description": "Comma-separated types. Missing: every type the key may read.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "example": "media.added,game.record_broken"
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "1–200 (default 50).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotEvents"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": ""
+          },
+          "400": {
+            "description": "invalid_cursor / invalid_type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "cursor_expired: ask without a cursor, or with since_time",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_api_key": [
+              "events:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/bot/events/stream": {
+      "get": {
+        "tags": [
+          "Bot API"
+        ],
+        "summary": "The same events as they happen, as Server-Sent Events: `id` is the\ncursor (`Last-Event-ID` continues after it), `event` the type, `data` an\nevent as in `/api/bot/events`. At most 3 open streams per key.",
+        "operationId": "stream",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "path",
+            "description": "`next_cursor` of the previous answer. Missing: no events, only the\ncurrent cursor to start from.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "since_time",
+            "in": "path",
+            "description": "Instead of `since`: everything from this moment on (RFC 3339), as far\nback as events are kept.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "types",
+            "in": "path",
+            "description": "Comma-separated types. Missing: every type the key may read.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "example": "media.added,game.record_broken"
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "1–200 (default 50).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "last-event-id",
+            "in": "header",
+            "description": "The last id received",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "text/event-stream"
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "cursor_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited / too_many_streams",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_api_key": [
+              "events:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/bot/games/achievements": {
+      "get": {
+        "tags": [
+          "Bot API"
+        ],
+        "summary": "Rare achievements earned lately.",
+        "operationId": "achievements",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "1–50 (default 20).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotAchievements"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": ""
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_api_key": [
+              "games:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/bot/games/leaderboard": {
+      "get": {
+        "tags": [
+          "Bot API"
+        ],
+        "summary": "The leaderboards of the games. Players who chose \"hide me\" are not in them.",
+        "operationId": "leaderboard",
+        "parameters": [
+          {
+            "name": "game",
+            "in": "path",
+            "description": "`flappy-fox`, `dlugi-lis`, `lisie-oko`. Missing: every game.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "difficulty",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "mode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "period",
+            "in": "path",
+            "description": "`today` (24 hours), `week`, `month`, `all` (default).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "Places per board, 1–50 (default 10).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotLeaderboards"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": ""
+          },
+          "400": {
+            "description": "invalid_period",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_api_key": [
+              "games:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/bot/games/records": {
+      "get": {
+        "tags": [
+          "Bot API"
+        ],
+        "summary": "The server's record of every game, level and mode.",
+        "operationId": "records",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotRecords"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": ""
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_api_key": [
+              "games:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/bot/games/summary": {
+      "get": {
+        "tags": [
+          "Bot API"
+        ],
+        "summary": "How much is played. Numbers only.",
+        "operationId": "games_summary",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotGamesSummary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": ""
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_api_key": [
+              "games:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/bot/images/{kind}/{id}": {
+      "get": {
+        "tags": [
+          "Bot API"
+        ],
+        "summary": "A poster or cover, for a key with `media:recent` or `events:read`.",
+        "operationId": "image",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "description": "`item`, `album`, `audiobook`, `ebook`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "w",
+            "in": "query",
+            "description": "Width: 342, 500, 780, 1280",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "JPEG or PNG"
+          },
+          "304": {
+            "description": ""
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_api_key": [
+              "media:recent"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/bot/libraries": {
+      "get": {
+        "tags": [
+          "Bot API"
+        ],
+        "summary": "The libraries the key sees: how much is in them, the last scan, whether\ntheir folders answer.",
+        "operationId": "libraries",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotLibraries"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": ""
+          },
+          "401": {
+            "description": "missing_api_key / invalid_api_key / api_key_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "missing_scope / ip_not_allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited, with Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_api_key": [
+              "libraries:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/bot/media/recent": {
+      "get": {
+        "tags": [
+          "Bot API"
+        ],
+        "summary": "Recently added and re-uploaded titles, newest first. Episodes of one\nseries added on one day are one entry, unless `flat=true`.",
+        "operationId": "recent",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "description": "Comma-separated: `movie`, `series`, `concert`, `album`, `audiobook`, `ebook`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "example": "movie,series"
+          },
+          {
+            "name": "library",
+            "in": "path",
+            "description": "Library ids, comma-separated.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "since",
+            "in": "path",
+            "description": "Added or re-uploaded at or after this moment (RFC 3339). Default: the last 90 days.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "example": "2026-12-20T00:00:00Z"
+          },
+          {
+            "name": "flat",
+            "in": "path",
+            "description": "Every episode on its own (`type: \"episode\"`) instead of a series and a day together.",
+            "required": true,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "path",
+            "description": "`next_cursor` of the previous page.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "1–100 (default 20).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotRecent"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": ""
+          },
+          "400": {
+            "description": "invalid_type / invalid_library / invalid_cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_api_key": [
+              "media:recent"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/bot/reports": {
+      "get": {
+        "tags": [
+          "Bot API"
+        ],
+        "summary": "Problem reports sent from the apps, newest first. No screenshots, logs,\ndevice names or administrator's notes.",
+        "operationId": "reports",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "path",
+            "description": "`new`, `seen` or `resolved`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "since",
+            "in": "path",
+            "description": "Sent at or after this moment (RFC 3339).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "1–100 (default 20).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotReports"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": ""
+          },
+          "400": {
+            "description": "invalid_status / invalid_cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_api_key": [
+              "reports:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/bot/warnings": {
+      "get": {
+        "tags": [
+          "Bot API"
+        ],
+        "summary": "What needs attention: missing files, re-uploads still awaited, problems\nwith the library, unrecognised titles, unreadable files, folders that do\nnot answer, a newer server version.",
+        "operationId": "warnings",
+        "parameters": [
+          {
+            "name": "examples",
+            "in": "path",
+            "description": "Titles listed per warning, 0–50 (default 5).",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotWarnings"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": ""
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "lisek_api_key": [
+              "warnings:read"
+            ]
           }
         ]
       }
@@ -21647,16 +23250,30 @@
           "name",
           "prefix",
           "created_at",
-          "scopes"
+          "scopes",
+          "limits",
+          "requests_24h",
+          "errors_24h"
         ],
         "properties": {
           "created_at": {
             "type": "string",
             "format": "date-time"
           },
+          "errors_24h": {
+            "type": "integer",
+            "format": "int64"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "last_ip": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where the key was last used from, shortened (`192.168.1.x`)."
           },
           "last_used_at": {
             "type": [
@@ -21665,6 +23282,10 @@
             ],
             "format": "date-time"
           },
+          "limits": {
+            "$ref": "#/components/schemas/KeyLimits",
+            "description": "Faza 52."
+          },
           "name": {
             "type": "string"
           },
@@ -21672,12 +23293,16 @@
             "type": "string",
             "description": "The key's first characters (`lsk_AbC1`), to tell keys apart."
           },
+          "requests_24h": {
+            "type": "integer",
+            "format": "int64"
+          },
           "scopes": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "What the key may do: `stats` (read statistics), `iptv` (the channel\nlist, guide and streams for IPTV players)."
+            "description": "What the key may do: `stats` (read statistics), `iptv` (the channel\nlist, guide and streams for IPTV players), and the read-only scopes of\nthe bot API (`libraries:read`, `media:recent`, `warnings:read`,\n`reports:read`, `games:read`, `events:read`)."
           }
         }
       },
@@ -21687,6 +23312,17 @@
           "name"
         ],
         "properties": {
+          "limits": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/KeyLimits",
+                "description": "Faza 52. Missing: the defaults for a new key, unchanged for an\nexisting one."
+              }
+            ]
+          },
           "name": {
             "type": "string",
             "description": "\"Statystyki Discord\", \"Home Assistant\" …"
@@ -21699,7 +23335,7 @@
             "items": {
               "type": "string"
             },
-            "description": "`stats` and/or `iptv`. Missing: `stats` (a key made before scopes)."
+            "description": "Missing: `stats` for a new key (as before scopes), unchanged for an\nexisting one."
           }
         }
       },
@@ -22871,6 +24507,1268 @@
             "type": "number",
             "format": "double"
           }
+        }
+      },
+      "BotAchievement": {
+        "type": "object",
+        "required": [
+          "game",
+          "tier",
+          "secret",
+          "player",
+          "unlocked_at"
+        ],
+        "properties": {
+          "game": {
+            "type": "string"
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Stable key; missing for a secret achievement."
+          },
+          "name_en": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name_pl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its name in both languages; missing for a secret one."
+          },
+          "player": {
+            "type": "string"
+          },
+          "rarity": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Share of players who have it, in percent (at least 5 players)."
+          },
+          "secret": {
+            "type": "boolean"
+          },
+          "tier": {
+            "type": "string",
+            "description": "`bronze`, `silver`, `gold`, `platinum`, `legendary`."
+          },
+          "unlocked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BotAchievements": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "achievements"
+        ],
+        "properties": {
+          "achievements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotAchievement"
+            },
+            "description": "Newest first: platinum and legendary ones, and any other held by at\nmost 5% of the players (on servers with at least 5 of them)."
+          },
+          "schema_version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "example": {
+          "achievements": [
+            {
+              "game": "lisie-oko",
+              "key": "eye_streak_100",
+              "name_en": "A hundred in a row",
+              "name_pl": "Sto z rzędu",
+              "player": "Ada",
+              "rarity": 0.5,
+              "secret": false,
+              "tier": "legendary",
+              "unlocked_at": "2026-12-23T19:40:00Z"
+            }
+          ],
+          "schema_version": 1
+        }
+      },
+      "BotBoard": {
+        "type": "object",
+        "required": [
+          "game",
+          "difficulty",
+          "mode",
+          "scores"
+        ],
+        "properties": {
+          "difficulty": {
+            "type": "string"
+          },
+          "game": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "scores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotScore"
+            }
+          }
+        }
+      },
+      "BotEpisode": {
+        "type": "object",
+        "required": [
+          "item_id",
+          "season",
+          "episode"
+        ],
+        "properties": {
+          "end_episode": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The last episode of a file with several."
+          },
+          "episode": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "season": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "BotEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "schema_version",
+          "at",
+          "payload"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "description": "Rising; the cursor after this event."
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "library_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "payload": {
+            "type": "object",
+            "description": "Depends on `type`: docs/API_BOTY.md."
+          },
+          "schema_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Of the payload."
+          },
+          "type": {
+            "type": "string",
+            "description": "`media.added`, `media.reuploaded`, `media.missing`, `media.restored`,\n`library.scan_completed`, `warning.opened`, `report.created`,\n`game.record_broken`, `game.achievement_rare`, `game.daily_leader`,\n`game.daily_perfect`, `server.update_available`, `server.health`,\n`digest.weekly`."
+          }
+        }
+      },
+      "BotEvents": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "events",
+          "next_cursor",
+          "has_more",
+          "types"
+        ],
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotEvent"
+            },
+            "description": "Oldest first."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "There is more already: ask again at once."
+          },
+          "next_cursor": {
+            "type": "string",
+            "description": "Ask with this next time, whether there were events or not."
+          },
+          "schema_version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The types this key is given."
+          }
+        },
+        "example": {
+          "events": [
+            {
+              "at": "2026-12-24T18:03:40Z",
+              "id": "1841",
+              "item_id": "77aa0000-0000-4000-8000-000000000002",
+              "library_id": "a1f20000-0000-4000-8000-000000000001",
+              "payload": {
+                "change": "new",
+                "item": {
+                  "poster": "/api/bot/images/item/77aa0000-0000-4000-8000-000000000002",
+                  "title": "Lis w mieście",
+                  "type": "movie",
+                  "year": 2026
+                }
+              },
+              "schema_version": 1,
+              "type": "media.added"
+            }
+          ],
+          "has_more": false,
+          "next_cursor": "1841",
+          "schema_version": 1,
+          "types": [
+            "media.added",
+            "media.reuploaded"
+          ]
+        }
+      },
+      "BotFileFacts": {
+        "type": "object",
+        "description": "A file before or after a re-upload.",
+        "properties": {
+          "bitrate_kbps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "duration_seconds": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Lines of the picture: 1080, 2160 …"
+          },
+          "size_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "video_codec": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "BotGame": {
+        "type": "object",
+        "required": [
+          "game",
+          "name",
+          "players",
+          "runs",
+          "seconds",
+          "players_30d",
+          "runs_30d"
+        ],
+        "properties": {
+          "game": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "players": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "players_30d": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "runs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "runs_30d": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "seconds": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "BotGamesSummary": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "players",
+          "runs",
+          "games"
+        ],
+        "properties": {
+          "games": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotGame"
+            }
+          },
+          "players": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Accounts that played at least once."
+          },
+          "runs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "schema_version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "example": {
+          "games": [
+            {
+              "game": "flappy-fox",
+              "name": "Flappy Fox",
+              "players": 5,
+              "players_30d": 3,
+              "runs": 180,
+              "runs_30d": 42,
+              "seconds": 9200
+            }
+          ],
+          "players": 6,
+          "runs": 214,
+          "schema_version": 1
+        }
+      },
+      "BotLeaderboards": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "period",
+          "boards"
+        ],
+        "properties": {
+          "boards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotBoard"
+            },
+            "description": "One per game, level and mode with at least one score."
+          },
+          "period": {
+            "type": "string"
+          },
+          "schema_version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "example": {
+          "boards": [
+            {
+              "difficulty": "hard",
+              "game": "flappy-fox",
+              "mode": "classic",
+              "scores": [
+                {
+                  "achieved_at": "2026-12-23T19:40:00Z",
+                  "player": "Ada",
+                  "rank": 1,
+                  "score": 87
+                }
+              ]
+            }
+          ],
+          "period": "week",
+          "schema_version": 1
+        }
+      },
+      "BotLibraries": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "libraries"
+        ],
+        "properties": {
+          "libraries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotLibrary"
+            }
+          },
+          "schema_version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "example": {
+          "libraries": [
+            {
+              "available": true,
+              "counts": {
+                "albums": 0,
+                "audiobooks": 0,
+                "concerts": 0,
+                "ebooks": 0,
+                "episodes": 0,
+                "missing": 3,
+                "movies": 412,
+                "series": 0,
+                "tracks": 0
+              },
+              "duration_seconds": 2664000,
+              "id": "a1f20000-0000-4000-8000-000000000001",
+              "items": 412,
+              "last_scan": {
+                "files": 415,
+                "finished_at": "2026-12-24T18:02:11Z",
+                "status": "completed",
+                "unreadable_files": 0
+              },
+              "name": "Filmy",
+              "paths": null,
+              "size_bytes": 5120000000000,
+              "subtitle": null,
+              "type": "movies"
+            }
+          ],
+          "schema_version": 1
+        }
+      },
+      "BotLibrary": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "items",
+          "counts",
+          "size_bytes",
+          "duration_seconds",
+          "available"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "Every folder of the library answers."
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BotLibraryCounts"
+          },
+          "duration_seconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Titles: films, series, concerts, albums or books."
+          },
+          "last_scan": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotScan"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "paths": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Only for a key that may show paths."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "subtitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "description": "`movies`, `tv_shows`, `concerts`, `music`, `audiobooks`, `ebooks`."
+          }
+        }
+      },
+      "BotLibraryCounts": {
+        "type": "object",
+        "required": [
+          "movies",
+          "concerts",
+          "series",
+          "episodes",
+          "albums",
+          "tracks",
+          "audiobooks",
+          "ebooks",
+          "missing"
+        ],
+        "properties": {
+          "albums": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "audiobooks": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "concerts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ebooks": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "episodes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "missing": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Films and episodes whose file is gone."
+          },
+          "movies": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "series": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tracks": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "BotLibraryRef": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "BotRecent": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotRecentItem"
+            },
+            "description": "Newest first."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Missing on the last page."
+          },
+          "schema_version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "example": {
+          "items": [
+            {
+              "age_rating": 7,
+              "at": "2026-12-24T18:02:11Z",
+              "duration_seconds": 5880,
+              "event": "added",
+              "genres": [
+                "Przygodowy"
+              ],
+              "id": "movie:77aa0000-0000-4000-8000-000000000002",
+              "item_id": "77aa0000-0000-4000-8000-000000000002",
+              "library": {
+                "id": "a1f20000-0000-4000-8000-000000000001",
+                "name": "Filmy"
+              },
+              "overview": "Młody lis trafia do wielkiego miasta…",
+              "poster": "/api/bot/images/item/77aa0000-0000-4000-8000-000000000002",
+              "rating": 7.8,
+              "title": "Lis w mieście",
+              "type": "movie",
+              "year": 2026
+            }
+          ],
+          "next_cursor": null,
+          "schema_version": 1
+        }
+      },
+      "BotRecentItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "event",
+          "at",
+          "type",
+          "item_id",
+          "library",
+          "title",
+          "genres",
+          "poster"
+        ],
+        "properties": {
+          "age_rating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The artist of an album or concert, the author of a book."
+          },
+          "duration_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "episodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotEpisode"
+            },
+            "description": "At most 200, in order."
+          },
+          "episodes_label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "\"S02E04-E06\"."
+          },
+          "episodes_total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "event": {
+            "type": "string",
+            "description": "`added` or `reuploaded` (\"Zreuploadowano\": the file was replaced)."
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "id": {
+            "type": "string",
+            "description": "Stays the same while the entry does (a series: one per day)."
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The film, concert, album or book; for a series, the item its picture belongs to."
+          },
+          "library": {
+            "$ref": "#/components/schemas/BotLibraryRef"
+          },
+          "overview": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "At most 500 characters."
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only for a key that may show paths."
+          },
+          "poster": {
+            "type": "string",
+            "description": "The picture's address on this server; needs the same key. `?w=342`,\n`500`, `780`, `1280` for a smaller copy. 404: there is no picture."
+          },
+          "rating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "0–10."
+          },
+          "reupload": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotReupload"
+              }
+            ]
+          },
+          "series_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "description": "`movie`, `series`, `episode`, `concert`, `album`, `audiobook`, `ebook`."
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "BotRecord": {
+        "type": "object",
+        "required": [
+          "game",
+          "difficulty",
+          "mode",
+          "player",
+          "score",
+          "achieved_at"
+        ],
+        "properties": {
+          "achieved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "game": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "player": {
+            "type": "string"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "BotRecords": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "records"
+        ],
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotRecord"
+            }
+          },
+          "schema_version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "example": {
+          "records": [
+            {
+              "achieved_at": "2026-12-23T19:40:00Z",
+              "difficulty": "hard",
+              "game": "flappy-fox",
+              "mode": "classic",
+              "player": "Ada",
+              "score": 87
+            }
+          ],
+          "schema_version": 1
+        }
+      },
+      "BotReport": {
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "status",
+          "category",
+          "excerpt"
+        ],
+        "properties": {
+          "app": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "app_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` unless the key may show who sent a report."
+          },
+          "category": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "excerpt": {
+            "type": "string",
+            "description": "At most 280 characters, without addresses, e-mail addresses and\n(unless the key may show them) file paths."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BotReportItem"
+              }
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "BotReportItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "properties": {
+          "episode": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "library_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "season": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "BotReports": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "reports"
+        ],
+        "properties": {
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotReport"
+            },
+            "description": "Newest first."
+          },
+          "schema_version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "example": {
+          "next_cursor": null,
+          "reports": [
+            {
+              "app": "LisekMovie Android TV",
+              "app_version": "0.5.0",
+              "author": null,
+              "category": "playback",
+              "created_at": "2026-12-24T20:15:00Z",
+              "excerpt": "Film zatrzymuje się w dziesiątej minucie.",
+              "id": "c3d40000-0000-4000-8000-000000000003",
+              "item": {
+                "id": "77aa0000-0000-4000-8000-000000000002",
+                "library_id": "a1f20000-0000-4000-8000-000000000001",
+                "title": "Lis w mieście"
+              },
+              "status": "new"
+            }
+          ],
+          "schema_version": 1
+        }
+      },
+      "BotReupload": {
+        "type": "object",
+        "description": "What a re-upload changed.",
+        "required": [
+          "before",
+          "after"
+        ],
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/BotFileFacts"
+          },
+          "before": {
+            "$ref": "#/components/schemas/BotFileFacts"
+          }
+        }
+      },
+      "BotScan": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "files": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Files in the library's folders. Missing for a key with an age limit."
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "`completed`, `failed`, `cancelled`."
+          },
+          "unreadable_files": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "BotScore": {
+        "type": "object",
+        "required": [
+          "rank",
+          "player",
+          "score",
+          "achieved_at"
+        ],
+        "properties": {
+          "achieved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "player": {
+            "type": "string",
+            "description": "A pseudonym when the administrator anonymises statistics."
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "BotWarning": {
+        "type": "object",
+        "required": [
+          "category",
+          "level",
+          "count",
+          "examples"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "`missing_files`, `waiting_reuploads`, `library_issues`,\n`unrecognized`, `read_errors`, `storage_unavailable`,\n`update_available`."
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotWarningItem"
+            }
+          },
+          "first_seen_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Within `library_issues`: what is wrong (`missing_poster`, `duplicate` …)."
+          },
+          "level": {
+            "type": "string",
+            "description": "`info`, `warning`, `error`."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`update_available`: the newest version."
+          }
+        }
+      },
+      "BotWarningItem": {
+        "type": "object",
+        "properties": {
+          "episode": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "library_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only for a key that may show paths."
+          },
+          "season": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "seen_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Missing when only the file's path is known and the key may not show it."
+          }
+        }
+      },
+      "BotWarnings": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "warnings"
+        ],
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotWarning"
+            }
+          }
+        },
+        "example": {
+          "schema_version": 1,
+          "warnings": [
+            {
+              "category": "missing_files",
+              "count": 3,
+              "examples": [
+                {
+                  "item_id": "77aa0000-0000-4000-8000-000000000002",
+                  "library_id": "a1f20000-0000-4000-8000-000000000001",
+                  "seen_at": "2026-12-20T07:00:00Z",
+                  "title": "Lis w mieście"
+                }
+              ],
+              "first_seen_at": "2026-12-20T07:00:00Z",
+              "level": "warning"
+            }
+          ]
         }
       },
       "BreakRow": {
@@ -25534,6 +28432,26 @@
           }
         }
       },
+      "Deliveries": {
+        "type": "object",
+        "required": [
+          "deliveries"
+        ],
+        "properties": {
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotifyDelivery"
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "Delivery": {
         "type": "object",
         "required": [
@@ -26674,71 +29592,6 @@
           }
         }
       },
-      "Endpoint": {
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "url",
-          "destination_type",
-          "subscribed_events",
-          "enabled"
-        ],
-        "properties": {
-          "destination_type": {
-            "type": "string"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "subscribed_events": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "url": {
-            "type": "string"
-          }
-        }
-      },
-      "EndpointInput": {
-        "type": "object",
-        "required": [
-          "name",
-          "url",
-          "destination_type",
-          "subscribed_events",
-          "enabled"
-        ],
-        "properties": {
-          "destination_type": {
-            "type": "string"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "name": {
-            "type": "string"
-          },
-          "subscribed_events": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "url": {
-            "type": "string"
-          }
-        }
-      },
       "EpgTemplates": {
         "type": "object",
         "properties": {
@@ -26977,6 +29830,36 @@
           }
         }
       },
+      "ErrorBody": {
+        "type": "object",
+        "required": [
+          "error_code",
+          "message",
+          "message_pl"
+        ],
+        "properties": {
+          "error_code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "description": "English, for logs and old clients."
+          },
+          "message_pl": {
+            "type": "string",
+            "description": "Polish, ready to show (Faza 37)."
+          },
+          "retry_after": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Seconds to wait (rate limits, lockouts); also in `Retry-After`.",
+            "minimum": 0
+          }
+        }
+      },
       "ErrorsResponse": {
         "type": "object",
         "required": [
@@ -26984,6 +29867,7 @@
           "summary",
           "alerts",
           "unreachable_folders",
+          "paused_targets",
           "new_errors"
         ],
         "properties": {
@@ -27001,6 +29885,13 @@
             "description": "Errors after the administrator last marked them read.",
             "minimum": 0
           },
+          "paused_targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PausedTarget"
+            },
+            "description": "Notification targets paused after too many failures (Faza 52)."
+          },
           "summary": {
             "$ref": "#/components/schemas/Summary"
           },
@@ -27010,6 +29901,86 @@
               "type": "string"
             },
             "description": "Library folders that do not answer."
+          }
+        }
+      },
+      "EventSettings": {
+        "type": "object",
+        "description": "How raw changes become events (`event_settings`).",
+        "required": [
+          "window_seconds",
+          "details_wait_seconds",
+          "summary_over",
+          "skip_first_scan",
+          "retention_days",
+          "record_merge_seconds",
+          "record_cooldown_seconds",
+          "record_min_gain",
+          "record_min_score",
+          "announce_first_record",
+          "record_periods",
+          "rare_percent"
+        ],
+        "properties": {
+          "announce_first_record": {
+            "type": "boolean",
+            "description": "The first score on an empty board counts as a record."
+          },
+          "details_wait_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How long to wait for titles, descriptions and posters (0–3600)."
+          },
+          "rare_percent": {
+            "type": "number",
+            "format": "float",
+            "description": "An achievement held by at most this percent of the players is rare."
+          },
+          "record_cooldown_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The shortest gap between two records of one game and level."
+          },
+          "record_merge_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "A record beaten again within this many seconds is announced once."
+          },
+          "record_min_gain": {
+            "type": "integer",
+            "format": "int32",
+            "description": "By how much a record must be beaten."
+          },
+          "record_min_score": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Scores below this are not announced."
+          },
+          "record_periods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "`all`, `today`, `week`."
+          },
+          "retention_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Days events are kept (1–365)."
+          },
+          "skip_first_scan": {
+            "type": "boolean",
+            "description": "Nothing is announced from the first scan of a library."
+          },
+          "summary_over": {
+            "type": "integer",
+            "format": "int32",
+            "description": "More titles than this in one group make one summary (1–200)."
+          },
+          "window_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Seconds without anything new before a group is closed (0–3600)."
           }
         }
       },
@@ -29967,6 +32938,67 @@
           }
         }
       },
+      "IntegrationNumbers": {
+        "type": "object",
+        "description": "Numbers for the panel.",
+        "required": [
+          "api_keys",
+          "targets",
+          "targets_active",
+          "targets_paused",
+          "waiting",
+          "sent_24h",
+          "failed_24h"
+        ],
+        "properties": {
+          "api_keys": {
+            "type": "integer",
+            "format": "int64",
+            "description": "API keys that work now."
+          },
+          "failed_24h": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sent_24h": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "targets": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "targets_active": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Switched on and not paused."
+          },
+          "targets_paused": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "IntegrationSettings": {
+        "type": "object",
+        "description": "How events are put together, and where messages may go.",
+        "required": [
+          "events",
+          "messages"
+        ],
+        "properties": {
+          "events": {
+            "$ref": "#/components/schemas/EventSettings"
+          },
+          "messages": {
+            "$ref": "#/components/schemas/NotifySettings"
+          }
+        }
+      },
       "IssueIds": {
         "type": "object",
         "required": [
@@ -30423,6 +33455,69 @@
           },
           "username": {
             "type": "string"
+          }
+        }
+      },
+      "KeyLimits": {
+        "type": "object",
+        "description": "What narrows a key. Nothing here for a key made before Faza 52.",
+        "properties": {
+          "allowed_ips": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Addresses or networks the key works from (`192.168.1.10`,\n`10.0.0.0/8`). `null` or empty: anywhere."
+          },
+          "block_unrated": {
+            "type": "boolean",
+            "description": "With an age limit, also hide what has no rating (default: yes)."
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The key stops working then. `null`: never."
+          },
+          "libraries": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Only these libraries. Missing or `null`: every library."
+          },
+          "max_age_rating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Hide what is rated above this age. `null`: no limit."
+          },
+          "rate_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Requests a minute, 1–6000 (default 60). `null`: no limit."
+          },
+          "show_paths": {
+            "type": "boolean",
+            "description": "Answers may contain file paths of the server."
+          },
+          "show_report_authors": {
+            "type": "boolean",
+            "description": "Problem reports carry the name of the account that sent them."
           }
         }
       },
@@ -33497,6 +36592,112 @@
           }
         }
       },
+      "NotifyDelivery": {
+        "type": "object",
+        "description": "One line of the delivery log.",
+        "required": [
+          "id",
+          "target_id",
+          "target",
+          "event_id",
+          "event_type",
+          "title",
+          "status",
+          "attempts",
+          "created_at",
+          "next_attempt_at"
+        ],
+        "properties": {
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A code (`timeout`, `blocked_address`) or what the service answered,\nwithout addresses and tokens."
+          },
+          "event_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "event_type": {
+            "type": "string"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "next_attempt_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "response_code": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "status": {
+            "type": "string",
+            "description": "`waiting`, `sending`, `sent`, `failed`, `skipped`."
+          },
+          "target": {
+            "type": "string"
+          },
+          "target_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "NotifySettings": {
+        "type": "object",
+        "required": [
+          "allow_local",
+          "log_days",
+          "weekly_digest"
+        ],
+        "properties": {
+          "allow_local": {
+            "type": "boolean",
+            "description": "Targets may be in the server's own network. Off: only public addresses."
+          },
+          "log_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Days the delivery log is kept (1–365)."
+          },
+          "public_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The server's public address, for links to titles."
+          },
+          "weekly_digest": {
+            "type": "boolean",
+            "description": "Make a summary of the week (`digest.weekly`)."
+          }
+        }
+      },
       "NowNext": {
         "type": "object",
         "required": [
@@ -33728,6 +36929,29 @@
               "$ref": "#/components/schemas/Point"
             },
             "description": "Per bucket and family (video, music, audiobook, ebook, tv)."
+          }
+        }
+      },
+      "PausedTarget": {
+        "type": "object",
+        "description": "A notification target that rests after a series of failures.",
+        "required": [
+          "name",
+          "since"
+        ],
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -35117,6 +38341,59 @@
           }
         }
       },
+      "Preview": {
+        "type": "object",
+        "description": "A made-up event in the words the target would get.",
+        "required": [
+          "first_line",
+          "text",
+          "fields",
+          "color",
+          "variables"
+        ],
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewField"
+            }
+          },
+          "first_line": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "variables": {
+            "type": "object",
+            "description": "The variables with a value for this type of event.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PreviewField": {
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
       "PreviewPick": {
         "type": "object",
         "description": "Faza 33: one file a set would play next, for \"show the next draws\".",
@@ -35136,6 +38413,34 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "PreviewRequest": {
+        "type": "object",
+        "required": [
+          "event",
+          "language"
+        ],
+        "properties": {
+          "emoji": {
+            "type": "boolean"
+          },
+          "event": {
+            "type": "string",
+            "description": "The type of event."
+          },
+          "language": {
+            "type": "string"
+          },
+          "show_paths": {
+            "type": "boolean"
+          },
+          "template": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -37385,6 +40690,24 @@
               "null"
             ],
             "format": "double"
+          }
+        }
+      },
+      "SavedTarget": {
+        "type": "object",
+        "required": [
+          "target"
+        ],
+        "properties": {
+          "signing_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Webhook: the key of the signature, shown this once."
+          },
+          "target": {
+            "$ref": "#/components/schemas/TargetView"
           }
         }
       },
@@ -39941,6 +43264,301 @@
           }
         }
       },
+      "TargetRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "service",
+          "language",
+          "events"
+        ],
+        "properties": {
+          "administrative": {
+            "type": "boolean",
+            "description": "May get `server.*` events."
+          },
+          "block_unrated": {
+            "type": "boolean"
+          },
+          "digest_minute": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "One message a day at this minute of the day (0-1439) instead of\nmessages as things happen."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Types of events (docs/API_BOTY.md)."
+          },
+          "language": {
+            "type": "string",
+            "description": "`pl` or `en`."
+          },
+          "libraries": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Only these libraries. `null`: every one."
+          },
+          "list_over": {
+            "type": "integer",
+            "format": "int32",
+            "description": "More events than this at once: one list (1-100)."
+          },
+          "max_age_rating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "new_signing_key": {
+            "type": "boolean",
+            "description": "Webhook: a new key for the signature, shown once in the answer."
+          },
+          "options": {
+            "type": "object",
+            "description": "`chat_id`, `thread_id`, `api_base` (Telegram), `style`\n(`embed`/`text`, Discord), `poster`, `emoji`, `link`, `silent`,\n`priority` (ntfy 1-5, Gotify 0-10), `body` (webhook: an own JSON body\nwith `{title}`, `{text}`, `{type}`)."
+          },
+          "secret": {
+            "$ref": "#/components/schemas/TargetSecret"
+          },
+          "service": {
+            "type": "string",
+            "description": "`discord`, `telegram`, `webhook`, `ntfy`, `gotify`, `slack`."
+          },
+          "show_paths": {
+            "type": "boolean"
+          },
+          "templates": {
+            "type": "object",
+            "description": "`{\"media.added\": \"{tytuł} ({rok})\"}`.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "window_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Seconds to wait for more events (0-86400)."
+          }
+        }
+      },
+      "TargetSecret": {
+        "type": "object",
+        "description": "What is typed once and never shown again. On a change: missing or `null`\nkeeps what is saved, `\"\"` removes it.",
+        "properties": {
+          "headers": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Webhook: extra headers; replaces all of them.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Telegram bot token, ntfy access token, Gotify application token."
+          },
+          "topic": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ntfy: the topic."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Discord, Slack, webhook: the address; ntfy, Gotify: the server."
+          }
+        }
+      },
+      "TargetView": {
+        "type": "object",
+        "description": "A target as the panel sees it: nothing here opens the service.",
+        "required": [
+          "id",
+          "name",
+          "service",
+          "enabled",
+          "address",
+          "has_token",
+          "has_signing_key",
+          "header_names",
+          "options",
+          "language",
+          "events",
+          "administrative",
+          "block_unrated",
+          "show_paths",
+          "window_seconds",
+          "list_over",
+          "templates",
+          "failures",
+          "created_at"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "Masked: `https://discord.com/•••x7Qa`."
+          },
+          "administrative": {
+            "type": "boolean"
+          },
+          "block_unrated": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "digest_minute": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "failures": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Failures in a row."
+          },
+          "has_signing_key": {
+            "type": "boolean"
+          },
+          "has_token": {
+            "type": "boolean"
+          },
+          "header_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the extra headers, without their values."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "language": {
+            "type": "string"
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_error_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_ok_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "libraries": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "list_over": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max_age_rating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "options": {
+            "type": "object"
+          },
+          "paused_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Paused after too many failures; tried again once an hour."
+          },
+          "service": {
+            "type": "string"
+          },
+          "show_paths": {
+            "type": "boolean"
+          },
+          "templates": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "window_seconds": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "Tasks": {
         "type": "object",
         "required": [
@@ -40016,6 +43634,40 @@
         "properties": {
           "ok": {
             "type": "boolean"
+          }
+        }
+      },
+      "TestResult": {
+        "type": "object",
+        "description": "How a test message went.",
+        "required": [
+          "ok",
+          "duration_ms"
+        ],
+        "properties": {
+          "duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`timeout`, `connection_failed`, `blocked_address`, or the service's answer."
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The service's status code; missing when it was not reached.",
+            "minimum": 0
           }
         }
       },
@@ -41446,6 +45098,29 @@
           }
         }
       },
+      "UsageDay": {
+        "type": "object",
+        "description": "Requests of one key on one day (of the server's time zone).",
+        "required": [
+          "day",
+          "requests",
+          "errors"
+        ],
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "User": {
         "type": "object",
         "description": "A local account. Never carries the password hash — that stays inside the\ndb/auth layers and must never be serialized back to a client.\n\nDeliberately has no sqlx dependency or derive: lisek-db maps database rows\nonto this struct field by field, so this crate stays free of any notion\nof Postgres or SQL (see the architecture plan's crate boundaries).",
@@ -42124,6 +45799,12 @@
       }
     },
     "securitySchemes": {
+      "lisek_api_key": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Lisek-Api-Key",
+        "description": "An API key made in the administrator's panel (`lsk_...`). The scope of each operation is listed with it."
+      },
       "lisek_auth": {
         "type": "apiKey",
         "in": "header",
@@ -42152,6 +45833,10 @@
     {
       "name": "reports",
       "description": "Problem reports from the apps"
+    },
+    {
+      "name": "Bot API",
+      "description": "Read-only, for bots and integrations (Faza 52). An API key in `X-Lisek-Api-Key` with the scope named by each operation; see docs/API_BOTY.md"
     },
     {
       "name": "admin",

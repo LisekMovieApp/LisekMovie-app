@@ -27,6 +27,7 @@ mod video_playlists;
 mod web_session;
 mod ws_gate;
 mod background_refresh;
+mod bot;
 mod collections;
 mod details;
 mod download;
@@ -42,6 +43,7 @@ mod playback;
 mod profile;
 mod achievements;
 mod external_metadata;
+mod events;
 mod eye;
 mod games;
 mod hardware;
@@ -68,7 +70,7 @@ mod login_log;
 mod http_cache;
 mod http_client;
 mod images;
-mod notifications;
+mod notify;
 mod outbound;
 mod password;
 mod people;
@@ -103,6 +105,8 @@ mod hostile_input_tests;
 mod faza50_tests;
 #[cfg(test)]
 mod faza51_tests;
+#[cfg(test)]
+mod faza52_tests;
 #[cfg(test)]
 mod upgrade_tests;
 
@@ -173,6 +177,10 @@ async fn main() {
     }
     let state = Arc::new(AppState::new(mode, secrets));
     setup::announce_code(&state).await;
+    if let Some(pool) = state.pool() {
+        // Faza 52: the webhooks of older versions, their addresses sealed.
+        notify::adopt_old_webhooks(&state, &pool).await;
+    }
 
     // Faza 5 completion's "Zadanie w tle": one detached long-running task,
     // started here so it can't delay the server's own startup or block a
@@ -191,10 +199,12 @@ async fn main() {
             (hardware as i64, all.saturating_sub(hardware) as i64)
         })
     });
+    supervise::run("events", { let state = state.clone(); move || events::run(state.clone()) });
+    supervise::run("API key usage", { let state = state.clone(); move || api_keys::usage::run(state.clone()) });
     supervise::run("update check", { let state = state.clone(); move || updates::daily(state.clone()) });
     // Faza 46: re-upload windows and the file check schedule.
     supervise::run("file check", { let state = state.clone(); move || files::run(state.clone()) });
-    supervise::run("notifications", { let state = state.clone(); move || notifications::run(state.clone()) });
+    supervise::run("notifications", { let state = state.clone(); move || notify::run(state.clone()) });
     supervise::run("library scan", { let state = state.clone(); move || scan_jobs::run_worker(state.clone()) });
     supervise::run("trickplay", { let state = state.clone(); move || trickplay::run_worker(state.clone()) });
     supervise::run("Lisie Oko frames", { let state = state.clone(); move || eye::run_worker(state.clone()) });
@@ -350,7 +360,11 @@ fn cors_layer() -> Option<CorsLayer> {
     tracing::info!(origins = %raw, "CORS enabled for listed origins");
     Some(
         CorsLayer::new()
-            .allow_origin(AllowOrigin::list(origins))
+            // Faza 52: the bot API is for programs, never for a page in a
+            // browser: a key in a page is a key given away.
+            .allow_origin(AllowOrigin::predicate(move |origin, request| {
+                !request.uri.path().starts_with("/api/bot/") && origins.contains(origin)
+            }))
             .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE])
             .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE, header::RANGE])
             .expose_headers([

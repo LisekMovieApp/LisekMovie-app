@@ -280,6 +280,11 @@ pub fn summary(now: DateTime<Utc>) -> Summary {
     }
 }
 
+/// Errors since `since` (Faza 52: a series of them within an hour).
+pub fn errors_since(since: DateTime<Utc>) -> usize {
+    FEED.lock().map_or(0, |feed| feed.error_times.iter().filter(|t| **t > since).count())
+}
+
 fn fxhash(s: &str) -> u64 {
     // FNV-1a: stable across runs (std's hasher is randomly seeded).
     s.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))

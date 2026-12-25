@@ -722,6 +722,8 @@ pub enum AuthError {
     InvalidCode,
     ServerNotReady,
     Internal,
+    /// Faza 52: a known API key that may not do this.
+    ApiKey(crate::api_keys::KeyRefusal),
 }
 
 /// The texts of every error code the API sends (English, Polish). Clients
@@ -755,6 +757,18 @@ pub fn messages(code: &str) -> (&'static str, &'static str) {
         "unsupported_media_type" => ("Unsupported content type.", "Nieobsługiwany typ danych."),
         "rate_limited" => ("Too many requests. Try again later.", "Zbyt wiele żądań. Spróbuj ponownie później."),
         "service_unavailable" => ("The server is not available right now.", "Serwer jest teraz niedostępny."),
+        "missing_api_key" => ("Send an API key in the X-Lisek-Api-Key header.", "Podaj klucz API w nagłówku X-Lisek-Api-Key."),
+        "invalid_api_key" => ("This API key is unknown or was revoked.", "Ten klucz API jest nieznany albo został unieważniony."),
+        "api_key_expired" => ("This API key has expired.", "Ten klucz API wygasł."),
+        "ip_not_allowed" => ("This API key does not work from this address.", "Ten klucz API nie działa z tego adresu."),
+        "missing_scope" => ("This API key does not have the scope this address needs.", "Ten klucz API nie ma zakresu potrzebnego do tego adresu."),
+        "api_key_limited" => ("This scope cannot honour the key's libraries or age limit.", "Ten zakres nie może uwzględnić ograniczenia bibliotek lub wieku tego klucza."),
+        "invalid_cursor" => ("The cursor is not one this server gave out.", "To nie jest kursor wydany przez ten serwer."),
+        "cursor_expired" => ("The cursor is older than the events kept. Ask without a cursor for the current one, or with since_time.", "Kursor jest starszy niż przechowywane zdarzenia. Zapytaj bez kursora o aktualny albo podaj since_time."),
+        "too_many_streams" => ("This API key has too many open event streams.", "Ten klucz API ma za dużo otwartych strumieni zdarzeń."),
+        "invalid_type" => ("Unknown type.", "Nieznany typ."),
+        "invalid_library" => ("Unknown library.", "Nieznana biblioteka."),
+        "invalid_period" => ("Unknown period.", "Nieznany okres."),
         "device_not_found" => ("No such device.", "Nie ma takiego urządzenia."),
         "session_not_found" => ("No such session.", "Nie ma takiej sesji."),
         _ => ("Something went wrong.", "Coś poszło nie tak."),
@@ -812,6 +826,16 @@ impl IntoResponse for AuthError {
             AuthError::InvalidCode => (StatusCode::NOT_FOUND, "invalid_code", None),
             AuthError::ServerNotReady => (StatusCode::SERVICE_UNAVAILABLE, "server_not_ready", None),
             AuthError::Internal => (StatusCode::INTERNAL_SERVER_ERROR, "internal_error", None),
+            AuthError::ApiKey(refusal) => {
+                use crate::api_keys::KeyRefusal;
+                match refusal {
+                    KeyRefusal::Expired => (StatusCode::UNAUTHORIZED, "api_key_expired", None),
+                    KeyRefusal::Address => (StatusCode::FORBIDDEN, "ip_not_allowed", None),
+                    KeyRefusal::RateLimited(wait) => (StatusCode::TOO_MANY_REQUESTS, "rate_limited", Some(wait)),
+                    KeyRefusal::Scope => (StatusCode::FORBIDDEN, "missing_scope", None),
+                    KeyRefusal::Limited => (StatusCode::FORBIDDEN, "api_key_limited", None),
+                }
+            }
         };
         error_body(status, code, retry)
     }

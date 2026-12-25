@@ -4,10 +4,10 @@
 #
 #   tools/gates.sh SERVER DATABASE_URL [audit] [migration] [browser] [smoke] [scale]
 #
-#   audit      the scripts of the Faza 48 audit (tools/audit)
+#   audit      the scripts of the Faza 48 audit (tools/audit), the programs in examples/
 #   migration  the newest migrations over 100 000 films
 #   browser    Chromium: headers, CSP, sign-in, /iptv, metadata plugins,
-#              library problems, readers with real files (needs LisekMovie-Frontend/build and Playwright)
+#              library problems, API keys and notifications, readers with real files (needs LisekMovie-Frontend/build and Playwright)
 #   smoke      the whole API end to end (about 10 minutes), a scan of 5000 files
 #              in many naming conventions, the log lines of damaged files
 #   scale      every list with 100 000 items (needs a superuser account)
@@ -43,6 +43,7 @@ for group in "$@"; do
       gate lockout_check python3 -B tools/audit/lockout_check.py "${common[@]}"
       gate extra_checks python3 -B tools/audit/extra_checks.py "${common[@]}"
       gate authz_matrix python3 -B tools/audit/authz_matrix.py "${common[@]}" --out "$logs/authz"
+      gate bot_examples python3 -B tools/bot_example_check.py "${common[@]}" --ffmpeg "$ffmpeg"
       ;;
     migration)
       gate migration_100k bash tools/phase49_migration_check.sh "$db"
@@ -51,6 +52,7 @@ for group in "$@"; do
       gate phase49_ui python3 -B tools/phase49_ui_check.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg"
       gate phase50_ui python3 -B tools/phase50_ui_check.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg"
       gate phase51_ui python3 -B tools/phase51_ui_check.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg"
+      gate phase52_ui python3 -B tools/phase52_ui_check.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg"
       gate readers python3 -B tools/phase33_reader_check.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg"
       gate ebook_navigation python3 -B tools/phase31_browser_probe.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg" --ffprobe "$ffprobe" --scenario ebook
       ;;

@@ -6,7 +6,8 @@
   - "Szybkie statystyki" (today, 7 days, a small chart);
   - "Telewizja" (viewers per channel, what plays);
   - "Gry" (who plays, the daily set of Lisie Oko).
-  Plus "Integracje" (metadata providers, Faza 34 logos) from their own call.
+  Plus "Integracje" (metadata providers, Faza 34 logos; Faza 52: API keys and
+  notification targets) from their own calls.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -23,6 +24,7 @@
 	import { errorKey, refreshMetadata, type Overview } from './api';
 	import { fetchProviders, type ProviderConfig } from '$lib/admin/providers';
 	import { cancelScan } from '$lib/admin/libraries';
+	import { fetchNumbers, type Numbers } from '$lib/admin/notify/api';
 	import { sparkline } from './format';
 
 	let {
@@ -41,9 +43,14 @@
 	let providers = $state<ProviderConfig[] | null>(null);
 	let providersError = $state<string | null>(null);
 	let refreshNote = $state('');
+	/** Keys and targets; the tile shows its providers without them. */
+	let numbers = $state<Numbers | null>(null);
 
 	function loadProviders() {
 		providersError = null;
+		fetchNumbers(token)
+			.then((n) => (numbers = n))
+			.catch(() => {});
 		fetchProviders(token)
 			.then((p) => (providers = p))
 			.catch((e) => (providersError = errorKey(e)));
@@ -342,18 +349,30 @@
 	collapsed={collapsed('integrations')}
 	{ontoggle}
 >
+	{#if numbers}
+		<dl class="mb-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4" data-testid="integration-numbers">
+			<div class="rounded-lg bg-black/20 p-2"><dt class="text-neutral-400">{t('dashboard.integrations.keys')}</dt><dd class="text-lg text-neutral-100"><a class="hover:text-gold" href={resolve('/admin/api')}>{numbers.api_keys}</a></dd></div>
+			<div class="rounded-lg bg-black/20 p-2"><dt class="text-neutral-400">{t('dashboard.integrations.targets')}</dt><dd class="text-lg text-neutral-100"><a class="hover:text-gold" href={resolve('/admin/notifications')}>{numbers.targets_active}</a></dd></div>
+			<div class="rounded-lg bg-black/20 p-2"><dt class="text-neutral-400">{t('dashboard.integrations.sent')}</dt><dd class="text-lg text-neutral-100">{numbers.sent_24h}</dd></div>
+			<div class="rounded-lg bg-black/20 p-2"><dt class="text-neutral-400">{t('dashboard.integrations.failed')}</dt><dd class="text-lg {numbers.failed_24h > 0 ? 'text-red-300' : 'text-neutral-100'}">{numbers.failed_24h}</dd></div>
+		</dl>
+		{#if numbers.targets_paused > 0}
+			<p class="mb-3 flex items-center gap-2 text-sm text-red-300"><Icon name="bell_off" class="size-4" />{t('dashboard.integrations.paused', { n: numbers.targets_paused })}</p>
+		{/if}
+	{/if}
 	{#if providers}
+		<h3 class="mb-2 text-xs text-neutral-400">{t('dashboard.integrations.providers')}</h3>
 		<ul class="grid grid-cols-2 gap-2 sm:grid-cols-3">
 			{#each providers as p (p.provider_key)}
-				<li class="flex items-center gap-2 rounded-lg bg-black/20 p-2 text-xs">
+				<li class="flex flex-col items-start gap-1 rounded-lg bg-black/20 p-2 text-xs">
 					<ProviderLogo
 						provider={p.provider_key}
 						name={p.display_name}
 						size="sm"
-						class="w-14 shrink-0"
+						class="max-w-full"
 						disabled={!p.enabled}
 					/>
-					<span class="min-w-0">
+					<span class="max-w-full min-w-0">
 						<span class="block truncate text-neutral-200">{p.display_name}</span>
 						<span
 							class={!p.enabled

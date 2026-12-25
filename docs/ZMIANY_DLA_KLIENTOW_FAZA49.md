@@ -88,6 +88,18 @@ do końca. Serial występuje raz. Książki mają nadal `/api/audiobooks/continu
   Aplikacja natywna nie powinna ich używać: bez nich dostaje token w treści
   odpowiedzi jak zawsze.
 
+## Faza 52: klucze API i powiadomienia
+
+Aplikacje natywne nie muszą nic zmieniać.
+
+- Nowe adresy `/api/bot/*` działają tylko z kluczem API (`API_BOTY.md`), nie z tokenem
+  konta.
+- `GET /api/admin/dashboard/errors`: nowe pole `paused_targets`.
+- `GET /api/admin/api-keys`: nowe pola ograniczeń i użycia. `PUT
+  /api/admin/api-keys/{key_id}` przyjmuje też zakresy i ograniczenia.
+- Zamiast `/api/admin/webhooks*` jest `/api/admin/notify/*`. Żadna aplikacja natywna
+  nie używała starych adresów.
+
 ## Zalecenia z audytu dla aplikacji
 
 Zostają do zrobienia w ich repozytoriach (rozdział klientów w

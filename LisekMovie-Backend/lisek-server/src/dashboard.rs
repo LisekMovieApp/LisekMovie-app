@@ -582,7 +582,7 @@ pub fn disk_for<'a>(path: &str, mounts: &'a [String]) -> Option<&'a String> {
         .max_by_key(|m| m.len())
 }
 
-async fn reachable(path: String) -> bool {
+pub(crate) async fn reachable(path: String) -> bool {
     let check = tokio::task::spawn_blocking(move || std::fs::read_dir(&path).is_ok());
     // A dead network share can hang: 2 s is "unreachable".
     matches!(tokio::time::timeout(Duration::from_secs(2), check).await, Ok(Ok(true)))
@@ -590,9 +590,13 @@ async fn reachable(path: String) -> bool {
 
 #[utoipa::path(get, path = "/api/admin/dashboard/storage", tag = "admin", responses((status = 200, body = StorageResponse)), security(("lisek_auth" = [])))]
 pub async fn storage(_admin: AdminUser, State(state): State<SharedState>) -> Result<Json<Value>, DashboardError> {
-    let pool = pool(&state)?;
-    let value = kept("storage", Duration::from_secs(30), || async {
-        let libraries = db::library_sizes(&pool).await?;
+    Ok(Json(disks(&pool(&state)?).await?))
+}
+
+/// A [`StorageResponse`], at most 30 seconds old.
+pub(crate) async fn disks(pool: &lisek_db::PgPool) -> Result<Value, DashboardError> {
+    kept("storage", Duration::from_secs(30), || async {
+        let libraries = db::library_sizes(pool).await?;
         let config = crate::state::config_dir();
         let mut uses: Vec<DiskUse> = Vec::new();
         for (kind, sub) in [("config", ""), ("metadata", "metadata"), ("images", "cache/images"), ("trickplay", "trickplay"), ("transcodes", "transcodes")] {
@@ -651,11 +655,18 @@ pub async fn storage(_admin: AdminUser, State(state): State<SharedState>) -> Res
         let in_container = crate::install::detect(&crate::install::Probe::here()).in_container;
         Ok(serde_json::to_value(StorageResponse { disks: out, elsewhere, libraries, in_container }).unwrap_or_default())
     })
-    .await?;
-    Ok(Json(value))
+    .await
 }
 
 // --- Errors and alerts --------------------------------------------------------------------------
+
+/// A notification target that rests after a series of failures.
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
+pub struct PausedTarget {
+    pub name: String,
+    pub since: DateTime<Utc>,
+    pub error: Option<String>,
+}
 
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 pub struct ErrorsResponse {
@@ -664,6 +675,8 @@ pub struct ErrorsResponse {
     pub alerts: db::DbAlerts,
     /// Library folders that do not answer.
     pub unreachable_folders: Vec<String>,
+    /// Notification targets paused after too many failures (Faza 52).
+    pub paused_targets: Vec<PausedTarget>,
     /// Errors after the administrator last marked them read.
     pub new_errors: usize,
 }
@@ -687,6 +700,7 @@ pub async fn errors(admin: AdminUser, State(state): State<SharedState>) -> Resul
         .filter(|u| u["kind"] == "library" && u["reachable"] == false)
         .filter_map(|u| u["path"].as_str().map(str::to_owned))
         .collect();
+    let paused_targets = lisek_db::notify::paused(&pool).await?.into_iter().map(|(name, since, error)| PausedTarget { name, since, error }).collect();
     let settings = db::settings(&pool, admin.0.user.id).await?.unwrap_or_default();
     let seen = seen_at(&settings);
     let groups = crate::error_feed::groups();
@@ -696,6 +710,7 @@ pub async fn errors(admin: AdminUser, State(state): State<SharedState>) -> Resul
         summary: crate::error_feed::summary(Utc::now()),
         alerts: serde_json::from_value(alerts).unwrap_or_default(),
         unreachable_folders,
+        paused_targets,
         new_errors,
     }))
 }

@@ -140,6 +140,13 @@
 					>
 				</li>
 			{/each}
+			<!-- Faza 52: a target that rests after a series of failures. -->
+			{#each data.paused_targets ?? [] as target (target.name)}
+				<li class="flex items-center gap-2 text-red-300" data-testid="paused-target">
+					<Icon name="bell_off" class="size-4" />{t('dashboard.errors.paused_target', { name: target.name })}
+					<a class="ml-auto text-xs text-neutral-400 underline hover:text-gold" href={resolve('/admin/notifications')}>{t('dashboard.errors.see')}</a>
+				</li>
+			{/each}
 			{#each data.unreachable_folders as path (path)}
 				<li class="flex items-center gap-2 text-red-300">
 					<Icon name="drive" class="size-4" /><span class="truncate"
@@ -150,7 +157,7 @@
 		</ul>
 		<div class="mb-3 flex flex-wrap items-center gap-2 text-xs">
 			<select
-				class="rounded-md border border-white/15 bg-black/30 px-2 py-1 text-neutral-200"
+				class="rounded-md border border-white/15 bg-black/30 py-1 pr-8 pl-2 text-neutral-200"
 				bind:value={level}
 				aria-label={t('dashboard.errors.level')}
 			>
@@ -159,7 +166,7 @@
 				<option value="warn">{t('dashboard.errors.only_warnings')}</option>
 			</select>
 			<select
-				class="rounded-md border border-white/15 bg-black/30 px-2 py-1 text-neutral-200"
+				class="rounded-md border border-white/15 bg-black/30 py-1 pr-8 pl-2 text-neutral-200"
 				bind:value={source}
 				aria-label={t('dashboard.errors.source')}
 			>

@@ -803,29 +803,210 @@
 		"sleep_minutes": "{m} min",
 		"sleep_chapter": "End of chapter"
 	},
-	"notifications": {
+	"notify": {
 		"title": "Notifications",
-		"hint": "Send a notification when a new title is added. Delivery is disabled until you enable a destination.",
-		"name": "Name",
-		"url": "Destination URL (HTTPS)",
-		"destination": "Format",
-		"enabled": "Enable delivery of new title notifications",
-		"add": "Add destination",
-		"active": "Enabled",
-		"inactive": "Disabled",
-		"remove": "Remove",
-		"deliveries": "Delivery history",
-		"refresh": "Refresh",
-		"attempts": "Attempts: {count}",
-		"pending": "Waiting",
-		"processing": "Sending",
-		"delivered": "Delivered",
-		"failed": "Failed",
-		"formats": {
-			"generic_json": "JSON",
+		"subtitle": "Messages about new titles, problems and game records to Discord, Telegram, ntfy or any program through a webhook.",
+		"add": "Add a target",
+		"to_api": "Have your own bot? Give it an API key with the “Event feed” scope.",
+		"none": "There is no target yet. Nothing is sent anywhere.",
+		"tab": {
+			"targets": "Targets",
+			"log": "Delivery log",
+			"settings": "Settings"
+		},
+		"service": {
 			"discord": "Discord",
+			"telegram": "Telegram",
+			"webhook": "Webhook",
+			"ntfy": "ntfy",
+			"gotify": "Gotify",
 			"slack": "Slack"
-		}
+		},
+		"service_hint": {
+			"discord": "Channel settings, Integrations, Webhooks, New Webhook. Copy its address.",
+			"telegram": "Make a bot with @BotFather, add it to the chat or channel and enter the token and the chat's id.",
+			"webhook": "POST with JSON and an HMAC signature. The way to Home Assistant, n8n, Matrix, and WhatsApp through a gateway.",
+			"ntfy": "Notifications on a phone through ntfy.sh or your own ntfy server.",
+			"gotify": "Notifications through your own Gotify server.",
+			"slack": "The “Incoming Webhook” address of a Slack app."
+		},
+		"event": {
+			"media": {
+				"added": "New titles and episodes",
+				"reuploaded": "Re-uploaded",
+				"missing": "File missing",
+				"restored": "File is back"
+			},
+			"library": {
+				"scan_completed": "Library scan finished"
+			},
+			"warning": {
+				"opened": "New warning"
+			},
+			"report": {
+				"created": "New problem report"
+			},
+			"game": {
+				"record_broken": "Game record broken",
+				"achievement_rare": "Rare achievement",
+				"daily_leader": "New leader of the daily set (Lisie Oko)",
+				"daily_perfect": "A perfect daily set (Lisie Oko)"
+			},
+			"digest": {
+				"weekly": "Weekly summary"
+			},
+			"server": {
+				"update_available": "Server update available",
+				"health": "Server health: disk, series of errors, paused targets"
+			}
+		},
+		"status": {
+			"waiting": "Waiting",
+			"sending": "Sending",
+			"sent": "Sent",
+			"failed": "Failed",
+			"skipped": "Skipped"
+		},
+		"reason": {
+			"timeout": "The server did not answer in time",
+			"blocked_address": "The address leads into the local network, which is off in the settings",
+			"connection_failed": "Could not connect",
+			"invalid_url": "Invalid address",
+			"expired": "A day passed without success",
+			"queue_full": "Too many waiting messages",
+			"event_gone": "The event is gone or may not be shown",
+			"secret_unreadable": "The saved address cannot be read. Enter it again"
+		},
+		"log": {
+			"target": "Target",
+			"status": "State",
+			"event": "Event",
+			"when": "When",
+			"all_targets": "All targets",
+			"all_statuses": "Any state",
+			"refresh": "Refresh",
+			"none": "Nothing here.",
+			"attempts": "Attempts: {count}",
+			"again": "next {time}",
+			"retry": "Send again",
+			"more": "Older"
+		},
+		"problem": {
+			"name": "Give the target a name.",
+			"address": "Enter the address.",
+			"token": "Enter the token.",
+			"chat": "Enter the chat's id.",
+			"topic": "Enter the topic.",
+			"events": "Choose at least one type of event.",
+			"body": "The own body is not valid JSON.",
+			"time": "Enter the hour of the summary."
+		},
+		"form": {
+			"new": "New target",
+			"edit": "Target “{name}”",
+			"service": "Service",
+			"name": "Name",
+			"language": "Language of the messages",
+			"polish": "Polish",
+			"english": "English",
+			"keep": "empty: unchanged",
+			"address_webhook": "Webhook address",
+			"address_server": "Server address",
+			"address_example": {
+				"discord": "https://discord.com/api/webhooks/…",
+				"webhook": "https://…",
+				"ntfy": "https://ntfy.sh",
+				"gotify": "https://…",
+				"slack": "https://hooks.slack.com/services/…"
+			},
+			"bot_token": "Bot token",
+			"chat": "Chat (a number or @channel)",
+			"thread": "Topic of the group (optional)",
+			"topic": "ntfy topic",
+			"access_token": "Access token (optional)",
+			"app_token": "Application token",
+			"priority": "Priority (optional)",
+			"webhook_more": "Headers and an own body",
+			"headers": "Extra headers",
+			"headers_hint": "Authorization, for example. The values are encrypted and never shown again.",
+			"header_name": "Name of the header",
+			"header_value": "Value of the header",
+			"header_add": "Add a header",
+			"body": "Own JSON body (optional)",
+			"body_hint": "For gateways that want their own shape. Inside its strings {title}, {text} and {type} are filled in.",
+			"new_key": "Make a new signing key",
+			"new_key_hint": "The old one stops matching as soon as this is saved.",
+			"events": "What to write about",
+			"administrative": "Administrative channel",
+			"administrative_hint": "Also allows messages about the server itself. Switch it on only where administrators read.",
+			"visible": "What may be shown",
+			"paths_hint": "Messages contain where files are on the server's disk.",
+			"when": "When",
+			"live": "As things happen",
+			"window": "Collect for (minutes)",
+			"list_over": "More than this at once: one list",
+			"digest": "Only one summary a day",
+			"digest_time": "At",
+			"look": "Look",
+			"style": "Form on Discord",
+			"style_embed": "A card with fields",
+			"style_text": "Plain text",
+			"poster": "Attach the poster",
+			"emoji": "Emoji in front",
+			"silent": "Without a sound",
+			"link": "Link to the title's page",
+			"link_hint": "First enter the server's public address in Settings.",
+			"template": "Own words",
+			"template_type": "Type of event",
+			"template_hint": "Empty: the usual words. The first line is the headline. The buttons insert variables. The preview uses made-up data.",
+			"enabled": "Switched on",
+			"api_base": "Own Bot API server (optional)"
+		},
+		"settings": {
+			"places": "Where messages may go",
+			"allow_local": "Allow addresses in the local network",
+			"allow_local_hint": "Needed for Home Assistant, ntfy or Gotify at home. The risk: whoever takes over an administrator's account can send requests to devices in the server's network. Cloud metadata addresses stay blocked.",
+			"public_url": "The server's public address",
+			"public_url_hint": "Only for links in messages. Posters are always sent as files.",
+			"log_days": "Delivery log (days)",
+			"grouping": "Events",
+			"window": "Collecting window (s)",
+			"details_wait": "Wait for description and poster (s)",
+			"summary_over": "Summary above (titles)",
+			"retention": "Keep events (days)",
+			"skip_first_scan": "Do not announce titles from the first scan of a library",
+			"weekly": "Make a weekly summary (on Monday morning)",
+			"games": "Game records",
+			"record_merge": "Join a series of records (s)",
+			"record_cooldown": "Gap between records of a level (s)",
+			"record_gain": "Smallest gain",
+			"record_score": "Lowest score",
+			"rare": "An achievement is rare up to (% of players)",
+			"period": {
+				"all": "All-time records",
+				"week": "Records of the week",
+				"today": "Records of the day"
+			},
+			"first_record": "Announce the first score on an empty board too",
+			"saved": "Saved."
+		},
+		"signing_title": "Signing key of the target “{name}”",
+		"signing_hint": "Copy it now, it is shown only once. The receiver checks the X-Lisek-Signature header with it (examples in docs/POWIADOMIENIA_ZEWNETRZNE.md).",
+		"test": "Send a test message",
+		"sending": "Sending…",
+		"test_ok": "Sent ({ms} ms).",
+		"test_failed": "It failed: {reason}",
+		"resume": "Resume",
+		"off": "Switched off",
+		"paused": "Paused after a series of errors",
+		"remove": "Remove",
+		"confirm_remove": "Click again to remove",
+		"sends_live": "As things happen",
+		"sends_daily": "Once a day at {time}",
+		"last_ok": "last {date}",
+		"last_error": "Last error: {reason}",
+		"failed": "This could not be done.",
+		"privacy": "Messages contain no IP addresses and no file paths unless you allow it. Players hidden from the leaderboards appear as “Somebody”."
 	},
 	"playback_settings": {
 		"title": "Playback",
@@ -1610,43 +1791,111 @@
 	},
 	"api_keys": {
 		"title": "API",
-		"subtitle": "Keys for scripts and automations — Discord or Telegram bots, Home Assistant, your own dashboards. Send a key in the {header} header.",
+		"subtitle": "Keys for bots, scripts and automations: Discord, Telegram, Home Assistant, n8n. A key only reads. Send it in the {header} header.",
 		"name_label": "Key name",
 		"name_placeholder": "e.g. Discord stats, My bot",
 		"create": "Generate key",
 		"creating": "Generating…",
-		"name_invalid": "Give the key a name (up to 100 characters).",
-		"create_failed": "The key could not be created.",
 		"delete_failed": "The key could not be revoked.",
-		"rename_failed": "The key could not be renamed.",
 		"new_title": "New key “{name}”",
 		"new_hint": "Copy it now — it is shown only once. Only its fingerprint is kept on the server.",
 		"copy": "Copy",
 		"copied": "Copied",
-		"example": "Example: this week's report as a Discord webhook body",
-		"key_placeholder": "<KEY>",
+		"example": "Example request",
 		"list_title": "Keys",
 		"none": "No keys yet.",
 		"col_name": "Name",
-		"col_key": "Key",
-		"col_created": "Created",
 		"col_last_used": "Last used",
 		"col_actions": "Actions",
 		"never_used": "Never",
-		"rename": "Rename",
-		"rename_label": "New name",
 		"revoke": "Revoke",
 		"confirm_revoke": "Click again to revoke",
 		"usage_title": "What a key can read",
-		"usage_hint": "A key is read-only. Requests with a valid key update “Last used” (at most once a minute).",
-		"usage_summary": "the day's or week's top films and series; format=discord returns a Discord webhook body.",
+		"usage_hint": "A key only reads. Every address, event and limit is described in docs/API_BOTY.md.",
 		"col_scopes": "Scopes",
 		"scopes_label": "Key scopes",
 		"scope": {
+			"media:recent": "New titles",
+			"events:read": "Event feed",
+			"libraries:read": "Libraries",
+			"warnings:read": "Warnings",
+			"reports:read": "Reports",
+			"games:read": "Games",
 			"stats": "Statistics",
 			"iptv": "IPTV"
 		},
-		"iptv_example": "Channel list address for an IPTV player (key in the address)"
+		"iptv_example": "Channel list address for an IPTV player (key in the address)",
+		"new_key": "New key",
+		"create_title": "New API key",
+		"edit_title": "Rights of the key “{name}”",
+		"edit": "Change",
+		"to_targets": "Should LisekMovie itself send messages to Discord or Telegram? Add a target under Notifications.",
+		"presets": "Ready sets",
+		"preset": {
+			"bot": "Discord or Telegram bot",
+			"home_assistant": "Home Assistant",
+			"stats": "Statistics only",
+			"iptv": "IPTV only",
+			"custom": "Own choice"
+		},
+		"scope_hint": {
+			"media:recent": "Recently added and re-uploaded titles with descriptions and posters.",
+			"events:read": "Events one after another from a given place: new titles, missing files, scans. Events of games, reports and warnings need those scopes too.",
+			"libraries:read": "Names of the libraries, how many titles, size, last scan, whether they answer.",
+			"warnings:read": "Missing files, problems with the library, folders that do not answer, a new server version.",
+			"reports:read": "Problem reports from users, shortened and without their author.",
+			"games:read": "Leaderboards, records and rare achievements. Hidden players do not appear.",
+			"stats": "The watching summary. Contains usernames and how long each of them watched.",
+			"iptv": "The channel list, the guide and streams for IPTV players. The key may be in the address."
+		},
+		"limits_title": "Limits",
+		"col_limits": "Limits",
+		"no_limits": "No limits",
+		"expires_label": "Valid until",
+		"expires_hint": "To the end of that day. Empty: forever.",
+		"rate_label": "Requests a minute",
+		"addresses_label": "Allowed IP addresses",
+		"addresses_hint": "Addresses or networks, one per line. Empty: from any address.",
+		"show_paths": "Show file paths",
+		"show_paths_hint": "Answers contain where files are on the server's disk.",
+		"show_authors": "Show who sent a report",
+		"show_authors_hint": "Reports contain the name of the account that sent them.",
+		"broad": {
+			"title": "This key allows a lot",
+			"many_scopes": "It has almost every scope. A key per bot is easier to revoke.",
+			"paths": "It gives away where files are on the server.",
+			"authors": "It gives away who sent a report.",
+			"names": "The statistics contain usernames.",
+			"no_rate": "It has no limit of requests."
+		},
+		"limit_libraries": "Libraries: {names}",
+		"limit_no_library": "none",
+		"limit_age": "Up to age {age}",
+		"limit_addresses": "Addresses: {list}",
+		"limit_rate": "{count} requests a minute",
+		"limit_paths": "Shows paths",
+		"limit_authors": "Shows who sent reports",
+		"created": "Created {date}",
+		"expires": "Valid until {date}",
+		"expired": "Expired {date}",
+		"col_requests": "Requests (24 h)",
+		"errors_24h": "errors: {count}",
+		"show_usage": "Requests of the key {name} day by day",
+		"usage_days": "Requests per day",
+		"usage_day": "{day}: {requests}, errors among them: {errors}",
+		"error": {
+			"failed": "The key could not be saved.",
+			"invalid_key_name": "Give the key a name (up to 100 characters).",
+			"invalid_key_scopes": "Choose at least one right.",
+			"invalid_key_age": "Invalid age rating.",
+			"invalid_key_rate": "The limit of requests is a number from 1 to 6000.",
+			"invalid_key_addresses": "Invalid IP address or network.",
+			"invalid_key_libraries": "Too many libraries on the list.",
+			"iptv_key_cannot_be_limited": "IPTV cannot be limited to libraries or an age: the channels are built from every library. Make a separate key.",
+			"stats_key_cannot_have_age_limit": "The statistics know no age ratings. Remove the age limit or make a separate key.",
+			"api_key_not_found": "This key is gone. Reload the page."
+		},
+		"key_placeholder": "<KEY>"
 	},
 	"tv_admin": {
 		"nav": "TV navigation",
@@ -3689,7 +3938,8 @@
 			"code_help": {
 				"stale_client": "Someone had an old version of the app open; the page refreshed itself. This is not an error."
 			},
-			"library_problems": "Library problems: {n}"
+			"library_problems": "Library problems: {n}",
+			"paused_target": "The notification target “{name}” is paused"
 		},
 		"resources": {
 			"title": "Server resources",
@@ -3933,7 +4183,16 @@
 				"reupload_extend": "re-upload extended",
 				"reupload_cancel": "re-upload cancelled",
 				"scan_exclusion_removed": "scan exclusion removed",
-				"files_auto_remove": "missing auto-removal"
+				"files_auto_remove": "missing auto-removal",
+				"api_key_created": "new API key",
+				"api_key_changed": "API key changed",
+				"api_key_revoked": "API key revoked",
+				"notify_target_created": "new notification target",
+				"notify_target_changed": "notification target changed",
+				"notify_target_deleted": "notification target removed",
+				"notify_target_tested": "test message",
+				"notify_target_resumed": "notification target resumed",
+				"notify_settings": "notification settings"
 			}
 		},
 		"recent": {
@@ -3985,7 +4244,13 @@
 			"ready": "ready",
 			"no_key": "no key",
 			"off": "off",
-			"note": "Keys and provider order: the Plugins tab."
+			"note": "Keys and provider order: the Plugins tab.",
+			"keys": "API keys",
+			"targets": "Active targets",
+			"sent": "Sent (24 h)",
+			"failed": "Failed (24 h)",
+			"paused": "Paused targets: {n}",
+			"providers": "Metadata providers"
 		}
 	},
 	"remote": {
@@ -4520,5 +4785,9 @@
 		"refresh": "Refresh",
 		"later": "Later",
 		"details": "Details"
+	},
+	"catalogue_filter": {
+		"nothing": "Nothing selected: this filter lets no library through.",
+		"unrated_hint": "Without this, titles that have no age rating are visible too, music and books among them."
 	}
 }

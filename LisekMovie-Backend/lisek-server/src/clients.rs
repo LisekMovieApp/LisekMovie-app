@@ -596,7 +596,7 @@ pub async fn admin_logins(_admin: AdminUser, State(state): State<SharedState>, Q
 }
 
 /// A stable pseudonym for an account in anonymised statistics.
-fn pseudonym(user: Option<Uuid>) -> String {
+pub(crate) fn pseudonym(user: Option<Uuid>) -> String {
     match user {
         Some(id) => format!("Użytkownik {}", &id.simple().to_string()[..6]),
         None => "Nieznane konto".to_owned(),

@@ -1,0 +1,414 @@
+{
+	"flappy_first": {
+		"pl": "Pierwszy lot",
+		"en": "First Flight"
+	},
+	"flappy_10": {
+		"pl": "Lisi zwiadowca",
+		"en": "Fox Scout"
+	},
+	"flappy_50": {
+		"pl": "Nad koronami drzew",
+		"en": "Above the Treetops"
+	},
+	"flappy_100": {
+		"pl": "Król przestworzy",
+		"en": "Ruler of the Skies"
+	},
+	"flappy_hard_25": {
+		"pl": "Ruchome pnie",
+		"en": "Moving Trunks"
+	},
+	"flappy_nightmare_10": {
+		"pl": "Przez wichurę",
+		"en": "Through the Gale"
+	},
+	"flappy_feathers_20": {
+		"pl": "Zbieracz piór",
+		"en": "Feather Collector"
+	},
+	"flappy_combo_5": {
+		"pl": "Na włos",
+		"en": "By a Whisker"
+	},
+	"flappy_powerups_10": {
+		"pl": "Lisi arsenał",
+		"en": "Fox Arsenal"
+	},
+	"flappy_runs_50": {
+		"pl": "Wytrwały lotnik",
+		"en": "Frequent Flyer"
+	},
+	"flappy_normal_25": {
+		"pl": "Lot na Normalnym",
+		"en": "Steady Wings"
+	},
+	"flappy_normal_50": {
+		"pl": "Pewne skrzydła",
+		"en": "Sure Wings"
+	},
+	"flappy_normal_100": {
+		"pl": "Setka nad lasem",
+		"en": "A Hundred Over the Forest"
+	},
+	"flappy_hard_50": {
+		"pl": "Pnie w tańcu",
+		"en": "Dancing Trunks"
+	},
+	"flappy_nightmare_25": {
+		"pl": "Oko cyklonu",
+		"en": "Eye of the Storm"
+	},
+	"flappy_nightmare_100": {
+		"pl": "Pan Wichury",
+		"en": "Master of the Gale"
+	},
+	"flappy_oops": {
+		"pl": "Ups",
+		"en": "Oops"
+	},
+	"flappy_bad_luck": {
+		"pl": "Pech w rodzinie",
+		"en": "Runs in the Family"
+	},
+	"flappy_perfectionist": {
+		"pl": "Perfekcjonista",
+		"en": "Perfectionist"
+	},
+	"flappy_zen": {
+		"pl": "Zen",
+		"en": "Zen"
+	},
+	"flappy_marathon": {
+		"pl": "Maraton",
+		"en": "Marathon"
+	},
+	"flappy_purist": {
+		"pl": "Wolniej, Lisie",
+		"en": "Easy, Fox"
+	},
+	"flappy_feathers_1000": {
+		"pl": "Pierzasty skarbiec",
+		"en": "Feather Vault"
+	},
+	"flappy_runs_1000": {
+		"pl": "Lis niezniszczalny",
+		"en": "Indestructible Fox"
+	},
+	"snake_len_20": {
+		"pl": "Rośnie ogon",
+		"en": "Growing Tail"
+	},
+	"snake_len_50": {
+		"pl": "Lis na wydłużeniu",
+		"en": "Stretching Out"
+	},
+	"snake_len_100": {
+		"pl": "Najdłuższy lis w lesie",
+		"en": "Longest Fox in the Forest"
+	},
+	"snake_score_100": {
+		"pl": "Uczta",
+		"en": "Feast"
+	},
+	"snake_hard_50": {
+		"pl": "Szybkie łapy",
+		"en": "Quick Paws"
+	},
+	"snake_nightmare_30": {
+		"pl": "Koszmarny apetyt",
+		"en": "Nightmare Appetite"
+	},
+	"snake_obstacles_40": {
+		"pl": "Slalom",
+		"en": "Slalom"
+	},
+	"snake_marathon_60": {
+		"pl": "Maratończyk",
+		"en": "Marathoner"
+	},
+	"snake_golden_10": {
+		"pl": "Złote przysmaki",
+		"en": "Golden Treats"
+	},
+	"snake_runs_50": {
+		"pl": "Głodny lis",
+		"en": "Hungry Fox"
+	},
+	"snake_len_25": {
+		"pl": "Ćwierć setki",
+		"en": "Quarter Hundred"
+	},
+	"snake_len_200": {
+		"pl": "Lis jak pociąg",
+		"en": "Fox Express"
+	},
+	"snake_infinite": {
+		"pl": "Nieskończony Lis",
+		"en": "Infinite Fox"
+	},
+	"snake_minute_20": {
+		"pl": "Żarłok",
+		"en": "Glutton"
+	},
+	"snake_nightmare_60": {
+		"pl": "Głód koszmaru",
+		"en": "Nightmare Hunger"
+	},
+	"snake_almost": {
+		"pl": "Prawie",
+		"en": "So Close"
+	},
+	"snake_golden_run": {
+		"pl": "Złota seria",
+		"en": "Golden Streak"
+	},
+	"snake_all_modes": {
+		"pl": "Lis wszechstronny",
+		"en": "Versatile Fox"
+	},
+	"snake_timed_100": {
+		"pl": "Wyścig z czasem",
+		"en": "Race Against Time"
+	},
+	"eye_first": {
+		"pl": "Bystre oko",
+		"en": "Sharp Eye"
+	},
+	"eye_100": {
+		"pl": "Kinoman",
+		"en": "Film Buff"
+	},
+	"eye_500": {
+		"pl": "Chodząca filmoteka",
+		"en": "Walking Film Library"
+	},
+	"eye_streak_10": {
+		"pl": "Dziesięć z rzędu",
+		"en": "Ten in a Row"
+	},
+	"eye_very_hard": {
+		"pl": "Lisie oko",
+		"en": "True Fox Eye"
+	},
+	"eye_full_series": {
+		"pl": "Co do odcinka",
+		"en": "Down to the Episode"
+	},
+	"eye_daily_perfect": {
+		"pl": "Komplet",
+		"en": "Clean Sweep"
+	},
+	"eye_daily_7": {
+		"pl": "Tydzień z kadrem",
+		"en": "A Week of Frames"
+	},
+	"eye_daily_30": {
+		"pl": "Stały bywalec",
+		"en": "Regular"
+	},
+	"eye_no_zoom_hard": {
+		"pl": "Bez lupy",
+		"en": "No Magnifier"
+	},
+	"eye_10": {
+		"pl": "Dziesięć kadrów",
+		"en": "Ten Frames"
+	},
+	"eye_1000": {
+		"pl": "Żywa kinoteka",
+		"en": "Living Cinematheque"
+	},
+	"eye_streak_25": {
+		"pl": "Ćwierć setki z rzędu",
+		"en": "Twenty-Five Straight"
+	},
+	"eye_streak_50": {
+		"pl": "Pięćdziesiątka bez pudła",
+		"en": "Fifty Without a Miss"
+	},
+	"eye_streak_100": {
+		"pl": "Sto z rzędu",
+		"en": "A Hundred Straight"
+	},
+	"eye_very_hard_first": {
+		"pl": "Co do joty",
+		"en": "To the Letter"
+	},
+	"eye_daily_clean": {
+		"pl": "Dzienny perfekt",
+		"en": "Flawless Day"
+	},
+	"eye_pinhole": {
+		"pl": "Przez dziurkę od klucza",
+		"en": "Through the Keyhole"
+	},
+	"eye_genres_20": {
+		"pl": "Filmowy maniak",
+		"en": "Movie Maniac"
+	},
+	"eye_series_50": {
+		"pl": "Seriale to moje życie",
+		"en": "Series Are My Life"
+	},
+	"eye_lightning": {
+		"pl": "Szybki jak błyskawica",
+		"en": "Quick as Lightning"
+	},
+	"eye_detective_20": {
+		"pl": "Serialowy detektyw",
+		"en": "Series Detective"
+	},
+	"eye_third_try": {
+		"pl": "Do trzech razy sztuka",
+		"en": "Third Time Lucky"
+	},
+	"eye_daily_streak_30": {
+		"pl": "Miesiąc kadrów",
+		"en": "A Month of Frames"
+	},
+	"eye_daily_streak_100": {
+		"pl": "Sto dni kadrów",
+		"en": "A Hundred Days of Frames"
+	},
+	"eye_daily_365": {
+		"pl": "Codzienny kinoman",
+		"en": "Daily Cinephile"
+	},
+	"eye_first_blood": {
+		"pl": "Pierwsza krew",
+		"en": "First Blood"
+	},
+	"all_streak_7": {
+		"pl": "Tydzień gry",
+		"en": "A Week of Play"
+	},
+	"all_streak_30": {
+		"pl": "Miesiąc z lisem",
+		"en": "A Month with the Fox"
+	},
+	"all_streak_100": {
+		"pl": "Lisi stały bywalec",
+		"en": "Fox Regular"
+	},
+	"all_streak_365": {
+		"pl": "Rok z lisem",
+		"en": "A Year with the Fox"
+	},
+	"all_year_365": {
+		"pl": "Przez cały rok",
+		"en": "All Year Round"
+	},
+	"all_days_365": {
+		"pl": "Rok gier",
+		"en": "A Year of Games"
+	},
+	"all_days_1000": {
+		"pl": "Lisi weteran",
+		"en": "Fox Veteran"
+	},
+	"all_weekends_10": {
+		"pl": "Weekendowy wojownik",
+		"en": "Weekend Warrior"
+	},
+	"all_week_zero": {
+		"pl": "Tydzień zero",
+		"en": "Week Zero"
+	},
+	"all_midnight": {
+		"pl": "Nocny lis",
+		"en": "Midnight Fox"
+	},
+	"all_night_owl": {
+		"pl": "Nocny marek",
+		"en": "Night Owl"
+	},
+	"all_magic_hour": {
+		"pl": "Magiczna godzina",
+		"en": "Magic Hour"
+	},
+	"all_early_bird": {
+		"pl": "Ranny ptaszek",
+		"en": "Early Bird"
+	},
+	"all_new_year": {
+		"pl": "Noworoczny lis",
+		"en": "New Year's Fox"
+	},
+	"all_new_years_eve": {
+		"pl": "Lis i Sylwester",
+		"en": "Fox on New Year's Eve"
+	},
+	"all_insomnia": {
+		"pl": "Bezsenność",
+		"en": "Insomnia"
+	},
+	"all_palindrome": {
+		"pl": "Data jak lustro",
+		"en": "Mirror Date"
+	},
+	"all_tried": {
+		"pl": "Wszystkiego po trochu",
+		"en": "A Bit of Everything"
+	},
+	"all_hours_10": {
+		"pl": "Dziesięć godzin",
+		"en": "Ten Hours"
+	},
+	"all_hours_100": {
+		"pl": "Sto godzin",
+		"en": "A Hundred Hours"
+	},
+	"all_hours_500": {
+		"pl": "Pięćset godzin",
+		"en": "Five Hundred Hours"
+	},
+	"all_marathon_day": {
+		"pl": "Maraton gier",
+		"en": "Gaming Marathon"
+	},
+	"all_three_in_one": {
+		"pl": "Trzy w jednym",
+		"en": "Three in One"
+	},
+	"all_levels": {
+		"pl": "Na każdym poziomie",
+		"en": "Every Level"
+	},
+	"all_top": {
+		"pl": "Na szczycie",
+		"en": "On Top"
+	},
+	"all_around": {
+		"pl": "Dookoła gier",
+		"en": "All Around"
+	},
+	"all_record_holder": {
+		"pl": "Rekord rekordów",
+		"en": "Record of Records"
+	},
+	"all_collector": {
+		"pl": "Kolekcjoner",
+		"en": "Collector"
+	},
+	"flappy_complete": {
+		"pl": "Pełny zestaw: Flappy Fox",
+		"en": "Full Set: Flappy Fox"
+	},
+	"snake_complete": {
+		"pl": "Pełny zestaw: Długi Lis",
+		"en": "Full Set: Long Fox"
+	},
+	"eye_complete": {
+		"pl": "Pełny zestaw: Lisie Oko",
+		"en": "Full Set: Fox Eye"
+	},
+	"all_everything": {
+		"pl": "Zdobywca wszystkiego",
+		"en": "Conqueror"
+	},
+	"all_legend": {
+		"pl": "Lis legenda",
+		"en": "Fox Legend"
+	}
+}

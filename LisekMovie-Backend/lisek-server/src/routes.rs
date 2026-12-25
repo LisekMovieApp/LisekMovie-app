@@ -10,6 +10,8 @@
 //! - `user`: any signed-in account that set its own password. An `AuthUser`
 //!   layer guards the whole group (Faza 49: it was `SessionUser`, so a
 //!   handler could let a temporary password in by mistake);
+//! - `bots`: `/api/bot/*`, for programs with an API key (Faza 52), and
+//!   `iptv`, for players with one;
 //! - `admin`: every `/api/admin/*` route. The `AdminUser` extractor runs as
 //!   a `route_layer` in front of the whole group, so no handler in it can be
 //!   reached by a non-administrator, whatever its own parameters say.
@@ -30,9 +32,9 @@ use crate::auth::{AdminUser, AuthUser, SessionUser};
 use crate::openapi::ApiDoc;
 use crate::state::SharedState;
 use crate::{video_playlists,
-    book_edit,
-    achievements, admin, bug_reports, dashboard, analytics, api_keys, auth, clients, device_code, iptv, browser_notifications, collections, details, download, editor, external_metadata, eye, games, hardware, identify, livetv, logging, media,
-    images, metrics, notifications, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks, tv_studio,
+    book_edit, bot,
+    achievements, admin, bug_reports, dashboard, analytics, api_keys, auth, clients, device_code, iptv, browser_notifications, collections, details, download, editor, external_metadata, events, eye, games, hardware, identify, livetv, logging, media,
+    images, metrics, notify, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks, tv_studio,
 };
 
 #[derive(serde::Serialize, utoipa::ToSchema)]
@@ -95,6 +97,23 @@ fn iptv() -> OpenApiRouter<SharedState> {
         .routes(routes!(iptv::poster))
         .routes(routes!(iptv::stream))
         .layer(middleware::from_fn(iptv::log_request))
+}
+
+/// Faza 52: the bot API. Guarded by an API key in the header
+/// ([`bot::BotGuard`]); each handler asks for its own scope.
+fn bots() -> OpenApiRouter<SharedState> {
+    OpenApiRouter::new()
+        .routes(routes!(bot::libraries))
+        .routes(routes!(bot::recent))
+        .routes(routes!(bot::image))
+        .routes(routes!(bot::warnings))
+        .routes(routes!(events::api::list))
+        .routes(routes!(events::api::stream))
+        .routes(routes!(bot::reports))
+        .routes(routes!(bot::leaderboard))
+        .routes(routes!(bot::records))
+        .routes(routes!(bot::games_summary))
+        .routes(routes!(bot::achievements))
 }
 
 /// Open to an account that still has a temporary password.
@@ -290,9 +309,6 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(scan_jobs::scan_library))
         .routes(routes!(scan_jobs::list))
         .routes(routes!(scan_jobs::get))
-        .routes(routes!(notifications::list, notifications::create))
-        .routes(routes!(notifications::delete))
-        .routes(routes!(notifications::deliveries))
         .routes(routes!(games::admin_list))
         .routes(routes!(games::configure))
         .routes(routes!(games::admin_scores))
@@ -379,6 +395,18 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(analytics::delete_view))
         .routes(routes!(api_keys::list, api_keys::create))
         .routes(routes!(api_keys::rename, api_keys::delete))
+        .routes(routes!(api_keys::usage_days))
+        // Faza 52: messages to Discord, Telegram, webhooks, ntfy, Gotify.
+        .routes(routes!(notify::admin::list, notify::admin::create))
+        .routes(routes!(notify::admin::change, notify::admin::delete))
+        .routes(routes!(notify::admin::send_test))
+        .routes(routes!(notify::admin::resume))
+        .routes(routes!(notify::admin::preview))
+        .routes(routes!(notify::admin::deliveries))
+        .routes(routes!(notify::admin::retry_delivery))
+        .routes(routes!(notify::admin::delete_delivery))
+        .routes(routes!(notify::admin::settings, notify::admin::save_settings))
+        .routes(routes!(notify::admin::numbers))
         // Faza 42: problem reports from the apps.
         .routes(routes!(bug_reports::list))
         .routes(routes!(bug_reports::count))
@@ -489,11 +517,13 @@ pub fn build(state: &SharedState) -> (Router<SharedState>, OpenApiDoc) {
     let (user_router, user_api) = guarded::<AuthUser>(user(), state);
     let (admin_router, admin_api) = guarded::<AdminUser>(admin(), state);
     let (iptv_router, iptv_api) = guarded::<iptv::IptvClient>(iptv(), state);
+    let (bots_router, bots_api) = guarded::<bot::BotGuard>(bots(), state);
     api.merge(iptv_api);
+    api.merge(bots_api);
     api.merge(session_api);
     api.merge(user_api);
     api.merge(admin_api);
-    let router = public_router.merge(session_router).merge(user_router).merge(iptv_router);
+    let router = public_router.merge(session_router).merge(user_router).merge(iptv_router).merge(bots_router);
 
     // Serialized once; the spec does not change while the process runs.
     // Faza 49 (SEC-013): for accounts only, unless LISEK_PUBLIC_OPENAPI=1.
@@ -516,6 +546,8 @@ pub fn build(state: &SharedState) -> (Router<SharedState>, OpenApiDoc) {
             }
         }),
     );
+    // Faza 52: requests per API key.
+    let router = router.layer(middleware::from_fn(api_keys::meter));
     // Faza 49: the web app's session token goes into an HttpOnly cookie.
     let router = router.layer(middleware::from_fn(crate::web_session::keep_in_cookie));
     // Faza 49: a NUL character in the address (PostgreSQL cannot store it).

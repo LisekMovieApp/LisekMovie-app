@@ -653,3 +653,18 @@ Odpowiedź jest taka jak dla `native: false`: `audio/mpeg` 256 kb/s bez `Range`,
 przewijanie to nowe zapytanie ze `start` w sekundach. Format pliku mówi pole
 `codec`. Serwer umie to, gdy `features` zawiera `audio_convert`; starszy pomija
 parametr i wysyła oryginał.
+
+## 13. Boty i integracje (Faza 52)
+
+- Boty, skrypty i automatyzacje używają kluczy API i adresów `/api/bot/*`, opisanych
+  w `API_BOTY.md`. Aplikacje natywne ich nie potrzebują: logują się kontem.
+- Nowe kody błędów (tylko przy kluczach API): `missing_api_key`, `invalid_api_key`,
+  `api_key_expired`, `missing_scope`, `ip_not_allowed`, `api_key_limited`,
+  `rate_limited`, `too_many_streams`, `cursor_expired`.
+- Klucz IPTV z limitem żądań dostaje przy liście kanałów i przewodniku
+  `429 rate_limited` z `Retry-After`. Strumienie nie są liczone.
+- Usunięte: `GET`, `POST /api/admin/webhooks`, `DELETE /api/admin/webhooks/{id}` i
+  `GET /api/admin/webhooks/deliveries`. Zastępuje je `/api/admin/notify/*`. Używał
+  ich tylko panel web, żadna aplikacja natywna, więc wersja API zostaje `1`.
+- `GET /api/admin/dashboard/errors` ma nowe pole `paused_targets` (cele powiadomień
+  wstrzymane po błędach).

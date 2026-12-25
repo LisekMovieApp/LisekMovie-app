@@ -15,6 +15,9 @@ wysyła niczego autorom.
 | Gry: wyniki, osiągnięcia | rankingi | do usunięcia konta lub resetu |
 | Zgłoszenia problemów: opis, dziennik aplikacji, zrzut ekranu | naprawianie błędów | 90 dni po rozwiązaniu, najwyżej rok |
 | Działania administratorów w panelu | rozliczalność | bez limitu |
+| Klucze API: skrót klucza, skrócony ostatni adres, liczba żądań na dzień | kontrola dostępu | klucz do unieważnienia, liczniki 90 dni |
+| Zdarzenia dla botów i powiadomień: tytuły, rekordy gier | kanał zdarzeń | 30 dni (do zmiany w Powiadomieniach) |
+| Dziennik powiadomień: co, dokąd, z jakim skutkiem | szukanie błędów | 14 dni (do zmiany) |
 | Logi serwera | szukanie błędów | 30 dni |
 
 Adres jest skracany do sieci (`/24` dla IPv4, `/48` dla IPv6), dopóki
@@ -33,7 +36,11 @@ klienta przy błędach i nieudanych logowaniach.
 - Tytuły i identyfikatory do dostawców metadanych, których włączysz (TMDB, TVDB,
   OMDb i inne). Dostają adres serwera, nie domowników.
 - Pytanie o nową wersję do GitHuba, gdy włączysz sprawdzanie aktualizacji.
-- Zdarzenia do webhooków, które sam dodasz.
+- Powiadomienia do celów, które sam dodasz (Discord, Telegram, ntfy, webhook):
+  tytuły, opisy i plakaty, w wybranych typach także rekordy gier z nazwą gracza,
+  skróty zgłoszeń i stan serwera. Bez adresów IP i ścieżek plików. Gracz ukryty w
+  tablicach nie jest wymieniany. Szczegóły: `POWIADOMIENIA_ZEWNETRZNE.md`.
+- Boty z kluczem API czytają to, na co pozwala ich zakres (`API_BOTY.md`).
 - Przeglądarka pobiera część obrazów (zdjęcia z wyszukiwarki dopasowań) prosto od
   dostawcy, więc zna on jej adres.
 - W sieci lokalnej serwer ogłasza swoją nazwę i wersję (mDNS), gdy wykrywanie jest

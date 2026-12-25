@@ -298,17 +298,27 @@ pub async fn cover(auth: AuthUser, State(state): State<SharedState>, UrlPath(boo
     if !auth.access.allows_library(library_id) {
         return Err(not_found());
     }
+    cover_picture(&pool, book_id, path, embedded).await
+}
+
+async fn cover_picture(pool: &lisek_db::PgPool, book_id: Uuid, path: Option<String>, embedded: bool) -> Result<Response, BookError> {
     // Faza 33: a cover chosen by hand wins.
-    if let Some(custom) = crate::book_edit::custom_cover_response(&pool, lisek_db::book_edit::BookTable::Audiobooks, book_id).await {
+    if let Some(custom) = crate::book_edit::custom_cover_response(pool, lisek_db::book_edit::BookTable::Audiobooks, book_id).await {
         return Ok(custom);
     }
     let path = PathBuf::from(path.ok_or_else(not_found)?);
     let bytes = if embedded {
-        audio_meta::embedded_picture(&path, &lisek_db::playback::settings(&pool).await?).await
+        audio_meta::embedded_picture(&path, &lisek_db::playback::settings(pool).await?).await
     } else {
         audio_meta::picture_file(&path).await
     };
     Ok(audio_meta::picture_response(bytes.ok_or_else(not_found)?))
+}
+
+/// A book's cover; the caller has checked access (Faza 52).
+pub(crate) async fn picture(pool: &lisek_db::PgPool, book_id: Uuid) -> Option<Response> {
+    let (_, path, embedded) = db::cover(pool, book_id).await.ok()??;
+    cover_picture(pool, book_id, path, embedded).await.ok()
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]

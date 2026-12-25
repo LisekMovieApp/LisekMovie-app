@@ -46,7 +46,7 @@
 		<LibraryTitle {name} {subtitle} />
 		<label class="flex items-center gap-2 text-sm text-neutral-400">
 			{t('concerts.sort')}
-			<select bind:value={sort} class="rounded-md border border-neutral-700 bg-black px-2 py-1.5 text-sm text-neutral-100">
+			<select bind:value={sort} class="rounded-md border border-neutral-700 bg-black py-1.5 pr-8 pl-2 text-sm text-neutral-100">
 				{#each CONCERT_SORTS as s (s)}<option value={s}>{t(`concerts.sorts.${s}`)}</option>{/each}
 			</select>
 		</label>

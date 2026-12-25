@@ -809,29 +809,210 @@
 		"sleep_minutes": "{m} min",
 		"sleep_chapter": "Do końca rozdziału"
 	},
-	"notifications": {
+	"notify": {
 		"title": "Powiadomienia",
-		"hint": "Wysyłaj powiadomienia o nowych pozycjach. Wysyłka jest wyłączona, dopóki nie włączysz miejsca docelowego.",
-		"name": "Nazwa",
-		"url": "Adres docelowy (HTTPS)",
-		"destination": "Format",
-		"enabled": "Włącz wysyłkę powiadomień o nowych pozycjach",
-		"add": "Dodaj miejsce docelowe",
-		"active": "Włączone",
-		"inactive": "Wyłączone",
-		"remove": "Usuń",
-		"deliveries": "Historia dostaw",
-		"refresh": "Odśwież",
-		"attempts": "Próby: {count}",
-		"pending": "Oczekuje",
-		"processing": "Wysyłanie",
-		"delivered": "Dostarczono",
-		"failed": "Niepowodzenie",
-		"formats": {
-			"generic_json": "JSON",
+		"subtitle": "Wiadomości o nowościach, problemach i rekordach gier na Discorda, Telegrama, ntfy albo do dowolnego programu przez webhook.",
+		"add": "Dodaj cel",
+		"to_api": "Masz własnego bota? Daj mu klucz API z zakresem „Kanał zdarzeń”.",
+		"none": "Nie ma jeszcze żadnego celu. Nic nie jest nigdzie wysyłane.",
+		"tab": {
+			"targets": "Cele",
+			"log": "Dziennik dostaw",
+			"settings": "Ustawienia"
+		},
+		"service": {
 			"discord": "Discord",
+			"telegram": "Telegram",
+			"webhook": "Webhook",
+			"ntfy": "ntfy",
+			"gotify": "Gotify",
 			"slack": "Slack"
-		}
+		},
+		"service_hint": {
+			"discord": "Ustawienia kanału, Integracje, Webhooki, Nowy webhook. Skopiuj jego adres.",
+			"telegram": "Utwórz bota u @BotFather, dodaj go do czatu lub kanału i podaj token oraz identyfikator czatu.",
+			"webhook": "POST z JSON-em i podpisem HMAC. Tędy podłączysz Home Assistanta, n8n, Matrixa oraz WhatsApp przez bramkę.",
+			"ntfy": "Powiadomienia na telefon przez ntfy.sh albo własny serwer ntfy.",
+			"gotify": "Powiadomienia przez własny serwer Gotify.",
+			"slack": "Adres „Incoming Webhook” aplikacji Slack."
+		},
+		"event": {
+			"media": {
+				"added": "Nowe tytuły i odcinki",
+				"reuploaded": "Zreuploadowano",
+				"missing": "Plik zniknął",
+				"restored": "Plik wrócił"
+			},
+			"library": {
+				"scan_completed": "Skan biblioteki zakończony"
+			},
+			"warning": {
+				"opened": "Nowe ostrzeżenie"
+			},
+			"report": {
+				"created": "Nowe zgłoszenie problemu"
+			},
+			"game": {
+				"record_broken": "Pobity rekord w grze",
+				"achievement_rare": "Rzadkie osiągnięcie",
+				"daily_leader": "Nowy lider zestawu dnia (Lisie Oko)",
+				"daily_perfect": "Zestaw dnia bez błędu (Lisie Oko)"
+			},
+			"digest": {
+				"weekly": "Podsumowanie tygodnia"
+			},
+			"server": {
+				"update_available": "Dostępna aktualizacja serwera",
+				"health": "Stan serwera: dysk, seria błędów, wstrzymane cele"
+			}
+		},
+		"status": {
+			"waiting": "Czeka",
+			"sending": "Wysyłanie",
+			"sent": "Wysłano",
+			"failed": "Nieudane",
+			"skipped": "Pominięto"
+		},
+		"reason": {
+			"timeout": "Serwer nie odpowiedział na czas",
+			"blocked_address": "Adres prowadzi do sieci lokalnej, a to jest wyłączone w ustawieniach",
+			"connection_failed": "Nie udało się połączyć",
+			"invalid_url": "Nieprawidłowy adres",
+			"expired": "Minęła doba bez powodzenia",
+			"queue_full": "Za dużo czekających wiadomości",
+			"event_gone": "Zdarzenia już nie ma lub nie wolno go pokazać",
+			"secret_unreadable": "Nie da się odczytać zapisanego adresu. Podaj go ponownie"
+		},
+		"log": {
+			"target": "Cel",
+			"status": "Stan",
+			"event": "Zdarzenie",
+			"when": "Kiedy",
+			"all_targets": "Wszystkie cele",
+			"all_statuses": "Każdy stan",
+			"refresh": "Odśwież",
+			"none": "Brak wpisów.",
+			"attempts": "Próby: {count}",
+			"again": "następna {time}",
+			"retry": "Ponów",
+			"more": "Starsze"
+		},
+		"problem": {
+			"name": "Nadaj celowi nazwę.",
+			"address": "Podaj adres.",
+			"token": "Podaj token.",
+			"chat": "Podaj identyfikator czatu.",
+			"topic": "Podaj temat.",
+			"events": "Wybierz co najmniej jeden typ zdarzeń.",
+			"body": "Własna treść nie jest poprawnym JSON-em.",
+			"time": "Podaj godzinę podsumowania."
+		},
+		"form": {
+			"new": "Nowy cel",
+			"edit": "Cel „{name}”",
+			"service": "Usługa",
+			"name": "Nazwa",
+			"language": "Język wiadomości",
+			"polish": "polski",
+			"english": "angielski",
+			"keep": "puste: bez zmian",
+			"address_webhook": "Adres webhooka",
+			"address_server": "Adres serwera",
+			"address_example": {
+				"discord": "https://discord.com/api/webhooks/…",
+				"webhook": "https://…",
+				"ntfy": "https://ntfy.sh",
+				"gotify": "https://…",
+				"slack": "https://hooks.slack.com/services/…"
+			},
+			"bot_token": "Token bota",
+			"chat": "Czat (liczba lub @kanał)",
+			"thread": "Temat grupy (opcjonalnie)",
+			"topic": "Temat ntfy",
+			"access_token": "Token dostępu (opcjonalnie)",
+			"app_token": "Token aplikacji",
+			"priority": "Priorytet (opcjonalnie)",
+			"webhook_more": "Nagłówki i własna treść",
+			"headers": "Dodatkowe nagłówki",
+			"headers_hint": "Na przykład Authorization. Wartości są szyfrowane i nie będą już pokazywane.",
+			"header_name": "Nazwa nagłówka",
+			"header_value": "Wartość nagłówka",
+			"header_add": "Dodaj nagłówek",
+			"body": "Własna treść JSON (opcjonalnie)",
+			"body_hint": "Dla bramek, które chcą własnego kształtu. Wewnątrz napisów działają {title}, {text} i {type}.",
+			"new_key": "Wygeneruj nowy klucz podpisu",
+			"new_key_hint": "Poprzedni przestanie pasować od razu po zapisaniu.",
+			"events": "O czym pisać",
+			"administrative": "Kanał administracyjny",
+			"administrative_hint": "Pozwala wysyłać też wiadomości o samym serwerze. Włącz tylko tam, gdzie czytają administratorzy.",
+			"visible": "Co wolno pokazać",
+			"paths_hint": "Wiadomości zawierają położenie plików na dysku serwera.",
+			"when": "Kiedy",
+			"live": "Na bieżąco",
+			"window": "Zbieraj przez (minuty)",
+			"list_over": "Powyżej tylu naraz jedna lista",
+			"digest": "Tylko raz dziennie podsumowanie",
+			"digest_time": "O godzinie",
+			"look": "Wygląd",
+			"style": "Postać na Discordzie",
+			"style_embed": "Karta z polami",
+			"style_text": "Zwykły tekst",
+			"poster": "Załącz plakat",
+			"emoji": "Emoji na początku",
+			"silent": "Bez dźwięku",
+			"link": "Link do strony tytułu",
+			"link_hint": "Najpierw podaj publiczny adres serwera w Ustawieniach.",
+			"template": "Własna treść",
+			"template_type": "Typ zdarzenia",
+			"template_hint": "Puste: treść domyślna. Pierwszy wiersz jest nagłówkiem. Zmienne wstawisz przyciskami. Podgląd używa zmyślonych danych.",
+			"enabled": "Włączony",
+			"api_base": "Własny serwer Bot API (opcjonalnie)"
+		},
+		"settings": {
+			"places": "Dokąd wolno wysyłać",
+			"allow_local": "Zezwól na adresy w sieci lokalnej",
+			"allow_local_hint": "Potrzebne dla Home Assistanta, ntfy lub Gotify w domu. Ryzyko: kto przejmie konto administratora, może wysyłać żądania do urządzeń w sieci serwera. Adresy metadanych chmury pozostają zablokowane.",
+			"public_url": "Publiczny adres serwera",
+			"public_url_hint": "Tylko do linków w wiadomościach. Plakaty są zawsze wysyłane jako pliki.",
+			"log_days": "Dziennik dostaw (dni)",
+			"grouping": "Zdarzenia",
+			"window": "Okno zbierania (s)",
+			"details_wait": "Czekaj na opis i plakat (s)",
+			"summary_over": "Podsumowanie powyżej (tytuły)",
+			"retention": "Przechowuj zdarzenia (dni)",
+			"skip_first_scan": "Nie powiadamiaj o pozycjach z pierwszego skanu biblioteki",
+			"weekly": "Twórz podsumowanie tygodnia (w poniedziałek rano)",
+			"games": "Rekordy gier",
+			"record_merge": "Łącz serię rekordów (s)",
+			"record_cooldown": "Odstęp między rekordami poziomu (s)",
+			"record_gain": "Najmniejsza poprawa",
+			"record_score": "Najniższy wynik",
+			"rare": "Osiągnięcie rzadkie do (% graczy)",
+			"period": {
+				"all": "Rekordy wszech czasów",
+				"week": "Rekordy tygodnia",
+				"today": "Rekordy dnia"
+			},
+			"first_record": "Ogłaszaj też pierwszy wynik w pustej tablicy",
+			"saved": "Zapisano."
+		},
+		"signing_title": "Klucz podpisu celu „{name}”",
+		"signing_hint": "Skopiuj go teraz, wyświetla się tylko raz. Odbiorca sprawdza nim nagłówek X-Lisek-Signature (przykłady w docs/POWIADOMIENIA_ZEWNETRZNE.md).",
+		"test": "Wyślij próbną wiadomość",
+		"sending": "Wysyłanie…",
+		"test_ok": "Wysłano ({ms} ms).",
+		"test_failed": "Nie udało się: {reason}",
+		"resume": "Wznów",
+		"off": "Wyłączony",
+		"paused": "Wstrzymany po serii błędów",
+		"remove": "Usuń",
+		"confirm_remove": "Kliknij ponownie, aby usunąć",
+		"sends_live": "Na bieżąco",
+		"sends_daily": "Raz dziennie o {time}",
+		"last_ok": "ostatnio {date}",
+		"last_error": "Ostatni błąd: {reason}",
+		"failed": "Nie udało się wykonać tej operacji.",
+		"privacy": "Wiadomości nie zawierają adresów IP ani ścieżek plików, chyba że to włączysz. Gracze ukryci w tablicach wyników są podpisani „Ktoś”."
 	},
 	"playback_settings": {
 		"title": "Odtwarzanie",
@@ -1616,43 +1797,111 @@
 	},
 	"api_keys": {
 		"title": "API",
-		"subtitle": "Klucze dla skryptów i automatyzacji — boty Discord i Telegram, Home Assistant, własne dashboardy. Klucz wysyłaj w nagłówku {header}.",
+		"subtitle": "Klucze dla botów, skryptów i automatyzacji: Discord, Telegram, Home Assistant, n8n. Klucz tylko czyta. Wysyłaj go w nagłówku {header}.",
 		"name_label": "Nazwa klucza",
 		"name_placeholder": "np. Statystyki Discord, Mój Bot",
 		"create": "Wygeneruj klucz",
 		"creating": "Generowanie…",
-		"name_invalid": "Nadaj kluczowi nazwę (do 100 znaków).",
-		"create_failed": "Nie udało się utworzyć klucza.",
 		"delete_failed": "Nie udało się unieważnić klucza.",
-		"rename_failed": "Nie udało się zmienić nazwy klucza.",
 		"new_title": "Nowy klucz „{name}”",
 		"new_hint": "Skopiuj go teraz — wyświetla się tylko raz. Serwer przechowuje wyłącznie jego odcisk.",
 		"copy": "Kopiuj",
 		"copied": "Skopiowano",
-		"example": "Przykład: raport tygodnia jako treść webhooka Discord",
-		"key_placeholder": "<KLUCZ>",
+		"example": "Przykład zapytania",
 		"list_title": "Klucze",
 		"none": "Brak kluczy.",
 		"col_name": "Nazwa",
-		"col_key": "Klucz",
-		"col_created": "Utworzono",
 		"col_last_used": "Ostatnio użyto",
 		"col_actions": "Akcje",
 		"never_used": "Nigdy",
-		"rename": "Zmień nazwę",
-		"rename_label": "Nowa nazwa",
 		"revoke": "Unieważnij",
 		"confirm_revoke": "Kliknij ponownie, aby unieważnić",
 		"usage_title": "Co klucz może odczytać",
-		"usage_hint": "Klucz daje dostęp tylko do odczytu. Każde zapytanie z poprawnym kluczem odświeża „Ostatnio użyto” (najwyżej raz na minutę).",
-		"usage_summary": "najpopularniejsze filmy i seriale dnia lub tygodnia; format=discord zwraca gotową treść webhooka Discord.",
+		"usage_hint": "Klucz daje dostęp tylko do odczytu. Pełny opis adresów, zdarzeń i limitów jest w docs/API_BOTY.md.",
 		"col_scopes": "Uprawnienia",
 		"scopes_label": "Uprawnienia klucza",
 		"scope": {
+			"media:recent": "Nowości",
+			"events:read": "Kanał zdarzeń",
+			"libraries:read": "Biblioteki",
+			"warnings:read": "Ostrzeżenia",
+			"reports:read": "Zgłoszenia",
+			"games:read": "Gry",
 			"stats": "Statystyki",
 			"iptv": "IPTV"
 		},
-		"iptv_example": "Adres listy kanałów dla odtwarzacza IPTV (klucz w adresie)"
+		"iptv_example": "Adres listy kanałów dla odtwarzacza IPTV (klucz w adresie)",
+		"new_key": "Nowy klucz",
+		"create_title": "Nowy klucz API",
+		"edit_title": "Uprawnienia klucza „{name}”",
+		"edit": "Zmień",
+		"to_targets": "Chcesz, żeby to LisekMovie wysyłał wiadomości na Discorda lub Telegrama? Dodaj cel w Powiadomieniach.",
+		"presets": "Gotowe zestawy",
+		"preset": {
+			"bot": "Bot Discord lub Telegram",
+			"home_assistant": "Home Assistant",
+			"stats": "Tylko statystyki",
+			"iptv": "Tylko IPTV",
+			"custom": "Własny"
+		},
+		"scope_hint": {
+			"media:recent": "Ostatnio dodane i zreuploadowane tytuły z opisami i plakatami.",
+			"events:read": "Kolejne zdarzenia od podanego miejsca: nowości, braki, skany. Zdarzenia gier, zgłoszeń i ostrzeżeń wymagają też ich zakresów.",
+			"libraries:read": "Nazwy bibliotek, liczba pozycji, rozmiar, ostatni skan, dostępność.",
+			"warnings:read": "Brakujące pliki, problemy z biblioteką, niedostępne foldery, nowa wersja serwera.",
+			"reports:read": "Zgłoszenia problemów od użytkowników, skrócone i bez autora.",
+			"games:read": "Tablice wyników, rekordy i rzadkie osiągnięcia. Ukryci gracze się nie pojawiają.",
+			"stats": "Podsumowanie oglądania. Zawiera nazwy użytkowników i czas oglądania każdego z nich.",
+			"iptv": "Lista kanałów, przewodnik i strumienie dla odtwarzaczy IPTV. Klucz może być w adresie."
+		},
+		"limits_title": "Ograniczenia",
+		"col_limits": "Ograniczenia",
+		"no_limits": "Bez ograniczeń",
+		"expires_label": "Ważny do",
+		"expires_hint": "Do końca tego dnia. Puste: bezterminowo.",
+		"rate_label": "Limit żądań na minutę",
+		"addresses_label": "Dozwolone adresy IP",
+		"addresses_hint": "Adresy lub podsieci, po jednym w wierszu. Puste: z każdego adresu.",
+		"show_paths": "Pokazuj ścieżki plików",
+		"show_paths_hint": "Odpowiedzi zawierają położenie plików na dysku serwera.",
+		"show_authors": "Pokazuj autora zgłoszeń",
+		"show_authors_hint": "Zgłoszenia zawierają nazwę konta, które je wysłało.",
+		"broad": {
+			"title": "Ten klucz pozwala na dużo",
+			"many_scopes": "Ma prawie wszystkie zakresy. Osobny klucz dla każdego bota łatwiej unieważnić.",
+			"paths": "Zdradza położenie plików na serwerze.",
+			"authors": "Zdradza, kto wysłał zgłoszenie.",
+			"names": "Statystyki zawierają nazwy użytkowników.",
+			"no_rate": "Nie ma limitu żądań."
+		},
+		"limit_libraries": "Biblioteki: {names}",
+		"limit_no_library": "żadna",
+		"limit_age": "Do {age} lat",
+		"limit_addresses": "Adresy: {list}",
+		"limit_rate": "{count} żądań na minutę",
+		"limit_paths": "Pokazuje ścieżki",
+		"limit_authors": "Pokazuje autorów zgłoszeń",
+		"created": "Utworzono {date}",
+		"expires": "Ważny do {date}",
+		"expired": "Wygasł {date}",
+		"col_requests": "Żądania (24 h)",
+		"errors_24h": "błędy: {count}",
+		"show_usage": "Żądania klucza {name} dzień po dniu",
+		"usage_days": "Żądania w kolejnych dniach",
+		"usage_day": "{day}: {requests}, w tym błędy: {errors}",
+		"error": {
+			"failed": "Nie udało się zapisać klucza.",
+			"invalid_key_name": "Nadaj kluczowi nazwę (do 100 znaków).",
+			"invalid_key_scopes": "Wybierz co najmniej jedno uprawnienie.",
+			"invalid_key_age": "Nieprawidłowa kategoria wiekowa.",
+			"invalid_key_rate": "Limit żądań to liczba od 1 do 6000.",
+			"invalid_key_addresses": "Nieprawidłowy adres IP lub podsieć.",
+			"invalid_key_libraries": "Za dużo bibliotek na liście.",
+			"iptv_key_cannot_be_limited": "IPTV nie da się ograniczyć do bibliotek ani wieku: kanały powstają ze wszystkich bibliotek. Zrób osobny klucz.",
+			"stats_key_cannot_have_age_limit": "Statystyki nie znają kategorii wiekowej. Usuń ograniczenie wieku albo zrób osobny klucz.",
+			"api_key_not_found": "Tego klucza już nie ma. Odśwież stronę."
+		},
+		"key_placeholder": "<KLUCZ>"
 	},
 	"tv_admin": {
 		"nav": "Nawigacja Telewizji",
@@ -3699,7 +3948,8 @@
 			"code_help": {
 				"stale_client": "Ktoś miał otwartą starą wersję aplikacji; strona odświeżyła się sama. To nie jest błąd."
 			},
-			"library_problems": "Problemy z biblioteką: {n}"
+			"library_problems": "Problemy z biblioteką: {n}",
+			"paused_target": "Cel powiadomień „{name}” jest wstrzymany"
 		},
 		"resources": {
 			"title": "Zasoby serwera",
@@ -3945,7 +4195,16 @@
 				"reupload_extend": "przedłużenie re-uploadu",
 				"reupload_cancel": "anulowanie re-uploadu",
 				"scan_exclusion_removed": "przywrócenie do skanu",
-				"files_auto_remove": "auto-usunięcie brakujących"
+				"files_auto_remove": "auto-usunięcie brakujących",
+				"api_key_created": "nowy klucz API",
+				"api_key_changed": "zmiana klucza API",
+				"api_key_revoked": "unieważnienie klucza API",
+				"notify_target_created": "nowy cel powiadomień",
+				"notify_target_changed": "zmiana celu powiadomień",
+				"notify_target_deleted": "usunięcie celu powiadomień",
+				"notify_target_tested": "próbna wiadomość",
+				"notify_target_resumed": "wznowienie celu powiadomień",
+				"notify_settings": "ustawienia powiadomień"
 			}
 		},
 		"recent": {
@@ -3997,7 +4256,13 @@
 			"ready": "gotowy",
 			"no_key": "brak klucza",
 			"off": "wyłączony",
-			"note": "Klucze i kolejność dostawców: zakładka Wtyczki."
+			"note": "Klucze i kolejność dostawców: zakładka Wtyczki.",
+			"keys": "Klucze API",
+			"targets": "Aktywne cele",
+			"sent": "Wysłane (24 h)",
+			"failed": "Nieudane (24 h)",
+			"paused": "Wstrzymane cele: {n}",
+			"providers": "Dostawcy metadanych"
 		}
 	},
 	"remote": {
@@ -4612,5 +4877,9 @@
 		"refresh": "Odśwież",
 		"later": "Później",
 		"details": "Szczegóły"
+	},
+	"catalogue_filter": {
+		"nothing": "Nic nie zaznaczono: ten filtr nie przepuści żadnej biblioteki.",
+		"unrated_hint": "Bez tego widoczne są też pozycje bez kategorii wiekowej, na przykład muzyka i książki."
 	}
 }

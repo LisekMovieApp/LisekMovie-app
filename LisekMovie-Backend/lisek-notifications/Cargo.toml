@@ -1,12 +1,16 @@
 [package]
 name = "lisek-notifications"
-description = "Webhooks, push notifications, delivery log."
+description = "Messages about events: Discord, Telegram, ntfy, Gotify, Slack, signed webhooks."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
-reqwest = { version = "0.13.4", features = ["json"] }
+chrono = { version = "0.4.45", features = ["serde"] }
+hmac = "0.13"
+# Only its `Url` and header types: nothing here opens a connection.
+reqwest = "0.13.4"
+serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
-tokio = { version = "1.53.1", features = ["net", "time"] }
+sha2 = "0.11.0"

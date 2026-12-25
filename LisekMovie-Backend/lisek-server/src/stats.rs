@@ -37,8 +37,8 @@ fn bad(code: &'static str) -> PlaybackError {
     PlaybackError(StatusCode::BAD_REQUEST, code)
 }
 
-/// An admin session, or an API key (`crate::api_keys::ApiClient`).
-pub struct StatsReader;
+/// An admin session, or an API key (`crate::api_keys::ApiClient`). Holds the libraries a key is limited to (Faza 52).
+pub struct StatsReader(Option<Vec<Uuid>>);
 
 impl FromRequestParts<SharedState> for StatsReader {
     type Rejection = AuthError;
@@ -52,13 +52,28 @@ impl FromRequestParts<SharedState> for StatsReader {
             if !client.has("stats") {
                 return Err(AuthError::InvalidToken);
             }
+            // Statistics carry no age rating to filter by.
+            if client.limits.max_age_rating.is_some() {
+                return Err(AuthError::ApiKey(crate::api_keys::KeyRefusal::Limited));
+            }
             tracing::debug!(key_id = %client.key_id, key = %client.name, "stats read with an API key");
-            return Ok(StatsReader);
+            return Ok(StatsReader(client.limits.libraries.clone()));
         }
         AdminUser::from_request_parts(parts, state)
             .await
-            .map(|_| StatsReader)
+            .map(|_| StatsReader(None))
     }
+}
+
+/// The libraries asked for that the key may see. An empty filter means
+/// "every library" to the queries, so "none of them" is the nil id.
+fn within(asked: Vec<Uuid>, allowed: Option<&[Uuid]>) -> Vec<Uuid> {
+    let Some(allowed) = allowed else { return asked };
+    let mut out: Vec<Uuid> = if asked.is_empty() { allowed.to_vec() } else { asked.into_iter().filter(|id| allowed.contains(id)).collect() };
+    if out.is_empty() {
+        out.push(Uuid::nil());
+    }
+    out
 }
 
 // --- Admin dashboard -------------------------------------------------------
@@ -368,7 +383,7 @@ fn titles(rows: Vec<db::TitleRank>) -> Vec<SummaryTitle> {
 
 #[utoipa::path(get, path = "/api/stats/summary", params(SummaryQuery), responses((status = 200, body = StatsSummary, description = "JSON summary, or with format=discord a Discord webhook payload"), (status = 400, description = "invalid_range / invalid_library / invalid_content / invalid_timezone / invalid_format"), (status = 401, description = "No admin session and no valid X-Lisek-Api-Key")), security(("lisek_auth" = [])))]
 pub async fn summary(
-    _reader: StatsReader,
+    StatsReader(allowed): StatsReader,
     State(state): State<SharedState>,
     Query(query): Query<SummaryQuery>,
 ) -> Result<Json<Value>, PlaybackError> {
@@ -388,6 +403,7 @@ pub async fn summary(
     for id in query.library.as_deref().unwrap_or("").split(',').map(str::trim).filter(|v| !v.is_empty()).take(100) {
         libraries.push(Uuid::parse_str(id).map_err(|_| bad("invalid_library"))?);
     }
+    let libraries = within(libraries, allowed.as_deref());
     let content = match query.content.as_deref().filter(|v| !v.is_empty()) {
         Some(v) => Some(Content::parse(v).ok_or(bad("invalid_content"))?),
         None => None,

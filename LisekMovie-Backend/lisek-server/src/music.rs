@@ -470,14 +470,26 @@ pub async fn cover(auth: AuthUser, State(state): State<SharedState>, UrlPath(alb
     let pool = pool(&state)?;
     let (library_id, path, embedded) = db::album_cover(&pool, album_id).await?.ok_or_else(not_found)?;
     allowed(&auth, library_id)?;
+    cover_picture(&pool, path, embedded).await
+}
+
+/// The cover found by the scan (Faza 52: also for the bot API and the
+/// notifications, which check access themselves).
+async fn cover_picture(pool: &lisek_db::PgPool, path: Option<String>, embedded: bool) -> Result<Response, MusicError> {
     let path = PathBuf::from(path.ok_or_else(not_found)?);
     let bytes = if embedded {
-        let settings = lisek_db::playback::settings(&pool).await?;
+        let settings = lisek_db::playback::settings(pool).await?;
         audio_meta::embedded_picture(&path, &settings).await
     } else {
         audio_meta::picture_file(&path).await
     };
     Ok(audio_meta::picture_response(bytes.ok_or_else(not_found)?))
+}
+
+/// An album's cover; the caller has checked access.
+pub(crate) async fn picture(pool: &lisek_db::PgPool, album_id: Uuid) -> Option<Response> {
+    let (_, path, embedded) = db::album_cover(pool, album_id).await.ok()??;
+    cover_picture(pool, path, embedded).await.ok()
 }
 
 #[derive(Debug, Serialize, utoipa::ToSchema)]

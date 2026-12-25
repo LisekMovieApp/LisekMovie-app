@@ -438,8 +438,13 @@ pub async fn set_achievement_config(pool: &PgPool, scope: &str, enabled: bool, v
 /// How many players hold each achievement, and how many players there are
 /// (accounts with at least one live score).
 pub async fn achievement_holders(pool: &PgPool) -> Result<(i64, Vec<(String, i64)>), DbError> {
-    let players: i64 = sqlx::query_scalar("SELECT count(DISTINCT user_id) FROM game_scores WHERE removed_at IS NULL").fetch_one(pool).await?;
-    let rows = sqlx::query_as("SELECT achievement, count(*) FROM game_achievements GROUP BY achievement").fetch_all(pool).await?;
+    achievement_holders_in(&mut *pool.acquire().await?).await
+}
+
+/// The same inside a transaction (Faza 52).
+pub async fn achievement_holders_in(db: &mut sqlx::PgConnection) -> Result<(i64, Vec<(String, i64)>), DbError> {
+    let players: i64 = sqlx::query_scalar("SELECT count(DISTINCT user_id) FROM game_scores WHERE removed_at IS NULL").fetch_one(&mut *db).await?;
+    let rows = sqlx::query_as("SELECT achievement, count(*) FROM game_achievements GROUP BY achievement").fetch_all(&mut *db).await?;
     Ok((players, rows))
 }
 

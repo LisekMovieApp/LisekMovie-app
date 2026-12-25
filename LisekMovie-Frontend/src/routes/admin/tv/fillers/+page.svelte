@@ -334,7 +334,7 @@
 									{#if folderNote(folder)}<p class="text-xs text-amber-400">{folderNote(folder)}</p>{/if}
 								</div>
 								<select
-									class="rounded-md border border-neutral-700 bg-black px-2 py-1.5 text-sm text-neutral-100"
+									class="rounded-md border border-neutral-700 bg-black py-1.5 pr-8 pl-2 text-sm text-neutral-100"
 									aria-label={t('tv_admin.folder_category')}
 									value={folder.category}
 									onchange={(e) => setCategory(folder, e.currentTarget.value)}
@@ -355,7 +355,7 @@
 									<div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-neutral-300">
 										<label class="flex items-center gap-1"><input type="checkbox" checked={chosen.length === opened.files.length} onchange={(e) => (chosen = e.currentTarget.checked ? (opened?.files ?? []).map((f) => f.id) : [])} />{t('tv_admin.select_all')}</label>
 										<span class="text-neutral-500">{t('tv_admin.selected', { count: chosen.length })}</span>
-										<select class="rounded-md border border-neutral-700 bg-black px-2 py-1 text-xs text-neutral-100" bind:value={bulkCategory} aria-label={t('tv_admin.bulk_category')}>
+										<select class="rounded-md border border-neutral-700 bg-black py-1 pr-8 pl-2 text-xs text-neutral-100" bind:value={bulkCategory} aria-label={t('tv_admin.bulk_category')}>
 											{#each FILLER_CATEGORIES as category (category)}<option value={category}>{t(`tv_admin.category.${category}`)}</option>{/each}
 										</select>
 										<button type="button" class={button} disabled={chosen.length === 0} onclick={() => applyCategory(bulkCategory)}>{t('tv_admin.set_category')}</button>

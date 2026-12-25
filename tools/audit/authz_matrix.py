@@ -10,7 +10,8 @@ objects (devices, sessions, a playlist, an annotation, a playback session).
 Then every operation of the OpenAPI document is called once per identity:
 anonymous, garbage token, user1, user2 (user1's objects), mustchange,
 signed-out, expired, blocked device, media token (`?token=`), API key `stats`,
-API key `iptv` (header and `?key=`), administrator (GET only: no destructive
+API key `iptv` (header and `?key=`), a key per scope of the bot API (Faza 52)
+and one with all of them limited to one library, administrator (GET only: no destructive
 calls). Results: a CSV of every status, and a JSON of the deviations from
 the expected policy (2xx where it should be 401/403/404, and every 5xx).
 
@@ -85,6 +86,10 @@ def main():
                 req = urllib.request.Request(base + path, method=method, headers=h, data=data)
                 try:
                     r = urllib.request.urlopen(req, timeout=timeout)
+                    if r.headers.get_content_type() == "text/event-stream":
+                        # It has no end: that it opened is the answer.
+                        r.close()
+                        return r.status, b""
                     return r.status, r.read(5_000_000)
                 except urllib.error.HTTPError as e:
                     return e.code, e.read(2000)
@@ -155,8 +160,16 @@ def main():
                         {"libraries": [libs["music"]], "max_age_rating": None, "block_unrated": False, "can_download": True})
             notes.append(f"restrict: {s}")
             restricted = login("restricted", pw, "restricted")["token"]
-            key_stats = ok("POST", "/api/admin/api-keys", admin, {"name": "audit stats", "scopes": ["stats"]})
-            key_iptv = ok("POST", "/api/admin/api-keys", admin, {"name": "audit iptv", "scopes": ["iptv"]})
+            key_stats = ok("POST", "/api/admin/api-keys", admin, {"name": "audit stats", "scopes": ["stats"], "limits": {"rate_limit": None}})
+            key_iptv = ok("POST", "/api/admin/api-keys", admin, {"name": "audit iptv", "scopes": ["iptv"], "limits": {"rate_limit": None}})
+            # Faza 52: one key per scope of the bot API (as the document names
+            # them), and one with all of them limited to the music library.
+            bot_scopes = sorted({scope for item in json.loads(call("GET", "/api/openapi.json", {"Authorization": f'LisekMovie Token="{admin}"'})[1].decode())["paths"].items()
+                                 if item[0].startswith("/api/bot/") for op in item[1].values() for need in op.get("security", []) for scope in need.get("lisek_api_key", [])})
+            assert bot_scopes, "the document names no scope of the bot API"
+            free = {"rate_limit": None}
+            bot_keys = {f"key_{scope}": ok("POST", "/api/admin/api-keys", admin, {"name": f"audit {scope}", "scopes": [scope], "limits": free})["key"] for scope in bot_scopes}
+            bot_keys["key_music_only"] = ok("POST", "/api/admin/api-keys", admin, {"name": "audit music", "scopes": bot_scopes, "limits": {**free, "libraries": [libs["music"]]}})["key"]
             ks = key_stats.get("key") or key_stats.get("token") or key_stats.get("secret")
             ki = key_iptv.get("key") or key_iptv.get("token") or key_iptv.get("secret")
             ids["key_id"] = key_stats.get("id") or RANDOM
@@ -195,6 +208,7 @@ def main():
                 "media_token_u1": ({}, f"token={media}"),
                 "key_stats": ({"X-Lisek-Api-Key": ks or ""}, ""),
                 "key_iptv": ({"X-Lisek-Api-Key": ki or ""}, f"key={ki}"),
+                **{name: ({"X-Lisek-Api-Key": key}, "") for name, key in bot_keys.items()},
                 "admin": ({"Authorization": f'LisekMovie Token="{admin}"'}, ""),
             }
             anonymous_spec = call("GET", "/api/openapi.json")[0]
@@ -211,7 +225,9 @@ def main():
                         continue
                     n = m.group(1)
                     prev = segs[i - 1] if i else ""
-                    if n == "playlist_id" and path.startswith("/api/playlists/"):
+                    if path == "/api/bot/images/{kind}/{id}":
+                        v = "item" if n == "kind" else ids["item_id"]
+                    elif n == "playlist_id" and path.startswith("/api/playlists/"):
                         v = ids["video_playlist_id"]
                     elif n == "session_id":
                         v = ids["playback_session_id"] if "/playback/" in path or "/tv/" in path or "/livetv/" in path else ids["auth_session_id"]
@@ -303,6 +319,10 @@ def main():
                 w.writeheader()
                 w.writerows(rows)
 
+            # The scope each operation of the bot API names; a poster opens to both.
+            needs = {p: {s for need in item["get"].get("security", []) for s in need.get("lisek_api_key", [])} for p, item in spec["paths"].items() if p.startswith("/api/bot/")}
+            needs = {p: v | ({"events:read"} if "/images/" in p else set()) for p, v in needs.items()}
+
             def public(path):
                 return path.startswith(PUBLIC_PREFIXES) or path.startswith("/api/openapi")
 
@@ -314,6 +334,14 @@ def main():
                 why = None
                 if s >= 500 or s == -1:
                     why = "5xx or no answer"
+                elif p.startswith("/api/bot/"):
+                    opens = i == "key_music_only" or i.removeprefix("key_") in needs[p]
+                    if good and not opens:
+                        why = "bot API reached without its scope"
+                    elif opens and s in (401, 403):
+                        why = "the scope does not open its own address"
+                    elif good and i == "key_music_only" and "/images/" in p:
+                        why = "a key limited to the music library got another library's picture"
                 elif not good:
                     continue
                 elif p.startswith("/api/admin/") and i != "admin":
@@ -323,6 +351,8 @@ def main():
                         why = "IPTV route without the iptv key"
                 elif i == "restricted" and re.search(r"\{(item_id|library_id|book_id|file_id)\}|/media/\{id\}", p) and "/music/" not in p:
                     why = "restricted account reached a hidden library's object"
+                elif i in bot_keys and not p.startswith(PUBLIC_PREFIXES[:-2] + PUBLIC_PREFIXES[-1:]):
+                    why = "a bot API key outside the bot API"
                 elif public(p):
                     continue
                 elif i in ("anon", "garbage", "signed_out", "expired", "blocked_device"):
@@ -355,6 +385,17 @@ def main():
                 rows.append({"method": "GET", "path": path, "identity": "restricted", "status": st, "error_code": "LEAK" if leak else ""})
                 if leak:
                     dev.append({"method": "GET", "path": path, "identity": "restricted", "status": st, "error_code": "", "why": "hidden library content listed"})
+            # Faza 52: the same for a key limited to the music library, against
+            # one that sees everything (which must show the film: a real test).
+            film_file = films / "Lis (2020)"
+            for path in sorted(p for p in needs if "/images/" not in p and not p.endswith("/stream")):
+                for name, (headers, _) in ((n, identities[n]) for n in bot_keys):
+                    st, b = call("GET", path, headers)
+                    if st == 200 and (str(film_file).encode() in b or b"user1" in b):
+                        dev.append({"method": "GET", "path": path, "identity": name, "status": st, "error_code": "", "why": "a path or an account's name in the bot API"})
+                    if st == 200 and name == "key_music_only" and (ids["item_id"].encode() in b or libs["movies"].encode() in b or b"Ksiazka" in b):
+                        dev.append({"method": "GET", "path": path, "identity": name, "status": st, "error_code": "", "why": "another library's content for a limited key"})
+            assert ids["item_id"].encode() in call("GET", "/api/bot/media/recent", identities["key_media:recent"][0])[1], "the film is in the bot API at all"
             # The hidden film, watched through the channel.
             st, b = call("POST", f"/api/tv/channels/{ids['channel_id']}/play", identities["restricted"][0], timeout=60)
             stream = json.loads(b).get("stream_url") if st == 200 else None

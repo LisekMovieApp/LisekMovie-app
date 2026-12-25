@@ -9,7 +9,7 @@
 //! - limits of size and time.
 //!
 //! An administrator may allow the local network (`allow_local`, for a NAS
-//! or a local IPTV server). Link-local addresses stay closed even then:
+//! or a local IPTV server; Faza 52: a target of messages, [`post`]). Link-local addresses stay closed even then:
 //! 169.254.169.254 is where clouds keep a machine's credentials.
 
 use std::net::{IpAddr, SocketAddr};
@@ -153,6 +153,96 @@ async fn follow(link: &str, allow_local: bool, max_bytes: usize, timeout: Durati
     Err(FetchError::Failed)
 }
 
+// ---- Messages (Faza 52) -------------------------------------------------------------
+
+/// What another server answered to a message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Answer {
+    pub status: u16,
+    pub retry_after: Option<String>,
+    /// The beginning of the body, for the reason of a refusal.
+    pub body: Vec<u8>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SendError {
+    InvalidUrl,
+    /// It leads into this machine or its network.
+    BlockedAddress,
+    Timeout,
+    Failed,
+}
+
+impl SendError {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::InvalidUrl => "invalid_url",
+            Self::BlockedAddress => "blocked_address",
+            Self::Timeout => "timeout",
+            Self::Failed => "connection_failed",
+        }
+    }
+}
+
+const ANSWER_BYTES: usize = 16 * 1024;
+
+fn http_link(link: &str) -> Result<reqwest::Url, SendError> {
+    let url = reqwest::Url::parse(link.trim()).map_err(|_| SendError::InvalidUrl)?;
+    let plain = matches!(url.scheme(), "http" | "https") && url.host_str().is_some() && url.username().is_empty() && url.password().is_none();
+    if plain { Ok(url) } else { Err(SendError::InvalidUrl) }
+}
+
+/// Whether an address may be reached now (the panel asks before it saves one).
+/// A name that does not resolve is not refused: it may tomorrow.
+pub async fn reachable(link: &str, allow_local: bool) -> Result<(), SendError> {
+    match checked_address(&http_link(link)?, allow_local).await {
+        Err(FetchError::BlockedAddress) => Err(SendError::BlockedAddress),
+        _ => Ok(()),
+    }
+}
+
+/// Sends `body` with POST. The same rules as [`fetch`]: every address the
+/// name has must be allowed, checked again when the connection is made (the
+/// shared client's resolver), and after every redirect. Only 307 and 308
+/// keep a message a message; the target's own headers (its tokens) stay with
+/// the first server. The address is in no log line and no error.
+pub async fn post(link: &str, headers: &[(String, String)], content_type: &str, body: Vec<u8>, allow_local: bool, timeout: Duration) -> Result<Answer, SendError> {
+    tokio::time::timeout(timeout, send(link, headers, content_type, bytes::Bytes::from(body), allow_local)).await.map_err(|_| SendError::Timeout)?
+}
+
+async fn send(link: &str, headers: &[(String, String)], content_type: &str, body: bytes::Bytes, allow_local: bool) -> Result<Answer, SendError> {
+    let mut url = http_link(link)?;
+    let client = crate::http_client::messages(allow_local);
+    let mut own_headers = true;
+    for _ in 0..=MAX_REDIRECTS {
+        checked_address(&url, allow_local).await.map_err(|e| if e == FetchError::BlockedAddress { SendError::BlockedAddress } else { SendError::Failed })?;
+        let mut request = client.post(url.clone()).header(header::CONTENT_TYPE, content_type).body(body.clone());
+        for (name, value) in headers.iter().filter(|_| own_headers) {
+            request = request.header(name, value);
+        }
+        let mut response = request.send().await.map_err(|e| if e.is_timeout() { SendError::Timeout } else { SendError::Failed })?;
+        let status = response.status().as_u16();
+        if matches!(status, 307 | 308)
+            && let Some(next) = response.headers().get(header::LOCATION).and_then(|v| v.to_str().ok())
+        {
+            let next = http_link(url.join(next).map_err(|_| SendError::InvalidUrl)?.as_str())?;
+            own_headers &= next.origin() == url.origin();
+            url = next;
+            continue;
+        }
+        let retry_after = response.headers().get(header::RETRY_AFTER).and_then(|v| v.to_str().ok()).map(str::to_owned);
+        let mut answer = Vec::new();
+        while let Ok(Some(chunk)) = response.chunk().await {
+            answer.extend_from_slice(&chunk[..chunk.len().min(ANSWER_BYTES - answer.len())]);
+            if answer.len() >= ANSWER_BYTES {
+                break;
+            }
+        }
+        return Ok(Answer { status, retry_after, body: answer });
+    }
+    Err(SendError::Failed)
+}
+
 /// `LISEK_ALLOW_LOCAL_DOWNLOADS=1`: every download may reach the local
 /// network, pictures given as a link included.
 pub fn local_always_allowed() -> bool {
@@ -259,6 +349,61 @@ mod tests {
         assert_eq!(fetch(&ok, true, 4, T).await, Err(FetchError::TooLarge));
         let endless = server(format!("HTTP/1.1 200 OK\r\nconnection: close\r\n\r\n{}", "x".repeat(50_000))).await;
         assert_eq!(fetch(&endless, true, 1000, T).await, Err(FetchError::TooLarge), "no length announced");
+    }
+
+    async fn message(link: &str, allow_local: bool) -> Result<Answer, SendError> {
+        post(link, &[("Authorization".into(), "Bearer tajny".into())], "application/json", b"{}".to_vec(), allow_local, T).await
+    }
+
+    #[tokio::test]
+    async fn messages_do_not_go_into_the_network_unless_allowed() {
+        let ok = server("HTTP/1.1 429 Too Many\r\nretry-after: 7\r\ncontent-length: 5\r\nconnection: close\r\n\r\nhello".into()).await;
+        assert_eq!(message(&ok, false).await, Err(SendError::BlockedAddress));
+        assert_eq!(message(&ok, true).await, Ok(Answer { status: 429, retry_after: Some("7".into()), body: b"hello".to_vec() }));
+        for link in ["http://localhost:9/x", "http://[::1]/", "http://2130706433/", "http://169.254.169.254/latest", "http://[::ffff:10.0.0.1]/"] {
+            assert_eq!(message(link, false).await, Err(SendError::BlockedAddress), "{link}");
+        }
+        assert_eq!(message("http://169.254.169.254/latest", true).await, Err(SendError::BlockedAddress), "never the machine's credentials");
+        for link in ["ftp://example.com/", "http://a:b@example.com/", "x"] {
+            assert_eq!(message(link, true).await, Err(SendError::InvalidUrl), "{link}");
+        }
+        assert_eq!(reachable("http://127.0.0.1/", false).await, Err(SendError::BlockedAddress));
+        assert_eq!(reachable("http://nie-ma-takiego.invalid/", false).await, Ok(()));
+    }
+
+    #[tokio::test]
+    async fn a_redirected_message_is_checked_again_and_loses_its_tokens() {
+        let evil = server("HTTP/1.1 307 T\r\nlocation: http://169.254.169.254/x\r\ncontent-length: 0\r\nconnection: close\r\n\r\n".into()).await;
+        assert_eq!(message(&evil, true).await, Err(SendError::BlockedAddress));
+        // Another server receives the message without the first one's token.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let second = listener.local_addr().unwrap();
+        let received = tokio::spawn(async move {
+            let (mut s, _) = listener.accept().await.unwrap();
+            let mut buf = vec![0u8; 4096];
+            let n = s.read(&mut buf).await.unwrap();
+            let _ = s.write_all(b"HTTP/1.1 204 No Content\r\nconnection: close\r\n\r\n").await;
+            String::from_utf8_lossy(&buf[..n]).to_lowercase()
+        });
+        let first = server(format!("HTTP/1.1 308 P\r\nlocation: http://{second}/dalej\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")).await;
+        assert_eq!(message(&first, true).await.unwrap().status, 204);
+        let request = received.await.unwrap();
+        assert!(request.starts_with("post /dalej") && !request.contains("tajny"), "{request}");
+        // A redirect that turns a message into a visit is an answer, not a delivery.
+        let see_other = server("HTTP/1.1 302 F\r\nlocation: /login\r\ncontent-length: 0\r\nconnection: close\r\n\r\n".into()).await;
+        assert_eq!(message(&see_other, true).await.unwrap().status, 302);
+    }
+
+    /// DNS rebinding: the name was public when it was checked and leads to
+    /// this machine when the connection is made. The client's own resolver
+    /// refuses it then.
+    #[tokio::test]
+    async fn the_connection_itself_checks_the_address() {
+        let ok = server("HTTP/1.1 200 OK\r\ncontent-length: 0\r\nconnection: close\r\n\r\n".into()).await;
+        let port = ok.rsplit(':').next().unwrap();
+        let client = crate::http_client::messages(false);
+        assert!(client.post(format!("http://localhost:{port}/")).send().await.is_err(), "past the first check");
+        assert!(crate::http_client::messages(true).post(format!("http://localhost:{port}/")).send().await.is_ok());
     }
 
     #[test]

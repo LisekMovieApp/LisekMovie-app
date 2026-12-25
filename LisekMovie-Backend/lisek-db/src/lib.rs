@@ -28,10 +28,12 @@ mod scan;
 pub mod access;
 pub mod analytics;
 pub mod api_keys;
+pub mod bot;
 pub mod bug_reports;
 pub mod collections;
 pub mod devices;
 pub mod editor;
+pub mod events;
 pub mod episodes;
 pub mod external_metadata;
 pub mod eye;
@@ -41,6 +43,7 @@ pub mod identity;
 pub mod livetv;
 pub mod merge;
 pub mod notifications;
+pub mod notify;
 pub mod people;
 pub mod live;
 pub mod playback;
@@ -76,7 +79,7 @@ pub use scan::*;
 
 pub(crate) use accounts::{UserRow, user_from_row};
 
-pub use sqlx::PgPool;
+pub use sqlx::{PgConnection, PgPool};
 use thiserror::Error;
 
 #[derive(Debug, Error)]

@@ -194,7 +194,7 @@
 					<label
 						>{t('hardware.weight')}
 						<select
-							class="mt-1 w-full rounded-md border border-white/15 bg-surface px-2 py-1.5 text-sm text-neutral-100"
+							class="mt-1 w-full rounded-md border border-white/15 bg-surface py-1.5 pr-8 pl-2 text-sm text-neutral-100"
 							value={device.weight}
 							onchange={(e) =>
 								edit(i, { weight: Number((e.currentTarget as HTMLSelectElement).value) })}

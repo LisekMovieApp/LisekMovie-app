@@ -463,11 +463,21 @@ pub async fn cover(auth: AuthUser, State(state): State<SharedState>, UrlPath(boo
     if !auth.access.allows_library(library_id) {
         return Err(not_found());
     }
+    cover_picture(&pool, book_id, bytes).await.ok_or_else(not_found)
+}
+
+async fn cover_picture(pool: &lisek_db::PgPool, book_id: Uuid, scanned: Option<Vec<u8>>) -> Option<Response> {
     // Faza 33: a cover chosen by hand wins.
-    if let Some(custom) = crate::book_edit::custom_cover_response(&pool, lisek_db::book_edit::BookTable::Ebooks, book_id).await {
-        return Ok(custom);
+    if let Some(custom) = crate::book_edit::custom_cover_response(pool, lisek_db::book_edit::BookTable::Ebooks, book_id).await {
+        return Some(custom);
     }
-    Ok(audio_meta::picture_response(bytes.ok_or_else(not_found)?))
+    scanned.map(audio_meta::picture_response)
+}
+
+/// A book's cover; the caller has checked access (Faza 52).
+pub(crate) async fn picture(pool: &lisek_db::PgPool, book_id: Uuid) -> Option<Response> {
+    let (_, scanned, _) = db::cover(pool, book_id).await.ok()??;
+    cover_picture(pool, book_id, scanned).await
 }
 
 #[utoipa::path(get,path="/api/ebooks/files/{file_id}/download",tag="ebooks",params(("file_id"=Uuid,Path)),responses((status=200,description="The original file"),(status=401),(status=404)),security(("lisek_auth"=[])))]

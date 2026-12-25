@@ -369,9 +369,30 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Changes a key's name, scopes and limits. The key itself stays the same
+         *     and is not shown again.
+         */
         put: operations["rename"];
         post?: never;
         delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/api-keys/{key_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Requests of one key per day. */
+        get: operations["usage_days"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2088,6 +2109,171 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/notify/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["deliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/notify/deliveries/{delivery_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Removes a line of the log; what still waits is not sent. */
+        delete: operations["delete_delivery"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/notify/deliveries/{delivery_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends a delivery again. */
+        post: operations["retry_delivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/notify/numbers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Numbers for the tile of the main panel. */
+        get: operations["numbers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/notify/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/notify/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["settings"];
+        put: operations["save_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/notify/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/notify/targets/{target_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["change"];
+        post?: never;
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/notify/targets/{target_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Starts a paused target again. */
+        post: operations["resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/notify/targets/{target_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends a test message now and says how it went. */
+        post: operations["send_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/playback/capabilities": {
         parameters: {
             query?: never;
@@ -3308,54 +3494,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/webhooks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list"];
-        put?: never;
-        post: operations["create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/webhooks/deliveries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["deliveries"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/webhooks/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/{kind}/books/{book_id}/cover": {
         parameters: {
             query?: never;
@@ -3809,6 +3947,214 @@ export interface paths {
         post?: never;
         /** Ends one session of the account. */
         delete: operations["sign_out_session"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bot/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Events in order, from a cursor on. Every event is delivered at least
+         *     once; the cursor is good for as long as events are kept (30 days unless
+         *     changed), after that the answer is `410 cursor_expired`.
+         */
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bot/events/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The same events as they happen, as Server-Sent Events: `id` is the
+         *     cursor (`Last-Event-ID` continues after it), `event` the type, `data` an
+         *     event as in `/api/bot/events`. At most 3 open streams per key.
+         */
+        get: operations["stream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bot/games/achievements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rare achievements earned lately. */
+        get: operations["achievements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bot/games/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The leaderboards of the games. Players who chose "hide me" are not in them. */
+        get: operations["leaderboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bot/games/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The server's record of every game, level and mode. */
+        get: operations["records"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bot/games/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much is played. Numbers only. */
+        get: operations["games_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bot/images/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A poster or cover, for a key with `media:recent` or `events:read`. */
+        get: operations["image"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bot/libraries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The libraries the key sees: how much is in them, the last scan, whether
+         *     their folders answer.
+         */
+        get: operations["libraries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bot/media/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recently added and re-uploaded titles, newest first. Episodes of one
+         *     series added on one day are one entry, unless `flat=true`.
+         */
+        get: operations["recent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bot/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Problem reports sent from the apps, newest first. No screenshots, logs,
+         *     device names or administrator's notes.
+         */
+        get: operations["reports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bot/warnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What needs attention: missing files, re-uploads still awaited, problems
+         *     with the library, unrecognised titles, unreadable files, folders that do
+         *     not answer, a newer server version.
+         */
+        get: operations["warnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6599,23 +6945,37 @@ export interface components {
         ApiKey: {
             /** Format: date-time */
             created_at: string;
+            /** Format: int64 */
+            errors_24h: number;
             /** Format: uuid */
             id: string;
+            /** @description Where the key was last used from, shortened (`192.168.1.x`). */
+            last_ip?: string | null;
             /** Format: date-time */
             last_used_at?: string | null;
+            /** @description Faza 52. */
+            limits: components["schemas"]["KeyLimits"];
             name: string;
             /** @description The key's first characters (`lsk_AbC1`), to tell keys apart. */
             prefix: string;
+            /** Format: int64 */
+            requests_24h: number;
             /**
              * @description What the key may do: `stats` (read statistics), `iptv` (the channel
-             *     list, guide and streams for IPTV players).
+             *     list, guide and streams for IPTV players), and the read-only scopes of
+             *     the bot API (`libraries:read`, `media:recent`, `warnings:read`,
+             *     `reports:read`, `games:read`, `events:read`).
              */
             scopes: string[];
         };
         ApiKeyRequest: {
+            limits?: null | components["schemas"]["KeyLimits"];
             /** @description "Statystyki Discord", "Home Assistant" … */
             name: string;
-            /** @description `stats` and/or `iptv`. Missing: `stats` (a key made before scopes). */
+            /**
+             * @description Missing: `stats` for a new key (as before scopes), unchanged for an
+             *     existing one.
+             */
             scopes?: string[] | null;
         };
         /**
@@ -6948,6 +7308,581 @@ export interface components {
             note?: string | null;
             /** Format: double */
             position_seconds: number;
+        };
+        BotAchievement: {
+            game: string;
+            /** @description Stable key; missing for a secret achievement. */
+            key?: string | null;
+            name_en?: string | null;
+            /** @description Its name in both languages; missing for a secret one. */
+            name_pl?: string | null;
+            player: string;
+            /**
+             * Format: double
+             * @description Share of players who have it, in percent (at least 5 players).
+             */
+            rarity?: number | null;
+            secret: boolean;
+            /** @description `bronze`, `silver`, `gold`, `platinum`, `legendary`. */
+            tier: string;
+            /** Format: date-time */
+            unlocked_at: string;
+        };
+        /**
+         * @example {
+         *       "achievements": [
+         *         {
+         *           "game": "lisie-oko",
+         *           "key": "eye_streak_100",
+         *           "name_en": "A hundred in a row",
+         *           "name_pl": "Sto z rzędu",
+         *           "player": "Ada",
+         *           "rarity": 0.5,
+         *           "secret": false,
+         *           "tier": "legendary",
+         *           "unlocked_at": "2026-12-23T19:40:00Z"
+         *         }
+         *       ],
+         *       "schema_version": 1
+         *     }
+         */
+        BotAchievements: {
+            /**
+             * @description Newest first: platinum and legendary ones, and any other held by at
+             *     most 5% of the players (on servers with at least 5 of them).
+             */
+            achievements: components["schemas"]["BotAchievement"][];
+            /** Format: int32 */
+            schema_version: number;
+        };
+        BotBoard: {
+            difficulty: string;
+            game: string;
+            mode: string;
+            scores: components["schemas"]["BotScore"][];
+        };
+        BotEpisode: {
+            /**
+             * Format: int32
+             * @description The last episode of a file with several.
+             */
+            end_episode?: number | null;
+            /** Format: int32 */
+            episode: number;
+            /** Format: uuid */
+            item_id: string;
+            /** Format: int32 */
+            season: number;
+            title?: string | null;
+        };
+        BotEvent: {
+            /** Format: date-time */
+            at: string;
+            /** @description Rising; the cursor after this event. */
+            id: string;
+            /** Format: uuid */
+            item_id?: string | null;
+            /** Format: uuid */
+            library_id?: string | null;
+            /** @description Depends on `type`: docs/API_BOTY.md. */
+            payload: Record<string, never>;
+            /**
+             * Format: int32
+             * @description Of the payload.
+             */
+            schema_version: number;
+            /**
+             * @description `media.added`, `media.reuploaded`, `media.missing`, `media.restored`,
+             *     `library.scan_completed`, `warning.opened`, `report.created`,
+             *     `game.record_broken`, `game.achievement_rare`, `game.daily_leader`,
+             *     `game.daily_perfect`, `server.update_available`, `server.health`,
+             *     `digest.weekly`.
+             */
+            type: string;
+        };
+        /**
+         * @example {
+         *       "events": [
+         *         {
+         *           "at": "2026-12-24T18:03:40Z",
+         *           "id": "1841",
+         *           "item_id": "77aa0000-0000-4000-8000-000000000002",
+         *           "library_id": "a1f20000-0000-4000-8000-000000000001",
+         *           "payload": {
+         *             "change": "new",
+         *             "item": {
+         *               "poster": "/api/bot/images/item/77aa0000-0000-4000-8000-000000000002",
+         *               "title": "Lis w mieście",
+         *               "type": "movie",
+         *               "year": 2026
+         *             }
+         *           },
+         *           "schema_version": 1,
+         *           "type": "media.added"
+         *         }
+         *       ],
+         *       "has_more": false,
+         *       "next_cursor": "1841",
+         *       "schema_version": 1,
+         *       "types": [
+         *         "media.added",
+         *         "media.reuploaded"
+         *       ]
+         *     }
+         */
+        BotEvents: {
+            /** @description Oldest first. */
+            events: components["schemas"]["BotEvent"][];
+            /** @description There is more already: ask again at once. */
+            has_more: boolean;
+            /** @description Ask with this next time, whether there were events or not. */
+            next_cursor: string;
+            /** Format: int32 */
+            schema_version: number;
+            /** @description The types this key is given. */
+            types: string[];
+        };
+        /** @description A file before or after a re-upload. */
+        BotFileFacts: {
+            /** Format: int64 */
+            bitrate_kbps?: number | null;
+            /** Format: double */
+            duration_seconds?: number | null;
+            /**
+             * Format: int64
+             * @description Lines of the picture: 1080, 2160 …
+             */
+            height?: number | null;
+            /** Format: int64 */
+            size_bytes?: number | null;
+            video_codec?: string | null;
+        };
+        BotGame: {
+            game: string;
+            name: string;
+            /** Format: int64 */
+            players: number;
+            /** Format: int64 */
+            players_30d: number;
+            /** Format: int64 */
+            runs: number;
+            /** Format: int64 */
+            runs_30d: number;
+            /** Format: int64 */
+            seconds: number;
+        };
+        /**
+         * @example {
+         *       "games": [
+         *         {
+         *           "game": "flappy-fox",
+         *           "name": "Flappy Fox",
+         *           "players": 5,
+         *           "players_30d": 3,
+         *           "runs": 180,
+         *           "runs_30d": 42,
+         *           "seconds": 9200
+         *         }
+         *       ],
+         *       "players": 6,
+         *       "runs": 214,
+         *       "schema_version": 1
+         *     }
+         */
+        BotGamesSummary: {
+            games: components["schemas"]["BotGame"][];
+            /**
+             * Format: int64
+             * @description Accounts that played at least once.
+             */
+            players: number;
+            /** Format: int64 */
+            runs: number;
+            /** Format: int32 */
+            schema_version: number;
+        };
+        /**
+         * @example {
+         *       "boards": [
+         *         {
+         *           "difficulty": "hard",
+         *           "game": "flappy-fox",
+         *           "mode": "classic",
+         *           "scores": [
+         *             {
+         *               "achieved_at": "2026-12-23T19:40:00Z",
+         *               "player": "Ada",
+         *               "rank": 1,
+         *               "score": 87
+         *             }
+         *           ]
+         *         }
+         *       ],
+         *       "period": "week",
+         *       "schema_version": 1
+         *     }
+         */
+        BotLeaderboards: {
+            /** @description One per game, level and mode with at least one score. */
+            boards: components["schemas"]["BotBoard"][];
+            period: string;
+            /** Format: int32 */
+            schema_version: number;
+        };
+        /**
+         * @example {
+         *       "libraries": [
+         *         {
+         *           "available": true,
+         *           "counts": {
+         *             "albums": 0,
+         *             "audiobooks": 0,
+         *             "concerts": 0,
+         *             "ebooks": 0,
+         *             "episodes": 0,
+         *             "missing": 3,
+         *             "movies": 412,
+         *             "series": 0,
+         *             "tracks": 0
+         *           },
+         *           "duration_seconds": 2664000,
+         *           "id": "a1f20000-0000-4000-8000-000000000001",
+         *           "items": 412,
+         *           "last_scan": {
+         *             "files": 415,
+         *             "finished_at": "2026-12-24T18:02:11Z",
+         *             "status": "completed",
+         *             "unreadable_files": 0
+         *           },
+         *           "name": "Filmy",
+         *           "paths": null,
+         *           "size_bytes": 5120000000000,
+         *           "subtitle": null,
+         *           "type": "movies"
+         *         }
+         *       ],
+         *       "schema_version": 1
+         *     }
+         */
+        BotLibraries: {
+            libraries: components["schemas"]["BotLibrary"][];
+            /** Format: int32 */
+            schema_version: number;
+        };
+        BotLibrary: {
+            /** @description Every folder of the library answers. */
+            available: boolean;
+            counts: components["schemas"]["BotLibraryCounts"];
+            /** Format: int64 */
+            duration_seconds: number;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int64
+             * @description Titles: films, series, concerts, albums or books.
+             */
+            items: number;
+            last_scan?: null | components["schemas"]["BotScan"];
+            name: string;
+            /** @description Only for a key that may show paths. */
+            paths?: string[] | null;
+            /** Format: int64 */
+            size_bytes: number;
+            subtitle?: string | null;
+            /** @description `movies`, `tv_shows`, `concerts`, `music`, `audiobooks`, `ebooks`. */
+            type: string;
+        };
+        BotLibraryCounts: {
+            /** Format: int64 */
+            albums: number;
+            /** Format: int64 */
+            audiobooks: number;
+            /** Format: int64 */
+            concerts: number;
+            /** Format: int64 */
+            ebooks: number;
+            /** Format: int64 */
+            episodes: number;
+            /**
+             * Format: int64
+             * @description Films and episodes whose file is gone.
+             */
+            missing: number;
+            /** Format: int64 */
+            movies: number;
+            /** Format: int64 */
+            series: number;
+            /** Format: int64 */
+            tracks: number;
+        };
+        BotLibraryRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        /**
+         * @example {
+         *       "items": [
+         *         {
+         *           "age_rating": 7,
+         *           "at": "2026-12-24T18:02:11Z",
+         *           "duration_seconds": 5880,
+         *           "event": "added",
+         *           "genres": [
+         *             "Przygodowy"
+         *           ],
+         *           "id": "movie:77aa0000-0000-4000-8000-000000000002",
+         *           "item_id": "77aa0000-0000-4000-8000-000000000002",
+         *           "library": {
+         *             "id": "a1f20000-0000-4000-8000-000000000001",
+         *             "name": "Filmy"
+         *           },
+         *           "overview": "Młody lis trafia do wielkiego miasta…",
+         *           "poster": "/api/bot/images/item/77aa0000-0000-4000-8000-000000000002",
+         *           "rating": 7.8,
+         *           "title": "Lis w mieście",
+         *           "type": "movie",
+         *           "year": 2026
+         *         }
+         *       ],
+         *       "next_cursor": null,
+         *       "schema_version": 1
+         *     }
+         */
+        BotRecent: {
+            /** @description Newest first. */
+            items: components["schemas"]["BotRecentItem"][];
+            /** @description Missing on the last page. */
+            next_cursor?: string | null;
+            /** Format: int32 */
+            schema_version: number;
+        };
+        BotRecentItem: {
+            /** Format: int32 */
+            age_rating?: number | null;
+            /** Format: date-time */
+            at: string;
+            /** @description The artist of an album or concert, the author of a book. */
+            author?: string | null;
+            /** Format: int64 */
+            duration_seconds?: number | null;
+            /** @description At most 200, in order. */
+            episodes?: components["schemas"]["BotEpisode"][];
+            /** @description "S02E04-E06". */
+            episodes_label?: string | null;
+            /** Format: int64 */
+            episodes_total?: number | null;
+            /** @description `added` or `reuploaded` ("Zreuploadowano": the file was replaced). */
+            event: string;
+            genres: string[];
+            /** @description Stays the same while the entry does (a series: one per day). */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The film, concert, album or book; for a series, the item its picture belongs to.
+             */
+            item_id: string;
+            library: components["schemas"]["BotLibraryRef"];
+            /** @description At most 500 characters. */
+            overview?: string | null;
+            /** @description Only for a key that may show paths. */
+            path?: string | null;
+            /**
+             * @description The picture's address on this server; needs the same key. `?w=342`,
+             *     `500`, `780`, `1280` for a smaller copy. 404: there is no picture.
+             */
+            poster: string;
+            /**
+             * Format: double
+             * @description 0–10.
+             */
+            rating?: number | null;
+            reupload?: null | components["schemas"]["BotReupload"];
+            /** Format: uuid */
+            series_id?: string | null;
+            title: string;
+            /** @description `movie`, `series`, `episode`, `concert`, `album`, `audiobook`, `ebook`. */
+            type: string;
+            /** Format: int32 */
+            year?: number | null;
+        };
+        BotRecord: {
+            /** Format: date-time */
+            achieved_at: string;
+            difficulty: string;
+            game: string;
+            mode: string;
+            player: string;
+            /** Format: int32 */
+            score: number;
+        };
+        /**
+         * @example {
+         *       "records": [
+         *         {
+         *           "achieved_at": "2026-12-23T19:40:00Z",
+         *           "difficulty": "hard",
+         *           "game": "flappy-fox",
+         *           "mode": "classic",
+         *           "player": "Ada",
+         *           "score": 87
+         *         }
+         *       ],
+         *       "schema_version": 1
+         *     }
+         */
+        BotRecords: {
+            records: components["schemas"]["BotRecord"][];
+            /** Format: int32 */
+            schema_version: number;
+        };
+        BotReport: {
+            app?: string | null;
+            app_version?: string | null;
+            /** @description `null` unless the key may show who sent a report. */
+            author?: string | null;
+            category: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * @description At most 280 characters, without addresses, e-mail addresses and
+             *     (unless the key may show them) file paths.
+             */
+            excerpt: string;
+            /** Format: uuid */
+            id: string;
+            item?: null | components["schemas"]["BotReportItem"];
+            status: string;
+        };
+        BotReportItem: {
+            /** Format: int32 */
+            episode?: number | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            library_id?: string | null;
+            /** Format: int32 */
+            season?: number | null;
+            title: string;
+        };
+        /**
+         * @example {
+         *       "next_cursor": null,
+         *       "reports": [
+         *         {
+         *           "app": "LisekMovie Android TV",
+         *           "app_version": "0.5.0",
+         *           "author": null,
+         *           "category": "playback",
+         *           "created_at": "2026-12-24T20:15:00Z",
+         *           "excerpt": "Film zatrzymuje się w dziesiątej minucie.",
+         *           "id": "c3d40000-0000-4000-8000-000000000003",
+         *           "item": {
+         *             "id": "77aa0000-0000-4000-8000-000000000002",
+         *             "library_id": "a1f20000-0000-4000-8000-000000000001",
+         *             "title": "Lis w mieście"
+         *           },
+         *           "status": "new"
+         *         }
+         *       ],
+         *       "schema_version": 1
+         *     }
+         */
+        BotReports: {
+            next_cursor?: string | null;
+            /** @description Newest first. */
+            reports: components["schemas"]["BotReport"][];
+            /** Format: int32 */
+            schema_version: number;
+        };
+        /** @description What a re-upload changed. */
+        BotReupload: {
+            after: components["schemas"]["BotFileFacts"];
+            before: components["schemas"]["BotFileFacts"];
+        };
+        BotScan: {
+            /**
+             * Format: int32
+             * @description Files in the library's folders. Missing for a key with an age limit.
+             */
+            files?: number | null;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** @description `completed`, `failed`, `cancelled`. */
+            status: string;
+            /** Format: int32 */
+            unreadable_files?: number | null;
+        };
+        BotScore: {
+            /** Format: date-time */
+            achieved_at: string;
+            /** @description A pseudonym when the administrator anonymises statistics. */
+            player: string;
+            /** Format: int64 */
+            rank: number;
+            /** Format: int32 */
+            score: number;
+        };
+        BotWarning: {
+            /**
+             * @description `missing_files`, `waiting_reuploads`, `library_issues`,
+             *     `unrecognized`, `read_errors`, `storage_unavailable`,
+             *     `update_available`.
+             */
+            category: string;
+            /** Format: int64 */
+            count: number;
+            examples: components["schemas"]["BotWarningItem"][];
+            /** Format: date-time */
+            first_seen_at?: string | null;
+            /** @description Within `library_issues`: what is wrong (`missing_poster`, `duplicate` …). */
+            kind?: string | null;
+            /** @description `info`, `warning`, `error`. */
+            level: string;
+            /** @description `update_available`: the newest version. */
+            version?: string | null;
+        };
+        BotWarningItem: {
+            /** Format: int32 */
+            episode?: number | null;
+            /** Format: uuid */
+            item_id?: string | null;
+            /** Format: uuid */
+            library_id?: string | null;
+            /** @description Only for a key that may show paths. */
+            path?: string | null;
+            /** Format: int32 */
+            season?: number | null;
+            /** Format: date-time */
+            seen_at?: string | null;
+            /** @description Missing when only the file's path is known and the key may not show it. */
+            title?: string | null;
+        };
+        /**
+         * @example {
+         *       "schema_version": 1,
+         *       "warnings": [
+         *         {
+         *           "category": "missing_files",
+         *           "count": 3,
+         *           "examples": [
+         *             {
+         *               "item_id": "77aa0000-0000-4000-8000-000000000002",
+         *               "library_id": "a1f20000-0000-4000-8000-000000000001",
+         *               "seen_at": "2026-12-20T07:00:00Z",
+         *               "title": "Lis w mieście"
+         *             }
+         *           ],
+         *           "first_seen_at": "2026-12-20T07:00:00Z",
+         *           "level": "warning"
+         *         }
+         *       ]
+         *     }
+         */
+        BotWarnings: {
+            /** Format: int32 */
+            schema_version: number;
+            warnings: components["schemas"]["BotWarning"][];
         };
         /**
          * @description Ad blocks / idents of a channel: viewers the minute before a block
@@ -7815,6 +8750,10 @@ export interface components {
             /** Format: int32 */
             width: number;
         };
+        Deliveries: {
+            deliveries: components["schemas"]["NotifyDelivery"][];
+            next_cursor?: string | null;
+        };
         Delivery: {
             error?: string | null;
             outcome: components["schemas"]["Outcome"];
@@ -8142,22 +9081,6 @@ export interface components {
             /** @description LisekMovie's transcoding uses this encoder. */
             used_by_lisek: boolean;
         };
-        Endpoint: {
-            destination_type: string;
-            enabled: boolean;
-            /** Format: uuid */
-            id: string;
-            name: string;
-            subscribed_events: string[];
-            url: string;
-        };
-        EndpointInput: {
-            destination_type: string;
-            enabled: boolean;
-            name: string;
-            subscribed_events: string[];
-            url: string;
-        };
         EpgTemplates: {
             /** @description E.g. `{odcinek}. {opis}`; `None`: the description as it is. */
             description?: string | null;
@@ -8229,14 +9152,82 @@ export interface components {
             errors_24h: number;
             new_errors: number;
         };
+        ErrorBody: {
+            error_code: string;
+            /** @description English, for logs and old clients. */
+            message: string;
+            /** @description Polish, ready to show (Faza 37). */
+            message_pl: string;
+            /**
+             * Format: int64
+             * @description Seconds to wait (rate limits, lockouts); also in `Retry-After`.
+             */
+            retry_after?: number | null;
+        };
         ErrorsResponse: {
             alerts: components["schemas"]["DbAlerts"];
             groups: components["schemas"]["Group"][];
             /** @description Errors after the administrator last marked them read. */
             new_errors: number;
+            /** @description Notification targets paused after too many failures (Faza 52). */
+            paused_targets: components["schemas"]["PausedTarget"][];
             summary: components["schemas"]["Summary"];
             /** @description Library folders that do not answer. */
             unreachable_folders: string[];
+        };
+        /** @description How raw changes become events (`event_settings`). */
+        EventSettings: {
+            /** @description The first score on an empty board counts as a record. */
+            announce_first_record: boolean;
+            /**
+             * Format: int32
+             * @description How long to wait for titles, descriptions and posters (0–3600).
+             */
+            details_wait_seconds: number;
+            /**
+             * Format: float
+             * @description An achievement held by at most this percent of the players is rare.
+             */
+            rare_percent: number;
+            /**
+             * Format: int32
+             * @description The shortest gap between two records of one game and level.
+             */
+            record_cooldown_seconds: number;
+            /**
+             * Format: int32
+             * @description A record beaten again within this many seconds is announced once.
+             */
+            record_merge_seconds: number;
+            /**
+             * Format: int32
+             * @description By how much a record must be beaten.
+             */
+            record_min_gain: number;
+            /**
+             * Format: int32
+             * @description Scores below this are not announced.
+             */
+            record_min_score: number;
+            /** @description `all`, `today`, `week`. */
+            record_periods: string[];
+            /**
+             * Format: int32
+             * @description Days events are kept (1–365).
+             */
+            retention_days: number;
+            /** @description Nothing is announced from the first scan of a library. */
+            skip_first_scan: boolean;
+            /**
+             * Format: int32
+             * @description More titles than this in one group make one summary (1–200).
+             */
+            summary_over: number;
+            /**
+             * Format: int32
+             * @description Seconds without anything new before a group is closed (0–3600).
+             */
+            window_seconds: number;
         };
         Exclusion: {
             /** Format: date-time */
@@ -9295,6 +10286,34 @@ export interface components {
             prefix?: string | null;
             systemd: boolean;
         };
+        /** @description Numbers for the panel. */
+        IntegrationNumbers: {
+            /**
+             * Format: int64
+             * @description API keys that work now.
+             */
+            api_keys: number;
+            /** Format: int64 */
+            failed_24h: number;
+            /** Format: int64 */
+            sent_24h: number;
+            /** Format: int64 */
+            targets: number;
+            /**
+             * Format: int64
+             * @description Switched on and not paused.
+             */
+            targets_active: number;
+            /** Format: int64 */
+            targets_paused: number;
+            /** Format: int64 */
+            waiting: number;
+        };
+        /** @description How events are put together, and where messages may go. */
+        IntegrationSettings: {
+            events: components["schemas"]["EventSettings"];
+            messages: components["schemas"]["NotifySettings"];
+        };
         IssueIds: {
             /** @description 1-500 problems. */
             ids: string[];
@@ -9430,6 +10449,37 @@ export interface components {
             /** Format: uuid */
             user_id: string;
             username: string;
+        };
+        /** @description What narrows a key. Nothing here for a key made before Faza 52. */
+        KeyLimits: {
+            /**
+             * @description Addresses or networks the key works from (`192.168.1.10`,
+             *     `10.0.0.0/8`). `null` or empty: anywhere.
+             */
+            allowed_ips?: string[] | null;
+            /** @description With an age limit, also hide what has no rating (default: yes). */
+            block_unrated?: boolean;
+            /**
+             * Format: date-time
+             * @description The key stops working then. `null`: never.
+             */
+            expires_at?: string | null;
+            /** @description Only these libraries. Missing or `null`: every library. */
+            libraries?: string[] | null;
+            /**
+             * Format: int32
+             * @description Hide what is rated above this age. `null`: no limit.
+             */
+            max_age_rating?: number | null;
+            /**
+             * Format: int32
+             * @description Requests a minute, 1–6000 (default 60). `null`: no limit.
+             */
+            rate_limit?: number | null;
+            /** @description Answers may contain file paths of the server. */
+            show_paths?: boolean;
+            /** @description Problem reports carry the name of the account that sent them. */
+            show_report_authors?: boolean;
         };
         /** @enum {string} */
         Kind: "docker" | "deb" | "release" | "source" | "unknown";
@@ -10478,6 +11528,48 @@ export interface components {
             /** @description Series title (episodes carry no title of their own yet). */
             title: string;
         };
+        /** @description One line of the delivery log. */
+        NotifyDelivery: {
+            /** Format: int32 */
+            attempts: number;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * @description A code (`timeout`, `blocked_address`) or what the service answered,
+             *     without addresses and tokens.
+             */
+            error?: string | null;
+            /** Format: int64 */
+            event_id: number;
+            event_type: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            next_attempt_at: string;
+            /** Format: int32 */
+            response_code?: number | null;
+            /** @description `waiting`, `sending`, `sent`, `failed`, `skipped`. */
+            status: string;
+            target: string;
+            /** Format: uuid */
+            target_id: string;
+            title: string;
+        };
+        NotifySettings: {
+            /** @description Targets may be in the server's own network. Off: only public addresses. */
+            allow_local: boolean;
+            /**
+             * Format: int32
+             * @description Days the delivery log is kept (1–365).
+             */
+            log_days: number;
+            /** @description The server's public address, for links to titles. */
+            public_url?: string | null;
+            /** @description Make a summary of the week (`digest.weekly`). */
+            weekly_digest: boolean;
+        };
         NowNext: {
             /** Format: date-time */
             ends_at: string;
@@ -10541,6 +11633,13 @@ export interface components {
             range: components["schemas"]["Range"];
             /** @description Per bucket and family (video, music, audiobook, ebook, tv). */
             series: components["schemas"]["Point"][];
+        };
+        /** @description A notification target that rests after a series of failures. */
+        PausedTarget: {
+            error?: string | null;
+            name: string;
+            /** Format: date-time */
+            since: string;
         };
         /** @enum {string} */
         Period: "daily" | "weekly";
@@ -11189,6 +12288,21 @@ export interface components {
             /** Format: int32 */
             sort_order?: number;
         };
+        /** @description A made-up event in the words the target would get. */
+        Preview: {
+            color: string;
+            fields: components["schemas"]["PreviewField"][];
+            first_line: string;
+            text: string;
+            /** @description The variables with a value for this type of event. */
+            variables: {
+                [key: string]: string;
+            };
+        };
+        PreviewField: {
+            label: string;
+            value: string;
+        };
         /** @description Faza 33: one file a set would play next, for "show the next draws". */
         PreviewPick: {
             /** Format: int64 */
@@ -11196,6 +12310,14 @@ export interface components {
             /** Format: uuid */
             file_id: string;
             title: string;
+        };
+        PreviewRequest: {
+            emoji?: boolean;
+            /** @description The type of event. */
+            event: string;
+            language: string;
+            show_paths?: boolean;
+            template?: string | null;
         };
         Problem: {
             code: string;
@@ -11939,6 +13061,11 @@ export interface components {
             rx_bytes_per_second?: number | null;
             /** Format: double */
             tx_bytes_per_second?: number | null;
+        };
+        SavedTarget: {
+            /** @description Webhook: the key of the signature, shown this once. */
+            signing_key?: string | null;
+            target: components["schemas"]["TargetView"];
         };
         SavedView: {
             /** Format: date-time */
@@ -12810,6 +13937,119 @@ export interface components {
             /** Format: int32 */
             value?: number | null;
         };
+        TargetRequest: {
+            /** @description May get `server.*` events. */
+            administrative?: boolean;
+            block_unrated?: boolean;
+            /**
+             * Format: int32
+             * @description One message a day at this minute of the day (0-1439) instead of
+             *     messages as things happen.
+             */
+            digest_minute?: number | null;
+            enabled?: boolean;
+            /** @description Types of events (docs/API_BOTY.md). */
+            events: string[];
+            /** @description `pl` or `en`. */
+            language: string;
+            /** @description Only these libraries. `null`: every one. */
+            libraries?: string[] | null;
+            /**
+             * Format: int32
+             * @description More events than this at once: one list (1-100).
+             */
+            list_over?: number;
+            /** Format: int32 */
+            max_age_rating?: number | null;
+            name: string;
+            /** @description Webhook: a new key for the signature, shown once in the answer. */
+            new_signing_key?: boolean;
+            /**
+             * @description `chat_id`, `thread_id`, `api_base` (Telegram), `style`
+             *     (`embed`/`text`, Discord), `poster`, `emoji`, `link`, `silent`,
+             *     `priority` (ntfy 1-5, Gotify 0-10), `body` (webhook: an own JSON body
+             *     with `{title}`, `{text}`, `{type}`).
+             */
+            options?: Record<string, never>;
+            secret?: components["schemas"]["TargetSecret"];
+            /** @description `discord`, `telegram`, `webhook`, `ntfy`, `gotify`, `slack`. */
+            service: string;
+            show_paths?: boolean;
+            /** @description `{"media.added": "{tytuł} ({rok})"}`. */
+            templates?: {
+                [key: string]: string;
+            };
+            /**
+             * Format: int32
+             * @description Seconds to wait for more events (0-86400).
+             */
+            window_seconds?: number;
+        };
+        /**
+         * @description What is typed once and never shown again. On a change: missing or `null`
+         *     keeps what is saved, `""` removes it.
+         */
+        TargetSecret: {
+            /** @description Webhook: extra headers; replaces all of them. */
+            headers?: {
+                [key: string]: string;
+            } | null;
+            /** @description Telegram bot token, ntfy access token, Gotify application token. */
+            token?: string | null;
+            /** @description ntfy: the topic. */
+            topic?: string | null;
+            /** @description Discord, Slack, webhook: the address; ntfy, Gotify: the server. */
+            url?: string | null;
+        };
+        /** @description A target as the panel sees it: nothing here opens the service. */
+        TargetView: {
+            /** @description Masked: `https://discord.com/•••x7Qa`. */
+            address: string;
+            administrative: boolean;
+            block_unrated: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int32 */
+            digest_minute?: number | null;
+            enabled: boolean;
+            events: string[];
+            /**
+             * Format: int32
+             * @description Failures in a row.
+             */
+            failures: number;
+            has_signing_key: boolean;
+            has_token: boolean;
+            /** @description Names of the extra headers, without their values. */
+            header_names: string[];
+            /** Format: uuid */
+            id: string;
+            language: string;
+            last_error?: string | null;
+            /** Format: date-time */
+            last_error_at?: string | null;
+            /** Format: date-time */
+            last_ok_at?: string | null;
+            libraries?: string[] | null;
+            /** Format: int32 */
+            list_over: number;
+            /** Format: int32 */
+            max_age_rating?: number | null;
+            name: string;
+            options: Record<string, never>;
+            /**
+             * Format: date-time
+             * @description Paused after too many failures; tried again once an hour.
+             */
+            paused_at?: string | null;
+            service: string;
+            show_paths: boolean;
+            templates: {
+                [key: string]: string;
+            };
+            /** Format: int32 */
+            window_seconds: number;
+        };
         Tasks: {
             /** Format: date-time */
             metadata_refresh_next?: string | null;
@@ -12833,6 +14073,19 @@ export interface components {
         };
         TestConnectionResponse: {
             ok: boolean;
+        };
+        /** @description How a test message went. */
+        TestResult: {
+            /** Format: int64 */
+            duration_ms: number;
+            /** @description `timeout`, `connection_failed`, `blocked_address`, or the service's answer. */
+            error?: string | null;
+            ok: boolean;
+            /**
+             * Format: int32
+             * @description The service's status code; missing when it was not reached.
+             */
+            status?: number | null;
         };
         /** @enum {string} */
         Tier: "bronze" | "silver" | "gold" | "platinum" | "legendary";
@@ -13334,6 +14587,15 @@ export interface components {
             path: string;
             /** Format: date-time */
             seen_at: string;
+        };
+        /** @description Requests of one key on one day (of the server's time zone). */
+        UsageDay: {
+            /** Format: date */
+            day: string;
+            /** Format: int64 */
+            errors: number;
+            /** Format: int64 */
+            requests: number;
         };
         /**
          * @description A local account. Never carries the password hash — that stays inside the
@@ -14761,7 +16023,7 @@ export interface operations {
                     "application/json": components["schemas"]["NewApiKey"];
                 };
             };
-            /** @description invalid_key_name */
+            /** @description invalid_key_name / invalid_key_scopes / invalid_key_age / invalid_key_rate / invalid_key_addresses / invalid_key_libraries / iptv_key_cannot_be_limited / stats_key_cannot_have_age_limit */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14845,6 +16107,47 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    usage_days: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key_id: string;
+                /** @description Days back, 1–90 (default 14). */
+                days: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageDay"][];
+                };
             };
             401: {
                 headers: {
@@ -18901,6 +20204,509 @@ export interface operations {
             };
         };
     };
+    deliveries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target: string | null;
+                /** @description `waiting`, `sending`, `sent`, `failed`, `skipped`. */
+                status: string | null;
+                /** @description `next_cursor` of the previous page. */
+                cursor: string | null;
+                /** @description 1-200 (default 50). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deliveries"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_delivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    retry_delivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    numbers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationNumbers"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSettings"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    save_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationSettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSettings"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetView"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TargetRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedTarget"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TargetRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedTarget"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    send_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestResult"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     capabilities: {
         parameters: {
             query?: never;
@@ -22714,122 +24520,6 @@ export interface operations {
             };
         };
     };
-    list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Endpoint"][];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EndpointInput"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    deliveries: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     set_cover: {
         parameters: {
             query?: never;
@@ -23949,6 +25639,691 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description `next_cursor` of the previous answer. Missing: no events, only the
+                 *     current cursor to start from.
+                 */
+                since: string | null;
+                /**
+                 * @description Instead of `since`: everything from this moment on (RFC 3339), as far
+                 *     back as events are kept.
+                 */
+                since_time: string | null;
+                /**
+                 * @description Comma-separated types. Missing: every type the key may read.
+                 * @example media.added,game.record_broken
+                 */
+                types: string | null;
+                /** @description 1–200 (default 50). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotEvents"];
+                };
+            };
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_cursor / invalid_type */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description cursor_expired: ask without a cursor, or with since_time */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    stream: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The last id received */
+                "last-event-id"?: string | null;
+            };
+            path: {
+                /**
+                 * @description `next_cursor` of the previous answer. Missing: no events, only the
+                 *     current cursor to start from.
+                 */
+                since: string | null;
+                /**
+                 * @description Instead of `since`: everything from this moment on (RFC 3339), as far
+                 *     back as events are kept.
+                 */
+                since_time: string | null;
+                /**
+                 * @description Comma-separated types. Missing: every type the key may read.
+                 * @example media.added,game.record_broken
+                 */
+                types: string | null;
+                /** @description 1–200 (default 50). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description text/event-stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description cursor_expired */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description rate_limited / too_many_streams */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    achievements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 1–50 (default 20). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotAchievements"];
+                };
+            };
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    leaderboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `flappy-fox`, `dlugi-lis`, `lisie-oko`. Missing: every game. */
+                game: string | null;
+                difficulty: string | null;
+                mode: string | null;
+                /** @description `today` (24 hours), `week`, `month`, `all` (default). */
+                period: string | null;
+                /** @description Places per board, 1–50 (default 10). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotLeaderboards"];
+                };
+            };
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_period */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    records: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotRecords"];
+                };
+            };
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    games_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotGamesSummary"];
+                };
+            };
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    image: {
+        parameters: {
+            query?: {
+                /** @description Width: 342, 500, 780, 1280 */
+                w?: number;
+            };
+            header?: never;
+            path: {
+                /** @description `item`, `album`, `audiobook`, `ebook` */
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JPEG or PNG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    libraries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotLibraries"];
+                };
+            };
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description missing_api_key / invalid_api_key / api_key_expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description missing_scope / ip_not_allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description rate_limited, with Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    recent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Comma-separated: `movie`, `series`, `concert`, `album`, `audiobook`, `ebook`.
+                 * @example movie,series
+                 */
+                type: string | null;
+                /** @description Library ids, comma-separated. */
+                library: string | null;
+                /**
+                 * @description Added or re-uploaded at or after this moment (RFC 3339). Default: the last 90 days.
+                 * @example 2026-12-20T00:00:00Z
+                 */
+                since: string | null;
+                /** @description Every episode on its own (`type: "episode"`) instead of a series and a day together. */
+                flat: boolean;
+                /** @description `next_cursor` of the previous page. */
+                cursor: string | null;
+                /** @description 1–100 (default 20). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotRecent"];
+                };
+            };
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_type / invalid_library / invalid_cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `new`, `seen` or `resolved`. */
+                status: string | null;
+                /** @description Sent at or after this moment (RFC 3339). */
+                since: string | null;
+                cursor: string | null;
+                /** @description 1–100 (default 20). */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotReports"];
+                };
+            };
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_status / invalid_cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    warnings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Titles listed per warning, 0–50 (default 5). */
+                examples: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotWarnings"];
+                };
+            };
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
         };
     };

@@ -346,6 +346,13 @@ pub fn kept() -> Option<UpdateStatus> {
     KEPT.lock().ok().and_then(|k| k.as_ref().map(|k| k.status.clone()))
 }
 
+/// The newest version when the last check found one (Faza 52): a release's
+/// tag, or the short id of the branch's newest commit.
+pub fn newer() -> Option<String> {
+    let status = kept().filter(|s| s.update_available)?;
+    status.latest.map(|r| r.tag).or(status.remote.map(|c| c.short))
+}
+
 #[cfg(test)]
 pub fn forget() {
     if let Ok(mut k) = KEPT.lock() {
@@ -618,6 +625,7 @@ pub async fn daily(state: crate::state::SharedState) {
             && let Ok(cfg) = config(&state, &pool).await
         {
             let status = check(&cfg, Trigger::Periodic).await;
+            crate::events::update_found(&pool, &status).await;
             match status.state {
                 CheckState::UpdateAvailable => tracing::info!(
                     current = %status.current,

@@ -221,7 +221,7 @@
 			<select
 				bind:value={library}
 				aria-label={t('files.missing.library')}
-				class="rounded-md border border-white/15 bg-black/30 px-2 py-1 text-sm"
+				class="rounded-md border border-white/15 bg-black/30 py-1 pr-8 pl-2 text-sm"
 			>
 				<option value="">{t('files.missing.all_libraries')}</option>
 				{#each libraries as [id, name] (id)}<option value={id}>{name}</option>{/each}
@@ -229,7 +229,7 @@
 			<select
 				bind:value={reason}
 				aria-label={t('files.missing.reason')}
-				class="rounded-md border border-white/15 bg-black/30 px-2 py-1 text-sm"
+				class="rounded-md border border-white/15 bg-black/30 py-1 pr-8 pl-2 text-sm"
 			>
 				<option value="">{t('files.missing.all_reasons')}</option>
 				<option value="not_found">{t('files.reason.not_found')}</option>

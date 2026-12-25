@@ -210,7 +210,7 @@
 		<label class="flex items-center gap-1.5 text-sm text-neutral-300">
 			<span class="text-neutral-400">{t('analytics.grouping')}</span>
 			<select
-				class="rounded-md border border-white/15 bg-surface px-2 py-1 text-neutral-100 focus:border-gold focus:outline-none"
+				class="rounded-md border border-white/15 bg-surface py-1 pr-8 pl-2 text-neutral-100 focus:border-gold focus:outline-none"
 				value={q.granularity}
 				onchange={(e) =>
 					set({

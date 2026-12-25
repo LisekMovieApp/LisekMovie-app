@@ -358,6 +358,23 @@ pub async fn variants(request: Request, next: Next) -> Response {
     }
 }
 
+/// The bytes of a picture at most as wide as the step for `width`, in its
+/// own format (Faza 52: a poster sent along with a message).
+pub async fn small_copy(served: &Served, width: u32) -> Option<(Vec<u8>, &'static str)> {
+    if let Ok(Some(step)) = step_for(&width.to_string())
+        && matches!(served.content_type, "image/jpeg" | "image/png")
+        && let Variant::Copy { path, content_type, .. } = cache().variant(served, step, Want::Source).await
+        && let Ok(bytes) = tokio::fs::read(&path).await
+    {
+        return Some((bytes, content_type));
+    }
+    let bytes = match &served.source {
+        Source::File(path) => tokio::fs::read(path).await.ok()?,
+        Source::Bytes(bytes) => bytes.to_vec(),
+    };
+    Some((bytes, served.content_type))
+}
+
 // ------------------------------------------------------------------------------------------
 // The cache of copies
 

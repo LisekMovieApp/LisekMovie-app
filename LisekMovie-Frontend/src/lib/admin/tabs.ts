@@ -25,7 +25,7 @@ export const ADMIN_TABS = [
 	{ href: '/admin/clients', labelKey: 'clients_admin.tab', icon: 'monitor_smartphone' },
 	{ href: '/admin/playback', labelKey: 'admin.tab_hardware', icon: 'cpu' },
 	{ href: '/admin/trickplay', labelKey: 'trickplay_admin.tab', icon: 'images' },
-	{ href: '/admin/notifications', labelKey: 'notifications.title', icon: 'bell' },
+	{ href: '/admin/notifications', labelKey: 'notify.title', icon: 'bell' },
 	{ href: '/admin/tv', labelKey: 'tv_admin.tab', icon: 'tv' },
 	{ href: '/admin/games', labelKey: 'nav.games', icon: 'gamepad' },
 	{ href: '/admin/libraries', labelKey: 'admin.tab_libraries', icon: 'library' },

@@ -42,7 +42,7 @@ LisekMovie indexes your movie and TV libraries, fetches metadata and artwork, an
 - 📺 **Spatial navigation for TV** — every screen works with the arrow keys of a TV remote: focus scopes, carousels, the search overlay and the A–Z picker included.
 - 🎭 **Cast & crew database** — actors with their roles, directors and writers from TMDB, with photos, biographies and every title of *your* libraries they appear in.
 - ⏱️ **Dynamic ETA** — the player and the detail pages show when a title will finish ("Ends at 23:41"), and the time keeps moving while playback is paused.
-- 🔎 **And more** — global search, watch statistics with Discord-ready bot reports, parental controls, chapters as scenes, seek-bar previews, collections, webhooks — see [all features](#features).
+- 🔎 **And more** — global search, watch statistics with Discord-ready bot reports, parental controls, chapters as scenes, seek-bar previews, collections, a read-only API for bots, notifications on Discord, Telegram and ntfy — see [all features](#features).
 
 ## Contents
 
@@ -176,7 +176,8 @@ Options: `--yes` (no questions — for cron), `--force` (reinstall the same vers
 ### Built in, not bolted on
 
 - **Playback statistics** and telemetry per account — stored on your server only.
-- **Webhooks** (generic JSON, Discord, Slack) with retries and a delivery log.
+- **Notifications to Discord, Telegram, ntfy, Gotify, Slack or any webhook** — new titles with posters, re-uploads, missing files, library problems, game records, a daily or weekly digest. Every target has its own events, language, libraries, age limit and text; messages are grouped, retried and logged, webhooks are signed (HMAC-SHA256). See [the guide](docs/POWIADOMIENIA_ZEWNETRZNE.md) (Polish, with an English part).
+- **API for bots** — named read-only keys with scopes (new titles, events, libraries, warnings, reports, games, statistics, IPTV) and limits (libraries, age, addresses, expiry, requests per minute); an event feed with cursors and a live stream (SSE). See [API_BOTY.md](docs/API_BOTY.md#bot-api) (Polish and English) and the small programs in [`examples/`](examples/README.md).
 - **Browser notifications** for newly added titles over a WebSocket.
 - **OpenAPI** documentation generated from the code (utoipa), and a couple of small **games** for the waiting room.
 
@@ -222,9 +223,10 @@ LisekMovie-Backend/          Rust workspace
   lisek-plugin-api/          the MetadataProvider trait implemented by plugins
   lisek-auth/                login, tokens, permissions
   lisek-telemetry/           playback progress reports and statistics rules
-  lisek-notifications/       webhooks and browser notifications
+  lisek-notifications/       messages about events: texts, templates, Discord/Telegram/ntfy/webhook formats
   lisek-games/               leaderboards
 LisekMovie-Frontend/         SvelteKit web app
+examples/                    small bots that use the API (not installed with the server)
 tools/                       end-to-end smoke tests, release packaging (package-release.sh)
 install-linux.sh             interactive Linux installer (source / Docker / release)
 update-linux.sh              updater for every install method

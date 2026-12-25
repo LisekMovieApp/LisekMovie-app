@@ -3,8 +3,7 @@
 //! a shared connection pool with keep-alive and TLS sessions instead of a
 //! new client per scan, explicit time limits and LisekMovie's User-Agent.
 //! Metadata providers keep their own clients (one instance per provider,
-//! see `provider_registry`); webhooks keep theirs (fixed addresses, no
-//! redirects, `lisek-notifications`).
+//! see `provider_registry`); messages have [`messages`] (Faza 52).
 
 use std::net::IpAddr;
 use std::sync::{Arc, OnceLock};
@@ -68,6 +67,51 @@ pub fn pictures() -> reqwest::Client {
         .clone()
 }
 
+/// Faza 52: the clients for messages to addresses an administrator typed
+/// (`outbound::post`): one for public addresses, one that also reaches the
+/// local network. Names are checked when a connection is made; redirects are
+/// followed, and checked, by the caller; no proxy, which would resolve names
+/// by itself.
+pub fn messages(allow_local: bool) -> reqwest::Client {
+    static PUBLIC: OnceLock<reqwest::Client> = OnceLock::new();
+    static LOCAL: OnceLock<reqwest::Client> = OnceLock::new();
+    if allow_local { &LOCAL } else { &PUBLIC }
+        .get_or_init(|| {
+            reqwest::Client::builder()
+                .user_agent(user_agent())
+                .connect_timeout(CONNECT_TIMEOUT)
+                .timeout(TOTAL_TIMEOUT)
+                .pool_max_idle_per_host(2)
+                .pool_idle_timeout(Duration::from_secs(60))
+                .redirect(reqwest::redirect::Policy::none())
+                .no_proxy()
+                .dns_resolver(Arc::new(Checked { allow_local }))
+                .build()
+                // Without these rules nothing is sent at all.
+                .expect("the client for messages is built from fixed settings")
+        })
+        .clone()
+}
+
+struct Checked {
+    allow_local: bool,
+}
+
+impl reqwest::dns::Resolve for Checked {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let allow_local = self.allow_local;
+        Box::pin(async move { resolve_checked(name, allow_local).await })
+    }
+}
+
+async fn resolve_checked(name: reqwest::dns::Name, allow_local: bool) -> Result<reqwest::dns::Addrs, Box<dyn std::error::Error + Send + Sync>> {
+    let found: Vec<std::net::SocketAddr> = tokio::net::lookup_host((name.as_str(), 0)).await?.collect();
+    if found.iter().any(|a| !crate::outbound::allowed(a.ip(), allow_local)) {
+        return Err("the name leads into the local network".into());
+    }
+    Ok(Box::new(found.into_iter()))
+}
+
 /// Whether provider pictures may come from the local network: tests, the
 /// administrator's `LISEK_ALLOW_LOCAL_DOWNLOADS=1`, or a provider pointed
 /// at a mirror of the administrator's own (`LISEK_PROVIDER_URL_…`).
@@ -106,14 +150,7 @@ struct PublicOnly;
 
 impl reqwest::dns::Resolve for PublicOnly {
     fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
-        Box::pin(async move {
-            let found: Vec<std::net::SocketAddr> = tokio::net::lookup_host((name.as_str(), 0)).await?.collect();
-            let allow_local = local_pictures_allowed();
-            if found.iter().any(|a| !crate::outbound::allowed(a.ip(), allow_local)) {
-                return Err("the name leads into the local network".into());
-            }
-            Ok(Box::new(found.into_iter()) as reqwest::dns::Addrs)
-        })
+        Box::pin(async move { resolve_checked(name, local_pictures_allowed()).await })
     }
 }
 

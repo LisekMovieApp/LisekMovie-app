@@ -421,7 +421,7 @@
 			<label class="grid gap-1 text-neutral-400">
 				{t('dashboard.server.source')}
 				<select
-					class="rounded-md border border-white/15 bg-black/30 px-2 py-1 text-neutral-200"
+					class="rounded-md border border-white/15 bg-black/30 py-1 pr-8 pl-2 text-neutral-200"
 					value={settings.source}
 					disabled={saving}
 					onchange={(e) => save({ source: (e.currentTarget as HTMLSelectElement).value })}
@@ -454,7 +454,7 @@
 				<label class="grid gap-1 text-neutral-400">
 					{t('dashboard.server.channel')}
 					<select
-						class="rounded-md border border-white/15 bg-black/30 px-2 py-1 text-neutral-200"
+						class="rounded-md border border-white/15 bg-black/30 py-1 pr-8 pl-2 text-neutral-200"
 						value={settings.channel}
 						disabled={saving}
 						onchange={(e) => save({ channel: (e.currentTarget as HTMLSelectElement).value })}

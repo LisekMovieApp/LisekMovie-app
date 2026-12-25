@@ -332,22 +332,34 @@ async fn statistics_over_known_sessions() {
     // Faza 25: named API keys (the bots' key among them).
     use lisek_db::api_keys;
     assert!(api_keys::list(pool).await.unwrap().is_empty());
-    let bot = api_keys::create(pool, "Statystyki Discord", "hash1", "lsk_aaaa", None, &["stats".to_string()]).await.unwrap();
-    let home = api_keys::create(pool, "Home Assistant", "hash2", "lsk_bbbb", None, &["iptv".to_string()]).await.unwrap();
-    assert!(api_keys::create(pool, "Duplikat", "hash1", "x", None, &[]).await.is_err(), "hashes are unique");
+    let limits = api_keys::KeyLimits::default();
+    let bot = api_keys::create(pool, "Statystyki Discord", "hash1", "lsk_aaaa", None, &["stats".to_string()], &limits).await.unwrap();
+    let home = api_keys::create(pool, "Home Assistant", "hash2", "lsk_bbbb", None, &["iptv".to_string()], &limits).await.unwrap();
+    assert!(api_keys::create(pool, "Duplikat", "hash1", "x", None, &[], &limits).await.is_err(), "hashes are unique");
     assert_eq!(api_keys::list(pool).await.unwrap().len(), 2);
     assert!(bot.last_used_at.is_none());
-    assert_eq!(api_keys::authenticate(pool, "hash1").await.unwrap(), Some((bot.id, "Statystyki Discord".into(), vec!["stats".to_string()])));
-    assert!(api_keys::authenticate(pool, "nope").await.unwrap().is_none());
+    let found = api_keys::find(pool, "hash1").await.unwrap().unwrap();
+    assert_eq!((found.id, found.name.as_str(), found.scopes.as_slice(), &found.limits), (bot.id, "Statystyki Discord", ["stats".to_string()].as_slice(), &limits));
+    api_keys::touch(pool, bot.id, found.last_used_at).await.unwrap();
+    assert!(api_keys::find(pool, "nope").await.unwrap().is_none());
     let used = api_keys::list(pool).await.unwrap();
     assert!(used.iter().find(|k| k.id == bot.id).unwrap().last_used_at.is_some());
     assert!(used.iter().find(|k| k.id == home.id).unwrap().last_used_at.is_none());
-    assert!(api_keys::rename(pool, home.id, "HA").await.unwrap());
-    assert!(api_keys::set_scopes(pool, home.id, &["stats".to_string(), "iptv".to_string()]).await.unwrap());
-    assert_eq!(api_keys::authenticate(pool, "hash2").await.unwrap().unwrap().2, ["stats", "iptv"]);
+    let narrow = api_keys::KeyLimits { libraries: Some(vec![uuid::Uuid::nil()]), allowed_ips: Some(vec!["10.0.0.0/8".into()]), rate_limit: None, ..limits.clone() };
+    assert!(api_keys::update(pool, home.id, "HA", &["stats".to_string(), "iptv".to_string()], &narrow).await.unwrap());
+    let ha = api_keys::get(pool, home.id).await.unwrap().unwrap();
+    assert_eq!((ha.name.as_str(), ha.scopes.len(), &ha.limits), ("HA", 2, &narrow));
+    // Faza 52: counted requests add up; a key deleted meanwhile is skipped.
+    let hour = chrono::DateTime::from_timestamp(chrono::Utc::now().timestamp() / 3600 * 3600, 0).unwrap();
+    let usage = |key_id, requests, errors| api_keys::Usage { key_id, hour, requests, errors, last_ip: Some("10.0.0.x".into()) };
+    api_keys::add_usage(pool, &[usage(home.id, 5, 1), usage(uuid::Uuid::new_v4(), 9, 9)]).await.unwrap();
+    api_keys::add_usage(pool, &[usage(home.id, 2, 0)]).await.unwrap();
+    let ha = api_keys::list(pool).await.unwrap().into_iter().find(|k| k.id == home.id).unwrap();
+    assert_eq!((ha.requests_24h, ha.errors_24h, ha.last_ip.as_deref()), (7, 1, Some("10.0.0.x")));
+    assert_eq!(api_keys::usage_days(pool, home.id, 7, "UTC").await.unwrap().iter().map(|d| d.requests).collect::<Vec<_>>(), [0, 0, 0, 0, 0, 0, 7]);
     assert!(api_keys::delete(pool, bot.id).await.unwrap());
     assert!(!api_keys::delete(pool, bot.id).await.unwrap());
-    assert!(api_keys::authenticate(pool, "hash1").await.unwrap().is_none());
+    assert!(api_keys::find(pool, "hash1").await.unwrap().is_none());
 
     // Scale: two years of sessions. A week's statistics read the week
     // through the time index, not the whole table.

@@ -52,9 +52,17 @@ impl FromRequestParts<SharedState> for IptvClient {
 
     async fn from_request_parts(parts: &mut Parts, state: &SharedState) -> Result<Self, Self::Rejection> {
         let key = crate::api_keys::presented_key(parts).or_else(|| key_from_query(parts.uri.query())).ok_or(AuthError::MissingToken)?;
-        let client = crate::api_keys::authenticate(state, &key).await?;
+        // Faza 52: the lists count towards the key's requests a minute; a
+        // running stream (a playlist every few seconds, segments, logos) does not.
+        let path = parts.uri.path();
+        let counted = path.ends_with("/channels.m3u") || path.ends_with("/epg.xml");
+        let client = crate::api_keys::ApiClient::admit(state, &key, parts, counted).await?;
         if !client.has("iptv") {
             return Err(AuthError::InvalidToken);
+        }
+        // The channels are built from every library.
+        if client.limits.narrows_catalogue() {
+            return Err(AuthError::ApiKey(crate::api_keys::KeyRefusal::Limited));
         }
         Ok(IptvClient)
     }
