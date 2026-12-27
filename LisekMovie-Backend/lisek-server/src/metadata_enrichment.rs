@@ -1197,12 +1197,19 @@ pub async fn enrich_item_cached(
     .await
 }
 
+/// Plugins that say little of a film: a title in no stated language (the
+/// English one, as a rule) and no collection. They fill gaps; another plugin
+/// that knows the item goes before them, whatever the order.
+const SPARSE: [&str; 2] = ["imdb", "omdb"];
+
 /// Faza 22: the enabled plugins that know one of the item's stored ids:
-/// the plugin of the last match first, then the administrator's order.
+/// the plugin of the last match first, then the administrator's order, and
+/// the [`SPARSE`] ones last.
 fn pinned_providers(
     providers: &[(String, String)],
     identity: &lisek_db::identity::StoredIdentity,
 ) -> Vec<String> {
+    let sparse = |key: &String| SPARSE.contains(&key.as_str());
     let mut pinned: Vec<String> = Vec::new();
     if let Some(last) = &identity.provider
         && identity.ids.contains_key(last)
@@ -1218,8 +1225,9 @@ fn pinned_providers(
     // An IMDb id alone: these plugins find their own entry by it (Faza 51),
     // OMDb has no other.
     if identity.ids.contains_key("imdb") {
+        let by_imdb = identity.from_name || pinned.iter().all(sparse);
         for (key, _) in providers {
-            if matches!(key.as_str(), "tmdb" | "tvdb") && identity.from_name && !pinned.contains(key) {
+            if matches!(key.as_str(), "tmdb" | "tvdb") && by_imdb && !pinned.contains(key) {
                 pinned.push(key.clone());
             }
         }
@@ -1227,6 +1235,8 @@ fn pinned_providers(
             pinned.push("omdb".to_owned());
         }
     }
+    // Stable: the order within both groups stays.
+    pinned.sort_by_key(sparse);
     pinned
 }
 
@@ -1778,7 +1788,10 @@ mod tests {
         // Faza 51: an IMDb id in a file's name: the plugins that can find
         // their own entry by it, before any search by title.
         let named = StoredIdentity { ids: BTreeMap::from([("imdb".into(), "tt1337032".into())]), from_name: true, ..StoredIdentity::default() };
-        assert_eq!(pinned_providers(&providers, &named), vec!["imdb", "tvdb", "tmdb", "omdb"]);
+        assert_eq!(pinned_providers(&providers, &named), vec!["tvdb", "tmdb", "imdb", "omdb"]);
+        // Matched by IMDb before: the fuller plugins take over.
+        let by_imdb = StoredIdentity { provider: Some("imdb".into()), from_name: false, ..named };
+        assert_eq!(pinned_providers(&providers, &by_imdb), vec!["tvdb", "tmdb", "imdb", "omdb"]);
     }
 
     #[test]

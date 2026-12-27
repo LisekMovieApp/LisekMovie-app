@@ -266,6 +266,97 @@ async fn an_id_in_the_name_is_looked_up_before_any_title() {
     lab.end().await;
 }
 
+/// A plugin that knows one film by its IMDb id and says just `fields` of it.
+struct OneFilm {
+    key: &'static str,
+    id: &'static str,
+    fields: serde_json::Value,
+}
+
+#[async_trait]
+impl MetadataProvider for OneFilm {
+    fn provider_key(&self) -> &'static str {
+        self.key
+    }
+    async fn find_movie(&self, _: &MovieQuery<'_>, _: &str) -> Result<Option<ProviderMatch>, ProviderError> {
+        Ok(None)
+    }
+    async fn find_series(&self, _: &SeriesQuery<'_>, _: &str) -> Result<Option<ProviderMatch>, ProviderError> {
+        Ok(None)
+    }
+    async fn search(&self, _: MediaKind, _: &str, _: Option<i32>, _: &str) -> Result<Vec<ProviderCandidate>, ProviderError> {
+        Ok(Vec::new())
+    }
+    async fn lookup(&self, _: MediaKind, id: &str, _: &str) -> Result<Option<ProviderMatch>, ProviderError> {
+        Ok((id == self.id).then(|| ProviderMatch { fields: self.fields.clone(), ..ProviderMatch::default() }))
+    }
+    async fn lookup_by_id(&self, _: MediaKind, id: &DirectId, _: &str) -> Result<Option<ProviderCandidate>, ProviderError> {
+        let known = matches!(id, DirectId::Imdb(imdb) if self.fields["imdb_id"] == imdb.as_str());
+        Ok(known.then(|| ProviderCandidate { provider_id: self.id.into(), title: String::new(), year: None, overview: String::new(), poster_url: None }))
+    }
+}
+
+/// IMDb calls "Listy do M. 4" "Letters to Santa 4", does not say in which
+/// language, and knows no collections. With TMDB on, TMDB tells about the
+/// film; one matched while IMDb was alone is put right by the next refresh.
+#[tokio::test]
+async fn an_imdb_id_in_the_name_does_not_make_the_title_english() {
+    let Some(lab) = Lab::new().await else { return };
+    let imdb = OneFilm { key: "imdb", id: "tt13162484", fields: json!({"imdb_id": "tt13162484", "title": "Letters to Santa 4", "year": 2021}) };
+    let tmdb = OneFilm {
+        key: "tmdb",
+        id: "792219",
+        fields: json!({
+            "tmdb_id": 792219, "imdb_id": "tt13162484", "title": "Listy do M. 4", "original_title": "Listy do M. 4", "original_language": "pl",
+            "year": 2021, "overview": "Opis", "genres": ["Komedia"], "collection": {"id": "1", "name": "Listy do M. - Kolekcja"},
+        }),
+    };
+    for plugin in [imdb, tmdb] {
+        crate::provider_registry::install_for_tests(&lab.database, Box::new(plugin));
+    }
+    let enable = async |key: &str, priority: i32| {
+        sqlx::query("UPDATE provider_config SET enabled = true, priority = $2, settings = jsonb_build_object('api_key', $3::text) WHERE provider_key = $1")
+            .bind(key)
+            .bind(priority)
+            .bind(&lab.database)
+            .execute(&lab.pool)
+            .await
+            .unwrap();
+    };
+    let films = async || -> Vec<(Uuid, String, Option<String>, Option<String>)> {
+        sqlx::query_as(
+            "SELECT m.id, m.title, m.metadata->>'provider', c.name FROM media_items m \
+             LEFT JOIN collection_items ci ON ci.media_item_id = m.id LEFT JOIN collections c ON c.id = ci.collection_id ORDER BY m.file_path",
+        )
+        .fetch_all(&lab.pool)
+        .await
+        .unwrap()
+    };
+    let right = |film: &(Uuid, String, Option<String>, Option<String>)| {
+        assert_eq!((film.1.as_str(), film.2.as_deref(), film.3.as_deref()), ("Listy do M. 4", Some("tmdb"), Some("Listy do M. - Kolekcja")));
+    };
+
+    enable("imdb", 0).await;
+    lab.write(&["a/Listy_do_M_4 (2021) [imdbid-tt13162484]/Listy do M 4 (2021) [imdbid-tt13162484].mkv"]);
+    let first = lab.library("movies", &["a"]).await;
+    lab.scan(first).await;
+    let before = films().await;
+    assert_eq!((before[0].1.as_str(), before[0].2.as_deref(), before[0].3.as_deref()), ("Letters to Santa 4", Some("imdb"), None));
+
+    // IMDb stays the first of the administrator's order.
+    enable("tmdb", 1).await;
+    crate::refetch::refetch(&lab.state, &lab.pool, &[before[0].0]).await.unwrap();
+    right(&films().await[0]);
+
+    lab.write(&["b/Listy_do_M_4 (2021) [imdbid-tt13162484]/Listy do M 4 (2021) [imdbid-tt13162484].mkv"]);
+    let second = lisek_db::create_library(&lab.pool, "second", "movies", &[lab.root.join("b").display().to_string()], false).await.unwrap().id;
+    lab.scan(second).await;
+    let after = films().await;
+    assert_eq!(after.len(), 2);
+    after.iter().for_each(right);
+    lab.end().await;
+}
+
 /// "Złomowisko PL" is TheTVDB's 319295; TMDB's 319295 is a Dutch series of
 /// 1994, and the folder has that number as TMDB's.
 #[tokio::test]
