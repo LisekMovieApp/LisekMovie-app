@@ -159,6 +159,7 @@ pub(crate) async fn localize(
     fetched_in: &str,
     chain: &[String],
 ) -> ProviderMatch {
+    metadata_cascade::note_english_title(&mut base, provider_key, fetched_in);
     let resolved = metadata_cascade::resolve_chain(
         chain,
         metadata_cascade::original_language(&base).as_deref(),
@@ -263,7 +264,7 @@ fn wants_more(
 ) -> bool {
     !metadata_cascade::missing_key_fields(merged).is_empty()
         || (kind == MediaKind::Series && merged.seasons.iter().all(|s| s.poster_url.is_none()))
-        || metadata_cascade::needs_local_title(merged, first_language)
+        || metadata_cascade::needs_local_title(merged, primary_key, first_language)
         || (!metadata_cascade::has_usable_people(merged, primary_key)
             && providers.iter().any(|(k, _)| k == metadata_cascade::PEOPLE_SOURCE))
 }
@@ -308,7 +309,7 @@ async fn fold_in(
         }
     }
     let mut filled = metadata_cascade::fill_from(merged, &other, provider_key);
-    if metadata_cascade::fill_title(merged, &other, provider_key, first_language) {
+    if metadata_cascade::fill_title(merged, primary_key, &other, provider_key, first_language) {
         filled.push("title");
     }
     if !filled.contains(&"people") && metadata_cascade::take_people(merged, &other, provider_key, primary_key) {
@@ -1203,30 +1204,17 @@ fn pinned_providers(
     providers: &[(String, String)],
     identity: &lisek_db::identity::StoredIdentity,
 ) -> Vec<String> {
-    let mut pinned: Vec<String> = Vec::new();
-    if let Some(last) = &identity.provider
-        && identity.ids.contains_key(last)
-        && providers.iter().any(|(k, _)| k == last)
-    {
-        pinned.push(last.clone());
-    }
-    for (key, _) in providers {
-        if identity.ids.contains_key(key) && !pinned.contains(key) {
-            pinned.push(key.clone());
-        }
-    }
+    let by_imdb = identity.ids.contains_key("imdb");
     // An IMDb id alone: these plugins find their own entry by it (Faza 51),
     // OMDb has no other.
-    if identity.ids.contains_key("imdb") {
-        for (key, _) in providers {
-            if matches!(key.as_str(), "tmdb" | "tvdb") && identity.from_name && !pinned.contains(key) {
-                pinned.push(key.clone());
-            }
-        }
-        if providers.iter().any(|(k, _)| k == "omdb") && !pinned.iter().any(|k| k == "omdb") {
-            pinned.push("omdb".to_owned());
-        }
-    }
+    let knows = |key: &str| {
+        identity.ids.contains_key(key)
+            || (by_imdb && (key == "omdb" || (identity.from_name && matches!(key, "tmdb" | "tvdb"))))
+    };
+    let last = |key: &str| identity.provider.as_deref() == Some(key) && identity.ids.contains_key(key);
+    let mut pinned: Vec<String> = providers.iter().map(|(key, _)| key).filter(|key| knows(key)).cloned().collect();
+    // Stable: the others stay in the administrator's order.
+    pinned.sort_by_key(|key| !last(key));
     pinned
 }
 
@@ -1326,7 +1314,9 @@ pub async fn apply_match(
         sync_episode_still(http, config_dir, item_id, previous_still, still_url.as_deref()).await;
     }
     if matches!(target, EnrichTarget::Movie { .. }) {
-        sync_collection(cache, pool, http, config_dir, item_id, provider_key, &matched.fields)
+        // The collection's own plugin (one below may have filled it).
+        let source = metadata_cascade::source_of(matched, "collection", provider_key);
+        sync_collection(cache, pool, http, config_dir, item_id, source, &matched.fields)
             .await;
     }
     // Faza 24: the cast's own plugin (TMDB may have filled it in the cascade).
@@ -1778,7 +1768,7 @@ mod tests {
         // Faza 51: an IMDb id in a file's name: the plugins that can find
         // their own entry by it, before any search by title.
         let named = StoredIdentity { ids: BTreeMap::from([("imdb".into(), "tt1337032".into())]), from_name: true, ..StoredIdentity::default() };
-        assert_eq!(pinned_providers(&providers, &named), vec!["imdb", "tvdb", "tmdb", "omdb"]);
+        assert_eq!(pinned_providers(&providers, &named), vec!["tvdb", "imdb", "tmdb", "omdb"], "the administrator's order");
     }
 
     #[test]

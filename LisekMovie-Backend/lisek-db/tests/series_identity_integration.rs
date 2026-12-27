@@ -26,8 +26,18 @@ async fn library(pool: &PgPool, roots: &[&Path]) -> Uuid {
     lisek_db::create_library(pool, &format!("Seriale {}", Uuid::new_v4()), "tv_shows", &roots, false).await.unwrap().id
 }
 
+fn path_of(found: &lisek_library::ScanResult) -> &Path {
+    match found {
+        lisek_library::ScanResult::Movie(movie) => &movie.file_path,
+        lisek_library::ScanResult::Episode(episode) => &episode.file_path,
+        lisek_library::ScanResult::Unrecognized(path) => path,
+    }
+}
+
 async fn scan(pool: &PgPool, library: Uuid, roots: &[&Path]) {
-    let found = scan_library(roots, LibraryType::TvShows, 2026);
+    let mut found = scan_library(roots, LibraryType::TvShows, 2026);
+    // A folder lists its files in any order, and the first one names a series.
+    found.sort_by(|a, b| path_of(a).cmp(path_of(b)));
     lisek_db::persist_scan_results(pool, library, &found).await.unwrap();
 }
 

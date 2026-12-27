@@ -57,6 +57,10 @@ pub const CASCADE_FIELDS: &[&str] = &[
 /// The fields that make a match worth asking the next plugin about.
 pub const KEY_FIELDS: &[&str] = &["overview", "poster", "genres"];
 
+/// Plugins that give a title in English only and do not say so: IMDb and
+/// OMDb have no other language to offer.
+pub const ENGLISH_ONLY: &[&str] = &["imdb", "omdb"];
+
 /// Ids that name the same title across plugins.
 const SHARED_IDS: &[&str] = &[
     "tmdb_id",
@@ -228,6 +232,15 @@ pub fn fill_from(primary: &mut ProviderMatch, other: &ProviderMatch, source: &st
             filled.push("seasons");
         }
     }
+    // `null` says that the film is in no collection; a missing key, that
+    // the plugin cannot tell.
+    if primary.fields.get("collection").is_none()
+        && let Some(collection) = other.fields.get("collection").cloned()
+    {
+        set_field(&mut primary.fields, "collection", collection);
+        note(&mut primary.fields, "filled_from", "collection", source);
+        filled.push("collection");
+    }
     for key in SHARED_IDS {
         if blank(primary.fields.get(*key)) && !blank(other.fields.get(*key)) {
             let value = other.fields.get(*key).cloned().unwrap_or(Value::Null);
@@ -314,18 +327,57 @@ pub fn replace_untranslated_title(base: &mut ProviderMatch, other: &ProviderMatc
     true
 }
 
-/// Faza 22: whether `matched` lacks a title in `language`: it sends a
-/// title that is empty or only the untranslated original.
-pub fn needs_local_title(matched: &ProviderMatch, language: &str) -> bool {
-    matched.fields.get("title").is_some_and(|t| blank(Some(t))) || untranslated_title(matched, language)
+fn title_from_another_language(matched: &ProviderMatch) -> bool {
+    matched.fields.pointer("/language_from/title").is_some()
+}
+
+/// Notes that the title of an [`ENGLISH_ONLY`] plugin, asked for in
+/// `language`, is the English one.
+pub fn note_english_title(matched: &mut ProviderMatch, provider_key: &str, language: &str) {
+    if ENGLISH_ONLY.contains(&provider_key)
+        && language.split('-').next() != Some("en")
+        && !blank(matched.fields.get("title"))
+    {
+        note(&mut matched.fields, "language_from", "title", "en");
+    }
+}
+
+/// Faza 22: whether `matched` (the plugin `primary_key`'s) lacks a title in
+/// `language`: it sends a title that is empty, only the untranslated
+/// original, or English because the plugin has no other.
+pub fn needs_local_title(matched: &ProviderMatch, primary_key: &str, language: &str) -> bool {
+    matched.fields.get("title").is_some_and(|t| blank(Some(t)))
+        || untranslated_title(matched, language)
+        || (ENGLISH_ONLY.contains(&primary_key) && title_from_another_language(matched))
 }
 
 /// Faza 22, provider cascade: when `primary` has no title in `language`
 /// ([`needs_local_title`]), a translated one from `other` (another plugin,
 /// the same production) takes its place. Returns whether it did.
-pub fn fill_title(primary: &mut ProviderMatch, other: &ProviderMatch, source: &str, language: &str) -> bool {
-    if !needs_local_title(primary, language) {
+pub fn fill_title(
+    primary: &mut ProviderMatch,
+    primary_key: &str,
+    other: &ProviderMatch,
+    source: &str,
+    language: &str,
+) -> bool {
+    if !needs_local_title(primary, primary_key, language) {
         return false;
+    }
+    if ENGLISH_ONLY.contains(&primary_key) && title_from_another_language(primary) {
+        // A film made in `language` has its original title as the local one.
+        let local = !ENGLISH_ONLY.contains(&source)
+            && !title_from_another_language(other)
+            && !untranslated_title(other, language);
+        let Some(title) = translated_title(other, None).filter(|_| local) else {
+            return false;
+        };
+        set_field(&mut primary.fields, "title", title);
+        if let Some(from) = primary.fields.get_mut("language_from").and_then(Value::as_object_mut) {
+            from.remove("title");
+        }
+        note(&mut primary.fields, "filled_from", "title", source);
+        return true;
     }
     let original = primary
         .fields
@@ -347,10 +399,16 @@ pub const PEOPLE_SOURCE: &str = "tmdb";
 /// The plugin the match's `people` came from: the one that filled them
 /// in the cascade, else the match's own plugin.
 pub fn people_source<'a>(matched: &'a ProviderMatch, primary_key: &'a str) -> &'a str {
+    source_of(matched, "people", primary_key)
+}
+
+/// The plugin `field` came from: the one that filled it in the cascade,
+/// else the match's own plugin.
+pub fn source_of<'a>(matched: &'a ProviderMatch, field: &str, primary_key: &'a str) -> &'a str {
     matched
         .fields
         .get("filled_from")
-        .and_then(|f| f.get("people"))
+        .and_then(|f| f.get(field))
         .and_then(Value::as_str)
         .unwrap_or(primary_key)
 }
@@ -655,9 +713,9 @@ mod tests {
         }));
         assert!(untranslated_title(&tmdb, "pl"));
         assert!(!untranslated_title(&tmdb, "ja"));
-        assert!(needs_local_title(&tmdb, "pl-PL"));
-        assert!(!needs_local_title(&matched(json!({"overview": "x"})), "pl"), "no title sent: the scanner's stays");
-        assert!(needs_local_title(&matched(json!({"title": ""})), "pl"));
+        assert!(needs_local_title(&tmdb, "tmdb", "pl-PL"));
+        assert!(!needs_local_title(&matched(json!({"overview": "x"})), "tmdb", "pl"), "no title sent: the scanner's stays");
+        assert!(needs_local_title(&matched(json!({"title": ""})), "tmdb", "pl"));
 
         // The next language has a translation.
         let mut base = tmdb.clone();
@@ -670,10 +728,48 @@ mod tests {
         // Another plugin has a Polish one.
         let mut primary = tmdb.clone();
         let tvdb = matched(json!({"title": "Spirited Away: W krainie bogów"}));
-        assert!(fill_title(&mut primary, &tvdb, "tvdb", "pl"));
+        assert!(fill_title(&mut primary, "tmdb", &tvdb, "tvdb", "pl"));
         assert_eq!(primary.fields["title"], "Spirited Away: W krainie bogów");
         assert_eq!(primary.fields["filled_from"]["title"], "tvdb");
-        assert!(!fill_title(&mut primary, &english, "omdb", "pl"), "a local title is kept");
+        assert!(!fill_title(&mut primary, "tmdb", &english, "omdb", "pl"), "a local title is kept");
+    }
+
+    #[test]
+    fn an_english_only_plugin_gets_its_title_from_the_next_one() {
+        let imdb = || {
+            let mut found = matched(json!({"title": "Letters to Santa 4"}));
+            note_english_title(&mut found, "imdb", "pl");
+            found
+        };
+        // The original title of a Polish film is the Polish one.
+        let polish = matched(json!({"title": "Listy do M. 4", "original_title": "Listy do M. 4", "original_language": "pl", "collection": {"id": "1", "name": "Listy do M."}}));
+        let mut found = imdb();
+        assert!(needs_local_title(&found, "imdb", "pl"));
+        assert!(!fill_title(&mut found, "imdb", &matched(json!({"title": "Letters to Santa 4"})), "omdb", "pl"));
+        assert!(fill_from(&mut found, &polish, "tmdb").contains(&"collection"));
+        assert_eq!(source_of(&found, "collection", "imdb"), "tmdb");
+        assert!(fill_title(&mut found, "imdb", &polish, "tmdb", "pl"));
+        assert_eq!((&found.fields["title"], &found.fields["filled_from"]["title"]), (&json!("Listy do M. 4"), &json!("tmdb")));
+        assert!(found.fields.pointer("/language_from/title").is_none());
+        assert!(!needs_local_title(&found, "imdb", "pl"));
+
+        // Nobody translated it: the English title is no worse.
+        let mut found = imdb();
+        let japanese = matched(json!({"title": "手紙", "original_title": "手紙", "original_language": "ja"}));
+        assert!(!fill_title(&mut found, "imdb", &japanese, "tmdb", "pl"));
+        assert_eq!(found.fields["title"], "Letters to Santa 4");
+
+        // On an English server the title is right as it is.
+        let mut found = matched(json!({"title": "Letters to Santa 4"}));
+        note_english_title(&mut found, "imdb", "en-US");
+        assert!(!needs_local_title(&found, "imdb", "en-US"));
+    }
+
+    #[test]
+    fn a_film_known_to_be_in_no_collection_stays_so() {
+        let mut primary = matched(json!({"collection": null}));
+        fill_from(&mut primary, &matched(json!({"collection": {"id": "1", "name": "x"}})), "tmdb");
+        assert!(primary.fields["collection"].is_null());
     }
 
     #[test]
