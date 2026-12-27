@@ -297,8 +297,9 @@ impl MetadataProvider for OneFilm {
 }
 
 /// IMDb calls "Listy do M. 4" "Letters to Santa 4", does not say in which
-/// language, and knows no collections. With TMDB on, TMDB tells about the
-/// film; one matched while IMDb was alone is put right by the next refresh.
+/// language, and knows no collections. Alone it leaves the title of the
+/// file's name; with TMDB below it, the title and the collection are TMDB's.
+/// Which of the two matches the film is the administrator's order.
 #[tokio::test]
 async fn an_imdb_id_in_the_name_does_not_make_the_title_english() {
     let Some(lab) = Lab::new().await else { return };
@@ -332,8 +333,8 @@ async fn an_imdb_id_in_the_name_does_not_make_the_title_english() {
         .await
         .unwrap()
     };
-    let right = |film: &(Uuid, String, Option<String>, Option<String>)| {
-        assert_eq!((film.1.as_str(), film.2.as_deref(), film.3.as_deref()), ("Listy do M. 4", Some("tmdb"), Some("Listy do M. - Kolekcja")));
+    let right = |film: &(Uuid, String, Option<String>, Option<String>), by: &str| {
+        assert_eq!((film.1.as_str(), film.2.as_deref(), film.3.as_deref()), ("Listy do M. 4", Some(by), Some("Listy do M. - Kolekcja")));
     };
 
     enable("imdb", 0).await;
@@ -341,19 +342,25 @@ async fn an_imdb_id_in_the_name_does_not_make_the_title_english() {
     let first = lab.library("movies", &["a"]).await;
     lab.scan(first).await;
     let before = films().await;
-    assert_eq!((before[0].1.as_str(), before[0].2.as_deref(), before[0].3.as_deref()), ("Letters to Santa 4", Some("imdb"), None));
+    assert_eq!((before[0].1.as_str(), before[0].2.as_deref(), before[0].3.as_deref()), ("Listy do M 4", Some("imdb"), None));
 
     // IMDb stays the first of the administrator's order.
     enable("tmdb", 1).await;
     crate::refetch::refetch(&lab.state, &lab.pool, &[before[0].0]).await.unwrap();
-    right(&films().await[0]);
+    right(&films().await[0], "imdb");
 
+    // TMDB first: a new film is TMDB's, the old one stays with its plugin.
+    enable("imdb", 2).await;
     lab.write(&["b/Listy_do_M_4 (2021) [imdbid-tt13162484]/Listy do M 4 (2021) [imdbid-tt13162484].mkv"]);
     let second = lisek_db::create_library(&lab.pool, "second", "movies", &[lab.root.join("b").display().to_string()], false).await.unwrap().id;
     lab.scan(second).await;
     let after = films().await;
     assert_eq!(after.len(), 2);
-    after.iter().for_each(right);
+    right(&after[0], "imdb");
+    right(&after[1], "tmdb");
+    // One collection, not one for each plugin.
+    let collections: i64 = sqlx::query_scalar("SELECT count(*) FROM collections").fetch_one(&lab.pool).await.unwrap();
+    assert_eq!(collections, 1);
     lab.end().await;
 }
 

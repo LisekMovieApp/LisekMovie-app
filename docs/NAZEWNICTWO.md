@@ -59,8 +59,9 @@ Lisek pyta najpierw o ten identyfikator, a dopiero potem o tytuł. Zapisuje go
 też wtedy, gdy żaden dostawca niczego nie znalazł. Identyfikator serialu działa
 w nazwie jego folderu; ten sam identyfikator we wszystkich plikach folderu
 działa tak samo. IMDb w nazwie jednego odcinka dotyczy tylko tego odcinka.
-Z identyfikatorem IMDb Lisek pyta najpierw TMDB i TheTVDB, bo wtyczki IMDb
-i OMDb podają tylko angielski tytuł i nie znają kolekcji.
+Wtyczki pytane są w kolejności z listy w panelu. IMDb i OMDb podają tylko
+angielski tytuł i nie znają kolekcji: jedno i drugie uzupełnia następna wtyczka
+z listy, a gdy żadna nie zna tytułu w języku metadanych, zostaje ten z nazwy.
 
 TMDB i TheTVDB numerują osobno: 319295 to w TheTVDB „Złomowisko PL”, a w TMDB
 holenderski serial z 1994 roku. Jeśli numer w nazwie prowadzi do produkcji
@@ -234,8 +235,10 @@ Lisek asks for this id first and for the title only then. The id is kept even
 when no provider found anything. The id of a series belongs in the name of its
 folder; the same id in every file of the folder works too. An IMDb id in the name
 of one episode is that episode's only.
-With an IMDb id, Lisek asks TMDB and TheTVDB first: the IMDb and OMDb plugins
-give only the English title and know no collections.
+The plugins are asked in the order of the panel's list. IMDb and OMDb give only
+the English title and know no collections: the next plugin of the list fills in
+both, and when none knows a title in the metadata language, the one in the name
+stays.
 
 TMDB and TheTVDB number on their own: 319295 is "Złomowisko PL" at TheTVDB and
 a Dutch series of 1994 at TMDB. When the number in a name leads to a production
