@@ -7,7 +7,8 @@
 //! - The web app signs in with the header `X-Lisek-Session: cookie`. The
 //!   answer then sets `lisek_session` (`HttpOnly`, `SameSite=Lax`, `Secure`
 //!   over HTTPS) and its body says `"token": "cookie"` instead of the token.
-//!   The same goes for a password change, which starts a new session.
+//!   The same goes for a password change, which starts a new session, and
+//!   for a ticket to the panel (`panel_ticket`).
 //! - Beside it goes `lisek_signed_in=1`, which scripts may read. It says only
 //!   that somebody is signed in.
 //! - A request with `Authorization: LisekMovie …, Token=cookie` takes its
@@ -81,7 +82,7 @@ fn cookies(token: Option<&str>, secure: bool) -> [HeaderValue; 2] {
 /// cookie, for the web app only, and takes the cookie away at sign-out.
 pub async fn keep_in_cookie(req: Request, next: Next) -> Response {
     let path = req.uri().path();
-    let starts = matches!(path, "/api/auth/login" | "/api/auth/password");
+    let starts = matches!(path, "/api/auth/login" | "/api/auth/password" | "/api/auth/device/token");
     let ends = path == "/api/auth/logout";
     let asked = req.headers().get(ASKS_FOR_COOKIE).is_some_and(|v| v == COOKIE_TOKEN);
     if !(starts || ends) || !asked || !same_site(req.headers()) {

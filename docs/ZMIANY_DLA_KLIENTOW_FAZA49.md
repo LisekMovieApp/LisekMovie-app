@@ -100,6 +100,12 @@ Aplikacje natywne nie muszą nic zmieniać.
 - Zamiast `/api/admin/webhooks*` jest `/api/admin/notify/*`. Żadna aplikacja natywna
   nie używała starych adresów.
 
+## Faza 53: panel administratora z aplikacji
+
+`POST /api/admin/panel-ticket` (flaga `panel_ticket`) daje adres, który otwiera panel
+WWW od razu zalogowany. Opis: `API_KLIENTOW.md`, rozdział 14. Desktop, Android i iOS
+już go używają; starsze wersje aplikacji działają bez zmian.
+
 ## Zalecenia z audytu dla aplikacji
 
 Zostają do zrobienia w ich repozytoriach (rozdział klientów w

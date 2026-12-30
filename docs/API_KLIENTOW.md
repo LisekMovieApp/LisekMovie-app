@@ -668,3 +668,30 @@ parametr i wysyła oryginał.
   ich tylko panel web, żadna aplikacja natywna, więc wersja API zostaje `1`.
 - `GET /api/admin/dashboard/errors` ma nowe pole `paused_targets` (cele powiadomień
   wstrzymane po błędach).
+
+## 14. Panel administratora w aplikacji (Faza 53)
+
+Flaga `panel_ticket` w `features`. Panel to aplikacja webowa serwera, a jej sesja
+jest w osobnym ciasteczku. Aplikacja nie wkłada do strony swojego tokenu, tylko
+bierze bilet:
+
+1. `POST /api/admin/panel-ticket` z tokenem aplikacji i ciałem `{"in_app": true}`
+   (panel w WebView aplikacji) albo `{"in_app": false}` (przeglądarka).
+2. Odpowiedź: `{"path": "/open-panel?app=1#<bilet>", "expires_in": 60}`. Otwórz
+   `{serwer}{path}` w całości, razem z częścią po `#`.
+3. Strona zamienia bilet na ciasteczko i przechodzi do `/admin`. Bilet działa raz.
+
+Zasady dla WebView:
+
+- Pokazuj pozycję tylko, gdy `GET /api/auth/me` ma `is_admin: true`. Zwykłe konto
+  dostaje `403`.
+- `404` oznacza starszy serwer: otwórz `{serwer}/admin`, strona poprosi o
+  zalogowanie.
+- W WebView otwieraj tylko adresy tego serwera, resztę w przeglądarce.
+- Przy zamknięciu odczytaj ciasteczko `lisek_session`, wywołaj z nim `POST
+  /api/auth/logout` i wyczyść dane WebView. Sesja aplikacji zostaje.
+- Z `in_app: true` sesja panelu należy do urządzenia aplikacji, więc na liście
+  urządzeń nie przybywa wpisów. Strona nie nasłuchuje wtedy zdalnych poleceń, bo
+  robi to aplikacja.
+- Pliki (dzienniki, eksporty) panel tworzy na stronie. Jeśli WebView nie umie ich
+  zapisać, zaproponuj otwarcie w przeglądarce.

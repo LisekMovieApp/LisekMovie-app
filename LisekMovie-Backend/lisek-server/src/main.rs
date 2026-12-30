@@ -72,6 +72,7 @@ mod http_client;
 mod images;
 mod notify;
 mod outbound;
+mod panel_ticket;
 mod password;
 mod people;
 mod browser_notifications;
@@ -107,6 +108,8 @@ mod faza50_tests;
 mod faza51_tests;
 #[cfg(test)]
 mod faza52_tests;
+#[cfg(test)]
+mod faza53_tests;
 #[cfg(test)]
 mod upgrade_tests;
 

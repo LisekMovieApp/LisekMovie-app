@@ -53,6 +53,7 @@ for group in "$@"; do
       gate phase50_ui python3 -B tools/phase50_ui_check.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg"
       gate phase51_ui python3 -B tools/phase51_ui_check.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg"
       gate phase52_ui python3 -B tools/phase52_ui_check.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg"
+      gate phase53_ui python3 -B tools/phase53_ui_check.py "${common[@]}" "${web[@]}"
       gate readers python3 -B tools/phase33_reader_check.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg"
       gate ebook_navigation python3 -B tools/phase31_browser_probe.py "${common[@]}" "${web[@]}" --ffmpeg "$ffmpeg" --ffprobe "$ffprobe" --scenario ebook
       ;;

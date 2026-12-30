@@ -4881,5 +4881,13 @@
 	"catalogue_filter": {
 		"nothing": "Nic nie zaznaczono: ten filtr nie przepuści żadnej biblioteki.",
 		"unrated_hint": "Bez tego widoczne są też pozycje bez kategorii wiekowej, na przykład muzyka i książki."
+	},
+	"open_panel": {
+		"title": "Panel administratora",
+		"opening": "Otwieram panel administratora…",
+		"expired": "Ten odnośnik jest już nieważny. Otwórz panel jeszcze raz z aplikacji albo zaloguj się tutaj.",
+		"wrong_host": "Serwer nie rozpoznał tego adresu (ustawienie reverse proxy). Zaloguj się tutaj albo otwórz panel pod innym adresem.",
+		"device_blocked": "To urządzenie jest zablokowane.",
+		"network_error": "Nie udało się połączyć z serwerem. Spróbuj ponownie z aplikacji."
 	}
 }

@@ -11,6 +11,7 @@
 	import { player } from '$lib/player/player.svelte';
 	import { page } from '$app/state';
 	import { setLocale } from '$lib/i18n';
+	import { inApp } from '$lib/panel/ticket';
 	import { initSpatialNavigation } from '$lib/spatial/spatial';
 	import { watchInstall } from '$lib/pwa/install.svelte';
 	import { mount, onMount } from 'svelte';
@@ -104,8 +105,8 @@
 {#if data.user}
 	<NavigationGuard />
 {/if}
-{#if data.user && !data.user.must_change_password}
-	<!-- Faza 43: commands and messages from the administrator's panel. -->
+{#if data.user && !data.user.must_change_password && !inApp()}
+	<!-- Faza 43: commands and messages from the administrator's panel. Inside an app (Faza 53) the app itself gets them. -->
 	<svelte:boundary onerror={(error) => reportBoundaryError(error, 'RemoteControl')}>
 		<RemoteControl />
 	</svelte:boundary>

@@ -4789,5 +4789,13 @@
 	"catalogue_filter": {
 		"nothing": "Nothing selected: this filter lets no library through.",
 		"unrated_hint": "Without this, titles that have no age rating are visible too, music and books among them."
+	},
+	"open_panel": {
+		"title": "Administrator's panel",
+		"opening": "Opening the administrator's panel…",
+		"expired": "This link no longer works. Open the panel from the app again, or sign in here.",
+		"wrong_host": "The server did not recognise this address (a reverse proxy setting). Sign in here, or open the panel at another address.",
+		"device_blocked": "This device is blocked.",
+		"network_error": "The server could not be reached. Try again from the app."
 	}
 }

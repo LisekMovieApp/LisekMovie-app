@@ -107,8 +107,12 @@ def check_tv_channels(request, ok_json, sql, base, token, other_token, root, ffm
         preview = ok_json(f"/api/admin/tv/channels/{channel['id']}/preview?hours=1", token=token)
         kinds = [p["kind"] for p in preview]
         assert kinds[0] == "content" and "post" in kinds, kinds
-        titles = [p["title"] for p in preview if p["kind"] == "content"][:3]
-        assert titles == ["Pierwszy", "Drugi", "Trzeci"], titles
+        titles = [p["title"] for p in preview if p["kind"] == "content"]
+        # The planner in the background may plan the new slot first. A reset keeps what plays
+        # already, so the first title is then there twice.
+        if titles[:2] == ["Pierwszy", "Pierwszy"]:
+            titles = titles[1:]
+        assert titles[:3] == ["Pierwszy", "Drugi", "Trzeci"], titles
         assert all(a["ends_at"] == b["starts_at"] for a, b in zip(preview, preview[1:])), "no gaps, no overlaps"
 
         # Viewers see it, with now and next.

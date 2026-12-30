@@ -8576,6 +8576,51 @@
         ]
       }
     },
+    "/api/admin/panel-ticket": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "A page that opens the administrator's panel already signed in, once.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PanelTicketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanelTicket"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": ""
+          },
+          "429": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "lisek_auth": []
+          }
+        ]
+      }
+    },
     "/api/admin/playback/capabilities": {
       "post": {
         "operationId": "capabilities",
@@ -36929,6 +36974,34 @@
               "$ref": "#/components/schemas/Point"
             },
             "description": "Per bucket and family (video, music, audiobook, ebook, tv)."
+          }
+        }
+      },
+      "PanelTicket": {
+        "type": "object",
+        "required": [
+          "path",
+          "expires_in"
+        ],
+        "properties": {
+          "expires_in": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds the ticket is good for.",
+            "minimum": 0
+          },
+          "path": {
+            "type": "string",
+            "description": "Open this under the server's address. Secret until it is used."
+          }
+        }
+      },
+      "PanelTicketRequest": {
+        "type": "object",
+        "properties": {
+          "in_app": {
+            "type": "boolean",
+            "description": "The panel opens inside the app: its session belongs to the app's own\ndevice. Otherwise to the browser that opens the page."
           }
         }
       },

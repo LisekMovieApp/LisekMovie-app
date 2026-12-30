@@ -34,7 +34,7 @@ use crate::state::SharedState;
 use crate::{video_playlists,
     book_edit, bot,
     achievements, admin, bug_reports, dashboard, analytics, api_keys, auth, clients, device_code, iptv, browser_notifications, collections, details, download, editor, external_metadata, events, eye, games, hardware, identify, livetv, logging, media,
-    images, metrics, notify, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks, tv_studio,
+    images, metrics, notify, panel_ticket, people, playback, profile, scan_jobs, search, series, setup, stats, syncplay, telemetry, trickplay, tv, tvport, tvwatch, users, concerts, music, audiobooks, ebooks, tv_studio,
 };
 
 #[derive(serde::Serialize, utoipa::ToSchema)]
@@ -277,6 +277,7 @@ fn admin() -> OpenApiRouter<SharedState> {
         .routes(routes!(clients::admin_sign_out_user))
         .routes(routes!(clients::admin_logins))
         .routes(routes!(clients::get_settings, clients::put_settings))
+        .routes(routes!(panel_ticket::create))
         .routes(routes!(users::reset))
         .routes(routes!(users::get_restrictions, users::set_restrictions))
         .routes(routes!(users::list_restrictions))

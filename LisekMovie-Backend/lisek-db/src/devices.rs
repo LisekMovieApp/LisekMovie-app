@@ -268,13 +268,15 @@ pub async fn session_context(pool: &PgPool, token_hash: &str) -> Result<Option<S
 
 /// Updates what a signed-in device reports (at most once a minute per
 /// session, from the presence touch). Values that are `None` are kept.
+/// Faza 53: the administrator's panel inside an app is the web app, on the
+/// app's device; that does not make the phone a browser.
 pub async fn touch_device(pool: &PgPool, token_hash: &str, d: &DeviceInfo) -> Result<(), DbError> {
     sqlx::query(
         "UPDATE devices SET last_seen_at = now(), \
             app_version = COALESCE($2, app_version), os_version = COALESCE($3, os_version), arch = COALESCE($4, arch), \
             last_ip = COALESCE($5, last_ip), last_ip_local = COALESCE($6, last_ip_local), \
-            app = CASE WHEN $7 = 'unknown' OR ($8 AND NOT guessed) THEN app ELSE $7 END, \
-            platform = CASE WHEN $9 = 'unknown' OR ($8 AND NOT guessed) THEN platform ELSE $9 END \
+            app = CASE WHEN $7 = 'unknown' OR ($8 AND NOT guessed) OR ($7 = 'web' AND app IN ('android', 'androidtv', 'desktop', 'ios')) THEN app ELSE $7 END, \
+            platform = CASE WHEN $9 = 'unknown' OR ($8 AND NOT guessed) OR ($7 = 'web' AND app IN ('android', 'androidtv', 'desktop', 'ios')) THEN platform ELSE $9 END \
          WHERE id = (SELECT device_ref FROM sessions WHERE token_hash = $1)",
     )
     .bind(token_hash)

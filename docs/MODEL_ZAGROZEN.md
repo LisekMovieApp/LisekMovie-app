@@ -37,6 +37,7 @@ dostawcy (jest częścią programu), złośliwy dostawca metadanych po HTTPS.
 | Przejęcie świeżego serwera | kod z konsoli | `tools/phase49_ui_check.py` |
 | Kradzież tokenu przez skrypt | ciasteczko `HttpOnly`, CSP bez skryptów w treści | `phase49_ui_check.py` |
 | Żądania z obcej strony | nagłówek `Authorization`, `Origin`, `Sec-Fetch-Site`, `SameSite=Lax` | `phase49_ui_check.py` |
+| Bilet do panelu z aplikacji w cudzych rękach | tylko dla administratora, jeden raz, 60 s, w bazie skrót, w części adresu po `#`, której przeglądarka nie wysyła | `faza53_tests.rs`, `phase53_ui_check.py` |
 | Dostęp bez uprawnień | grupy tras z jednym strażnikiem | `tools/audit/authz_matrix.py`: każda operacja, każdy rodzaj konta |
 | Podszycie się pod adres | `X-Forwarded-For` tylko od znanego proxy | testy w `client_addr.rs` |
 | Pobieranie z sieci wewnętrznej (SSRF) | tylko adresy publiczne, przypięty DNS, kontrola przekierowań | `extra_checks.py`, testy w `outbound.rs` |
@@ -65,5 +66,8 @@ dostawcy (jest częścią programu), złośliwy dostawca metadanych po HTTPS.
   odpowiedzi, a z treści najwyżej krótki powód od znanej usługi. Domyślnie wyłączone.
 - Treść wysłana na Discorda, Telegram lub ntfy zostaje u nich. Serwer nie umie jej
   cofnąć.
+- Aplikacja Desktop podaje przeglądarce adres z biletem do panelu w wierszu
+  polecenia. Inny użytkownik tego samego komputera mógłby go odczytać i zużyć
+  pierwszy. Bilet działa raz i najwyżej minutę.
 - Klucze IPTV są w adresach list, bo odtwarzacze TV nie potrafią inaczej. Każdy
   klucz można unieważnić w panelu, a w logach jest zamaskowany.

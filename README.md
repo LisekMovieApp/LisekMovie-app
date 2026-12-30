@@ -165,6 +165,7 @@ Options: `--yes` (no questions — for cron), `--force` (reinstall the same vers
 - **Parental controls** — per account: allowed libraries, a maximum age rating (from TMDB certifications or set by hand) and hiding unrated titles. Administrators are never restricted.
 - **Profiles** — the avatar menu in the top bar opens *Profile settings* (`/settings/profile`): upload a picture (JPG, PNG, WebP or GIF up to 10 MB, cropped to a 256×256 JPEG in `<config>/avatars`), change the password and pick the interface language. Library metadata (descriptions, posters, category names) always comes in the server's default language — the one the setup wizard was run in.
 - **Who is online** — Admin → Users lists every account with its avatar, a green or grey status dot (a request in the last 3 minutes — open tabs send a keep-alive every minute — or playback in progress), what it is watching and when it was last seen, with a name filter.
+- **The administrator's panel from the apps** — an administrator opens it from the account menu of the Desktop, Android and iOS apps, already signed in (a one-time ticket, no password): inside the app on a phone or TV, in the browser from the desktop app.
 - **Original-file downloads** — a "Download" button on every film and episode streams the original file with a readable name (`Title_S01E05.mkv`) and HTTP range support; it can be turned off per account.
 
 ### Interface

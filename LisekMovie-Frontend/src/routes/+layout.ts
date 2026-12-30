@@ -62,7 +62,8 @@ export const load: LayoutLoad = async ({ fetch, url, data }) => {
 	if (status && !status.setup_required) {
 		user = await fetchCurrentUser(fetch, data.signedIn);
 
-		if (!user && url.pathname !== '/login') {
+		// Faza 53: a ticket from an app signs in on its own page.
+		if (!user && url.pathname !== '/login' && url.pathname !== '/open-panel') {
 			// Faza 37: a device code link survives signing in.
 			if (url.pathname === '/link') redirect(307, `/login?next=${encodeURIComponent(url.pathname + url.search)}`);
 			redirect(307, '/login');

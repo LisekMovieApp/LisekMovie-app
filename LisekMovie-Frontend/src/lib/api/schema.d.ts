@@ -2274,6 +2274,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/panel-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A page that opens the administrator's panel already signed in, once. */
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/playback/capabilities": {
         parameters: {
             query?: never;
@@ -11634,6 +11651,22 @@ export interface components {
             /** @description Per bucket and family (video, music, audiobook, ebook, tv). */
             series: components["schemas"]["Point"][];
         };
+        PanelTicket: {
+            /**
+             * Format: int64
+             * @description Seconds the ticket is good for.
+             */
+            expires_in: number;
+            /** @description Open this under the server's address. Secret until it is used. */
+            path: string;
+        };
+        PanelTicketRequest: {
+            /**
+             * @description The panel opens inside the app: its session belongs to the app's own
+             *     device. Otherwise to the browser that opens the page.
+             */
+            in_app?: boolean;
+        };
         /** @description A notification target that rests after a series of failures. */
         PausedTarget: {
             error?: string | null;
@@ -20694,6 +20727,47 @@ export interface operations {
                 content?: never;
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PanelTicketRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelTicket"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

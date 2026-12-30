@@ -148,7 +148,7 @@ pub fn verdict(settings: &ClientSettings, id: &Identity) -> VersionVerdict {
 const LIBRARY_TYPES: [&str; 7] = ["movies", "tv_shows", "concerts", "music", "audiobooks", "ebooks", "live_tv"];
 
 /// Feature flags (strings, so a client ignores the ones it does not know).
-const FEATURES: [&str; 31] = [
+const FEATURES: [&str; 32] = [
     "password_login",
     "device_code",
     "refresh_tokens",
@@ -182,6 +182,8 @@ const FEATURES: [&str; 31] = [
     "remote_commands",
     // Faza 41: gzip/brotli JSON for clients that send `Accept-Encoding`.
     "http_compression",
+    // Faza 53: `POST /api/admin/panel-ticket` (the panel from the apps).
+    "panel_ticket",
     // Faza 42: `POST /api/reports` (the apps' "Zgłoś problem"); limits in
     // the handshake's `bug_reports`.
     "bug_reports",
